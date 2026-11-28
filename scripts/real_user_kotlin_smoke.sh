@@ -348,10 +348,10 @@ okhttp_copies="$(tr ':' '\n' < "$tmp_dir/okhttp-classpath.txt" | grep -c '/okhtt
 [[ "$okhttp_copies" == 1 ]] || { echo "Gradle resolved $okhttp_copies OkHttp jars, expected 1" >&2; exit 1; }
 (cd "$okhttp_app" && gradle --no-daemon -q printAndroidRuntimeFiles > "$tmp_dir/okhttp-android-files.txt")
 okhttp_android_copies="$(grep -c '^okhttp[-.]' "$tmp_dir/okhttp-android-files.txt" || true)"
-[[ "$okhttp_android_copies" == 1 ]] && ! grep -q '^okhttp-jvm-' "$tmp_dir/okhttp-android-files.txt" || {
+if [[ "$okhttp_android_copies" != 1 ]] || grep -q '^okhttp-jvm-' "$tmp_dir/okhttp-android-files.txt"; then
   echo "Gradle resolved $okhttp_android_copies OkHttp files for Android, expected only okhttp-android" >&2
   exit 1
-}
+fi
 kotlinc "$okhttp_app/OkHttpApp.kt" \
   -classpath "$okhttp_runtime_classpath" \
   -jvm-target 11 \
