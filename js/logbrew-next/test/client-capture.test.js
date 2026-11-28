@@ -79,6 +79,82 @@ test("the Next.js browser client sends error-boundary and window errors with rel
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
+test("window errors and rejections carry the route template of the latest page view", () => {
+  const result = runClientConsumer(`
+    import assert from "node:assert/strict";
+    import {
+      captureNextNavigation,
+      createLogBrewNextBrowserClient,
+      installLogBrewNextClientErrorCapture
+    } from "@logbrew/next/client";
+
+    const client = createLogBrewNextBrowserClient({ clientKey: "LOGBREW_CLIENT_KEY", transport: null });
+    const listeners = new Map();
+    const browserWindow = {
+      location: { pathname: "/projects/proj_123/settings" },
+      addEventListener(type, listener) { listeners.set(type, listener); },
+      removeEventListener(type) { listeners.delete(type); }
+    };
+    installLogBrewNextClientErrorCapture({ client, browserWindow, breadcrumbs: false, webVitals: false });
+    listeners.get("error")({ error: new TypeError("before the first page view") });
+    captureNextNavigation(client, { routeTemplate: "/projects/[projectId]" });
+    listeners.get("error")({ error: new TypeError("after the first page view") });
+    captureNextNavigation(client, { routeTemplate: "/projects/[projectId]/settings" });
+    listeners.get("unhandledrejection")({ reason: new Error("after the second page view") });
+
+    const issues = JSON.parse(client.previewJson()).events.filter((event) => event.type === "issue");
+    assert.deepEqual(issues.map((event) => event.attributes.metadata.routeTemplate),
+      [undefined, "/projects/[projectId]", "/projects/[projectId]/settings"]);
+    assert.ok(!client.previewJson().includes("proj_123"), "issues never carry the concrete path");
+  `);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
+test("a routeTemplate resolver names the route of errors raised before the first page view", () => {
+  const result = runClientConsumer(`
+    import assert from "node:assert/strict";
+    import {
+      captureNextNavigation,
+      createLogBrewNextBrowserClient,
+      installLogBrewNextClientErrorCapture
+    } from "@logbrew/next/client";
+
+    const client = createLogBrewNextBrowserClient({ clientKey: "LOGBREW_CLIENT_KEY", transport: null });
+    const listeners = new Map();
+    const browserWindow = {
+      location: { pathname: "/de/produkte/rohrreiniger" },
+      addEventListener(type, listener) { listeners.set(type, listener); },
+      removeEventListener(type) { listeners.delete(type); }
+    };
+    const seen = [];
+    let resolverThrows = false;
+    installLogBrewNextClientErrorCapture({
+      client,
+      browserWindow,
+      breadcrumbs: false,
+      webVitals: false,
+      routeTemplate(pathname) {
+        seen.push(pathname);
+        if (resolverThrows) throw new Error("resolver failed");
+        return pathname.startsWith("/de/produkte/") ? "/[locale]/products/[slug]" : undefined;
+      }
+    });
+    listeners.get("error")({ error: new Error("Hydration failed") });
+    captureNextNavigation(client, { routeTemplate: "/[locale]/products/[slug]" });
+    browserWindow.location.pathname = "/unknown";
+    listeners.get("error")({ error: new Error("resolver returns nothing") });
+    resolverThrows = true;
+    listeners.get("unhandledrejection")({ reason: new Error("resolver throws") });
+
+    const issues = JSON.parse(client.previewJson()).events.filter((event) => event.type === "issue");
+    assert.deepEqual(issues.map((event) => event.attributes.metadata.routeTemplate),
+      ["/[locale]/products/[slug]", "/[locale]/products/[slug]", "/[locale]/products/[slug]"]);
+    assert.deepEqual(seen, ["/de/produkte/rohrreiniger", "/unknown", "/unknown"]);
+    assert.ok(!client.previewJson().includes("rohrreiniger"), "issues never carry the concrete path");
+  `);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
 test("transport: null keeps the browser client manual, and LOGBREW variables win over Vercel ones", () => {
   const result = runClientConsumer(`
     import assert from "node:assert/strict";

@@ -272,7 +272,7 @@ import {
 const client = createLogBrewNextBrowserClient({
   clientKey: "LOGBREW_CLIENT_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.18"
+  sdkVersion: "0.1.19"
 });
 
 const routePatterns = [
@@ -341,6 +341,25 @@ query, status), and route changes. Requests to the LogBrew endpoint are
 skipped. Pass `breadcrumbs: false` to turn them off. `uninstall()` removes the
 listeners and puts back every patched method.
 
+Each of these issues carries the route template of the latest page view that
+`useLogBrewNextNavigation` recorded, never the concrete path. An error before
+the first page view, such as a hydration error, has no page view yet. To name
+its route too, pass `routeTemplate`, a function that maps the current path to
+its route template:
+
+```tsx
+import { createNextRouteTemplate, installLogBrewNextClientErrorCapture } from "@logbrew/next/client";
+
+installLogBrewNextClientErrorCapture({
+  client: logbrew,
+  routeTemplate: (pathname) =>
+    createNextRouteTemplate({ pathname, routePatterns: ["/projects/[projectId]", "/settings"] })
+});
+```
+
+When the function returns `undefined` or throws, the issue keeps the route of
+the latest page view.
+
 The same call sends the page's Web Vitals as histogram metrics when the page is
 first hidden: `browser.web_vital.lcp`, `browser.web_vital.inp`,
 `browser.web_vital.fcp`, and `browser.web_vital.ttfb` in milliseconds, and
@@ -358,7 +377,7 @@ import { createLogBrewNextClient } from "@logbrew/next";
 const client = createLogBrewNextClient({
   serverApiKey: "LOGBREW_SERVER_API_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.18"
+  sdkVersion: "0.1.19"
 });
 ```
 

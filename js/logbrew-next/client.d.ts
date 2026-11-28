@@ -49,6 +49,11 @@ export declare function installLogBrewNextClientErrorCapture(options: {
   browserWindow?: Window;
   /** Console, fetch, XHR, and route-change breadcrumbs on each issue. Defaults to true. */
   breadcrumbs?: boolean;
+  /**
+   * Returns the route template for the page's current path, such as `/[locale]/products/[slug]`, or undefined.
+   * Names errors raised before the first page view, such as hydration errors. Return a template, never the concrete path.
+   */
+  routeTemplate?: (pathname: string) => string | undefined;
   /** LCP, INP, CLS, FCP, and TTFB as `browser.web_vital.*` metrics when the page is first hidden. Defaults to true. */
   webVitals?: boolean;
 }): { uninstall(): void };

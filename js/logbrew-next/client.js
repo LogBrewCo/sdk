@@ -15,6 +15,8 @@ const DEFAULT_BROWSER_DELIVERY_INTERVAL_MS = 1000;
 const clientEndpoints = new WeakMap();
 // The first route template each client's navigation hook saw: the route the page loaded on.
 const landingRouteTemplates = new WeakMap();
+// The route template of each client's latest page view: the route a later browser error happened on.
+const currentRouteTemplates = new WeakMap();
 // Good and poor limits from https://web.dev/articles/vitals.
 const WEB_VITALS = {
   cls: { description: "Cumulative Layout Shift of one page load.", good: 0.1, poor: 0.25, unit: "1" },
@@ -32,7 +34,7 @@ export function createLogBrewNextBrowserClient({
   endpoint = DEFAULT_ENDPOINT,
   eventFilter,
   sdkName = "logbrew-next-client",
-  sdkVersion = "0.1.18",
+  sdkVersion = "0.1.19",
   maxQueueSize,
   maxRetries = 2,
   onEventDropped,
@@ -82,8 +84,9 @@ export function captureNextClientError(client, error, { digest, routeTemplate, f
 
 // Report uncaught browser errors and unhandled rejections, and flush queued events on pagehide.
 // Console, fetch, XHR, and route-change breadcrumbs ride along with each issue; breadcrumbs: false turns them off.
+// Each issue carries the route template of the latest page view, or the one routeTemplate(pathname) returns.
 // Web Vitals go out as metrics when the page is first hidden; webVitals: false turns them off.
-export function installLogBrewNextClientErrorCapture({ breadcrumbs = true, browserWindow = globalThis.window, client, webVitals = true } = {}) {
+export function installLogBrewNextClientErrorCapture({ breadcrumbs = true, browserWindow = globalThis.window, client, routeTemplate, webVitals = true } = {}) {
   if (!client || !browserWindow || typeof browserWindow.addEventListener !== "function") {
     throw new SdkError("configuration_error", "installLogBrewNextClientErrorCapture requires a client and a browser window");
   }
@@ -94,7 +97,10 @@ export function installLogBrewNextClientErrorCapture({ breadcrumbs = true, brows
         mechanism,
         runtime: "browser",
         source: mechanism,
-        metadata: { framework: "nextjs" }
+        metadata: compactMetadata({
+          framework: "nextjs",
+          routeTemplate: browserErrorRouteTemplate(client, browserWindow, routeTemplate)
+        })
       }));
     } catch {
       // Capture failures never reach the page.
@@ -369,6 +375,7 @@ export function captureNextNavigation(client, input = {}) {
     return undefined;
   }
   client.span(event.id, event.timestamp, event.attributes);
+  currentRouteTemplates.set(client, event.attributes.metadata.routeTemplate);
   if (!landingRouteTemplates.has(client)) {
     landingRouteTemplates.set(client, event.attributes.metadata.routeTemplate);
   }
@@ -409,6 +416,23 @@ export function useLogBrewNextNavigation(options = {}) {
       }
     }
   });
+}
+
+// The app's resolver reads the current path, so it also names errors raised before the first
+// page view, such as hydration errors. Otherwise the latest page view names the route.
+function browserErrorRouteTemplate(client, browserWindow, resolveRouteTemplate) {
+  if (typeof resolveRouteTemplate === "function") {
+    try {
+      const pathname = pathnameOnly(browserWindow.location?.pathname);
+      const resolved = pathname ? normalizeRouteTemplate(resolveRouteTemplate(pathname)) : undefined;
+      if (resolved) {
+        return resolved;
+      }
+    } catch {
+      // A failing resolver never stops the error report.
+    }
+  }
+  return currentRouteTemplates.get(client);
 }
 
 function compactMetadata(metadata) {
