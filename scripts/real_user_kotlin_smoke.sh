@@ -78,7 +78,10 @@ on_error() {
     "$tmp_dir/gradle-deps-readded.txt" \
     "$tmp_dir/okhttp-gradle-deps.txt" \
     "$tmp_dir/okhttp-classpath.txt" \
+    "$tmp_dir/okhttp-android-files.txt" \
     "$tmp_dir/okhttp-app.out" \
+    "$tmp_dir/okhttp-maven-classpath.txt" \
+    "$tmp_dir/okhttp-maven-app.out" \
     "$tmp_dir/otel-app.out" \
     "$tmp_dir/coroutines-classpath.txt" \
     "$tmp_dir/coroutines-app.out" \
@@ -179,7 +182,7 @@ grep -q '^co/logbrew/sdk/IssueBreadcrumb.class$' "$tmp_dir/jar-contents.txt"
 grep -q '^co/logbrew/sdk/IssueStackFrame.class$' "$tmp_dir/jar-contents.txt"
 grep -q '^co/logbrew/sdk/SpanLinkSummary.class$' "$tmp_dir/jar-contents.txt"
 
-okhttp_classpath="$tmp_dir/classes:$(fetch_kotlin_okhttp_deps "$tmp_dir/okhttp-deps")"
+okhttp_classpath="$tmp_dir/classes:$(fetch_kotlin_okhttp_deps "$okhttp_package_dir/pom.xml" "$tmp_dir/okhttp-deps")"
 kotlinc "$okhttp_package_dir"/src/main/kotlin/co/logbrew/sdk/okhttp/*.kt \
   -classpath "$okhttp_classpath" \
   -jvm-target 11 \
@@ -209,6 +212,9 @@ okhttp_maven_dir="$tmp_dir/maven/co/logbrew/logbrew-kotlin-okhttp/$okhttp_versio
 mkdir -p "$okhttp_maven_dir"
 cp "$okhttp_jar" "$okhttp_maven_dir/logbrew-kotlin-okhttp-$okhttp_version.jar"
 cp "$okhttp_package_dir/pom.xml" "$okhttp_maven_dir/logbrew-kotlin-okhttp-$okhttp_version.pom"
+write_kotlin_okhttp_gradle_module "$okhttp_package_dir/pom.xml" \
+  "$okhttp_maven_dir/logbrew-kotlin-okhttp-$okhttp_version.jar" \
+  "$okhttp_maven_dir/logbrew-kotlin-okhttp-$okhttp_version.module"
 
 gradle_app="$tmp_dir/gradle-app"
 mkdir -p "$gradle_app/src/main/java/app"
@@ -268,6 +274,7 @@ PY
 grep -q "co.logbrew:logbrew-kotlin:$kotlin_version" "$tmp_dir/gradle-deps-readded.txt"
 
 okhttp_app="$tmp_dir/okhttp-gradle-app"
+okhttp_dependency_version="$(read_pom_version "$okhttp_package_dir/pom.xml" okhttp-jvm)"
 kotlin_stdlib_version="$(kotlinc -version 2>&1 | sed -E 's/.*kotlinc-jvm ([^ ]+).*/\1/')"
 mkdir -p "$okhttp_app"
 cat > "$okhttp_app/settings.gradle" <<'EOF'
@@ -278,15 +285,43 @@ plugins {
     id 'java'
 }
 
+// The Kotlin Gradle plugin lets an Android app use JVM libraries; this rule does the same here.
+class KotlinJvmOnAndroid implements AttributeCompatibilityRule<String> {
+    void execute(CompatibilityCheckDetails<String> details) {
+        if (details.consumerValue == 'androidJvm' && details.producerValue == 'jvm') {
+            details.compatible()
+        }
+    }
+}
+
+def kotlinPlatform = Attribute.of('org.jetbrains.kotlin.platform.type', String)
+dependencies.attributesSchema.attribute(kotlinPlatform).compatibilityRules.add(KotlinJvmOnAndroid)
+
+configurations {
+    androidRuntimeClasspath {
+        canBeConsumed = false
+        canBeResolved = true
+        extendsFrom implementation
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+            attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+            attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment, TargetJvmEnvironment.ANDROID))
+            attribute(kotlinPlatform, 'androidJvm')
+        }
+    }
+}
+
 repositories {
     maven {
         url = uri('$tmp_dir/maven')
     }
     mavenCentral()
+    google()
 }
 
 dependencies {
     implementation 'co.logbrew:logbrew-kotlin-okhttp:$okhttp_version'
+    implementation 'com.squareup.okhttp3:okhttp:$okhttp_dependency_version'
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:$kotlin_stdlib_version'
 }
 
@@ -295,14 +330,28 @@ tasks.register('printRuntimeClasspath') {
         println configurations.runtimeClasspath.asPath
     }
 }
+
+tasks.register('printAndroidRuntimeFiles') {
+    doLast {
+        configurations.androidRuntimeClasspath.files.each { println it.name }
+    }
+}
 EOF
 cp "$okhttp_package_dir/examples/okhttp_request/OkHttpRequestExample.kt" "$okhttp_app/OkHttpApp.kt"
 (cd "$okhttp_app" && gradle --no-daemon -q dependencies --configuration runtimeClasspath > "$tmp_dir/okhttp-gradle-deps.txt")
 grep -q "co.logbrew:logbrew-kotlin-okhttp:$okhttp_version" "$tmp_dir/okhttp-gradle-deps.txt"
 grep -q "co.logbrew:logbrew-kotlin:$kotlin_version" "$tmp_dir/okhttp-gradle-deps.txt"
-grep -q "com.squareup.okhttp3:okhttp:$(read_pom_version "$okhttp_package_dir/pom.xml" okhttp)" "$tmp_dir/okhttp-gradle-deps.txt"
+grep -q "com.squareup.okhttp3:okhttp-jvm:$okhttp_dependency_version" "$tmp_dir/okhttp-gradle-deps.txt"
 (cd "$okhttp_app" && gradle --no-daemon -q printRuntimeClasspath > "$tmp_dir/okhttp-classpath.txt")
 okhttp_runtime_classpath="$(cat "$tmp_dir/okhttp-classpath.txt")"
+okhttp_copies="$(tr ':' '\n' < "$tmp_dir/okhttp-classpath.txt" | grep -c '/okhttp[^/]*\.jar$' || true)"
+[[ "$okhttp_copies" == 1 ]] || { echo "Gradle resolved $okhttp_copies OkHttp jars, expected 1" >&2; exit 1; }
+(cd "$okhttp_app" && gradle --no-daemon -q printAndroidRuntimeFiles > "$tmp_dir/okhttp-android-files.txt")
+okhttp_android_copies="$(grep -c '^okhttp[-.]' "$tmp_dir/okhttp-android-files.txt" || true)"
+[[ "$okhttp_android_copies" == 1 ]] && ! grep -q '^okhttp-jvm-' "$tmp_dir/okhttp-android-files.txt" || {
+  echo "Gradle resolved $okhttp_android_copies OkHttp files for Android, expected only okhttp-android" >&2
+  exit 1
+}
 kotlinc "$okhttp_app/OkHttpApp.kt" \
   -classpath "$okhttp_runtime_classpath" \
   -jvm-target 11 \
@@ -312,6 +361,44 @@ kotlinc "$okhttp_app/OkHttpApp.kt" \
   -d "$tmp_dir/okhttp-app.jar"
 java -cp "$tmp_dir/okhttp-app.jar:$okhttp_runtime_classpath" OkHttpAppKt > "$tmp_dir/okhttp-app.out"
 grep -qx 'okhttp bridge ok' "$tmp_dir/okhttp-app.out"
+
+okhttp_maven_app="$tmp_dir/okhttp-maven-app"
+mkdir -p "$okhttp_maven_app"
+cat > "$okhttp_maven_app/pom.xml" <<EOF
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>app</groupId>
+  <artifactId>kotlin-okhttp-maven-app</artifactId>
+  <version>0.1.0</version>
+  <repositories>
+    <repository>
+      <id>logbrew-local</id>
+      <url>file://$tmp_dir/maven</url>
+    </repository>
+  </repositories>
+  <dependencies>
+    <dependency>
+      <groupId>co.logbrew</groupId>
+      <artifactId>logbrew-kotlin-okhttp</artifactId>
+      <version>$okhttp_version</version>
+    </dependency>
+  </dependencies>
+</project>
+EOF
+# A local repository of its own keeps the co.logbrew jars built here apart from released ones.
+mvn -q -B -Dmaven.repo.local="$tmp_dir/m2" -f "$okhttp_maven_app/pom.xml" \
+  org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
+  -Dmdep.outputFile="$tmp_dir/okhttp-maven-classpath.txt"
+okhttp_maven_classpath="$(cat "$tmp_dir/okhttp-maven-classpath.txt")"
+kotlinc "$okhttp_app/OkHttpApp.kt" \
+  -classpath "$okhttp_maven_classpath" \
+  -jvm-target 11 \
+  -Xjdk-release=11 \
+  -Werror \
+  -include-runtime \
+  -d "$tmp_dir/okhttp-maven-app.jar"
+java -cp "$tmp_dir/okhttp-maven-app.jar:$okhttp_maven_classpath" OkHttpAppKt > "$tmp_dir/okhttp-maven-app.out"
+grep -qx 'okhttp bridge ok' "$tmp_dir/okhttp-maven-app.out"
 grep -q 'LogBrewOkHttpPhaseTimings' "$okhttp_package_dir/README.md"
 grep -q 'eventListenerFactory' "$okhttp_package_dir/README.md"
 grep -q 'request phase durations' "$okhttp_package_dir/README.md"

@@ -6,7 +6,7 @@ Core Kotlin users do not need this package. Install it only where the app alread
 
 ## Install
 
-Install from Maven Central:
+Install from Maven Central with Gradle:
 
 ```kotlin
 dependencies {
@@ -14,7 +14,17 @@ dependencies {
 }
 ```
 
-The package depends on `co.logbrew:logbrew-kotlin:0.2.3` and OkHttp `5.5.1`.
+Or with Maven:
+
+```xml
+<dependency>
+  <groupId>co.logbrew</groupId>
+  <artifactId>logbrew-kotlin-okhttp</artifactId>
+  <version>0.2.3</version>
+</dependency>
+```
+
+The package depends on `co.logbrew:logbrew-kotlin:0.2.3` and OkHttp `5.5.1` (`com.squareup.okhttp3:okhttp-jvm`), so Maven and Gradle builds both get the OkHttp classes.
 
 ## Usage
 
