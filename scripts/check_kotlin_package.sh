@@ -87,7 +87,7 @@ kotlinc "$package_dir"/src/main/kotlin/co/logbrew/sdk/*.kt "$package_dir"/tests/
   -d "$tmp_dir/logbrew-kotlin-tests.jar"
 java -jar "$tmp_dir/logbrew-kotlin-tests.jar"
 
-okhttp_classpath="$tmp_dir/classes:$(fetch_kotlin_okhttp_deps "$tmp_dir/okhttp-deps")"
+okhttp_classpath="$tmp_dir/classes:$(fetch_kotlin_okhttp_deps "$okhttp_package_dir/pom.xml" "$tmp_dir/okhttp-deps")"
 okhttp_sources=()
 if [[ -d "$okhttp_package_dir/src/main/kotlin" ]]; then
   while IFS= read -r -d '' source_file; do
@@ -184,7 +184,7 @@ for needle in (
 for needle in (
     "<artifactId>logbrew-kotlin-okhttp</artifactId>",
     "<artifactId>logbrew-kotlin</artifactId>",
-    "<artifactId>okhttp</artifactId>",
+    "<artifactId>okhttp-jvm</artifactId>",
 ):
     if needle not in pom:
         raise SystemExit(f"missing OkHttp pom metadata: {needle}")

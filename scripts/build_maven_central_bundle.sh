@@ -167,6 +167,9 @@ fi
 if artifact_selected "$kotlin_artifact" || artifact_selected "$okhttp_artifact"; then
   require_tool kotlinc
 fi
+if artifact_selected "$okhttp_artifact"; then
+  require_tool mvn
+fi
 if [[ "$sign_artifacts" == true ]]; then
   require_tool gpg
 fi
@@ -275,7 +278,7 @@ build_kotlin_okhttp_artifacts() {
 
   compile_kotlin_core
   mkdir -p "$classes_dir" "$javadoc_stage" "$jar_stage/META-INF/maven/co.logbrew/$artifact"
-  okhttp_classpath="$core_classes_dir:$(fetch_kotlin_okhttp_deps "$build_dir/kotlin-okhttp-deps")"
+  okhttp_classpath="$core_classes_dir:$(fetch_kotlin_okhttp_deps "$package_dir/pom.xml" "$build_dir/kotlin-okhttp-deps")"
   kotlinc "$package_dir"/src/main/kotlin/co/logbrew/sdk/okhttp/*.kt \
     -classpath "$okhttp_classpath" \
     -jvm-target 11 \
@@ -382,7 +385,11 @@ for entry in plan["selected"]:
     artifact = entry["artifactId"]
     version = entry["version"]
     artifact_dir = stage / "co" / "logbrew" / artifact / version
-    for suffix in required_suffixes:
+    suffixes = required_suffixes
+    pom = artifact_dir / f"{artifact}-{version}.pom"
+    if pom.is_file() and "published-with-gradle-metadata" in pom.read_text(encoding="utf-8"):
+        suffixes += (".module",)
+    for suffix in suffixes:
         path = artifact_dir / f"{artifact}-{version}{suffix}"
         if not path.is_file():
             missing.append(str(path.relative_to(stage)))
@@ -425,6 +432,8 @@ fi
 if artifact_selected "$okhttp_artifact"; then
   build_kotlin_okhttp_artifacts
   stage_artifact "$okhttp_artifact" "$okhttp_version" "kotlin/logbrew-kotlin-okhttp"
+  okhttp_stage="$stage_dir/co/logbrew/$okhttp_artifact/$okhttp_version/$okhttp_artifact-$okhttp_version"
+  write_kotlin_okhttp_gradle_module "$okhttp_dir/pom.xml" "$okhttp_stage.jar" "$okhttp_stage.module"
 fi
 finalize_artifacts
 validate_staging

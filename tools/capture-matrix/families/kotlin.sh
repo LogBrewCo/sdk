@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the Kotlin SDK and OkHttp integration jars the way scripts/check_kotlin_package.sh compiles them, fetch
-# OkHttp and kotlinx-coroutines, and write the probes' classpath into $1/classpath.txt.
+# OkHttp with Maven and kotlinx-coroutines directly, and write the probes' classpath into $1/classpath.txt.
 set -euo pipefail
 
 work="$1"
@@ -20,7 +20,7 @@ source "$sdk/scripts/kotlin_okhttp_deps.sh"
 source "$sdk/scripts/java_logback_deps.sh"
 kotlin_flags=(-jvm-target 11 -Xjdk-release=11 -Werror)
 kotlinc "$core"/src/main/kotlin/co/logbrew/sdk/*.kt "${kotlin_flags[@]}" -d "$work/logbrew-kotlin.jar"
-okhttp_deps="$(fetch_kotlin_okhttp_deps "$work/deps")"
+okhttp_deps="$(fetch_kotlin_okhttp_deps "$okhttp/pom.xml" "$work/deps")"
 find "$okhttp/src/main/kotlin" -name '*.kt' | sort >"$work/okhttp-sources.txt"
 kotlinc @"$work/okhttp-sources.txt" -classpath "$work/logbrew-kotlin.jar:$okhttp_deps" "${kotlin_flags[@]}" -d "$work/logbrew-kotlin-okhttp.jar"
 coroutines="$(fetch_maven_jars "$work/deps" \

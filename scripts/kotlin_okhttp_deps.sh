@@ -1,54 +1,97 @@
 #!/usr/bin/env bash
 
+# Prints the runtime classpath that Maven resolves for the third-party dependencies of the
+# package pom in $1, the way it does for a Maven app that adds the package. The co.logbrew
+# dependencies stay out because the checks compile them from source.
 fetch_kotlin_okhttp_deps() {
-  local deps_dir="$1"
-  local okhttp_version="${LOGBREW_OKHTTP_VERSION:-5.5.1}"
-  local okio_version="${LOGBREW_OKIO_VERSION:-3.18.1}"
+  local package_pom="$1"
+  local deps_dir="$2"
+  local consumer_pom="$deps_dir/okhttp-consumer.pom"
+  local classpath_file="$deps_dir/okhttp-classpath.txt"
 
   mkdir -p "$deps_dir"
-  fetch_kotlin_okhttp_maven_jar \
-    "com/squareup/okhttp3" \
-    "okhttp-jvm" \
-    "$okhttp_version" \
-    "4039527bd1f2e40b66e20b0e52c689cf56074b938ea02678141495f5160f1047" \
-    "$deps_dir"
-  fetch_kotlin_okhttp_maven_jar \
-    "com/squareup/okio" \
-    "okio-jvm" \
-    "$okio_version" \
-    "b97b640557a650d15411f2be29aef558c4e422a83653cb18ba494311dbed18be" \
-    "$deps_dir"
-
-  printf '%s:%s\n' \
-    "$deps_dir/okhttp-jvm-$okhttp_version.jar" \
-    "$deps_dir/okio-jvm-$okio_version.jar"
-}
-
-fetch_kotlin_okhttp_maven_jar() {
-  local group_path="$1"
-  local artifact="$2"
-  local version="$3"
-  local expected_sha256="$4"
-  local deps_dir="$5"
-  local jar_path="$deps_dir/$artifact-$version.jar"
-  local url="https://repo.maven.apache.org/maven2/$group_path/$artifact/$version/$artifact-$version.jar"
-
-  curl --fail --silent --show-error --location --retry 3 --output "$jar_path" "$url"
-  verify_kotlin_okhttp_sha256 "$jar_path" "$expected_sha256"
-}
-
-verify_kotlin_okhttp_sha256() {
-  local artifact="$1"
-  local expected_sha256="$2"
-  python3 - "$artifact" "$expected_sha256" <<'PY'
-import hashlib
+  python3 - "$package_pom" "$consumer_pom" <<'PY'
 import sys
+import xml.etree.ElementTree as ET
+
+namespace = "http://maven.apache.org/POM/4.0.0"
+ET.register_namespace("", namespace)
+tree = ET.parse(sys.argv[1])
+dependencies = tree.getroot().find(f"{{{namespace}}}dependencies")
+for dependency in list(dependencies):
+    if dependency.findtext(f"{{{namespace}}}groupId") == "co.logbrew":
+        dependencies.remove(dependency)
+tree.write(sys.argv[2], encoding="utf-8", xml_declaration=True)
+PY
+  mvn -q -B --strict-checksums -f "$consumer_pom" \
+    org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
+    -DincludeScope=runtime \
+    -Dmdep.outputFile="$classpath_file" >&2
+  cat "$classpath_file"
+}
+
+# Writes the Gradle module metadata for the package jar in $2, built from the package pom in $1.
+# Gradle reads it in place of the pom and depends on com.squareup.okhttp3:okhttp, so it picks
+# the OkHttp variant for the app (okhttp-jvm on the JVM, okhttp-android on Android). Maven reads
+# the pom, which depends on okhttp-jvm because the okhttp artifact holds no classes for Maven.
+write_kotlin_okhttp_gradle_module() {
+  python3 - "$1" "$2" "$3" <<'PY'
+import hashlib
+import json
+import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
-artifact = Path(sys.argv[1])
-expected = sys.argv[2]
-actual = hashlib.sha256(artifact.read_bytes()).hexdigest()
-if actual != expected:
-    raise SystemExit(f"checksum mismatch for {artifact.name}: expected {expected}, got {actual}")
+pom_path, jar_path, output = (Path(argument) for argument in sys.argv[1:4])
+namespace = {"m": "http://maven.apache.org/POM/4.0.0"}
+project = ET.parse(pom_path).getroot()
+gradle_modules = {"okhttp-jvm": "okhttp"}
+
+
+def text(element, name):
+    value = element.findtext(f"m:{name}", namespaces=namespace)
+    if not value:
+        raise SystemExit(f"missing {name} in {pom_path}")
+    return value
+
+
+dependencies = []
+for dependency in project.findall("m:dependencies/m:dependency", namespace):
+    artifact = text(dependency, "artifactId")
+    dependencies.append({
+        "group": text(dependency, "groupId"),
+        "module": gradle_modules.get(artifact, artifact),
+        "version": {"requires": text(dependency, "version")},
+    })
+data = jar_path.read_bytes()
+jar = {"name": jar_path.name, "url": jar_path.name, "size": len(data)}
+jar.update((algorithm, hashlib.new(algorithm, data).hexdigest()) for algorithm in ("sha512", "sha256", "sha1", "md5"))
+
+
+def variant(name, usage):
+    attributes = {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 11,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": usage,
+        "org.jetbrains.kotlin.platform.type": "jvm",
+    }
+    return {"name": name, "attributes": attributes, "dependencies": dependencies, "files": [jar]}
+
+
+component = {
+    "group": text(project, "groupId"),
+    "module": text(project, "artifactId"),
+    "version": text(project, "version"),
+    "attributes": {"org.gradle.status": "release"},
+}
+metadata = {
+    "formatVersion": "1.1",
+    "component": component,
+    "variants": [variant("apiElements", "java-api"), variant("runtimeElements", "java-runtime")],
+}
+output.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
 PY
 }

@@ -1156,8 +1156,8 @@ jobs:
 
       - name: Install Kotlin tooling
         run: |
-          if ! command -v kotlinc >/dev/null 2>&1 || ! command -v gradle >/dev/null 2>&1; then
-            brew install kotlin gradle
+          if ! command -v kotlinc >/dev/null 2>&1 || ! command -v gradle >/dev/null 2>&1 || ! command -v mvn >/dev/null 2>&1; then
+            brew install kotlin gradle maven
           fi
 
       - name: Run Kotlin package checks
