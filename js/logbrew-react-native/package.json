@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/react-native",
-  "version": "0.1.50",
+  "version": "0.1.51",
   "description": "React Native offline delivery, native diagnostics, screen, error, trace, action, and network timeline helpers for LogBrew.",
   "type": "module",
   "main": "./index.cjs",
@@ -275,7 +275,12 @@
     "events",
     "source-maps",
     "crash-reporting",
-    "app-hangs"
+    "app-hangs",
+    "error-tracking",
+    "monitoring",
+    "logging",
+    "tracing",
+    "apm"
   ],
   "sideEffects": false,
   "codegenConfig": {
@@ -290,7 +295,7 @@
     "node": ">=18"
   },
   "license": "MIT",
-  "homepage": "https://logbrew.co",
+  "homepage": "https://docs.logbrew.co/guides/react-native",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

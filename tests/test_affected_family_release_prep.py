@@ -29,17 +29,17 @@ CATALOG = tomllib.loads(source_text("tools/toolchain-probe/release-catalog.toml"
 class AffectedFamilyReleasePrepTests(unittest.TestCase):
     def test_exact_affected_package_versions_advance(self) -> None:
         npm_versions = {
-            "js/logbrew-js/package.json": "0.1.49",
-            "js/logbrew-browser/package.json": "0.1.26",
-            "js/logbrew-express/package.json": "0.1.15",
-            "js/logbrew-fastify/package.json": "0.1.13",
-            "js/logbrew-node/package.json": "0.1.30",
-            "js/logbrew-nestjs/package.json": "0.1.12",
-            "js/logbrew-next/package.json": "0.1.19",
-            "js/logbrew-react/package.json": "0.1.7",
-            "js/logbrew-react-native/package.json": "0.1.50",
-            "js/logbrew-svelte/package.json": "0.1.9",
-            "js/logbrew-angular/package.json": "0.1.5",
+            "js/logbrew-js/package.json": "0.1.50",
+            "js/logbrew-browser/package.json": "0.1.27",
+            "js/logbrew-express/package.json": "0.1.16",
+            "js/logbrew-fastify/package.json": "0.1.14",
+            "js/logbrew-node/package.json": "0.1.31",
+            "js/logbrew-nestjs/package.json": "0.1.13",
+            "js/logbrew-next/package.json": "0.1.20",
+            "js/logbrew-react/package.json": "0.1.8",
+            "js/logbrew-react-native/package.json": "0.1.51",
+            "js/logbrew-svelte/package.json": "0.1.10",
+            "js/logbrew-angular/package.json": "0.1.6",
         }
         for relative_path, expected in npm_versions.items():
             self.assertEqual(json_object(relative_path)["version"], expected)

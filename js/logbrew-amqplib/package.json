@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/amqplib",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "RabbitMQ amqplib tracing helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
@@ -36,14 +36,19 @@
     "observability",
     "logs",
     "traces",
-    "events"
+    "events",
+    "error-tracking",
+    "monitoring",
+    "logging",
+    "tracing",
+    "apm"
   ],
   "sideEffects": false,
   "engines": {
     "node": ">=18"
   },
   "license": "MIT",
-  "homepage": "https://logbrew.co",
+  "homepage": "https://docs.logbrew.co/guides/sdk-ingestion",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

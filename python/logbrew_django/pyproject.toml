@@ -12,7 +12,7 @@ requires-python = ">=3.10"
 authors = [
   { name = "LogBrew" }
 ]
-keywords = ["logbrew", "observability", "django", "middleware", "logs"]
+keywords = ["logbrew", "observability", "django", "middleware", "logs", "error-tracking", "monitoring", "logging", "tracing", "apm"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Framework :: Django",
@@ -23,6 +23,8 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Topic :: System :: Logging",
+  "Topic :: System :: Monitoring",
   "Typing :: Typed"
 ]
 dependencies = [
