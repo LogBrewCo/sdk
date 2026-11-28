@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/fastify",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Fastify plugin helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
@@ -37,14 +37,19 @@
     "observability",
     "logs",
     "traces",
-    "events"
+    "events",
+    "error-tracking",
+    "monitoring",
+    "logging",
+    "tracing",
+    "apm"
   ],
   "sideEffects": false,
   "engines": {
     "node": ">=18"
   },
   "license": "MIT",
-  "homepage": "https://logbrew.co",
+  "homepage": "https://docs.logbrew.co/guides/sdk-ingestion",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"
