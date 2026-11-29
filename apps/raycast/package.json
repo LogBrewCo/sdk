@@ -4,7 +4,7 @@
   "title": "LogBrew",
   "description": "Search LogBrew issues, watch recent errors, and see new issues in your menu bar.",
   "icon": "icon.png",
-  "author": "logbrew",
+  "author": "furkan_erday",
   "categories": [
     "Developer Tools"
   ],
