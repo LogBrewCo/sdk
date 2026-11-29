@@ -11,9 +11,9 @@ await mock.module("@raycast/api", () => ({
   },
 }));
 await mock.module("@raycast/utils", () => ({
-  showFailureToast: async (error: unknown, options: unknown): Promise<void> => {
+  showFailureToast: async (shown: unknown, options: unknown): Promise<void> => {
     await Promise.resolve();
-    toasts.push({ error, options });
+    toasts.push({ error: shown, options });
   },
 }));
 
