@@ -243,6 +243,11 @@ for unit in ${joined[@]+"${joined[@]}"}; do
   if [[ -f "$unit/bun.lock" ]]; then
     (cd "$unit" && bun install --frozen-lockfile --ignore-scripts --silent)
   fi
+  # ray build and ray lint write the Preferences types to the ignored raycast-env.d.ts with this generator.
+  if grep -qsF '"$schema": "https://www.raycast.com/schemas/extension.json"' "$unit/package.json"; then
+    (cd "$unit" && bun --eval 'require("@raycast/api/dist/utils/generate-typeScript-definitions.js")
+      .generateTypeScriptDefinitions(require("./package.json"), [])')
+  fi
   if [[ -f "$unit/prisma/schema.prisma" ]]; then
     if ! generated="$(CHECKPOINT_DISABLE=1 bun --bun js/node_modules/.bin/prisma generate --schema "$unit/prisma/schema.prisma" 2>&1)"; then
       printf '%s\n' "$generated" >&2
