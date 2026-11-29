@@ -1,13 +1,18 @@
 import type { Fake, Handler } from "./fake";
 import { answer, fake, origin, pathOf, signedIn, start } from "./fake";
 import { describe, expect, test } from "bun:test";
-import { getAuthorized, loadSession, signOut } from "./session";
+import type { Platform, Request } from "./session";
+import { getAuthorized, loadSession, saveSession, signOut } from "./session";
 import { isFields, text } from "./api";
-import type { Request } from "./session";
 
 type Server = Readonly<{ handler: Handler; refreshes: () => number }>;
 
+type Gated = Readonly<{ open: () => void; platform: Platform; sent: Promise<undefined> }>;
+
 const second = 1000;
+const slowRefresh = 14 * second;
+const laterCommand = 5 * second;
+const refreshPath = "/api/auth/refresh";
 const hour = 3_600_000;
 const lifetime = 900;
 const status = { ok: 200, unauthorized: 401 } as const;
@@ -41,6 +46,38 @@ function trail(target: Fake): readonly string[] {
   return target.requests.map((request) => request.token ?? pathOf(request));
 }
 
+function gated(target: Fake): Gated {
+  const gate = Promise.withResolvers<undefined>();
+  const sent = Promise.withResolvers<undefined>();
+  const platform: Platform = {
+    ...target.platform,
+    send: async (request) => {
+      if (pathOf(request) === refreshPath) {
+        sent.resolve(undefined);
+        await gate.promise;
+      }
+      return target.platform.send(request);
+    },
+  };
+  return { open: () => gate.resolve(undefined), platform, sent: sent.promise };
+}
+
+function openingAt(target: Fake, renewal: Gated, elapsed: number): Platform {
+  return {
+    ...target.platform,
+    sleep: async (milliseconds) => {
+      await target.platform.sleep(milliseconds);
+      if (target.platform.now() - start >= elapsed) {
+        renewal.open();
+      }
+    },
+  };
+}
+
+function revoked(target: Fake): readonly string[] {
+  return target.requests.filter((request) => pathOf(request) === "/api/auth/logout").map(sentRefresh);
+}
+
 async function refreshOf(target: Fake): Promise<string | undefined> {
   const session = await loadSession(target.platform);
   return session?.refreshToken;
@@ -58,6 +95,15 @@ describe("getAuthorized", () => {
     await signedIn(target, start + hour);
     expect(await getAuthorized(target.platform, "/api/projects")).toEqual({ kind: "ok", value: answer([]) });
     expect(target.requests).toEqual([{ method: "GET", token: "access-1", url: `${origin}/api/projects` }]);
+  });
+
+  test("never sends a session to an API URL other than the one that issued it", async () => {
+    const target = fake(() => answer([]));
+    await signedIn(target, start + hour);
+    const other: Platform = { ...target.platform, origin: "https://api.other.example.com" };
+    expect(await getAuthorized(other, "/api/projects")).toEqual({ kind: "signedOut" });
+    expect(target.requests).toHaveLength(counts.none);
+    expect(await getAuthorized(target.platform, "/api/projects")).toEqual({ kind: "ok", value: answer([]) });
   });
 
   test("reports offline when the request cannot reach LogBrew", async () => {
@@ -111,6 +157,51 @@ describe("session renewal", () => {
     expect(outcomes.map((outcome) => outcome.kind)).toEqual(["ok", "ok"]);
     expect(server.refreshes()).toBe(counts.one);
     expect(await refreshOf(target)).toBe("refresh-2");
+  });
+});
+
+describe("renewal next to other session changes", () => {
+  test("keeps one renewal when the refresh takes most of the request timeout", async () => {
+    const server = rotatingServer();
+    const target = fake(server.handler);
+    const renewal = gated(target);
+    await signedIn(target, start);
+    const first = getAuthorized(renewal.platform, "/api/projects");
+    await renewal.sent;
+    await target.platform.sleep(laterCommand);
+    const second = getAuthorized(openingAt(target, renewal, slowRefresh), "/api/telemetry/issues").finally(
+      renewal.open,
+    );
+    const outcomes = await Promise.all([first, second]);
+    expect(outcomes.map((outcome) => outcome.kind)).toEqual(["ok", "ok"]);
+    expect(server.refreshes()).toBe(counts.one);
+    expect(await refreshOf(target)).toBe("refresh-2");
+  });
+
+  test("keeps a sign-out made while a renewal is on its way", async () => {
+    const target = fake(rotatingServer().handler);
+    const renewal = gated(target);
+    await signedIn(target, start);
+    const pending = getAuthorized(renewal.platform, "/api/projects");
+    await renewal.sent;
+    await signOut(target.platform);
+    renewal.open();
+    expect(await pending).toEqual({ kind: "signedOut" });
+    expect(await loadSession(target.platform)).toBeUndefined();
+    expect(revoked(target)).toEqual(["refresh-1", "refresh-2"]);
+  });
+
+  test("keeps a newer sign-in made while a renewal is on its way", async () => {
+    const target = fake(rotatingServer().handler);
+    const renewal = gated(target);
+    await signedIn(target, start);
+    const pending = getAuthorized(renewal.platform, "/api/projects");
+    await renewal.sent;
+    await saveSession(target.platform, { accessToken: "access-9", expiresAt: start + hour, refreshToken: "refresh-9" });
+    renewal.open();
+    expect((await pending).kind).toBe("ok");
+    expect(await refreshOf(target)).toBe("refresh-9");
+    expect(revoked(target)).toEqual(["refresh-2"]);
   });
 });
 
