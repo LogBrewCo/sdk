@@ -269,11 +269,15 @@ internal static partial class DurableDeliveryContractTests
         Directory.CreateDirectory(target);
         var child = System.IO.Path.Combine(root.Path, ".logbrew-delivery-v1");
         Directory.CreateSymbolicLink(child, target);
+        var standardInputWasOpen = StandardInputIsOpen();
 
         ExpectStorageFailure(() => CreateDurableClient(root.Path));
 
         AssertTrue(Directory.GetFileSystemEntries(target).Length == 0, "child symlink target was mutated");
+        AssertTrue(!standardInputWasOpen || StandardInputIsOpen(), "a failed store open closed standard input");
     }
+
+    private static bool StandardInputIsOpen() => !OperatingSystem.IsWindows() && File.Exists("/dev/fd/0");
 
     private static void BroadChildFailsBeforeMutation()
     {

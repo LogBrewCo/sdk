@@ -69,9 +69,9 @@ namespace LogBrew
 
         internal static DurableStoreFileSystem Open(string parentPath)
         {
-            var parentHandle = new SafeFileHandle(IntPtr.Zero, ownsHandle: true);
-            var childHandle = new SafeFileHandle(IntPtr.Zero, ownsHandle: true);
-            var ownerHandle = new SafeFileHandle(IntPtr.Zero, ownsHandle: true);
+            var parentHandle = NoHandle();
+            var childHandle = NoHandle();
+            var ownerHandle = NoHandle();
             var ownsResources = false;
             try
             {
@@ -111,6 +111,10 @@ namespace LogBrew
                 }
             }
         }
+
+        // A placeholder until the real handle opens. On Unix, 0 is standard input, so a placeholder
+        // that held 0 would close the host's standard input when a failed open disposed it.
+        private static SafeFileHandle NoHandle() => new SafeFileHandle(new IntPtr(-1), ownsHandle: false);
 
         internal void ValidateOwnership()
         {
