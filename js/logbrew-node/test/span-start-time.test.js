@@ -92,8 +92,8 @@ test("a 173 ms request with 2 queries spans 173 ms, and its spans sort in the or
     failFlush = reject;
   });
   const server = createServer(withLogBrewHttpHandler(async (_req, res) => {
-    await pg.query({ name: "orders.recent_by_customer", text: "SELECT id FROM orders" });
-    await pg.query({ name: "orders.total_by_customer", text: "SELECT sum(total) FROM orders" });
+    await pg.query({ name: "orders.recent_by_user", text: "SELECT id FROM orders" });
+    await pg.query({ name: "orders.total_by_user", text: "SELECT sum(total) FROM orders" });
     clock.advance(2);
     res.end("ok");
   }, {
@@ -108,7 +108,7 @@ test("a 173 ms request with 2 queries spans 173 ms, and its spans sort in the or
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
 
-  const response = await fetch(`http://127.0.0.1:${server.address().port}/customers/42/orders`);
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/orders/42`);
   await response.text();
   await flushed;
 
