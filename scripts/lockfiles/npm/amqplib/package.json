@@ -3,7 +3,7 @@
   "private": true,
   "dependencies": {
     "@types/node": "26.6.6",
-    "amqplib": "2.4.0",
+    "amqplib": "2.4.1",
     "typescript": "7.0.2"
   }
 }
