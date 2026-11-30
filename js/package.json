@@ -3,7 +3,7 @@
   "description": "Type declarations the JavaScript type gate checks the packages against.",
   "devDependencies": {
     "@angular/core": "22.3.0",
-    "@aws-sdk/client-sqs": "3.1174.0",
+    "@aws-sdk/client-sqs": "3.1175.0",
     "@nestjs/common": "12.6.0",
     "@nestjs/core": "12.6.0",
     "@prisma/adapter-better-sqlite3": "7.10.1",
@@ -13,7 +13,7 @@
     "@types/express": "5.0.6",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",
-    "amqplib": "2.4.0",
+    "amqplib": "2.4.1",
     "bullmq": "6.7.8",
     "expo": "58.0.26",
     "express": "5.3.0",
