@@ -198,7 +198,7 @@ check_integration_package "$otel_nupkg" "$otel_extract_dir"
 check_integration_package "$redis_nupkg" "$redis_extract_dir"
 
 hangfire_app="$tmp_dir/HangfireInstalledApp"
-dotnet new console --framework net10.0 --output "$hangfire_app" >/dev/null
+dotnet new console --output "$hangfire_app" >/dev/null
 cp "$package_dir/tests/LogBrew.Hangfire.Tests/Program.cs" "$hangfire_app/Program.cs"
 dotnet add "$hangfire_app/HangfireInstalledApp.csproj" package LogBrew.Hangfire --version "$hangfire_package_version" >/dev/null
 dotnet add "$hangfire_app/HangfireInstalledApp.csproj" package Hangfire.InMemory --version 1.0.0 >/dev/null
@@ -211,7 +211,7 @@ run_packaged_example() {
   local stdout_path="$3"
   local stderr_path="$4"
   local app_dir="$tmp_dir/$project_name"
-  dotnet new console --framework net10.0 --name "$project_name" --output "$app_dir" >/dev/null
+  dotnet new console --name "$project_name" --output "$app_dir" >/dev/null
   cp "$extract_dir/examples/$source_file" "$app_dir/Program.cs"
   dotnet add "$app_dir/$project_name.csproj" package LogBrew --version "$package_version" >/dev/null
   dotnet run --project "$app_dir/$project_name.csproj" --configuration Release > "$stdout_path" 2> "$stderr_path"
@@ -257,7 +257,7 @@ run_native_verifier event-batch-check "$repo_root/spec/event-batch.schema.json" 
 python3 "$repo_root/scripts/check_dotnet_http_client_payload.py" "$tmp_dir/packaged-http-client.stdout.json" "$tmp_dir/packaged-http-client.stderr.json" >/dev/null
 
 efcore_example_dir="$tmp_dir/efcore-example-app"
-dotnet new console --framework net10.0 --name EfCoreExampleApp --output "$efcore_example_dir" >/dev/null
+dotnet new console --name EfCoreExampleApp --output "$efcore_example_dir" >/dev/null
 cp "$efcore_extract_dir/examples/EntityFrameworkCoreCommandTelemetry.cs" "$efcore_example_dir/Program.cs"
 dotnet add "$efcore_example_dir/EfCoreExampleApp.csproj" package LogBrew.EntityFrameworkCore --version "$efcore_package_version" >/dev/null
 dotnet run --project "$efcore_example_dir/EfCoreExampleApp.csproj" --configuration Release > "$tmp_dir/efcore-example.stdout.txt" 2> "$tmp_dir/efcore-example.stderr.json"
@@ -265,7 +265,7 @@ test ! -s "$tmp_dir/efcore-example.stdout.txt"
 grep -q '"example":"EntityFrameworkCoreCommandTelemetry"' "$tmp_dir/efcore-example.stderr.json"
 
 redis_example_dir="$tmp_dir/redis-example-app"
-dotnet new console --framework net10.0 --name RedisExampleApp --output "$redis_example_dir" >/dev/null
+dotnet new console --name RedisExampleApp --output "$redis_example_dir" >/dev/null
 cp "$redis_extract_dir/examples/StackExchangeRedisCommandTelemetry.cs" "$redis_example_dir/Program.cs"
 dotnet add "$redis_example_dir/RedisExampleApp.csproj" package LogBrew.StackExchangeRedis --version "$redis_package_version" >/dev/null
 dotnet run --project "$redis_example_dir/RedisExampleApp.csproj" --configuration Release > "$tmp_dir/redis-example.stdout.json" 2> "$tmp_dir/redis-example.stderr.json"
@@ -273,7 +273,7 @@ run_native_verifier event-batch-check "$repo_root/spec/event-batch.schema.json" 
 python3 "$repo_root/scripts/check_dotnet_stackexchange_redis_payload.py" "$tmp_dir/redis-example.stdout.json" "$tmp_dir/redis-example.stderr.json" >/dev/null
 
 otel_example_dir="$tmp_dir/opentelemetry-example-app"
-dotnet new console --framework net10.0 --name OpenTelemetryExampleApp --output "$otel_example_dir" >/dev/null
+dotnet new console --name OpenTelemetryExampleApp --output "$otel_example_dir" >/dev/null
 cp "$otel_extract_dir/examples/OpenTelemetrySpanProcessorTelemetry.cs" "$otel_example_dir/Program.cs"
 dotnet add "$otel_example_dir/OpenTelemetryExampleApp.csproj" package LogBrew.OpenTelemetry --version "$otel_package_version" >/dev/null
 dotnet run --project "$otel_example_dir/OpenTelemetryExampleApp.csproj" --configuration Release > "$tmp_dir/opentelemetry-example.stdout.json" 2> "$tmp_dir/opentelemetry-example.stderr.json"
@@ -281,7 +281,7 @@ run_native_verifier event-batch-check "$repo_root/spec/event-batch.schema.json" 
 python3 "$repo_root/scripts/check_dotnet_opentelemetry_payload.py" "$tmp_dir/opentelemetry-example.stdout.json" "$tmp_dir/opentelemetry-example.stderr.json" >/dev/null
 
 aspnet_dir="$tmp_dir/aspnetcore-app"
-dotnet new web --framework net10.0 --name AspNetCoreApp --output "$aspnet_dir" >/dev/null
+dotnet new web --name AspNetCoreApp --output "$aspnet_dir" >/dev/null
 cp "$extract_dir/examples/AspNetCoreRequestTelemetry.cs" "$aspnet_dir/Program.cs"
 dotnet add "$aspnet_dir/AspNetCoreApp.csproj" package LogBrew --version "$package_version" >/dev/null
 port="$(python3 - <<'PY'
@@ -322,7 +322,7 @@ wait "$server_pid" 2>/dev/null || true
 server_pid=""
 
 aspnet_middleware_dir="$tmp_dir/aspnetcore-middleware-app"
-dotnet new web --framework net10.0 --name AspNetCoreMiddlewareApp --output "$aspnet_middleware_dir" >/dev/null
+dotnet new web --name AspNetCoreMiddlewareApp --output "$aspnet_middleware_dir" >/dev/null
 cp "$aspnetcore_extract_dir/examples/AspNetCoreMiddlewareTelemetry.cs" "$aspnet_middleware_dir/Program.cs"
 dotnet add "$aspnet_middleware_dir/AspNetCoreMiddlewareApp.csproj" package LogBrew.AspNetCore --version "$aspnetcore_package_version" >/dev/null
 port="$(python3 - <<'PY'
@@ -374,7 +374,7 @@ wait "$server_pid" 2>/dev/null || true
 server_pid=""
 
 lifecycle_dir="$tmp_dir/lifecycle-app"
-dotnet new console --framework net10.0 --name LifecycleApp --output "$lifecycle_dir" >/dev/null
+dotnet new console --name LifecycleApp --output "$lifecycle_dir" >/dev/null
 lifecycle_packages=(
   "LogBrew=$package_version"
   "LogBrew.AspNetCore=$aspnetcore_package_version"
@@ -413,7 +413,7 @@ for entry in "${lifecycle_packages[@]}"; do
 done
 
 logging_dir="$tmp_dir/logging-app"
-dotnet new console --framework net10.0 --name LoggingApp --output "$logging_dir" >/dev/null
+dotnet new console --name LoggingApp --output "$logging_dir" >/dev/null
 dotnet add "$logging_dir/LoggingApp.csproj" package LogBrew --version "$package_version" >/dev/null
 cat > "$logging_dir/Program.cs" <<'CS'
 using System;
@@ -495,7 +495,7 @@ test ! -s "$tmp_dir/logging-app.stdout.txt"
 grep -q '"logging":true' "$tmp_dir/logging-app.stderr.json"
 
 smoke_dir="$tmp_dir/smoke-app"
-dotnet new console --framework net10.0 --name SmokeApp --output "$smoke_dir" >/dev/null
+dotnet new console --name SmokeApp --output "$smoke_dir" >/dev/null
 dotnet add "$smoke_dir/SmokeApp.csproj" package LogBrew --version "$package_version" >/dev/null
 cat > "$smoke_dir/Program.cs" <<'CS'
 using System;

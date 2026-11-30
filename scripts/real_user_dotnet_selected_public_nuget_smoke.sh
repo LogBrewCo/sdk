@@ -94,7 +94,7 @@ run_exact_package_smoke() {
 </configuration>
 EOF
   run_stage project-create \
-    dotnet new console --framework net10.0 --output "$tmp_dir/exact-app"
+    dotnet new console --output "$tmp_dir/exact-app"
   run_stage core-reference \
     dotnet add "$tmp_dir/exact-app/exact-app.csproj" package LogBrew \
       --version "$core_version" --no-restore
@@ -224,7 +224,7 @@ if [[ -n "$artifact_root" ]]; then
   exit 0
 fi
 
-dotnet new console --framework net10.0 --output "$tmp_dir/app" >/dev/null
+dotnet new console --output "$tmp_dir/app" >/dev/null
 for item in "${selected[@]}"; do
   package_id="${item%%=*}"
   version="${item#*=}"

@@ -60,7 +60,7 @@ export NUGET_PACKAGES="$tmp_dir/nuget-packages"
 export NUGET_HTTP_CACHE_PATH="$tmp_dir/nuget-http-cache"
 
 app_dir="$tmp_dir/dotnet-public-nuget-app"
-dotnet new console --framework net10.0 --name DotnetPublicNuGetApp --output "$app_dir" >/dev/null
+dotnet new console --name DotnetPublicNuGetApp --output "$app_dir" >/dev/null
 dotnet add "$app_dir/DotnetPublicNuGetApp.csproj" package LogBrew --version "$core_version" --source https://api.nuget.org/v3/index.json >/dev/null
 dotnet add "$app_dir/DotnetPublicNuGetApp.csproj" package LogBrew.AspNetCore --version "$aspnetcore_version" --source https://api.nuget.org/v3/index.json >/dev/null
 dotnet add "$app_dir/DotnetPublicNuGetApp.csproj" package LogBrew.EntityFrameworkCore --version "$efcore_version" --source https://api.nuget.org/v3/index.json >/dev/null
