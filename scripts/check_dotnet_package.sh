@@ -202,13 +202,14 @@ run_example() {
   local stdout_path="$3"
   local stderr_path="$4"
   local app_dir="$tmp_dir/$project_name"
-  dotnet new console --framework net10.0 --name "$project_name" --output "$app_dir" >/dev/null
+  dotnet new console --name "$project_name" --output "$app_dir" >/dev/null
   cp "$package_dir/examples/$source_file" "$app_dir/Program.cs"
   cat > "$app_dir/$project_name.csproj" <<EOF
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
@@ -269,7 +270,7 @@ run_integration_example() {
   local example="$2"
   local output_name="$3"
   local app_dir="$tmp_dir/$example"
-  dotnet new console --framework net10.0 --name "$example" --output "$app_dir" >/dev/null
+  dotnet new console --name "$example" --output "$app_dir" >/dev/null
   cp "$package_dir/examples/$example.cs" "$app_dir/Program.cs"
   dotnet add "$app_dir/$example.csproj" reference \
     "$package_dir/src/LogBrew/LogBrew.csproj" \
@@ -291,13 +292,13 @@ run_native_verifier event-batch-check "$repo_root/spec/event-batch.schema.json" 
 python3 "$repo_root/scripts/check_dotnet_opentelemetry_payload.py" "$tmp_dir/opentelemetry.stdout.json" "$tmp_dir/opentelemetry.stderr.json" >/dev/null
 
 web_dir="$tmp_dir/AspNetCoreRequestTelemetry"
-dotnet new web --framework net10.0 --name AspNetCoreRequestTelemetry --output "$web_dir" >/dev/null
+dotnet new web --name AspNetCoreRequestTelemetry --output "$web_dir" >/dev/null
 cp "$package_dir/examples/AspNetCoreRequestTelemetry.cs" "$web_dir/Program.cs"
 dotnet add "$web_dir/AspNetCoreRequestTelemetry.csproj" reference "$package_dir/src/LogBrew/LogBrew.csproj" >/dev/null
 dotnet build "$web_dir/AspNetCoreRequestTelemetry.csproj" --configuration Release -warnaserror >/dev/null
 
 middleware_web_dir="$tmp_dir/AspNetCoreMiddlewareTelemetry"
-dotnet new web --framework net10.0 --name AspNetCoreMiddlewareTelemetry --output "$middleware_web_dir" >/dev/null
+dotnet new web --name AspNetCoreMiddlewareTelemetry --output "$middleware_web_dir" >/dev/null
 cp "$package_dir/examples/AspNetCoreMiddlewareTelemetry.cs" "$middleware_web_dir/Program.cs"
 dotnet add "$middleware_web_dir/AspNetCoreMiddlewareTelemetry.csproj" reference \
   "$package_dir/src/LogBrew/LogBrew.csproj" \

@@ -60,7 +60,7 @@ cat > "$tmp_dir/NuGet.config" <<EOF
 EOF
 
 app_dir="$tmp_dir/dotnet-high-load-app"
-dotnet new console --framework net10.0 --name DotnetHighLoadApp --output "$app_dir" >/dev/null
+dotnet new console --name DotnetHighLoadApp --output "$app_dir" >/dev/null
 dotnet add "$app_dir/DotnetHighLoadApp.csproj" package LogBrew --version "$package_version" >/dev/null
 dotnet remove "$app_dir/DotnetHighLoadApp.csproj" package LogBrew >/dev/null
 if grep -q 'PackageReference Include="LogBrew"' "$app_dir/DotnetHighLoadApp.csproj"; then

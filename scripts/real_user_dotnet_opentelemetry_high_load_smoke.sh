@@ -43,7 +43,7 @@ cat > "$tmp_dir/NuGet.config" <<EOF
 EOF
 
 app_dir="$tmp_dir/dotnet-opentelemetry-high-load-app"
-dotnet new console --framework net10.0 --name DotnetOpenTelemetryHighLoadApp --output "$app_dir" >/dev/null
+dotnet new console --name DotnetOpenTelemetryHighLoadApp --output "$app_dir" >/dev/null
 dotnet add "$app_dir/DotnetOpenTelemetryHighLoadApp.csproj" package LogBrew --version "$package_version" >/dev/null
 dotnet add "$app_dir/DotnetOpenTelemetryHighLoadApp.csproj" package LogBrew.OpenTelemetry --version "$otel_package_version" >/dev/null
 dotnet remove "$app_dir/DotnetOpenTelemetryHighLoadApp.csproj" package LogBrew.OpenTelemetry >/dev/null

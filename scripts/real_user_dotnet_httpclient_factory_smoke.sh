@@ -95,7 +95,7 @@ for guidance in (
 PY
 
 app_dir="$tmp_dir/app"
-dotnet new console --framework net10.0 --name HttpClientFactorySmoke --output "$app_dir" >/dev/null
+dotnet new console --name HttpClientFactorySmoke --output "$app_dir" >/dev/null
 dotnet add "$app_dir/HttpClientFactorySmoke.csproj" package LogBrew.HttpClient --version "$httpclient_package_version" --no-restore >/dev/null
 grep -q "PackageReference Include=\"LogBrew.HttpClient\" Version=\"$httpclient_package_version\"" "$app_dir/HttpClientFactorySmoke.csproj"
 
@@ -104,6 +104,7 @@ cat > "$app_dir/HttpClientFactorySmoke.csproj" <<EOF
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

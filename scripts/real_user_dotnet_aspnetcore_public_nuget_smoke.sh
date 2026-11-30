@@ -37,7 +37,7 @@ export NUGET_HTTP_CACHE_PATH="$tmp_dir/nuget-http-cache"
 export NUGET_PLUGINS_CACHE_PATH="$tmp_dir/nuget-plugin-cache"
 
 app_dir="$tmp_dir/aspnetcore-public-app"
-dotnet new web --framework net10.0 --name AspNetCorePublicApp --output "$app_dir" >/dev/null
+dotnet new web --name AspNetCorePublicApp --output "$app_dir" >/dev/null
 dotnet add "$app_dir/AspNetCorePublicApp.csproj" package LogBrew.AspNetCore \
   --version "$aspnetcore_version" \
   --source "$nuget_source" >/dev/null
