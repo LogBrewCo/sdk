@@ -392,6 +392,9 @@ jobs:
           unzip -l logbrew.vsix > "$RUNNER_TEMP/vsix.txt"
           cat "$RUNNER_TEMP/vsix.txt"
           grep -q 'extension/dist/extension.js' "$RUNNER_TEMP/vsix.txt"
+          # Open VSX takes only a licensed extension, and only into the logbrew namespace.
+          grep -q 'extension/LICENSE' "$RUNNER_TEMP/vsix.txt"
+          unzip -p logbrew.vsix extension/package.json | jq -e '.publisher == "logbrew" and (.license | length > 0)' > /dev/null
           ! grep -E 'extension/(src|node_modules)/' "$RUNNER_TEMP/vsix.txt"
 
       - name: Run JavaScript SDK tests

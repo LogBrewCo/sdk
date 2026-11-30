@@ -384,6 +384,8 @@ func TestReleaseWorkflowFindings(t *testing.T) {
 			[]string{publishNuGetWorkflow + ": missing NuGet duplicate-safe publish"}},
 		{replaceAll("vsce publish --oidc", "vsce publish"), publishPackagesWorkflow,
 			[]string{publishPackagesWorkflow + ": missing VS Code Marketplace trusted publishing"}},
+		{replaceAll("ovsx publish logbrew.vsix --skip-duplicate", "ovsx publish logbrew.vsix"), publishPackagesWorkflow,
+			[]string{publishPackagesWorkflow + ": missing Open VSX duplicate-safe publish"}},
 		{replaceAll("redis_version=", "cache_version="), publishNuGet,
 			[]string{publishPackagesWorkflow + ": missing NuGet LogBrew.StackExchangeRedis version output"}},
 		{replaceAll("js/logbrew-vue", "js/vue"), publishPackagesWorkflow,

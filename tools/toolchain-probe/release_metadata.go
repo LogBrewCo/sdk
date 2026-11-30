@@ -1636,4 +1636,7 @@ var publishNeedles = [][2]string{
 	{"Maven selected public install smoke", "real_user_maven_central_public_smoke.sh --plan"},
 	{"VS Code Marketplace trusted publishing", "vsce publish --oidc --skip-duplicate --packagePath logbrew.vsix"},
 	{"VS Code Marketplace listing readback", `vsce show "$extension_id" --json`},
+	{"Open VSX token check", "bun --bun ovsx verify-pat"},
+	{"Open VSX duplicate-safe publish", "ovsx publish logbrew.vsix --skip-duplicate"},
+	{"Open VSX listing readback", `https://open-vsx.org/api/$extension_path/$version`},
 }
