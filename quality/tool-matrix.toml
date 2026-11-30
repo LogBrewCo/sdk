@@ -478,12 +478,12 @@ tool = "ovsx, the Open VSX Registry publishing CLI"
 version = "1.4.0"
 pins = ["apps/vscode/package.json::\"ovsx\": \"@VERSION@\""]
 commands = ["bun ovsx"]
-runs_in = "Publish Packages workflow: the vscode job checks OVSX_PAT with ovsx verify-pat when the secret is set, publishes the same logbrew.vsix with ovsx publish --skip-duplicate after the Marketplace, then reads the version back"
-config = "apps/vscode/package.json: publisher logbrew, name, version, and license; the OVSX_PAT secret in the release environment for the first version, then the Open VSX trusted publisher"
+runs_in = "Publish Packages workflow: the vscode job checks OVSX_PAT with ovsx verify-pat when OVSX_PAT is set, publishes the same logbrew.vsix with ovsx publish --skip-duplicate after the Marketplace, then reads the version back"
+config = "apps/vscode/package.json: publisher logbrew, name, version, and license; OVSX_PAT in the release environment for the first version, then the Open VSX trusted publisher"
 conflicts = "none known"
 exceptions = "none"
 runtime = "unmeasured; added 2026-11-30"
-findings = "2026-11-30: the Open VSX wiki requires a token for an extension's first version; a trusted publisher can be registered only after the extension exists"
+findings = "2026-11-30: the Open VSX wiki requires OVSX_PAT for an extension's first version; a trusted publisher can be registered only after the extension exists"
 replaces = "none"
 checked = 2026-11-30
 [[tool]]

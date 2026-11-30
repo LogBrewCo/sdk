@@ -764,8 +764,8 @@ jobs:
           bun install --frozen-lockfile --ignore-scripts
           bun run package
 
-      # Fails before either registry is touched when the Open VSX token cannot publish to the namespace.
-      - name: Check the Open VSX token
+      # Fails before either registry is touched when OVSX_PAT cannot publish to the namespace.
+      - name: Check OVSX_PAT
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
@@ -779,7 +779,7 @@ jobs:
         if: ${{ ! inputs.dry_run }}
         run: bun --bun vsce publish --oidc --skip-duplicate --packagePath logbrew.vsix
 
-      # Open VSX takes the first version of an extension only with an access token. Without
+      # Open VSX takes the first version of an extension only with OVSX_PAT. Without
       # OVSX_PAT, ovsx publishes through the trusted publisher registered for this workflow.
       - name: Publish to Open VSX
         if: ${{ ! inputs.dry_run }}

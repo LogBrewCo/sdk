@@ -21,6 +21,7 @@
 {.github/workflows/publish-packages.yml,tools/npm-publish/publish.mjs}	*	ihas	generated central portal publishing values
 {.github/workflows/publish-packages.yml,tools/npm-publish/publish.mjs}	*	ihas	readstring(exchange, "token")
 {.github/workflows/publish-packages.yml,tools/npm-publish/publish.mjs}	*	ihas	forceauth: { token: grant }
+.github/workflows/publish-packages.yml	secret	ihas	ovsx_pat: ${{ secrets.ovsx_pat }}
 tests/test_release_metadata.py	*	ihas	/-/npm/v1/oidc/token/exchange/package/
 tests/test_release_metadata.py	*	ihas	central portal credentials
 tests/test_release_metadata.py	*	ihas	central portal publishing credentials
