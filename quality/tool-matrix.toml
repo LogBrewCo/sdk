@@ -472,6 +472,21 @@ findings = "2026-11-28: vsce 4.1.1 has the --oidc flag for Microsoft Entra trust
 replaces = "none"
 checked = 2026-11-28
 [[tool]]
+id = "ovsx"
+risk = "a VS Code extension release that never reaches Open VSX, so Cursor, Windsurf, and VSCodium users cannot install it"
+tool = "ovsx, the Open VSX Registry publishing CLI"
+version = "1.4.0"
+pins = ["apps/vscode/package.json::\"ovsx\": \"@VERSION@\""]
+commands = ["bun ovsx"]
+runs_in = "Publish Packages workflow: the vscode job checks OVSX_PAT with ovsx verify-pat when the secret is set, publishes the same logbrew.vsix with ovsx publish --skip-duplicate after the Marketplace, then reads the version back"
+config = "apps/vscode/package.json: publisher logbrew, name, version, and license; the OVSX_PAT secret in the release environment for the first version, then the Open VSX trusted publisher"
+conflicts = "none known"
+exceptions = "none"
+runtime = "unmeasured; added 2026-11-30"
+findings = "2026-11-30: the Open VSX wiki requires a token for an extension's first version; a trusted publisher can be registered only after the extension exists"
+replaces = "none"
+checked = 2026-11-30
+[[tool]]
 id = "osv-scanner"
 risk = "a security advisory published against a locked dependency after the change that locked it merged"
 tool = "OSV-Scanner (native Go) and scripts/advisory-issue.sh"
