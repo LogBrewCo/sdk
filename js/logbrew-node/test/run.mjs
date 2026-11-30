@@ -55,6 +55,7 @@ try {
       "request-tracing.test.js",
       "runtime-context.test.js",
       "slow-input.test.js",
+      "span-start-time.test.js",
       "user-context.test.js"
     ],
     {
