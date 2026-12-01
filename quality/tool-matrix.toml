@@ -34,7 +34,7 @@ checked = 2026-11-19
 id = "rust"
 risk = "Rust SDK compile errors, compiler lints, and test failures"
 tool = "rustc, cargo, and libtest"
-version = "the channel in rust-toolchain.toml (1.100.0, the newest stable on 2026-11-25); Dependabot proposes each new stable release; the crate's rust-version (1.88) for the minimum supported Rust check"
+version = "the channel in rust-toolchain.toml, which Dependabot moves to each new stable release; the crate's rust-version (1.88) for the minimum supported Rust check"
 pins = ["rust-toolchain.toml::channel = \"", ".github/dependabot.yml::package-ecosystem: rust-toolchain", "rust/logbrew/Cargo.toml::rust-version = \"1.88\""]
 uses = ["rust-lang/crates-io-auth-action"]
 commands = ["cargo test", "cargo publish", "rustup"]
