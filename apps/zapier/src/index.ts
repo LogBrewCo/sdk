@@ -122,18 +122,10 @@ const app = defineApp({
     fields: [
       {
         helpText:
-          "Create a token on the [API page](https://logbrew.co/account/api) of your LogBrew account, with **Projects** read, **Telemetry** read, **Issues** write, and **Alerts** read access.",
+          "Create a token on the [API page](https://logbrew.co/account/api) of your LogBrew account. Set **Projects** to Read, **Issues, logs & traces** to Read & Write, **Alert rules** to Read, and **Sending logs & events** to Write.",
         key: "apiToken",
         label: "API Token",
         required: true,
-        type: "password",
-      },
-      {
-        helpText:
-          "Only **Send Log** needs it. Open your project in [LogBrew projects](https://logbrew.co/dashboard/projects) and create an ingest key.",
-        key: "ingestKey",
-        label: "Ingest Key",
-        required: false,
         type: "password",
       },
     ],
@@ -166,7 +158,7 @@ const app = defineApp({
       noun: "Log",
       operation: {
         inputFields: [
-          { ...projectField, helpText: "The project that receives the log. Use the project of your ingest key." },
+          { ...projectField, helpText: "The project that receives the log." },
           { key: "message", label: "Message", required: true, type: "text" },
           {
             choices: { critical: "Critical", debug: "Debug", error: "Error", info: "Info", warning: "Warning" },

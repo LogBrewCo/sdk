@@ -1,12 +1,12 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
-import { apiToken, ingestKey, projectId, startFixture } from "./fixture.js";
+import { apiToken, projectId, startFixture } from "./fixture.js";
 import app, { testConnection } from "./index.js";
 import { createAppTester } from "zapier-platform-core";
 import { file } from "bun";
 
 const fixture = startFixture();
 const appTester = createAppTester(app);
-const authData: Readonly<Record<string, string>> = { apiToken, ingestKey };
+const authData: Readonly<Record<string, string>> = { apiToken };
 const issueBase = "22222222-2222-4222-8222-2222222222";
 
 function bundle(inputData: Readonly<Record<string, unknown>> = {}, auth = authData): object {
@@ -105,7 +105,7 @@ test("new alert returns one item per firing, newest first", async () => {
   expect(fixture.requests.map((request) => request.path)).toEqual([`/api/projects/${projectId}/alert-rules`]);
 });
 
-test("send log posts one log line with the ingest key", async () => {
+test("send log posts one log line with the connection's API token", async () => {
   const sent = await appTester(
     app.creates.send_log.operation.perform,
     bundle({
@@ -120,7 +120,7 @@ test("send log posts one log line with the ingest key", async () => {
   );
   const [request] = fixture.requests;
   expect(request).toMatchObject({
-    authorization: `Bearer ${ingestKey}`,
+    authorization: `Bearer ${apiToken}`,
     body: {
       environment: "staging",
       items: [
@@ -141,12 +141,13 @@ test("send log posts one log line with the ingest key", async () => {
   expect(sent).toMatchObject({ logs: 1 });
 });
 
-test("send log refuses a missing ingest key and an unknown level before any request", async () => {
-  const input = { level: "info", message: "Payment failed", projectId, release: "zap", serviceName: "billing-zap" };
-  const { perform } = app.creates.send_log.operation;
-  const withoutKey = await failure(async () => appTester(perform, bundle(input, { ...authData, ingestKey: "" })));
-  expect(withoutKey).toContain("Ingest key missing. Reconnect LogBrew with an ingest key to send logs.");
-  const badLevel = await failure(async () => appTester(perform, bundle({ ...input, level: "loud" })));
+test("the connection asks only for the API token", () => {
+  expect(app.authentication?.fields.map((field) => field.key)).toEqual(["apiToken"]);
+});
+
+test("send log refuses an unknown level before any request", async () => {
+  const input = { level: "loud", message: "Payment failed", projectId, release: "zap", serviceName: "billing-zap" };
+  const badLevel = await failure(async () => appTester(app.creates.send_log.operation.perform, bundle(input)));
   expect(badLevel).toContain("Unknown log level");
   expect(fixture.requests).toEqual([]);
 });

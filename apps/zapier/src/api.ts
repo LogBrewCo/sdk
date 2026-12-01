@@ -2,7 +2,7 @@ import type { Bundle, ZObject } from "zapier-platform-core";
 
 type Fields = Readonly<Record<string, unknown>>;
 
-type Connection = Readonly<{ apiToken: string; apiUrl: string; ingestKey: string }>;
+type Connection = Readonly<{ apiToken: string; apiUrl: string }>;
 
 type Request = Readonly<{
   body?: Fields;
@@ -53,7 +53,7 @@ type Log = Readonly<{
   serviceName: string;
 }>;
 
-const appVersion = "1.0.0";
+const appVersion = "1.1.0";
 const defaultApiUrl = "https://api.logbrew.co";
 const pageSize = "100";
 const newIssueWindow = "24h";
@@ -76,7 +76,6 @@ function connectionOf(bundle: Bundle): Connection {
   return {
     apiToken: text(bundle.authData, "apiToken"),
     apiUrl: apiUrl === "" ? defaultApiUrl : apiUrl,
-    ingestKey: text(bundle.authData, "ingestKey"),
   };
 }
 
@@ -235,14 +234,7 @@ async function resolveIssue(zapier: ZObject, bundle: Bundle, issueId: string): P
 }
 
 async function sendLog(zapier: ZObject, bundle: Bundle, log: Log): Promise<Fields> {
-  const { ingestKey } = connectionOf(bundle);
-  if (ingestKey === "") {
-    throw new zapier.errors.Error(
-      "Ingest key missing. Reconnect LogBrew with an ingest key to send logs.",
-      "missing_ingest_key",
-      status.badRequest,
-    );
-  }
+  const { apiToken } = connectionOf(bundle);
   const data = {
     attributes: log.attributes,
     id: crypto.randomUUID(),
@@ -261,7 +253,7 @@ async function sendLog(zapier: ZObject, bundle: Bundle, log: Log): Promise<Field
       sdk_version: appVersion,
       service_name: log.serviceName,
     },
-    key: ingestKey,
+    key: apiToken,
     method: "POST",
     path: "/api/telemetry/ingest",
   });

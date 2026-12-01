@@ -5,13 +5,11 @@ type Recorded = Readonly<{ authorization: string; body: unknown; method: string;
 type Fixture = Readonly<{ requests: Recorded[]; stop: () => Promise<void>; url: string }>;
 
 const apiToken = "lbw_pat_fixture";
-const ingestKey = "lbw_ingest_fixture";
 const projectId = "11111111-1111-4111-8111-111111111111";
 const minute = 60_000;
 const day = 86_400_000;
 const occurrences = 3;
 const httpStatus = { notFound: 404, ok: 200, unauthorized: 401 } as const;
-const ingestRoute = "POST /api/telemetry/ingest";
 
 function ago(ms: number): string {
   return new Date(Date.now() - ms).toISOString();
@@ -71,11 +69,11 @@ const routes: ReadonlyMap<string, unknown> = new Map<string, unknown>([
   ["GET /api/telemetry/issues", { issues, next_cursor: null }],
   [`GET /api/projects/${projectId}/alert-rules`, { project_id: projectId, rules }],
   [`PATCH /api/telemetry/issues/${resolvable.id}`, { ...resolvable, status: "resolved" }],
-  [ingestRoute, { actions: 0, already_accepted: 0, issues: 0, logs: 1, next: "Read the log in LogBrew", trace_spans: 0 }],
+  ["POST /api/telemetry/ingest", { actions: 0, already_accepted: 0, issues: 0, logs: 1, next: "Read the log in LogBrew", trace_spans: 0 }],
 ]);
 
 function route(key: string, authorization: string): Response {
-  if (authorization !== `Bearer ${key === ingestRoute ? ingestKey : apiToken}`) {
+  if (authorization !== `Bearer ${apiToken}`) {
     return Response.json(
       { code: "invalid_token", error: "Invalid or expired token", next: "send Authorization: Bearer <token>" },
       { status: httpStatus.unauthorized },
@@ -108,4 +106,4 @@ function startFixture(): Fixture {
   return { requests, stop: async () => server.stop(true), url: `http://127.0.0.1:${String(server.port)}` };
 }
 
-export { apiToken, ingestKey, projectId, startFixture };
+export { apiToken, projectId, startFixture };
