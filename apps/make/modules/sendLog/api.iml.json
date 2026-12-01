@@ -1,0 +1,43 @@
+{
+  "url": "/api/telemetry/ingest",
+  "method": "POST",
+  "headers": {
+    "Authorization": "Bearer {{connection.ingestKey}}"
+  },
+  "temp": {
+    "id": "{{uuid}}"
+  },
+  "body": {
+    "environment": "{{ifempty(parameters.environment, 'production')}}",
+    "project_id": "{{parameters.projectId}}",
+    "release": "{{parameters.release}}",
+    "service_name": "{{parameters.serviceName}}",
+    "sdk_name": "logbrew-make",
+    "sdk_version": "1.0.0",
+    "items": [
+      {
+        "type": "log",
+        "data": {
+          "id": "{{temp.id}}",
+          "level": "{{parameters.level}}",
+          "message": "{{parameters.message}}",
+          "occurred_at": "{{now}}",
+          "source": "make",
+          "attributes": "{{toCollection(parameters.attributes, 'key', 'value')}}"
+        }
+      }
+    ]
+  },
+  "response": {
+    "output": {
+      "id": "{{temp.id}}",
+      "logs": "{{body.logs}}"
+    },
+    "error": {
+      "message": "[{{statusCode}}] {{ifempty(body.error, 'LogBrew did not accept the request')}}{{if(body.next, '. ' + body.next)}}",
+      "401": {
+        "message": "[{{statusCode}}] {{ifempty(body.error, 'LogBrew did not accept the ingest key')}}{{if(body.next, '. ' + body.next)}} Check the ingest key in your LogBrew connection."
+      }
+    }
+  }
+}

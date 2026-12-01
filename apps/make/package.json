@@ -1,0 +1,20 @@
+{
+  "name": "logbrew-make",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LogBrew for Make. Start scenarios on new issues and fired alerts, send logs, and resolve issues.",
+  "license": "MIT",
+  "homepage": "https://logbrew.co",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LogBrewCo/sdk.git",
+    "directory": "apps/make"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5"
+  }
+}

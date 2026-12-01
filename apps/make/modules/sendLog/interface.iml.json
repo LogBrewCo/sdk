@@ -1,0 +1,12 @@
+[
+  {
+    "name": "id",
+    "type": "text",
+    "label": "Log ID"
+  },
+  {
+    "name": "logs",
+    "type": "uinteger",
+    "label": "Logs Accepted"
+  }
+]

@@ -1,0 +1,86 @@
+[
+  {
+    "name": "projectId",
+    "type": "select",
+    "label": "Project",
+    "required": true,
+    "options": "rpc://listProjects",
+    "help": "The project that receives the log. Use the project of your ingest key."
+  },
+  {
+    "name": "message",
+    "type": "text",
+    "label": "Message",
+    "required": true
+  },
+  {
+    "name": "level",
+    "type": "select",
+    "label": "Level",
+    "required": true,
+    "default": "info",
+    "options": [
+      {
+        "label": "Debug",
+        "value": "debug"
+      },
+      {
+        "label": "Info",
+        "value": "info"
+      },
+      {
+        "label": "Warning",
+        "value": "warning"
+      },
+      {
+        "label": "Error",
+        "value": "error"
+      },
+      {
+        "label": "Critical",
+        "value": "critical"
+      }
+    ]
+  },
+  {
+    "name": "serviceName",
+    "type": "text",
+    "label": "Service",
+    "required": true,
+    "default": "make",
+    "help": "The service that LogBrew groups this log under."
+  },
+  {
+    "name": "release",
+    "type": "text",
+    "label": "Release",
+    "required": true,
+    "default": "scenario",
+    "help": "The release, version, or commit of the service."
+  },
+  {
+    "name": "environment",
+    "type": "text",
+    "label": "Environment",
+    "default": "production"
+  },
+  {
+    "name": "attributes",
+    "type": "array",
+    "label": "Attributes",
+    "help": "Extra fields to store with the log, such as an order ID.",
+    "spec": [
+      {
+        "name": "key",
+        "type": "text",
+        "label": "Key",
+        "required": true
+      },
+      {
+        "name": "value",
+        "type": "text",
+        "label": "Value"
+      }
+    ]
+  }
+]

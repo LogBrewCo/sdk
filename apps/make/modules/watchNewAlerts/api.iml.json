@@ -1,0 +1,27 @@
+{
+  "url": "/api/projects/{{parameters.projectId}}/alert-rules",
+  "method": "GET",
+  "response": {
+    "limit": "{{parameters.limit}}",
+    "iterate": {
+      "container": "{{body.rules}}",
+      "condition": "{{item.last_fired_at}}"
+    },
+    "output": {
+      "id": "{{item.id}}@{{item.last_fired_at}}",
+      "name": "{{item.name}}",
+      "kind": "{{item.kind}}",
+      "fired_at": "{{item.last_fired_at}}",
+      "rule_id": "{{item.id}}",
+      "environment": "{{item.environment}}",
+      "service": "{{item.service}}",
+      "project_id": "{{item.project_id}}"
+    },
+    "trigger": {
+      "id": "{{item.id}}@{{item.last_fired_at}}",
+      "date": "{{item.last_fired_at}}",
+      "type": "date",
+      "order": "unordered"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "url": "https://api.logbrew.co/api/projects",
+  "method": "GET",
+  "headers": {
+    "Authorization": "Bearer {{parameters.apiToken}}"
+  },
+  "response": {
+    "metadata": {
+      "type": "text",
+      "value": "{{substring(join(map(body, 'name'), ', '), 0, 500)}}"
+    },
+    "error": {
+      "message": "[{{statusCode}}] {{ifempty(body.error, 'LogBrew did not accept the API token')}}{{if(body.next, '. ' + body.next)}}"
+    }
+  },
+  "log": {
+    "sanitize": [
+      "request.headers.authorization"
+    ]
+  }
+}

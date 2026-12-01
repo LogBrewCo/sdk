@@ -1,0 +1,10 @@
+[
+  {
+    "name": "issueId",
+    "type": "select",
+    "label": "Issue",
+    "required": true,
+    "options": "rpc://listOpenIssues",
+    "help": "The issue to resolve. Pick an unresolved issue, or map the ID from **Watch New Issues**."
+  }
+]

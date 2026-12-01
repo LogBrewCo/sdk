@@ -1,0 +1,42 @@
+[
+  {
+    "name": "id",
+    "type": "text",
+    "label": "Alert ID"
+  },
+  {
+    "name": "name",
+    "type": "text",
+    "label": "Rule Name"
+  },
+  {
+    "name": "kind",
+    "type": "text",
+    "label": "Rule Kind"
+  },
+  {
+    "name": "fired_at",
+    "type": "date",
+    "label": "Fired At"
+  },
+  {
+    "name": "rule_id",
+    "type": "text",
+    "label": "Rule ID"
+  },
+  {
+    "name": "environment",
+    "type": "text",
+    "label": "Environment"
+  },
+  {
+    "name": "service",
+    "type": "text",
+    "label": "Service"
+  },
+  {
+    "name": "project_id",
+    "type": "text",
+    "label": "Project ID"
+  }
+]

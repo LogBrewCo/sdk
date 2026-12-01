@@ -1,0 +1,26 @@
+{
+  "url": "/api/telemetry/issues",
+  "method": "GET",
+  "qs": {
+    "project_id": "{{parameters.projectId}}",
+    "limit": "100",
+    "pagination": "cursor",
+    "response_version": "7",
+    "since": "30d"
+  },
+  "pagination": {
+    "qs": {
+      "cursor_time": "{{body.next_cursor.time}}",
+      "cursor_id": "{{body.next_cursor.id}}"
+    },
+    "condition": "{{body.next_cursor}}"
+  },
+  "response": {
+    "limit": 300,
+    "iterate": "{{body.issues}}",
+    "output": {
+      "label": "{{item.title}}",
+      "date": "{{item.first_seen_at}}"
+    }
+  }
+}

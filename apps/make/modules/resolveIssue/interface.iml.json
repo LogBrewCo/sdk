@@ -1,0 +1,67 @@
+[
+  {
+    "name": "id",
+    "type": "text",
+    "label": "Issue ID"
+  },
+  {
+    "name": "title",
+    "type": "text",
+    "label": "Title"
+  },
+  {
+    "name": "message",
+    "type": "text",
+    "label": "Message"
+  },
+  {
+    "name": "severity",
+    "type": "text",
+    "label": "Severity"
+  },
+  {
+    "name": "status",
+    "type": "text",
+    "label": "Status"
+  },
+  {
+    "name": "occurrence_count",
+    "type": "uinteger",
+    "label": "Occurrences"
+  },
+  {
+    "name": "first_seen_at",
+    "type": "date",
+    "label": "First Seen"
+  },
+  {
+    "name": "last_seen_at",
+    "type": "date",
+    "label": "Last Seen"
+  },
+  {
+    "name": "service_name",
+    "type": "text",
+    "label": "Service"
+  },
+  {
+    "name": "environment",
+    "type": "text",
+    "label": "Environment"
+  },
+  {
+    "name": "release",
+    "type": "text",
+    "label": "Release"
+  },
+  {
+    "name": "project_id",
+    "type": "text",
+    "label": "Project ID"
+  },
+  {
+    "name": "url",
+    "type": "url",
+    "label": "Issue URL"
+  }
+]

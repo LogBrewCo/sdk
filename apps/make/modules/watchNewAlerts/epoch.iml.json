@@ -1,0 +1,15 @@
+{
+  "url": "/api/projects/{{parameters.projectId}}/alert-rules",
+  "method": "GET",
+  "response": {
+    "limit": 300,
+    "iterate": {
+      "container": "{{body.rules}}",
+      "condition": "{{item.last_fired_at}}"
+    },
+    "output": {
+      "label": "{{item.name}}",
+      "date": "{{item.last_fired_at}}"
+    }
+  }
+}

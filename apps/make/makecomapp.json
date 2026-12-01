@@ -1,0 +1,106 @@
+{
+  "fileVersion": 1,
+  "generalCodeFiles": {
+    "base": "general/base.iml.json",
+    "common": null,
+    "readme": "README.md",
+    "groups": "general/groups.json"
+  },
+  "components": {
+    "connection": {
+      "logbrew": {
+        "label": "LogBrew",
+        "connectionType": "basic",
+        "codeFiles": {
+          "communication": "connections/logbrew/api.iml.json",
+          "params": "connections/logbrew/parameters.iml.json",
+          "common": null
+        }
+      }
+    },
+    "rpc": {
+      "listProjects": {
+        "label": "List Projects",
+        "connection": "logbrew",
+        "codeFiles": {
+          "communication": "rpcs/listProjects/api.iml.json"
+        }
+      },
+      "listOpenIssues": {
+        "label": "List Open Issues",
+        "connection": "logbrew",
+        "codeFiles": {
+          "communication": "rpcs/listOpenIssues/api.iml.json"
+        }
+      }
+    },
+    "module": {
+      "watchNewIssues": {
+        "label": "Watch New Issues",
+        "description": "Triggers when LogBrew sees an error for the first time in a project.",
+        "moduleType": "trigger",
+        "connection": "logbrew",
+        "codeFiles": {
+          "communication": "modules/watchNewIssues/api.iml.json",
+          "epoch": "modules/watchNewIssues/epoch.iml.json",
+          "staticParams": "modules/watchNewIssues/parameters.iml.json",
+          "interface": "modules/watchNewIssues/interface.iml.json",
+          "samples": "modules/watchNewIssues/samples.iml.json"
+        }
+      },
+      "watchNewAlerts": {
+        "label": "Watch New Alerts",
+        "description": "Triggers when one of a project's alert rules fires.",
+        "moduleType": "trigger",
+        "connection": "logbrew",
+        "codeFiles": {
+          "communication": "modules/watchNewAlerts/api.iml.json",
+          "epoch": "modules/watchNewAlerts/epoch.iml.json",
+          "staticParams": "modules/watchNewAlerts/parameters.iml.json",
+          "interface": "modules/watchNewAlerts/interface.iml.json",
+          "samples": "modules/watchNewAlerts/samples.iml.json"
+        }
+      },
+      "sendLog": {
+        "label": "Send a Log",
+        "description": "Sends a log line with a level, a message, and your own attributes.",
+        "moduleType": "action",
+        "connection": "logbrew",
+        "codeFiles": {
+          "communication": "modules/sendLog/api.iml.json",
+          "mappableParams": "modules/sendLog/parameters.iml.json",
+          "interface": "modules/sendLog/interface.iml.json",
+          "samples": "modules/sendLog/samples.iml.json"
+        }
+      },
+      "resolveIssue": {
+        "label": "Resolve an Issue",
+        "description": "Marks an issue resolved. LogBrew reopens it if the error comes back.",
+        "moduleType": "action",
+        "connection": "logbrew",
+        "codeFiles": {
+          "communication": "modules/resolveIssue/api.iml.json",
+          "mappableParams": "modules/resolveIssue/parameters.iml.json",
+          "interface": "modules/resolveIssue/interface.iml.json",
+          "samples": "modules/resolveIssue/samples.iml.json"
+        }
+      },
+      "makeApiCall": {
+        "label": "Make an API Call",
+        "description": "Performs an arbitrary authorized API call.",
+        "moduleType": "universal",
+        "connection": "logbrew",
+        "codeFiles": {
+          "communication": "modules/makeApiCall/api.iml.json",
+          "mappableParams": "modules/makeApiCall/parameters.iml.json",
+          "interface": "modules/makeApiCall/interface.iml.json",
+          "samples": "modules/makeApiCall/samples.iml.json"
+        }
+      }
+    },
+    "webhook": {},
+    "function": {},
+    "endpoint": {}
+  },
+  "origins": []
+}

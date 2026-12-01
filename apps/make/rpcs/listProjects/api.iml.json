@@ -1,0 +1,15 @@
+{
+  "url": "/api/projects",
+  "method": "GET",
+  "response": {
+    "limit": 500,
+    "iterate": {
+      "container": "{{body}}",
+      "condition": "{{item.is_active}}"
+    },
+    "output": {
+      "label": "{{item.name}}",
+      "value": "{{item.id}}"
+    }
+  }
+}

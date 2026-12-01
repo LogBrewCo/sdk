@@ -1,0 +1,18 @@
+[
+  {
+    "name": "apiToken",
+    "type": "password",
+    "label": "API Token",
+    "required": true,
+    "editable": true,
+    "help": "Create a token on the [API page](https://logbrew.co/account/api) of your LogBrew account, with **Projects** read, **Telemetry** read, **Issues** write, and **Alerts** read access."
+  },
+  {
+    "name": "ingestKey",
+    "type": "password",
+    "label": "Ingest Key",
+    "required": false,
+    "editable": true,
+    "help": "Only **Send a Log** needs it. Open your project in [LogBrew projects](https://logbrew.co/dashboard/projects) and create an ingest key."
+  }
+]
