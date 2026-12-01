@@ -1,6 +1,6 @@
 {
   "name": "logbrew-zapier",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "LogBrew for Zapier. Start Zaps on new issues and fired alerts, send logs, and resolve issues.",
   "license": "MIT",
