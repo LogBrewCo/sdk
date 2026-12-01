@@ -142,7 +142,7 @@ test("send log posts one log line with the connection's API token", async () => 
 });
 
 test("the connection asks only for the API token", () => {
-  expect(app.authentication?.fields.map((field) => field.key)).toEqual(["apiToken"]);
+  expect(app.authentication?.fields).toMatchObject([{ key: "apiToken" }]);
 });
 
 test("send log refuses an unknown level before any request", async () => {
