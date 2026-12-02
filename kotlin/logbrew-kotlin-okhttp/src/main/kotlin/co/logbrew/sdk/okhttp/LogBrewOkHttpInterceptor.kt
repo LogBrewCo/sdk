@@ -1,10 +1,13 @@
 package co.logbrew.sdk.okhttp
 
 import co.logbrew.sdk.AndroidContext
+import co.logbrew.sdk.IssueBreadcrumb
+import co.logbrew.sdk.IssueBreadcrumbLevel
 import co.logbrew.sdk.LogBrewAndroid
 import co.logbrew.sdk.LogBrewClient
 import co.logbrew.sdk.LogBrewTrace
 import co.logbrew.sdk.LogBrewTraceContext
+import co.logbrew.sdk.MetricAttributes
 import okhttp3.Interceptor
 import okhttp3.MediaType
 import okhttp3.Request
@@ -88,23 +91,62 @@ class LogBrewOkHttpInterceptor
                 bodyCompletion: String? = null,
                 bodyError: Throwable? = null,
             ) {
+                val durationMs = (monotonicTimeMs() - startedAtMs).coerceAtLeast(0.0)
+                val failure = bodyError ?: error
                 val completionMetadata =
                     linkedMapOf<String, Any?>()
                         .also { metadata ->
                             bodyCompletion?.let { metadata["okhttp.responseBodyCompletion"] = it }
                             bodyError?.let { metadata["errorType"] = throwableTitle(it) }
                         }
+                val eventId = eventIdProvider.eventId(originalRequest)
+                val timestamp = startedAt.getOrThrow()
+                val callAttributes =
+                    linkedMapOf<String, Any?>(
+                        "http.request.method" to requestSpan.method,
+                        "http.route" to requestSpan.routeTemplate,
+                    ).also { attributes ->
+                        statusCode?.let { attributes["http.response.status_code"] = it }
+                        failure?.let { attributes["error.type"] = throwableTitle(it) }
+                    }
                 LogBrewAndroid.captureRequestSpan(
                     client = client,
-                    id = eventIdProvider.eventId(originalRequest),
-                    timestamp = startedAt.getOrThrow(),
+                    id = eventId,
+                    timestamp = timestamp,
                     requestSpan = requestSpan,
                     statusCode = statusCode,
-                    durationMs = (monotonicTimeMs() - startedAtMs).coerceAtLeast(0.0),
+                    durationMs = durationMs,
                     error = if (bodyError == null) error else null,
                     status = if (bodyError == null) null else "error",
                     metadata = phaseTimingMetadata(chain) + priorResponseMetadata(response) + completionMetadata,
                 )
+                reportingFailures {
+                    client.addBreadcrumb(
+                        IssueBreadcrumb(
+                            timestamp = timestamp,
+                            category = "http",
+                            type = "http",
+                            level = breadcrumbLevel(statusCode, failure),
+                            message = "${requestSpan.method} ${requestSpan.routeTemplate}",
+                            data = callAttributes,
+                        ),
+                    )
+                }
+                requestSpan.withTrace {
+                    if (failure != null && !chain.call().isCanceled()) {
+                        reportingFailures { LogBrewAndroid.captureThrowable(client, "${eventId}_issue", timestamp, failure, context) }
+                    }
+                    reportingFailures {
+                        client.metric(
+                            "${eventId}_metric",
+                            timestamp,
+                            MetricAttributes
+                                .create(REQUEST_DURATION_METRIC, "histogram", durationMs, "ms", "delta")
+                                .withDescription("Duration of one OkHttp call.")
+                                .withMetadata(callAttributes),
+                        )
+                    }
+                }
             }
 
             try {
@@ -185,6 +227,14 @@ class LogBrewOkHttpInterceptor
             return scope.use { block() }
         }
 
+        private inline fun reportingFailures(capture: () -> Unit) {
+            try {
+                capture()
+            } catch (error: Throwable) {
+                reportCaptureFailure(error)
+            }
+        }
+
         private fun reportCaptureFailure(error: Throwable) {
             try {
                 captureFailureHandler.onCaptureFailure(error)
@@ -193,6 +243,16 @@ class LogBrewOkHttpInterceptor
             }
         }
 
+        private fun breadcrumbLevel(
+            statusCode: Int?,
+            failure: Throwable?,
+        ): IssueBreadcrumbLevel =
+            when {
+                failure != null || (statusCode ?: 0) >= 500 -> IssueBreadcrumbLevel.ERROR
+                (statusCode ?: 0) >= 400 -> IssueBreadcrumbLevel.WARNING
+                else -> IssueBreadcrumbLevel.INFO
+            }
+
         private fun monotonicTimeMs(): Double = System.nanoTime().toDouble() / 1_000_000.0
 
         private fun throwableTitle(throwable: Throwable): String =
@@ -200,6 +260,7 @@ class LogBrewOkHttpInterceptor
 
         companion object {
             private const val MAX_PRIOR_RESPONSE_SUMMARY_COUNT = 20
+            private const val REQUEST_DURATION_METRIC = "http.client.duration"
             private val nextEventId = AtomicLong(1)
             private val defaultEventIdProvider =
                 LogBrewOkHttpEventIdProvider {

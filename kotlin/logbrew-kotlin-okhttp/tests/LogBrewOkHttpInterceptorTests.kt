@@ -37,7 +37,10 @@ fun main() {
     run("okhttp_call_factory_preserves_request_route_template_tag", ::okHttpCallFactoryPreservesRouteTemplateTag)
     run("okhttp_phase_timings_add_bounded_phase_metadata", ::okHttpPhaseTimingsAddBoundedPhaseMetadata)
     run("okhttp_interceptor_can_finish_span_on_response_body_close", ::okHttpInterceptorCanFinishSpanOnResponseBodyClose)
-    println("kotlin okhttp package tests ok (10 tests)")
+    run("okhttp_interceptor_failure_issue_carries_prior_call_breadcrumbs", ::okHttpInterceptorFailureIssueCarriesPriorCallBreadcrumbs)
+    run("okhttp_interceptor_sends_no_issue_for_canceled_call", ::okHttpInterceptorSendsNoIssueForCanceledCall)
+    run("okhttp_interceptor_keeps_span_and_metric_when_breadcrumb_is_rejected", ::okHttpInterceptorKeepsSpanWhenBreadcrumbIsRejected)
+    println("kotlin okhttp package tests ok (13 tests)")
 }
 
 private fun run(
@@ -97,6 +100,15 @@ private fun okHttpInterceptorCapturesResponse() {
     check("\"id\": \"evt_okhttp_request_001\"" in body)
     check("\"name\": \"GET /api/orders\"" in body)
     check("\"statusCode\": 201" in body)
+    check("\"type\": \"issue\"" !in body)
+    val metric = event(body, "evt_okhttp_request_001_metric")
+    check("\"name\": \"http.client.duration\"" in metric)
+    check("\"kind\": \"histogram\"" in metric)
+    check("\"unit\": \"ms\"" in metric)
+    check("\"http.request.method\": \"GET\"" in metric)
+    check("\"http.route\": \"/api/orders\"" in metric)
+    check("\"http.response.status_code\": 201" in metric)
+    check("\"spanId\": \"${spanIdOf(traceparent)}\"" in metric)
     check("\"durationMs\"" in body)
     check("\"traceId\": \"${parent.traceId}\"" in body)
     check("\"parentSpanId\": \"${parent.spanId}\"" in body)
@@ -147,6 +159,20 @@ private fun okHttpInterceptorCapturesFailure() {
     check("\"name\": \"GET /api/fail/{id}\"" in body)
     check("\"status\": \"error\"" in body)
     check("\"errorType\": \"IOException\"" in body)
+    val spanId = spanIdOf(chain.proceededRequest?.header("traceparent") ?: error("expected traceparent"))
+    val issue = event(body, "evt_okhttp_request_002_issue")
+    check("\"title\": \"IOException\"" in issue)
+    check("\"stackFrames\"" in issue)
+    check("\"traceId\": \"${parent.traceId}\"" in issue)
+    check("\"spanId\": \"$spanId\"" in issue)
+    check("\"category\": \"http\"" in issue)
+    check("\"level\": \"error\"" in issue)
+    check("\"message\": \"GET /api/fail/{id}\"" in issue)
+    check("\"error.type\": \"IOException\"" in issue)
+    val metric = event(body, "evt_okhttp_request_002_metric")
+    check("\"name\": \"http.client.duration\"" in metric)
+    check("\"error.type\": \"IOException\"" in metric)
+    check("\"spanId\": \"$spanId\"" in metric)
     check("network down" !in body)
     check("debug_code=abc" !in body)
     check("traceparent" !in body)
@@ -569,6 +595,89 @@ private fun okHttpInterceptorCanFinishSpanOnResponseBodyClose() {
     check("traceparent" !in body)
 }
 
+private fun okHttpInterceptorFailureIssueCarriesPriorCallBreadcrumbs() {
+    val client = newClient()
+    val ids = ArrayDeque(listOf("evt_okhttp_orders", "evt_okhttp_cart", "evt_okhttp_pay"))
+    val interceptor =
+        LogBrewOkHttpInterceptor(
+            client = client,
+            eventIdProvider = LogBrewOkHttpEventIdProvider { ids.removeFirst() },
+            timestampProvider = LogBrewOkHttpTimestampProvider { "2026-06-02T10:00:41Z" },
+        )
+
+    interceptor.intercept(FakeChain(Request.Builder().url("https://mobile.example.test/api/orders").build(), code = 200))
+    interceptor.intercept(FakeChain(Request.Builder().url("https://mobile.example.test/api/cart").build(), code = 404))
+    try {
+        interceptor.intercept(
+            FakeChain(Request.Builder().url("https://mobile.example.test/api/pay").build(), failure = IOException("offline")),
+        )
+        error("expected IOException")
+    } catch (_: IOException) {
+    }
+
+    val body = client.previewJson()
+    check("\"id\": \"evt_okhttp_orders_issue\"" !in body)
+    check("\"id\": \"evt_okhttp_cart_issue\"" !in body)
+    val issue = event(body, "evt_okhttp_pay_issue")
+    val orders = issue.indexOf("\"message\": \"GET /api/orders\"")
+    val cart = issue.indexOf("\"message\": \"GET /api/cart\"")
+    val pay = issue.indexOf("\"message\": \"GET /api/pay\"")
+    check(orders in 0 until cart && cart < pay)
+    check("\"http.response.status_code\": 200" in issue)
+    check("\"http.response.status_code\": 404" in issue)
+    check("\"level\": \"warning\"" in issue)
+    check("offline" !in body)
+}
+
+private fun okHttpInterceptorSendsNoIssueForCanceledCall() {
+    val client = newClient()
+    val request = Request.Builder().url("https://mobile.example.test/api/search").build()
+    val interceptor =
+        LogBrewOkHttpInterceptor(
+            client = client,
+            eventIdProvider = LogBrewOkHttpEventIdProvider { "evt_okhttp_canceled" },
+            timestampProvider = LogBrewOkHttpTimestampProvider { "2026-06-02T10:00:42Z" },
+        )
+
+    try {
+        interceptor.intercept(FakeChain(request, failure = IOException("Canceled"), call = FakeCall(request, canceled = true)))
+        error("expected IOException")
+    } catch (_: IOException) {
+    }
+
+    val body = client.previewJson()
+    check("\"type\": \"issue\"" !in body)
+    check("\"id\": \"evt_okhttp_canceled\"" in body)
+    check("\"id\": \"evt_okhttp_canceled_metric\"" in body)
+}
+
+private fun okHttpInterceptorKeepsSpanWhenBreadcrumbIsRejected() {
+    var capturedFailure: Throwable? = null
+    val client = newClient()
+    val longPath = "/api/" + "segment/".repeat(40)
+    val interceptor =
+        LogBrewOkHttpInterceptor(
+            client = client,
+            eventIdProvider = LogBrewOkHttpEventIdProvider { "evt_okhttp_long_route" },
+            timestampProvider = LogBrewOkHttpTimestampProvider { "2026-06-02T10:00:43Z" },
+            captureFailureHandler = LogBrewOkHttpCaptureFailureHandler { capturedFailure = it },
+        )
+
+    check(interceptor.intercept(FakeChain(Request.Builder().url("https://mobile.example.test$longPath").build())).code == 200)
+
+    val body = client.previewJson()
+    check("\"id\": \"evt_okhttp_long_route\"" in body)
+    check("\"id\": \"evt_okhttp_long_route_metric\"" in body)
+    check(capturedFailure is SdkException)
+}
+
+private fun event(
+    body: String,
+    id: String,
+): String = body.split("\n    {\n").single { "\n      \"id\": \"$id\"" in it }
+
+private fun spanIdOf(traceparent: String): String = traceparent.split("-")[2]
+
 private fun newClient(): LogBrewClient =
     LogBrewClient.create(
         apiKey = "LOGBREW_API_KEY",
@@ -650,6 +759,7 @@ private class FakeChain(
 
 private class FakeCall(
     private val request: Request,
+    private val canceled: Boolean = false,
 ) : Call by unsupported<Call>() {
     override fun request(): Request = request
 
@@ -663,9 +773,9 @@ private class FakeCall(
 
     override fun isExecuted(): Boolean = false
 
-    override fun isCanceled(): Boolean = false
+    override fun isCanceled(): Boolean = canceled
 
-    override fun clone(): Call = FakeCall(request)
+    override fun clone(): Call = FakeCall(request, canceled)
 
     override fun timeout(): Timeout = Timeout.NONE
 }

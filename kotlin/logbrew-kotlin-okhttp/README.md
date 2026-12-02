@@ -69,6 +69,8 @@ LogBrewTrace.use(LogBrewTrace.continueOrCreate(incomingTraceparent)).use {
 
 `LogBrewOkHttpInterceptor` clones the immutable request, writes exactly one normalized `traceparent` header, runs `chain.proceed(...)` under the request child trace, captures response status or exception type without its potentially private description, records duration, and rethrows the original OkHttp failure.
 
+Each call also adds an `http` breadcrumb with the method, route template, and status code, and sends an `http.client.duration` histogram metric in milliseconds with the same fields. When a call fails with an exception, the interceptor sends an issue with the exception type and stack frames, linked to the call's span, carrying the breadcrumbs of the calls before it. A call the app cancels sends no issue. The issue and breadcrumb leave out the exception message, which can hold private values.
+
 The timestamp provider runs before `chain.proceed(...)`. Its result remains the span start time when capture waits for body completion; elapsed duration uses a monotonic clock.
 
 The interceptor does not capture request or response bodies, arbitrary headers, full URLs, query strings, fragments, cookies, baggage, tracestate, visual replay, or RUM resources. Telemetry capture failures are reported to an optional `LogBrewOkHttpCaptureFailureHandler` and do not break the app-owned HTTP call.
