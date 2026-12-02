@@ -7,6 +7,7 @@ import os
 from typing import Any
 
 import gradio as gr
+import spaces
 from gradio.events import api
 from logbrew_mcp import LogBrewError, call_tool
 
@@ -87,6 +88,11 @@ def investigate_trace(trace_id: str, x_logbrew_key: gr.Header | None = None) -> 
         trace_id: The trace ID that list_traces or search_logs returned.
     """
     return _read(x_logbrew_key, "traces_investigate", {"trace_id": trace_id})
+
+
+@spaces.GPU
+def zerogpu_startup_check() -> None:
+    """ZeroGPU, the only free Space hardware, refuses to start an app without 1 @spaces.GPU function. No tool calls it."""
 
 
 with gr.Blocks(title="LogBrew") as demo:

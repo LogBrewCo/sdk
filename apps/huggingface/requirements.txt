@@ -1,1 +1,2 @@
 gradio[mcp]==6.32.0
+spaces==0.53.0
