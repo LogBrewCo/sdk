@@ -5,16 +5,16 @@
     "": {
       "name": "logbrew-sdk-benchmarks",
       "dependencies": {
-        "@logbrew/browser": "0.1.24",
+        "@logbrew/browser": "0.1.25",
         "@logbrew/node": "0.1.30",
-        "@logbrew/sdk": "0.1.47",
+        "@logbrew/sdk": "0.1.48",
         "@sentry/browser": "11.17.0",
         "@sentry/node": "11.17.0",
         "esbuild": "0.28.2",
         "web-vitals": "6.2.3",
       },
       "devDependencies": {
-        "@types/node": "26.6.6",
+        "@types/node": "26.6.10",
       },
     },
   },
@@ -75,11 +75,11 @@
 
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.6.0", "", {}, "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="],
 
-    "@logbrew/browser": ["@logbrew/browser@0.1.24", "", { "peerDependencies": { "@logbrew/sdk": "^0.1.33" } }, "sha512-ItJp2cf0Wm7DVxKnND/+oIk4ICPj1HQ0aw9KEnIK4d8sdfw9pj8iVIa9LttULBVoYT7kiqqNSIF/wNYzlfsmIw=="],
+    "@logbrew/browser": ["@logbrew/browser@0.1.25", "", { "peerDependencies": { "@logbrew/sdk": "^0.1.48" } }, "sha512-7QYUQwqD2w1TOknDARrVwuJZzu4yNIa+y9pXo+CVlDNX/vArXq1hvhPR/DZoXqQwJtcd99bnQqMOzBxRWA/4WA=="],
 
     "@logbrew/node": ["@logbrew/node@0.1.30", "", { "peerDependencies": { "@logbrew/sdk": "^0.1.34" } }, "sha512-hzlu2NbP4TizGGDmMIab1Jf++xtzImQslJQgF3wwuKRafsZ2vszabEGs9Eq5+8pUZTeJGOuU31zHviJIRj1bVw=="],
 
-    "@logbrew/sdk": ["@logbrew/sdk@0.1.47", "", { "bin": { "logbrew-release-artifacts": "./release-artifacts.js" } }, "sha512-Ev6zp0UOlmRCV/yH3dS0f0Y2w/JehtqLoCOOuNs3eHG3CqI8z4BXgNZfrL1ba0Ju9NcvzLJbOKLmzfT6Gpz0dw=="],
+    "@logbrew/sdk": ["@logbrew/sdk@0.1.48", "", { "bin": { "logbrew-release-artifacts": "./release-artifacts.js" } }, "sha512-TODHAXjOxzIQkXhm5r7CKOZd0nV137IoFJ62nwWM/zHhIxtletEooV8cCWD6gKPPvYIgzNQzruNYE0rKzj3IYg=="],
 
     "@opentelemetry/api": ["@opentelemetry/api@1.10.0", "", {}, "sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ=="],
 
@@ -147,7 +147,7 @@
 
     "@sentry/server-utils": ["@sentry/server-utils@11.17.0", "", { "dependencies": { "@opentelemetry/api": "^1.9.1", "@sentry/conventions": "^0.35.0", "@sentry/core": "11.17.0" } }, "sha512-wXLtO3zoot7A1cKl8cv2ENMuYJmyEVQAq3gfBO5YLGLAIEAAqkRgZbifbosumLakcd2VHcKqAg8T51V8jxnX8w=="],
 
-    "@types/node": ["@types/node@26.6.6", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog=="],
+    "@types/node": ["@types/node@26.6.10", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-WJuPHoGB8WNQuTksNF7SOQpnH02PXeDYz4iueWbBT6/hTWnShY5F3T/hoJA3fY9+uYReDZ7pyTKKx83jQa7aGg=="],
 
     "balanced-match": ["balanced-match@4.0.4", "", {}, "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA=="],
 
