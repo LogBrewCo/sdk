@@ -19,3 +19,8 @@ require (
 	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 )
+
+replace (
+	github.com/LogBrewCo/sdk/go/logbrew => ../../../../../../go/logbrew
+	github.com/LogBrewCo/sdk/go/logbrew/asynq => ../../../../../../go/logbrew/asynq
+)
