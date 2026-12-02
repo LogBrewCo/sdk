@@ -1053,11 +1053,11 @@
       "inputs": "cbc7d4272302d4c703b0c2fba245f5a62644bffb482db24179ee8dc593f8efce"
     },
     "php/logbrew-php": {
-      "share": 90.9,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
-        "breadcrumbs": "missing",
+        "breadcrumbs": "sent",
         "logs": "sent",
         "requests": "sent",
         "traces": "sent",
@@ -1071,9 +1071,7 @@
       "not_applicable": {
         "session": "a server request has no client session"
       },
-      "missing": [
-        "breadcrumbs"
-      ],
+      "missing": [],
       "events": {
         "issue": 1,
         "log": 3,
@@ -1082,7 +1080,7 @@
       },
       "method": "Plain PHP request handling under the PHP built-in server: per request, LogBrewHttpRequestTelemetry from the incoming traceparent, the documented client context for service, environment, and release, LogBrewTelemetry with the request user, LogBrewPsrLogger, an issue from IssueDiagnostics::fromThrowable for the thrown error, finishSpanAndMetric, and shutdown through HttpTransport; one request that succeeds and one that throws; the package's framework bridges are Symfony and Laravel, and plain PHP has no framework that catches errors, so the documented helpers are the capture path",
       "probe": "tools/capture-matrix/probes/php/logbrew-php",
-      "inputs": "9c93a792c798e8ad3284862171373c1b0d51bfec63d6cf3f9e0f3bfeb73e3b80"
+      "inputs": "967820bc85add83137d7062dad05307c58ab0a67eee7a2dd01455bcb7fd4b7ef"
     },
     "python/logbrew_django": {
       "share": 100.0,

@@ -1409,6 +1409,7 @@ assertTrue(
 );
 
 require __DIR__ . '/trace_correlation.php';
+require __DIR__ . '/request_capture.php';
 require __DIR__ . '/http_client_tracing.php';
 require __DIR__ . '/worker_lifecycle.php';
 require __DIR__ . '/persistent_delivery.php';

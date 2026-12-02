@@ -119,6 +119,7 @@ final class LogBrewHttpRequestTelemetry
             'status' => self::statusFromHttpStatus($statusCode),
             'durationMs' => $durationMs,
             'metadata' => $requestMetadata,
+            'context' => TelemetryContext::withTrace(null, $this->trace),
         ];
         if ($this->trace->parentSpanId !== null) {
             $spanAttributes['parentSpanId'] = $this->trace->parentSpanId;
@@ -134,6 +135,7 @@ final class LogBrewHttpRequestTelemetry
                 'unit' => 'ms',
                 'temporality' => 'delta',
                 'metadata' => $requestMetadata,
+                'context' => $spanAttributes['context'],
             ]);
         }
 

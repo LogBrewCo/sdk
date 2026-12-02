@@ -241,9 +241,10 @@ final class LogBrewClient
             throw new SdkError('validation_error', 'maxBatchBytes must be greater than zero');
         }
 
-        $resolvedContext = $captureRuntimeContext
-            ? TelemetryContext::merge(TelemetryContext::runtimeDefaults(), $context)
-            : $context;
+        $resolvedContext = TelemetryContext::merge(self::environmentContext(), $context);
+        if ($captureRuntimeContext) {
+            $resolvedContext = TelemetryContext::merge(TelemetryContext::runtimeDefaults(), $resolvedContext);
+        }
 
         return new self(
             $apiKey,
@@ -332,13 +333,21 @@ final class LogBrewClient
     /** @param IssueAttributes $attributes */
     public function issue(string $id, string $timestamp, array $attributes): void
     {
-        $this->pushEvent('issue', $id, $timestamp, $this->validateIssue($attributes), self::eventContext($attributes));
+        $this->pushEvent(
+            'issue',
+            $id,
+            $timestamp,
+            LogBrewTrace::issueAttributesWithBreadcrumbs($this->validateIssue($attributes)),
+            self::eventContext($attributes)
+        );
     }
 
     /** @param LogAttributes $attributes */
     public function log(string $id, string $timestamp, array $attributes): void
     {
-        $this->pushEvent('log', $id, $timestamp, $this->validateLog($attributes), self::eventContext($attributes));
+        $validated = $this->validateLog($attributes);
+        $this->pushEvent('log', $id, $timestamp, $validated, self::eventContext($attributes));
+        LogBrewTrace::recordLogBreadcrumb($timestamp, $validated);
     }
 
     /** @param SpanAttributes $attributes */
@@ -1238,18 +1247,46 @@ final class LogBrewClient
 
     private static function resolveServerApiKey(?string $apiKey): string
     {
-        foreach ([
-            $apiKey,
-            $_SERVER[self::SERVER_API_KEY_VARIABLE] ?? null,
-            $_ENV[self::SERVER_API_KEY_VARIABLE] ?? null,
-            getenv(self::SERVER_API_KEY_VARIABLE),
-        ] as $candidate) {
+        $resolved = $apiKey !== null && trim($apiKey) !== '' ? $apiKey : self::environmentValue(self::SERVER_API_KEY_VARIABLE);
+        if ($resolved === null) {
+            throw new SdkError('configuration_error', sprintf('set %s or pass apiKey', self::SERVER_API_KEY_VARIABLE));
+        }
+
+        return $resolved;
+    }
+
+    /** Service, environment, and release from the LOGBREW_* variables, under any context the app passes. */
+    private static function environmentContext(): ?TelemetryContext
+    {
+        $service = self::environmentValue('LOGBREW_SERVICE_NAME');
+        $environment = self::environmentValue('LOGBREW_ENVIRONMENT');
+        $release = self::environmentValue('LOGBREW_RELEASE');
+        if ($service === null && $environment === null && $release === null) {
+            return null;
+        }
+        $resource = TelemetryResource::create();
+        if ($service !== null) {
+            $resource->withService(trim($service));
+        }
+        if ($environment !== null || $release !== null) {
+            $resource->withDeployment(
+                $environment === null ? null : trim($environment),
+                $release === null ? null : trim($release)
+            );
+        }
+
+        return TelemetryContext::create()->withResource($resource->build())->build();
+    }
+
+    private static function environmentValue(string $name): ?string
+    {
+        foreach ([$_SERVER[$name] ?? null, $_ENV[$name] ?? null, getenv($name)] as $candidate) {
             if (is_string($candidate) && trim($candidate) !== '') {
                 return $candidate;
             }
         }
 
-        throw new SdkError('configuration_error', sprintf('set %s or pass apiKey', self::SERVER_API_KEY_VARIABLE));
+        return null;
     }
 
     public static function requireNonEmpty(string $label, string $value): void

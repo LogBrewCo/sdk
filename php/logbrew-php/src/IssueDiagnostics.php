@@ -77,7 +77,7 @@ final class IssueDiagnostics
     private const MAX_STACK_FUNCTION_LENGTH = 256;
     private const MAX_STACK_MODULE_LENGTH = 512;
     private const MAX_BREADCRUMB_NAME_LENGTH = 64;
-    private const MAX_BREADCRUMB_MESSAGE_LENGTH = 512;
+    public const MAX_BREADCRUMB_MESSAGE_LENGTH = 512;
     private const MAX_BREADCRUMB_DATA_FIELDS = 8;
     private const MAX_BREADCRUMB_DATA_STRING_LENGTH = 256;
     private const MAX_STACK_COORDINATE = 2_147_483_647;
