@@ -42,6 +42,8 @@ fetch_java_spring_boot_deps() {
     "org/springframework/spring-core/$spring_framework_version/spring-core-$spring_framework_version" \
     "org/springframework/spring-context/$spring_framework_version/spring-context-$spring_framework_version" \
     "org/springframework/spring-beans/$spring_framework_version/spring-beans-$spring_framework_version" \
+    "org/springframework/spring-aop/$spring_framework_version/spring-aop-$spring_framework_version" \
+    "org/springframework/spring-expression/$spring_framework_version/spring-expression-$spring_framework_version" \
     "commons-logging/commons-logging/1.3.5/commons-logging-1.3.5" \
     "org/jspecify/jspecify/1.0.0/jspecify-1.0.0"
 }

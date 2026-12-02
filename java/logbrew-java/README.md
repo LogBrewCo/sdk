@@ -467,12 +467,18 @@ and `RestTemplate` beans, and `LogBrewSpringBootWebClientAutoConfiguration` inst
 Spring Boot 3+/4+ apps only need to expose the `LogBrewClient` they already own. When Spring Boot, Jakarta Servlet, and that client bean are present, `LogBrewSpringBootAutoConfiguration` registers the servlet filter automatically. When Spring MVC is also present, `LogBrewSpringBootExceptionAutoConfiguration` registers a non-resolving controller exception observer:
 
 ```java
+import co.logbrew.sdk.HttpTransport;
 import co.logbrew.sdk.LogBrewClient;
 import org.springframework.context.annotation.Bean;
 
 @Bean
 LogBrewClient logBrewClient() {
-    return LogBrewClient.create("LOGBREW_INGEST_KEY", "checkout-api", "1.0.0");
+    return LogBrewClient.createAutomatic(
+        "LOGBREW_INGEST_KEY",
+        "checkout-api",
+        "1.0.0",
+        HttpTransport.builder().build()
+    );
 }
 ```
 
@@ -1082,34 +1088,46 @@ The appender maps SLF4J/Logback levels into canonical LogBrew severities, captur
 
 ## Spring Boot
 
-Spring Boot starters use Logback by default, so a Boot app can use the same optional appender alongside the automatic servlet filter and JDBC data-source wrapping. Define your `LogBrewClient` bean once for `LogBrewSpringBootAutoConfiguration` and `LogBrewSpringBootJdbcAutoConfiguration`, then attach the appender from code you own, usually after your client and transport are configured:
+Spring Boot starters use Logback by default. Spring Boot resets Logback while the application starts, so it drops an appender that you attach before `SpringApplication.run(...)`. Attach `LogBrewLogbackAppender` from a bean instead. Spring creates beans after that reset, so the appender stays attached. Define the `LogBrewClient` bean once. The same bean also turns on the automatic servlet filter and JDBC data-source wrapping:
 
 ```java
+import ch.qos.logback.classic.LoggerContext;
+import co.logbrew.sdk.HttpTransport;
 import co.logbrew.sdk.LogBrewClient;
 import co.logbrew.sdk.LogBrewLogbackAppender;
-import co.logbrew.sdk.RecordingTransport;
-import java.util.Map;
+import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
-import org.springframework.core.env.Environment;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 
-LogBrewClient client = LogBrewClient.create("LOGBREW_INGEST_KEY", "checkout-api", "1.0.0");
-RecordingTransport transport = RecordingTransport.alwaysAccept();
+@Configuration
+class LogBrewConfiguration {
+    @Bean
+    LogBrewClient logBrewClient() {
+        return LogBrewClient.createAutomatic(
+            "LOGBREW_INGEST_KEY",
+            "checkout-api",
+            "1.0.0",
+            HttpTransport.builder().build()
+        );
+    }
 
-LogBrewLogbackAppender appender = new LogBrewLogbackAppender(client, transport, false);
-appender.setName("LOGBREW");
-appender.setEventIdPrefix("spring_boot_logback");
-appender.setMetadata(Map.of("springApplicationName", environment.getProperty("spring.application.name")));
-appender.start();
-
-ch.qos.logback.classic.Logger logger =
-    (ch.qos.logback.classic.Logger) LoggerFactory.getLogger("checkout.worker");
-logger.addAppender(appender);
-MDC.put("traceId", "trace_123");
-logger.atWarn().addKeyValue("cartId", 42).log("cart queued");
-MDC.remove("traceId");
-appender.stop();
+    @Bean
+    LogBrewLogbackAppender logBrewLogbackAppender(LogBrewClient client) {
+        LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+        LogBrewLogbackAppender appender = new LogBrewLogbackAppender(client);
+        appender.setContext(context);
+        appender.setName("LOGBREW");
+        appender.start();
+        context.getLogger(Logger.ROOT_LOGGER_NAME).addAppender(appender);
+        return appender;
+    }
+}
 ```
+
+The appender sends each record through the client's automatic delivery. To send only your own logs, attach it to your package logger, for example `context.getLogger("com.example.checkout")`, instead of the root logger.
+
+When the application context closes, Spring calls the client's `shutdown()`, which sends the queued events. If your code already called `shutdown()`, the second call sends nothing and does not fail.
 
 ## Examples
 
@@ -1143,11 +1161,12 @@ The `examples` directory contains copyable snippets for creating a client, confi
 - `flush(transport)` sends a bounded start snapshot, retries immutable request bodies, acknowledges accepted prefixes, and retains failed or later work.
 - `shutdown(transport)` serializes with active flushes, closes only after success, and reopens with unaccepted work after failure.
 - `shutdown()` drains an automatic client through its owned transport and deterministically stops its scheduler.
+- `shutdown()` and `shutdown(transport)` on a closed client send nothing and return an empty response, so a framework can close the client after your code did.
 - `isClosed()` returns whether `shutdown(transport)` has closed the client.
 - `HttpTransport` sends queued batches through dependency-free `java.net.http` delivery and applies strict bounded `Retry-After` guidance only to retryable automatic sends.
 - `RecordingTransport.alwaysAccept()` is useful when you want to inspect queued JSON before network delivery.
 - `LogBrewJulHandler` queues standard `java.util.logging` records without mutating global logging configuration.
 - `LogBrewLogbackAppender` queues app-owned SLF4J/Logback records, including MDC and fluent key/value metadata, without changing global logger setup.
 - `ProductTimeline` queues app-owned product and network action timelines without automatic visual replay, HTTP client patching, payload capture, or header capture.
-- Spring Boot apps can attach `LogBrewLogbackAppender` from app-owned configuration while request tracing and JDBC data-source wrapping auto-register from the same app-owned client bean.
+- Spring Boot apps attach `LogBrewLogbackAppender` from an app-owned bean, after Spring Boot resets Logback during startup, while request tracing and JDBC data-source wrapping auto-register from the same app-owned client bean.
 - `SdkException` exposes a stable `code()` and `detailMessage()` for user-facing failure handling.
