@@ -491,6 +491,8 @@ apps/vscode/src/extension.ts	token	re	\btoken(?:\.isCancellationRequested)?\b
 # The n8n node's own vocabulary: its credential type, API token field, and Bearer header. Other sensitive words still fail.
 apps/n8n/**	<=credential,token,password,authorization	any	-
 apps/n8n/test/fixture.ts	*	ihas	hostname: "127.0.0.1"
+# The AI marketplace apps' own vocabulary: Dify credentials and its secret-input type, the LOGBREW_TOKEN secret, and Open WebUI's password field type. Other sensitive words still fail.
+{apps/dify/**,apps/huggingface/**,apps/open-webui/**}	<=credential,token,password,secret	any	-
 js/.oxlintrc.json	*	ihas	"**/apps/n8n/credentials/*.credentials.ts"
 quality/tool-matrix.toml	*	ihas	unicorn/filename-case off in credentials/*.credentials.ts
 js/.oxlintrc.json	token	item	CancellationToken
