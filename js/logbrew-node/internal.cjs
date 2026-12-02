@@ -187,6 +187,24 @@ function sanitizeUrl(value) {
   }
 }
 
+/**
+ * One value per process, shared by every copy of this package that a bundler loads, so a request
+ * scope entered by one copy is visible to another (Next.js gives instrumentation.ts its own copy).
+ * @template Value
+ * @param {string} name
+ * @param {() => Value} create
+ * @returns {Value}
+ */
+function processShared(name, create) {
+  const key = Symbol.for(`@logbrew/node.${name}`);
+  if (!Reflect.has(globalThis, key)) {
+    Reflect.set(globalThis, key, create());
+  }
+  /** @type {Value} */
+  const value = Reflect.get(globalThis, key);
+  return value;
+}
+
 module.exports = {
   applyFunction,
   attempt,
@@ -197,6 +215,7 @@ module.exports = {
   isTruthy,
   isWeakKey,
   ownEnumerableProperties,
+  processShared,
   readMember,
   readOptionalMember,
   sanitizeUrl,

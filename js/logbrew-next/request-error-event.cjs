@@ -122,19 +122,24 @@ function nextRequestTraceMetadata(request) {
   }
 }
 
+// Reading request headers never throws: a broken header object leaves the request without a trace.
 function getTraceparentHeader(request) {
-  const headers = request?.headers;
-  if (!headers) {
+  try {
+    const headers = request?.headers;
+    if (!headers) {
+      return undefined;
+    }
+    let value;
+    if (typeof headers.get === "function") {
+      value = headers.get("traceparent");
+    } else {
+      const names = Object.keys(headers).filter(name => name.toLowerCase() === "traceparent");
+      value = names.length === 1 ? headers[names[0]] : undefined;
+    }
+    return typeof value === "string" ? value : undefined;
+  } catch {
     return undefined;
   }
-  let value;
-  if (typeof headers.get === "function") {
-    value = headers.get("traceparent");
-  } else {
-    const names = Object.keys(headers).filter(name => name.toLowerCase() === "traceparent");
-    value = names.length === 1 ? headers[names[0]] : undefined;
-  }
-  return typeof value === "string" ? value : undefined;
 }
 
 function randomHex(byteLength) {

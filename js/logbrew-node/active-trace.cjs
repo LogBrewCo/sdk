@@ -2,7 +2,7 @@
 
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { SdkError, createTraceparentHeaders, parseTraceparent } = require("@logbrew/sdk");
-const { readOptionalMember } = require("./internal.cjs");
+const { processShared, readOptionalMember } = require("./internal.cjs");
 const { normalizeSpanId, normalizeTraceId } = require("./trace-context.cjs");
 
 /**
@@ -39,9 +39,9 @@ const LAST_C1_CONTROL = 159;
 const SCHEMA_VERSION = 1;
 const NON_ZERO_PATTERN = /[^0]/u;
 /** @type {AsyncLocalStorage<LogBrewTraceContext | undefined>} */
-const activeTraceContext = new AsyncLocalStorage();
+const activeTraceContext = processShared("activeTraceContext", () => new AsyncLocalStorage());
 /** @type {WeakMap<object, TraceSubject>} */
-const traceSubjects = new WeakMap();
+const traceSubjects = processShared("traceSubjects", () => new WeakMap());
 
 /**
  * @returns {LogBrewTraceContext | undefined}
