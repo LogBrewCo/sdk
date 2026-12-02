@@ -1,0 +1,16 @@
+# Reviewed exceptions for advisories in this package's development tools.
+#
+# tar comes only through zapier-platform-cli: yeoman-environment, fly-import,
+# @npmcli/arborist, and pacote for the init and pull commands, and
+# @npmcli/run-script for node-gyp. This package runs only the test, build, and
+# validate commands, which never load tar. Remove the entry when a tar 7
+# release fixes these advisories or pacote and node-gyp move to tar 8, and
+# check it again before it expires.
+
+[[PackageOverrides]]
+name = "tar"
+version = "7.5.24"
+ecosystem = "npm"
+vulnerability.ignore = true
+effectiveUntil = 2027-03-02T00:00:00Z
+reason = "tar 7.5.24 is the newest tar 7 release; the other advisories are fixed only in tar 8, whose promise-only API breaks pacote and node-gyp. Only the init and pull commands load tar, and this package never runs them."
