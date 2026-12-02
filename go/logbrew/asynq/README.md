@@ -1,7 +1,8 @@
 # LogBrew Asynq integration
 
-This module adds producer-to-worker trace propagation, queue spans for every
-attempt, and one correlated issue for terminal failures or panics. It never
+This module adds producer-to-worker trace propagation, queue spans and a
+duration metric for every attempt, and one correlated issue for terminal
+failures or panics. It never
 copies task payloads, headers, or error messages into telemetry. It requires
 Go 1.26.0 or newer.
 
@@ -42,6 +43,25 @@ recovers it for its retry policy. Issues include exception type, bounded capture
 frames, attempt counts when Asynq provides them, queue/task names, and exact
 trace/span context. Set `DisableIssues` when the application owns issue capture.
 Custom span metadata passes through the core operation metadata filter.
+
+Each attempt also sends one `messaging.process.duration` histogram in
+milliseconds, with the queue name, task name, attempt counts, and `status`
+(`ok` or `error`). Set `DisableMetrics` to stop it.
+
+The middleware gives each attempt its own scope. Call `logbrew.SetLogBrewUser`
+with the handler context to attach an opaque user to the attempt's span,
+issue, and metric. Records that the core slog handler writes with the handler
+context become breadcrumbs on the attempt's issue:
+
+```go
+mux.HandleFunc("payment:capture", func(ctx context.Context, task *asynq.Task) error {
+  if _, err := logbrew.SetLogBrewUser(ctx, logbrew.TelemetrySubjectContext{ID: "user_123", Kind: "user"}); err != nil {
+    return err
+  }
+  logger.InfoContext(ctx, "payment capture started")
+  return capturePayment(ctx, task)
+})
+```
 
 The application still owns Redis, the Asynq client and server lifecycle,
 retries, shutdown, and LogBrew flushing.

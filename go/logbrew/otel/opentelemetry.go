@@ -165,12 +165,23 @@ func (exporter *SpanExporter) ExportSpans(ctx context.Context, spans []sdktrace.
 		if span == nil || !span.SpanContext().IsValid() {
 			continue
 		}
-		eventID, timestamp, err := exporter.nextEvent()
+		eventID, timestamp, err := exporter.nextEvent("span")
 		if err != nil {
 			return err
 		}
 		attributes := exporter.spanAttributes(span)
 		if err := exporter.client.Span(eventID, timestamp, attributes); err != nil {
+			return err
+		}
+		issue, ok := spanIssue(span, attributes)
+		if !ok {
+			continue
+		}
+		eventID, timestamp, err = exporter.nextEvent("issue")
+		if err != nil {
+			return err
+		}
+		if err := exporter.client.Issue(eventID, timestamp, issue); err != nil {
 			return err
 		}
 	}
@@ -218,12 +229,12 @@ func (exporter *SpanExporter) unlockOperation() {
 	<-exporter.operation
 }
 
-func (exporter *SpanExporter) nextEvent() (string, string, error) {
+func (exporter *SpanExporter) nextEvent(kind string) (string, string, error) {
 	if exporter.closed {
 		return "", "", &logbrew.SdkError{Code: "shutdown_error", Message: "OpenTelemetry span exporter is already shut down"}
 	}
 	exporter.sequence++
-	eventID := fmt.Sprintf("%s_span_%d", exporter.eventIDPrefix, exporter.sequence)
+	eventID := fmt.Sprintf("%s_%s_%d", exporter.eventIDPrefix, kind, exporter.sequence)
 	return eventID, exporter.now().UTC().Format(time.RFC3339Nano), nil
 }
 
@@ -245,6 +256,10 @@ func (exporter *SpanExporter) spanAttributes(span sdktrace.ReadOnlySpan) logbrew
 	if parent := span.Parent(); parent.IsValid() {
 		parentSpanID = parent.SpanID().String()
 	}
+	var telemetryContext *logbrew.TelemetryContext
+	if subject := spanUser(span.Attributes()); subject != nil {
+		telemetryContext = &logbrew.TelemetryContext{SchemaVersion: 1, Subject: subject}
+	}
 	return logbrew.SpanAttributes{
 		Name:         span.Name(),
 		TraceID:      context.TraceID().String(),
@@ -254,6 +269,7 @@ func (exporter *SpanExporter) spanAttributes(span sdktrace.ReadOnlySpan) logbrew
 		DurationMs:   durationMs,
 		Metadata:     metadata,
 		Links:        spanLinks(span.Links()),
+		Context:      telemetryContext,
 	}
 }
 

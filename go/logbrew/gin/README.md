@@ -131,6 +131,12 @@ issues join the request trace directly through `client.LogContext(...)` and
 `client.IssueContext(...)`. The core `*AttributesWithTrace` helpers remain for
 integrations that prepare attributes before capture.
 
+The middleware gives each request its own scope. Call
+`logbrew.SetLogBrewUser(c.Request.Context(), logbrew.TelemetrySubjectContext{ID: "user_123", Kind: "user"})`
+after your app knows the user, and the request span, issue, and metric carry
+that opaque ID. Records that the core slog handler writes with
+`c.Request.Context()` become breadcrumbs on the request's issue.
+
 ## Delivery and Hosted Readback
 
 The middleware only queues events. It never creates a transport, sends on the

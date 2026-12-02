@@ -2,8 +2,10 @@ package logbrewasynq
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -97,8 +99,69 @@ func TestProducerAndWorkerCorrelateTerminalEvidenceWithoutPrivateData(t *testing
 			t.Fatalf("telemetry leaked %q: %s", private, payload)
 		}
 	}
-	if strings.Count(payload, `"component": "billing-worker"`) != 2 {
-		t.Fatalf("worker metadata missing from its span or issue: %s", payload)
+	if strings.Count(payload, `"component": "billing-worker"`) != 3 {
+		t.Fatalf("worker metadata missing from its span, issue, or metric: %s", payload)
+	}
+}
+
+func TestWorkerSendsDurationMetricAndTheJobUserWithBreadcrumbs(t *testing.T) {
+	client := testClient(t)
+	logHandler, err := logbrew.NewSlogHandler(logbrew.SlogHandlerConfig{Client: client, Logger: "worker", Now: fixedNow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger := slog.New(logHandler)
+	middleware, err := NewMiddleware(Config{Client: client, SpanIDFactory: idFactory("7777777777777777"), Now: fixedNow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := middleware(asynq.HandlerFunc(func(ctx context.Context, _ *asynq.Task) error {
+		if ok, err := logbrew.SetLogBrewUser(ctx, logbrew.TelemetrySubjectContext{ID: "user_123", Kind: "user"}); !ok || err != nil {
+			t.Errorf("SetLogBrewUser = %t, %v", ok, err)
+		}
+		logger.WarnContext(ctx, "payment step failing")
+		return fmt.Errorf("private failure: %w", asynq.SkipRetry)
+	}))
+	_ = handler.ProcessTask(context.Background(), asynq.NewTask("payment:capture", nil))
+
+	var batch struct {
+		Events []struct {
+			Type       string         `json:"type"`
+			Attributes map[string]any `json:"attributes"`
+		} `json:"events"`
+	}
+	payload := preview(t, client)
+	if err := json.Unmarshal([]byte(payload), &batch); err != nil {
+		t.Fatal(err)
+	}
+	byType := map[string]map[string]any{}
+	for _, event := range batch.Events {
+		byType[event.Type] = event.Attributes
+	}
+	metric := byType["metric"]
+	if metric == nil || metric["name"] != "messaging.process.duration" || metric["kind"] != "histogram" || metric["unit"] != "ms" ||
+		metric["metadata"].(map[string]any)["status"] != "error" || metric["metadata"].(map[string]any)["taskName"] != "payment:capture" {
+		t.Fatalf("missing task duration metric: %s", payload)
+	}
+	for _, kind := range []string{"span", "issue", "metric"} {
+		subject, _ := byType[kind]["context"].(map[string]any)["subject"].(map[string]any)
+		if subject["id"] != "user_123" {
+			t.Fatalf("%s lost the job user: %s", kind, payload)
+		}
+	}
+	breadcrumbs, _ := byType["issue"]["breadcrumbs"].([]any)
+	if len(breadcrumbs) != 1 || breadcrumbs[0].(map[string]any)["message"] != "payment step failing" {
+		t.Fatalf("issue lost the job breadcrumbs: %s", payload)
+	}
+
+	quiet := testClient(t)
+	middleware, err = NewMiddleware(Config{Client: quiet, DisableMetrics: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = middleware(asynq.HandlerFunc(func(context.Context, *asynq.Task) error { return nil })).ProcessTask(context.Background(), asynq.NewTask("receipt:email", nil))
+	if strings.Contains(preview(t, quiet), `"type": "metric"`) {
+		t.Fatal("DisableMetrics still sent a metric")
 	}
 }
 

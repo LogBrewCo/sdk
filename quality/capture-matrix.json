@@ -309,19 +309,19 @@
       },
       "method": "net/http server whose ServeMux is wrapped with NewHTTPHandlerWithOptions (request metric and server error issues on), with the slog handler, SetLogBrewUser in each handler, and release, environment, and service in Config.Context; one request that succeeds and one that panics, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/go/logbrew",
-      "inputs": "eb94c571c02932dfdb4b2b229561ef373e70631624001685ad531e55a053aef0"
+      "inputs": "bb4ebcf390ced23a6a2081a2e925d2c193c0c72c4a898712da98f756ad088e9c"
     },
     "go/logbrew/asynq": {
-      "share": 72.7,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
-        "breadcrumbs": "missing",
+        "breadcrumbs": "sent",
         "logs": "sent",
         "requests": "sent",
         "traces": "sent",
-        "metrics": "missing",
-        "user": "missing",
+        "metrics": "sent",
+        "user": "sent",
         "session": "n/a",
         "release": "sent",
         "environment": "sent",
@@ -330,31 +330,28 @@
       "not_applicable": {
         "session": "a background job has no client session"
       },
-      "missing": [
-        "breadcrumbs",
-        "metrics",
-        "user"
-      ],
+      "missing": [],
       "events": {
         "issue": 1,
         "log": 2,
+        "metric": 2,
         "span": 4
       },
-      "method": "Asynq producer and worker against a local redis-server: EnqueueContext from a context that continues a W3C traceparent, the documented worker middleware, the core slog handler, and release, environment, and service in Config.Context; one task that succeeds and one that returns an error on its last attempt",
+      "method": "Asynq producer and worker against a local redis-server: EnqueueContext from a context that continues a W3C traceparent, the documented worker middleware, the core slog handler, SetLogBrewUser in each handler, and release, environment, and service in Config.Context; one task that succeeds and one that returns an error on its last attempt",
       "probe": "tools/capture-matrix/probes/go/logbrew/asynq",
-      "inputs": "a9eb07f914b3dd5a111c793a399ec6bd7e7cebc1ab511a3a1f1868251c3f8966"
+      "inputs": "bacb4420b3a40504aaa6d9502979fd870c5ed81b7083b288835c142c1c9373eb"
     },
     "go/logbrew/gin": {
-      "share": 81.8,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
-        "breadcrumbs": "missing",
+        "breadcrumbs": "sent",
         "logs": "sent",
         "requests": "sent",
         "traces": "sent",
         "metrics": "sent",
-        "user": "missing",
+        "user": "sent",
         "session": "n/a",
         "release": "sent",
         "environment": "sent",
@@ -363,31 +360,28 @@
       "not_applicable": {
         "session": "a server request has no client session"
       },
-      "missing": [
-        "breadcrumbs",
-        "user"
-      ],
+      "missing": [],
       "events": {
         "issue": 1,
         "log": 2,
         "metric": 2,
         "span": 2
       },
-      "method": "Gin router with gin.Recovery and the documented middleware (request metrics and server error issues on), the core slog handler, and release, environment, and service in Config.Context; one request that succeeds and one that panics, both with a W3C traceparent",
+      "method": "Gin router with gin.Recovery and the documented middleware (request metrics and server error issues on), the core slog handler, SetLogBrewUser in each handler, and release, environment, and service in Config.Context; one request that succeeds and one that panics, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/go/logbrew/gin",
-      "inputs": "08d645f37c00973ea46f97d3bd654c60c4409f017362cda447e9cb8836aee8f0"
+      "inputs": "e14dd2c098a4093e53df1c0f5b837dcc71a9c9787acbb808595a961958b68a33"
     },
     "go/logbrew/otel": {
-      "share": 54.5,
+      "share": 100.0,
       "signals": {
-        "errors": "missing",
-        "stack": "missing",
-        "breadcrumbs": "missing",
+        "errors": "sent",
+        "stack": "sent",
+        "breadcrumbs": "sent",
         "logs": "sent",
         "requests": "sent",
         "traces": "sent",
-        "metrics": "missing",
-        "user": "missing",
+        "metrics": "sent",
+        "user": "sent",
         "session": "n/a",
         "release": "sent",
         "environment": "sent",
@@ -396,20 +390,16 @@
       "not_applicable": {
         "session": "a server request has no client session"
       },
-      "missing": [
-        "errors",
-        "stack",
-        "breadcrumbs",
-        "metrics",
-        "user"
-      ],
+      "missing": [],
       "events": {
+        "issue": 1,
         "log": 2,
+        "metric": 4,
         "span": 2
       },
-      "method": "net/http server instrumented with the OpenTelemetry Go API (W3C propagator, server spans, RecordError on failure) and a TracerProvider whose SimpleSpanProcessor uses the documented LogBrew span exporter; logs go through the core slog handler after the documented OTel context copy; one request that succeeds and one that fails, both with a W3C traceparent",
+      "method": "net/http server instrumented with the OpenTelemetry Go API (W3C propagator, server spans with the user.id attribute, a span event before the failure, RecordError with WithStackTrace, and an http.server.request.duration histogram) with a TracerProvider whose SimpleSpanProcessor uses the documented LogBrew span exporter and a MeterProvider whose PeriodicReader uses the documented LogBrew metric exporter; logs go through the core slog handler after the documented OTel context copy; one request that succeeds and one that fails, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/go/logbrew/otel",
-      "inputs": "fea6b3166d555c4318c910d1ea9d07157bba3dc1c1413a9dc6815be9921e64a6"
+      "inputs": "af4681e06e03a6dd96082778c579abe07b5a262767c4b240a7a4a4707aa3f7af"
     },
     "java/logbrew-java": {
       "share": 100.0,

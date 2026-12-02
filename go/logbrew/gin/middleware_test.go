@@ -3,6 +3,7 @@ package logbrewgin
 import (
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -577,5 +578,46 @@ func assertMetadata(t *testing.T, actual, expected map[string]any) {
 		if actual[key] != value {
 			t.Fatalf("unexpected metadata %s: got %#v want %#v (%#v)", key, actual[key], value, actual)
 		}
+	}
+}
+
+func TestMiddlewareIssueCarriesTheRequestUserAndBreadcrumbs(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	client := testClient(t)
+	middleware, err := NewMiddleware(Config{Client: client})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logHandler, err := logbrew.NewSlogHandler(logbrew.SlogHandlerConfig{Client: client, Logger: "checkout"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger := slog.New(logHandler)
+	router := gin.New()
+	router.Use(gin.RecoveryWithWriter(io.Discard), middleware)
+	router.GET("/fail/:cart_id", func(c *gin.Context) {
+		if ok, err := logbrew.SetLogBrewUser(c.Request.Context(), logbrew.TelemetrySubjectContext{ID: "user_123", Kind: "user"}); !ok || err != nil {
+			t.Errorf("SetLogBrewUser = %t, %v", ok, err)
+		}
+		logger.WarnContext(c.Request.Context(), "payment step failing")
+		panic("private panic value")
+	})
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/fail/cart-1", nil))
+
+	events, payload := previewEvents(t, client)
+	byType := map[string]map[string]any{}
+	for _, event := range events {
+		byType[event.Type] = event.Attributes
+	}
+	for _, kind := range []string{"span", "issue"} {
+		context, _ := byType[kind]["context"].(map[string]any)
+		subject, _ := context["subject"].(map[string]any)
+		if subject["id"] != "user_123" {
+			t.Fatalf("%s lost the request user: %s", kind, payload)
+		}
+	}
+	breadcrumbs, _ := byType["issue"]["breadcrumbs"].([]any)
+	if len(breadcrumbs) != 1 || breadcrumbs[0].(map[string]any)["message"] != "payment step failing" {
+		t.Fatalf("issue lost the request breadcrumbs: %s", payload)
 	}
 }
