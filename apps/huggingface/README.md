@@ -41,14 +41,14 @@ The source is in [LogBrewCo/sdk](https://github.com/LogBrewCo/sdk/tree/main/apps
    The [read key guide](https://docs.logbrew.co/guides/verify-setup) shows
    the other ways.
 2. Add the MCP URL of this Space to your MCP client:
-   `https://logbrewco-logbrew.hf.space/gradio_api/mcp/`.
+   `https://furkkann1-logbrew.hf.space/gradio_api/mcp/`.
 3. Add the header `X-LogBrew-Key: <read_key>`. Replace `<read_key>` with the
    key.
 
 For example, in Claude Code:
 
 ```sh
-claude mcp add --transport http logbrew-space https://logbrewco-logbrew.hf.space/gradio_api/mcp/ \
+claude mcp add --transport http logbrew-space https://furkkann1-logbrew.hf.space/gradio_api/mcp/ \
   --header "X-LogBrew-Key: <read_key>"
 ```
 
