@@ -12,7 +12,7 @@ const POST = withLogBrewRouteHandler(
     serverApiKey: "LOGBREW_SERVER_API_KEY",
     captureRequests: false,
     sdkName: "logbrew-next-real-user-smoke",
-    sdkVersion: "0.1.20",
+    sdkVersion: "0.1.21",
     maxRetries: 1,
     transport
   }

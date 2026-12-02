@@ -170,8 +170,9 @@ pathname is intentional and acceptable for that application, and
 
 If the same Route Handler also uses `withLogBrewRouteHandler`, set
 `captureErrors: false` on that wrapper so the global request-error hook is the
-single issue owner. The wrapper can continue to capture successful requests,
-metrics, and trace context.
+single issue owner. The wrapper still records the request span and metrics, and
+the issue from the hook carries the trace, the user, and the breadcrumbs of
+that route request.
 
 `notFound()`, `forbidden()`, and `unauthorized()` inside a wrapped Route Handler are not issues: they describe the request, not a failure in your app. Next.js still sends its 404, 403, or 401 response, and the wrapper records the request with that status. Other thrown errors stay issues even when they carry a 4xx `status`, because Next.js answers them with a 500. Set `captureClientErrors: true` to report those three as issues too.
 
@@ -181,21 +182,16 @@ metrics, and trace context.
 
 ```js
 // app/api/logbrew/route.js
-import { getActiveLogBrewTrace, withLogBrewRouteHandler } from "@logbrew/next";
+import { withLogBrewRouteHandler } from "@logbrew/next";
 
 export const runtime = "nodejs";
 
 export const POST = withLogBrewRouteHandler(
-  async (_request, _context, { client, trace }) => {
-    const activeTrace = trace ?? getActiveLogBrewTrace();
-
+  async (_request, _context, { client }) => {
     client.log("evt_log_001", "2026-06-02T10:00:03Z", {
       message: "worker started",
       level: "info",
-      logger: "job-runner",
-      ...(activeTrace
-        ? { metadata: { traceId: activeTrace.traceId, spanId: activeTrace.spanId } }
-        : {})
+      logger: "job-runner"
     });
 
     return Response.json(JSON.parse(client.previewJson()));
@@ -232,7 +228,7 @@ export const POST = withLogBrewRouteHandler(handler, {
 });
 ```
 
-By default, successful Route Handler responses are captured after your handler returns. When the incoming `Request` has a valid W3C `traceparent` header, the wrapper exposes a normalized trace object through `helpers.trace` and `getActiveLogBrewTrace()`, then records an `http.server` span that continues the incoming trace. Stable `routeTemplate` input controls both request names and metadata so concrete identifiers are not retained. Use that same `traceId` and `spanId` in app-owned logs, product actions, or custom event callbacks when you want route-level debugging correlation. Requests without `traceparent`, or with a malformed header, fall back to a request `log` event so bad client headers do not break your route. Use `captureRequests: false` when a route should only flush manual events, use `spanIdFactory` when your runtime needs app-provided child span IDs, and use `onCaptureError` to observe telemetry delivery failures without letting observability own the route response.
+Each request runs in its own trace. The wrapper continues a valid W3C `traceparent` header and starts a new trace when the header is absent or malformed, so a bad client header never breaks your route. The trace is available through `helpers.trace` and `getActiveLogBrewTrace()`. After your handler returns or throws, the wrapper records an `http.server` span for the request, with status `error` and status code 500 when the handler throws. Every event of the request carries the trace in `context.trace`: the span, the route error issue, events you send through `helpers.client`, and the logs and breadcrumbs that `@logbrew/node` captures, for example from Pino. Stable `routeTemplate` input controls both request names and metadata so concrete identifiers are not retained. Use `captureRequests: false` when a route should only flush manual events, use `spanIdFactory` when your runtime needs app-provided span IDs, and use `onCaptureError` to observe telemetry delivery failures without letting observability own the route response.
 
 The public trace helper only includes normalized W3C IDs plus sampled state: `traceId`, `spanId`, `parentSpanId`, and `sampled`. It does not expose the raw `traceparent` header, request headers, request bodies, cookies, or query strings.
 
@@ -248,13 +244,25 @@ export const GET = withLogBrewRouteHandler(handler, {
 });
 ```
 
-The metric carries the stable description `Duration of one completed server request.` plus primitive, low-cardinality metadata: `framework`, `method`, `routeTemplate`, `statusCode`, and `statusCodeClass`. Next.js Route Handlers expose standard `Request` and `Response` objects, so pass a stable `routeTemplate` when a route contains dynamic segments. Query strings and hashes are omitted. Avoid user IDs, request payloads, headers, or free-form text in custom metric metadata. Use `metricName`, `metricIdFactory`, or `requestMetricEvent` when your app needs a different naming, description, or metadata policy. Set `captureRequests: false` with `captureRequestMetrics: true` when you only want the duration metric and not the request log/span.
+The metric carries the stable description `Duration of one completed server request.` plus primitive, low-cardinality metadata: `framework`, `method`, `routeTemplate`, `statusCode`, and `statusCodeClass`. Next.js Route Handlers expose standard `Request` and `Response` objects, so pass a stable `routeTemplate` when a route contains dynamic segments. Query strings and hashes are omitted. Avoid user IDs, request payloads, headers, or free-form text in custom metric metadata. Use `metricName`, `metricIdFactory`, or `requestMetricEvent` when your app needs a different naming, description, or metadata policy. Set `captureRequests: false` with `captureRequestMetrics: true` when you only want the duration metric and not the request span.
 
 The wrapper expects App Router Route Handlers that return standard `Response` objects. It does not call `NextResponse.next()` and does not use the deprecated `middleware` filename. For Next.js 16 request interception, use the framework's `proxy.js` convention separately and keep LogBrew event creation in server-side route code.
 
 ### Request User
 
-Inside `withLogBrewRouteHandler`, call `helpers.setUser(id)` once you know who made the request. The route span and the route error issue of that request carry `context.subject`. Use an opaque app-owned ID, not an email address or name; pass `{ kind: "anonymous" }` for visitors who have not signed in. The ID never reaches another request.
+Inside `withLogBrewRouteHandler`, call `helpers.setUser(id)` once you know who made the request. Every later event of that request carries `context.subject`: the route span, the route error issue, and its logs. Use an opaque app-owned ID, not an email address or name; pass `{ kind: "anonymous" }` for visitors who have not signed in. The ID never reaches another request.
+
+Errors that Next.js reports to `onRequestError` from Server Components, Server Actions, or unwrapped routes have no route handler to call `setUser`. Pass a `user` hook to `createLogBrewNextRequestErrorHandler` to name the user from the request. It receives the request (`path`, `method`, and `headers`) and the Next.js error context, and returns an opaque ID, `{ id, kind }`, or nothing for an unknown visitor:
+
+```ts
+// instrumentation.ts
+export const onRequestError = createLogBrewNextRequestErrorHandler({
+  serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
+  user: (request) => accountIdFromSessionCookie(request.headers.cookie)
+});
+```
+
+A `setUser` call in a wrapped Route Handler wins over the hook. When the hook throws or returns an invalid ID, the issue is still sent without a user and `onCaptureError` receives the error. The hook runs in the Node.js runtime only.
 
 ## Client Route Spans
 
@@ -272,7 +280,7 @@ import {
 const client = createLogBrewNextBrowserClient({
   clientKey: "LOGBREW_CLIENT_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.20"
+  sdkVersion: "0.1.21"
 });
 
 const routePatterns = [
@@ -377,7 +385,7 @@ import { createLogBrewNextClient } from "@logbrew/next";
 const client = createLogBrewNextClient({
   serverApiKey: "LOGBREW_SERVER_API_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.20"
+  sdkVersion: "0.1.21"
 });
 ```
 

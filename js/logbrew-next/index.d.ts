@@ -86,6 +86,14 @@ export type LogBrewNextRequestErrorOptions = CreateLogBrewNextClientConfig & Nod
     error: LogBrewNextRequestError,
     context: LogBrewNextRequestErrorCaptureContext
   ) => LogBrewNextRequestErrorEvent;
+  /**
+   * Names who made the failed request: an opaque app-owned ID, `{ id, kind }`, or nothing for an
+   * unknown visitor. `helpers.setUser()` in a wrapped Route Handler wins over this hook.
+   */
+  user?: (
+    request: LogBrewNextRequestErrorRequest,
+    context: LogBrewNextRequestErrorContext
+  ) => string | { id: string; kind?: "user" | "anonymous" } | undefined;
   onFlush?: (
     response: TransportResponse,
     context: LogBrewNextRequestErrorCaptureContext
@@ -101,16 +109,16 @@ export type LogBrewRouteContext = Record<string, unknown>;
 export type LogBrewTraceContext = {
   traceId: string;
   spanId: string;
-  parentSpanId: string;
+  parentSpanId?: string;
   sampled: boolean;
 };
 
 export type LogBrewRouteHelpers = {
-  /** Tag this request's route span and route error issue with an opaque app-owned user ID. */
+  /** Tag every later event of this request, its logs and error issue included, with an opaque app-owned user ID. */
   setUser(id: string, options?: { kind?: "user" | "anonymous" }): boolean;
   client: LogBrewClient;
   logbrew: LogBrewClient;
-  trace?: LogBrewTraceContext;
+  trace: LogBrewTraceContext;
   previewJson(): string;
   flush(): Promise<TransportResponse>;
   shutdown(): Promise<TransportResponse>;

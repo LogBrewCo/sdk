@@ -1,11 +1,17 @@
-const { AsyncLocalStorage } = require("node:async_hooks");
 const {
-  LogBrewClient,
   SdkError,
   createIssueAttributesFromError,
   parseTraceparent
 } = require("@logbrew/sdk");
-const { addLogBrewPackageService, createNodeFetchTransport } = require("@logbrew/node");
+const {
+  addLogBrewPackageService,
+  createLogBrewNodeClient,
+  createLogBrewTraceContext,
+  createNodeFetchTransport,
+  getActiveLogBrewTrace,
+  runWithLogBrewTrace,
+  setLogBrewUser
+} = require("@logbrew/node");
 const {
   createNextRequestErrorEvent,
   getTraceparentHeader,
@@ -16,14 +22,18 @@ const {
   readEnvServerApiKey
 } = require("./request-error-event.cjs");
 
-const activeTraceContext = new AsyncLocalStorage();
+// Next.js calls onRequestError after a wrapped Route Handler has returned, outside its trace scope,
+// and the instrumentation file can load its own copy of this module and of @logbrew/node. A
+// process-wide registry keyed by the thrown error hands the route's trace and user to that hook.
+const ROUTE_ERRORS = Symbol.for("@logbrew/next.routeErrors");
+const routeErrors = globalThis[ROUTE_ERRORS] ??= new WeakMap();
 
 function createLogBrewNextClient({
   apiKey,
   serverApiKey,
   context,
   sdkName = "logbrew-next",
-  sdkVersion = "0.1.20",
+  sdkVersion = "0.1.21",
   maxRetries = 2
 } = {}) {
   const authKey = serverApiKey ?? apiKey ?? readEnvServerApiKey() ?? readEnvApiKey();
@@ -33,8 +43,14 @@ function createLogBrewNextClient({
       "createLogBrewNextClient requires serverApiKey, apiKey, LOGBREW_SERVER_API_KEY, or LOGBREW_API_KEY"
     );
   }
-  const deploymentContext = addLogBrewPackageService(nextDeploymentContext(context));
-  return LogBrewClient.create({ apiKey: authKey, context: deploymentContext, sdkName, sdkVersion, maxRetries });
+  return createLogBrewNodeClient({
+    serverApiKey: authKey,
+    automaticDelivery: false,
+    context: addLogBrewPackageService(nextDeploymentContext(context)),
+    sdkName,
+    sdkVersion,
+    maxRetries
+  });
 }
 
 function createLogBrewNextRequestErrorHandler(options = {}) {
@@ -49,11 +65,18 @@ function createLogBrewNextRequestErrorHandler(options = {}) {
       const client = resolvedClient.client;
       const transport = resolveTransport(options, { ...runtime, client }, defaultTransport);
       runtime = { ...runtime, client, transport };
+      const route = routeErrorState(error);
+      const trace = route?.trace ?? createLogBrewTraceContext(getTraceparentHeader(request));
+      try {
+        setRequestUser(route?.user ?? (typeof options.user === "function" ? options.user(request, context) : undefined), trace);
+      } catch (userError) {
+        await notifyFailure(options, userError, runtime);
+      }
       try {
         const event = typeof options.errorEvent === "function"
           ? options.errorEvent(error, runtime)
           : createNextRequestErrorEvent(error, request, context, options);
-        client.issue(event.id, event.timestamp, event.attributes);
+        runWithLogBrewTrace(trace, () => client.issue(event.id, event.timestamp, event.attributes));
       } catch (captureError) {
         await notifyFailure(options, captureError, runtime);
       }
@@ -83,32 +106,33 @@ function withLogBrewRouteHandler(handler, options = {}) {
   return async function logBrewRouteHandler(request, context = {}) {
     const { client, owned } = resolveClient(options, request, context);
     const transport = resolveTransport(options, { request, context, client }, defaultTransport);
-    const trace = createRouteTraceContext(request, undefined, options);
-    const helpers = createRouteHelpers(client, transport, trace, request);
+    const { spanIdFactory } = options;
+    const trace = createLogBrewTraceContext(getTraceparentHeader(request), {
+      ...(typeof spanIdFactory === "function" ? { spanIdFactory: () => spanIdFactory(request) } : {})
+    });
+    const route = { trace, user: undefined };
+    const helpers = createRouteHelpers(client, transport, route);
     const startedAt = nowMs(options);
+    const runtime = { request, context, client, owned, transport, startedAt, trace };
 
-    return activeTraceContext.run(trace, async () => {
+    return runWithLogBrewTrace(trace, async () => {
       try {
         const response = await handler(request, context, helpers);
         ensureResponse(response);
-        await captureRouteResponse(options, { request, response, context, client, owned, transport, startedAt, trace });
+        await captureRouteResponse(options, { ...runtime, response });
         return response;
       } catch (error) {
         const nextStatus = nextResponseStatus(error, options);
         if (nextStatus === undefined) {
-          await recordRouteError(options, error, { request, context, client, owned, transport, trace });
-        } else {
-          const response = new Response(null, { status: nextStatus });
-          await captureRouteResponse(options, { request, response, context, client, owned, transport, startedAt, trace });
+          rememberRouteError(error, route);
+          await recordRouteError(options, error, runtime);
         }
+        // Next.js answers any other thrown error with a 500.
+        await captureRouteResponse(options, { ...runtime, response: new Response(null, { status: nextStatus ?? 500 }) });
         throw error;
       }
     });
   };
-}
-
-function getActiveLogBrewTrace() {
-  return activeTraceContext.getStore();
 }
 
 function createRouteRequestEvent(request, response, {
@@ -247,43 +271,41 @@ function resolveRequestErrorClient(options, runtime) {
   return { client: createLogBrewNextClient(options), owned: true };
 }
 
-// Users belong to one route request, so one request's user never reaches another request.
-const routeSubjects = new WeakMap();
-const MAX_USER_ID_LENGTH = 200;
-
-function setRouteUser(request, id, { kind = "user" } = {}) {
-  const normalized = typeof id === "string" ? id.trim() : "";
-  const characters = Array.from(normalized);
-  if (characters.length === 0 || characters.length > MAX_USER_ID_LENGTH || characters.some((character) => {
-    const code = character.codePointAt(0);
-    return code <= 31 || (code >= 127 && code <= 159);
-  })) {
-    throw new SdkError("configuration_error", `LogBrew user id must be 1-${MAX_USER_ID_LENGTH} characters without control characters`);
+function rememberRouteError(error, route) {
+  if ((typeof error === "object" && error !== null) || typeof error === "function") {
+    routeErrors.set(error, route);
   }
-  if (kind !== "user" && kind !== "anonymous") {
-    throw new SdkError("configuration_error", "LogBrew user kind must be user or anonymous");
-  }
-  if (!request || typeof request !== "object") {
-    return false;
-  }
-  routeSubjects.set(request, { id: normalized, kind });
-  return true;
 }
 
-function withRouteSubject(attributes, request) {
-  const subject = request && typeof request === "object" ? routeSubjects.get(request) : undefined;
-  if (!subject || attributes?.context?.subject) {
-    return attributes;
-  }
-  return { ...attributes, context: { ...(attributes.context ?? { schemaVersion: 1 }), subject } };
+function routeErrorState(error) {
+  return (typeof error === "object" && error !== null) || typeof error === "function"
+    ? routeErrors.get(error)
+    : undefined;
 }
 
-function createRouteHelpers(client, transport, trace, request) {
+// The user hook returns an opaque app-owned ID, or { id, kind }, or nothing for an unknown visitor.
+function setRequestUser(user, trace) {
+  if (user === undefined || user === null) {
+    return;
+  }
+  if (typeof user === "object") {
+    setLogBrewUser(user.id, { kind: user.kind, trace });
+  } else {
+    setLogBrewUser(user, { trace });
+  }
+}
+
+function createRouteHelpers(client, transport, route) {
+  const { trace } = route;
   return {
     client,
     logbrew: client,
-    // Tags this request's route span and route error issue with an opaque app-owned user ID.
-    setUser: (id, options) => setRouteUser(request, id, options),
+    // Tags every later event of this request, its logs and error issue included, with an opaque app-owned user ID.
+    setUser: (id, { kind = "user" } = {}) => {
+      const set = setLogBrewUser(id, { kind, trace });
+      route.user = { id, kind };
+      return set;
+    },
     trace,
     previewJson: () => client.previewJson(),
     flush: () => client.flush(transport),
@@ -370,7 +392,7 @@ function recordRouteRequest(options, { request, response, context, client, durat
       routeTemplate: resolveRouteTemplate(options, request, context),
       trace
     });
-  captureRouteRequestEvent(client, { ...event, attributes: withRouteSubject(event.attributes, request) });
+  captureRouteRequestEvent(client, event);
 }
 
 function recordRouteMetric(options, { request, response, context, client, durationMs, trace }) {
@@ -386,24 +408,22 @@ function recordRouteMetric(options, { request, response, context, client, durati
   captureRouteMetricEvent(client, event);
 }
 
-async function recordRouteError(options, error, runtime) {
-  const { request, context, client, trace } = runtime;
-  const routeTrace = trace ?? getActiveLogBrewTrace();
-  try {
-    if (options.captureErrors !== false) {
-      const event = typeof options.errorEvent === "function"
-        ? options.errorEvent(error, { request, context, client, trace: routeTrace })
-        : createRouteErrorEvent(error, request, {
-          ...options,
-          routeTemplate: resolveRouteTemplate(options, request, context),
-          trace: routeTrace
-        });
-      client.issue(event.id, event.timestamp, withRouteSubject(event.attributes, request));
-    }
-  } catch (captureError) {
-    await notifyFailure(options, captureError, { request, context, client, trace: routeTrace });
+async function recordRouteError(options, error, { request, context, client, trace }) {
+  if (options.captureErrors === false) {
+    return;
   }
-  await finalizeRouteCapture(options, { ...runtime, trace: routeTrace });
+  try {
+    const event = typeof options.errorEvent === "function"
+      ? options.errorEvent(error, { request, context, client, trace })
+      : createRouteErrorEvent(error, request, {
+        ...options,
+        routeTemplate: resolveRouteTemplate(options, request, context),
+        trace
+      });
+    client.issue(event.id, event.timestamp, event.attributes);
+  } catch (captureError) {
+    await notifyFailure(options, captureError, { request, context, client, trace });
+  }
 }
 
 function captureRouteRequestEvent(client, event) {

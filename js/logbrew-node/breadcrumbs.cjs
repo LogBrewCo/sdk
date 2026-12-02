@@ -7,6 +7,7 @@ const {
   callOptional,
   isObjectLike,
   isWeakKey,
+  processShared,
   readMember,
   sanitizeUrl,
   templateText
@@ -51,11 +52,11 @@ const PINO_LEVELS = [
 ];
 
 /** @type {WeakMap<object, BreadcrumbRing>} */
-const traceRings = new WeakMap();
+const traceRings = processShared("breadcrumbTraceRings", () => new WeakMap());
 /** @type {BreadcrumbRing} */
-const processRing = { breadcrumbs: [], truncated: false };
+const processRing = processShared("breadcrumbProcessRing", () => ({ breadcrumbs: [], truncated: false }));
 /** @type {Set<string>} */
-const ignoredUrls = new Set();
+const ignoredUrls = processShared("breadcrumbIgnoredUrls", () => new Set());
 const recordingState = { active: false };
 /** @type {WeakMap<object, PendingRequest>} */
 const pendingRequests = new WeakMap();

@@ -217,7 +217,7 @@ test("Route Handlers keep fixed clients caller-owned and finalize factory client
         assert.equal(body.includes("private-value"), false);
         assert.equal(body.includes("private-query"), false);
         const events = JSON.parse(body).events;
-        assert.deepEqual(events.map(event => event.type), ["log", fails ? "issue" : "span"]);
+        assert.deepEqual(events.map(event => event.type), fails ? ["log", "issue", "span"] : ["log", "span"]);
       }
     }
     assert.equal(factoryClients.length, 3);
@@ -774,17 +774,19 @@ test("Route Handler notFound, forbidden, and unauthorized are request spans, not
       ["NEXT_NOT_FOUND", 404]
     ]) {
       const events = await capture(nextError(digest));
-      assert.deepEqual(events.map((event) => event.type), ["log"], digest);
+      assert.deepEqual(events.map((event) => event.type), ["span"], digest);
       assert.equal(events[0].attributes.metadata.statusCode, status);
-      assert.equal(events[0].attributes.message, "GET /api/orders/[id] " + status);
+      assert.equal(events[0].attributes.name, "GET /api/orders/[id]");
 
       const reported = await capture(nextError(digest), { captureClientErrors: true });
-      assert.deepEqual(reported.map((event) => event.type), ["issue"], digest);
+      assert.deepEqual(reported.map((event) => event.type), ["issue", "span"], digest);
+      assert.equal(reported[1].attributes.metadata.statusCode, 500);
     }
 
     // Next.js answers other thrown errors with a 500, whatever status they carry.
     const statusError = await capture(Object.assign(new Error("item not found"), { statusCode: 404 }));
-    assert.deepEqual(statusError.map((event) => event.type), ["issue"]);
+    assert.deepEqual(statusError.map((event) => event.type), ["issue", "span"]);
+    assert.equal(statusError[1].attributes.status, "error");
   `);
 
   assert.equal(result.status, 0, result.stderr || result.stdout);
@@ -813,9 +815,9 @@ test("Route Handler redirect and permanentRedirect are request spans with the re
       for (const options of [{}, { captureClientErrors: true }]) {
         const body = await capture(Object.assign(new Error("NEXT_REDIRECT"), { digest }), options);
         const events = JSON.parse(body).events;
-        assert.deepEqual(events.map((event) => event.type), ["log"], digest);
+        assert.deepEqual(events.map((event) => event.type), ["span"], digest);
         assert.equal(events[0].attributes.metadata.statusCode, status);
-        assert.equal(events[0].attributes.message, "GET /api/login " + status);
+        assert.equal(events[0].attributes.name, "GET /api/login");
         assert.equal(body.includes("invite-query-value"), false, "redirect destination stays out of stored data");
       }
     }
@@ -823,8 +825,102 @@ test("Route Handler redirect and permanentRedirect are request spans with the re
     // Next.js answers a digest it cannot parse as a redirect with a 500.
     for (const digest of ["NEXT_REDIRECT;replace;/account;302;", "NEXT_REDIRECT;other;/account;307;", "NEXT_REDIRECT"]) {
       const events = JSON.parse(await capture(Object.assign(new Error("NEXT_REDIRECT"), { digest }))).events;
-      assert.deepEqual(events.map((event) => event.type), ["issue"], digest);
+      assert.deepEqual(events.map((event) => event.type), ["issue", "span"], digest);
     }
+  `);
+
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
+test("A failed Route Handler sends its span, and its request-error issue carries the route trace, user, and breadcrumbs", () => {
+  const result = runInstalledConsumer(`
+    import assert from "node:assert/strict";
+    import { RecordingTransport } from "@logbrew/sdk";
+    import { withLogBrewRouteHandler } from "@logbrew/next";
+    import { createLogBrewNextRequestErrorHandler } from "@logbrew/next/instrumentation";
+
+    const routeTransport = RecordingTransport.alwaysAccept();
+    const issueTransport = RecordingTransport.alwaysAccept();
+    const onRequestError = createLogBrewNextRequestErrorHandler({
+      serverApiKey: "local-preview-key",
+      transport: issueTransport,
+      user: () => "hook-user"
+    });
+    const routeError = new Error("payment declined");
+    const route = withLogBrewRouteHandler(async (_request, _context, { client, setUser }) => {
+      setUser("user-42");
+      console.warn("payment step failing");
+      client.log("evt_route_log", "2026-08-01T10:00:00Z", { message: "charging card", level: "info" });
+      throw routeError;
+    }, { serverApiKey: "local-preview-key", captureErrors: false, routeTemplate: "/api/pay", transport: routeTransport });
+
+    await assert.rejects(route(new Request("https://example.com/api/pay")), (error) => error === routeError);
+    await onRequestError(routeError, { method: "GET", path: "/api/pay", headers: {} }, { routerKind: "App Router", routePath: "/api/pay", routeType: "route" });
+
+    const routeEvents = JSON.parse(routeTransport.lastBody()).events;
+    assert.deepEqual(routeEvents.map((event) => event.type), ["log", "span"]);
+    const [log, span] = routeEvents;
+    assert.equal(span.attributes.status, "error");
+    assert.equal(span.attributes.metadata.statusCode, 500);
+    assert.deepEqual(log.attributes.context.trace, { traceId: span.attributes.traceId, spanId: span.attributes.spanId, sampled: true });
+    assert.deepEqual(log.attributes.context.subject, { id: "user-42", kind: "user" });
+
+    const [issue] = JSON.parse(issueTransport.lastBody()).events;
+    assert.equal(issue.type, "issue");
+    assert.equal(issue.attributes.context.trace.traceId, span.attributes.traceId);
+    assert.equal(issue.attributes.context.trace.spanId, span.attributes.spanId);
+    assert.deepEqual(issue.attributes.context.subject, { id: "user-42", kind: "user" });
+    assert.ok(issue.attributes.breadcrumbs.some((breadcrumb) => breadcrumb.message === "payment step failing"));
+  `);
+
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
+test("The request-error user hook tags issues outside wrapped routes and never blocks the issue", () => {
+  const result = runInstalledConsumer(`
+    import assert from "node:assert/strict";
+    import { RecordingTransport } from "@logbrew/sdk";
+    import { createLogBrewNextRequestErrorHandler } from "@logbrew/next/instrumentation";
+
+    const context = { routerKind: "App Router", routePath: "/cart", routeType: "render" };
+    const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+    const request = { method: "GET", path: "/cart", headers: { traceparent: "00-" + traceId + "-1111111111111111-01", "x-account": "acct-7" } };
+    const captureErrors = [];
+    async function capture(user) {
+      const transport = RecordingTransport.alwaysAccept();
+      const handler = createLogBrewNextRequestErrorHandler({
+        serverApiKey: "local-preview-key",
+        transport,
+        user,
+        onCaptureError(error) { captureErrors.push(error); }
+      });
+      await handler(new Error("cart render failed"), request, context);
+      return JSON.parse(transport.lastBody()).events[0];
+    }
+
+    const tagged = await capture((input, routeContext) => {
+      assert.equal(routeContext.routePath, "/cart");
+      return input.headers["x-account"];
+    });
+    assert.deepEqual(tagged.attributes.context.subject, { id: "acct-7", kind: "user" });
+    assert.equal(tagged.attributes.context.trace.traceId, traceId);
+    assert.equal(tagged.attributes.context.trace.parentSpanId, "1111111111111111");
+
+    const anonymous = await capture(() => ({ id: "visitor-9", kind: "anonymous" }));
+    assert.deepEqual(anonymous.attributes.context.subject, { id: "visitor-9", kind: "anonymous" });
+
+    const unknown = await capture(() => undefined);
+    assert.equal(unknown.type, "issue");
+    assert.equal(unknown.attributes.context.subject, undefined);
+    assert.equal(captureErrors.length, 0);
+
+    for (const user of [() => { throw new Error("session store down"); }, () => ""]) {
+      const issue = await capture(user);
+      assert.equal(issue.type, "issue");
+      assert.equal(issue.attributes.context.subject, undefined);
+    }
+    assert.equal(captureErrors.length, 2);
+    assert.match(String(captureErrors[1].message), /user id/u);
   `);
 
   assert.equal(result.status, 0, result.stderr || result.stdout);
