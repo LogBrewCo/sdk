@@ -342,21 +342,27 @@ grep -q '"ok":true' "$tmp_dir/instrumentation-check.json"
 grep -q 'POST /app/orders/\[orderId\]/page failed' "$tmp_dir/instrumentation-check.json"
 grep -q '"routeType":"render"' "$tmp_dir/instrumentation-check.json"
 
-# npm init names the app "next-smoke-app", and server clients run from the app report it as the service.
-python3 - "$repo_root/fixtures/valid-batch.json" "$tmp_dir/next-app-valid-batch.json" <<'PY'
+# A Route Handler batch matches the shared fixture apart from its context. npm init names the app
+# "next-smoke-app", so every event reports it as the service, and every event carries the trace of
+# its request.
+check_route_batch() {
+  python3 "$repo_root/scripts/check_sdk_parity.py" --allow-additive-context "$repo_root/fixtures/valid-batch.json" "$1" >/dev/null
+  python3 - "$1" <<'PY'
 import json
 import sys
 from pathlib import Path
 
-payload = json.loads(Path(sys.argv[1]).read_text())
-for event in payload["events"]:
-    event["attributes"]["context"] = {"schemaVersion": 1, "resource": {"service": {"name": "next-smoke-app"}}}
-Path(sys.argv[2]).write_text(json.dumps(payload))
+events = json.loads(Path(sys.argv[1]).read_text())["events"]
+services = {event["attributes"]["context"]["resource"]["service"]["name"] for event in events}
+traces = {event["attributes"]["context"]["trace"]["traceId"] for event in events}
+if services != {"next-smoke-app"} or len(traces) != 1:
+    raise SystemExit(f"route events need the app service and one request trace: {services} {traces}")
 PY
+}
 
 node invoke-route.mjs > "$tmp_dir/next-route.stdout.json" 2> "$tmp_dir/next-route.stderr.json"
 run_native_verifier event-batch-check "$repo_root/spec/event-batch.schema.json" "$tmp_dir/next-route.stdout.json" >/dev/null
-python3 "$repo_root/scripts/check_sdk_parity.py" "$tmp_dir/next-app-valid-batch.json" "$tmp_dir/next-route.stdout.json" >/dev/null
+check_route_batch "$tmp_dir/next-route.stdout.json"
 grep -q '"ok":true' "$tmp_dir/next-route.stderr.json"
 grep -q '"attempts":2' "$tmp_dir/next-route.stderr.json"
 grep -q '"events":6' "$tmp_dir/next-route.stderr.json"
@@ -615,7 +621,7 @@ for (const [navigate, status] of [[redirect, 307], [permanentRedirect, 308]]) {
   });
   await assert.rejects(route(new Request("https://example.com/api/login")), (error) => error.digest.startsWith("NEXT_REDIRECT;"));
   const body = transport.lastBody();
-  assert.deepEqual(JSON.parse(body).events.map((event) => [event.type, event.attributes.metadata.statusCode]), [["log", status]], body);
+  assert.deepEqual(JSON.parse(body).events.map((event) => [event.type, event.attributes.metadata.statusCode]), [["span", status]], body);
   assert.equal(body.includes("redirect-query-value"), false, body);
 }
 EOF
@@ -1217,11 +1223,11 @@ grep -q 'request-errors -> node node_modules/@logbrew/next/examples/index.mjs re
 grep -q 'real-user-smoke -> node node_modules/@logbrew/next/examples/index.mjs real-user-smoke' "$tmp_dir/launcher-list.txt"
 node node_modules/@logbrew/next/examples/index.mjs readme-example > "$tmp_dir/example-readme.stdout.json" 2> "$tmp_dir/example-readme.stderr.json"
 run_native_verifier event-batch-check "$repo_root/spec/event-batch.schema.json" "$tmp_dir/example-readme.stdout.json" >/dev/null
-python3 "$repo_root/scripts/check_sdk_parity.py" "$tmp_dir/next-app-valid-batch.json" "$tmp_dir/example-readme.stdout.json" >/dev/null
+check_route_batch "$tmp_dir/example-readme.stdout.json"
 grep -q '"attempts":1' "$tmp_dir/example-readme.stderr.json"
 node node_modules/@logbrew/next/examples/index.mjs > "$tmp_dir/example-default.stdout.json" 2> "$tmp_dir/example-default.stderr.json"
 run_native_verifier event-batch-check "$repo_root/spec/event-batch.schema.json" "$tmp_dir/example-default.stdout.json" >/dev/null
-python3 "$repo_root/scripts/check_sdk_parity.py" "$tmp_dir/next-app-valid-batch.json" "$tmp_dir/example-default.stdout.json" >/dev/null
+check_route_batch "$tmp_dir/example-default.stdout.json"
 grep -q '"attempts":2' "$tmp_dir/example-default.stderr.json"
 node node_modules/@logbrew/next/examples/index.mjs request-errors > "$tmp_dir/example-request-errors.stdout.json" 2> "$tmp_dir/example-request-errors.stderr.json"
 run_native_verifier event-batch-check "$repo_root/spec/event-batch.schema.json" "$tmp_dir/example-request-errors.stdout.json" >/dev/null
