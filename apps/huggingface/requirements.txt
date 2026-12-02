@@ -1,2 +1,2 @@
+# ZeroGPU installs the spaces package itself; a second pin here fails the build.
 gradio[mcp]==6.32.0
-spaces==0.53.0
