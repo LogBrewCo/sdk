@@ -80,4 +80,17 @@ RUFF_CACHE_DIR="$cache_dir/ruff" "$tool_ruff" check \
 "$tool_python" -m mypy --strict --python-version 3.11 --cache-dir "$cache_dir/mypy" \
   tools/capture-matrix/capture_matrix.py tools/capture-matrix/dependency_changes.py
 
+# The AI marketplace apps run on Python 3.11 (Open WebUI) and 3.12 (Dify). The
+# static environment has pydantic but not gradio or dify_plugin, so mypy checks
+# the shared client, the Open WebUI tool, the Dify helper, and their test.
+RUFF_CACHE_DIR="$cache_dir/ruff" "$tool_ruff" check \
+  --isolated \
+  --target-version py311 \
+  --line-length 120 \
+  --select E,F,I,UP,B,SIM,PERF,RUF,PL \
+  --ignore PLR2004,PLR0913 \
+  apps/huggingface apps/open-webui apps/dify tests/test_ai_marketplace_apps.py
+MYPYPATH="$repo_root/apps/dify" "$tool_python" -m mypy --strict --python-version 3.11 --cache-dir "$cache_dir/mypy" \
+  apps/dify/logbrew_mcp.py apps/dify/logbrew_dify.py apps/open-webui/logbrew.py tests/test_ai_marketplace_apps.py
+
 printf '%s\n' "python static analysis ok"

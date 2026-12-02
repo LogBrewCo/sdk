@@ -1,0 +1,22 @@
+identity:
+  name: investigate_trace
+  author: logbrew
+  label:
+    en_US: Investigate trace
+description:
+  human:
+    en_US: "Read one LogBrew trace: its spans, failure evidence, and linked logs and issues."
+  llm: "Read one LogBrew trace: its spans, failure evidence, and linked logs and issues."
+parameters:
+  - name: trace_id
+    type: string
+    required: true
+    form: llm
+    label:
+      en_US: Trace ID
+    human_description:
+      en_US: The trace ID that list_traces or search_logs returned.
+    llm_description: The trace ID that list_traces or search_logs returned.
+extra:
+  python:
+    source: tools/investigate_trace.py

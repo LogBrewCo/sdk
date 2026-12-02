@@ -262,6 +262,8 @@ updates:
         versions: [">= 11"]
   - package-ecosystem: pip
     directories:
+      - /apps/dify
+      - /apps/huggingface
       - /python/logbrew_django
       - /python/logbrew_fastapi
       - /python/logbrew_flask
