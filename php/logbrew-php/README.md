@@ -124,7 +124,7 @@ covers key kinds, empty results, and how to revoke the key.
 
 ## Typed Issue Diagnostics
 
-Use `IssueDiagnostics::fromThrowable(...)` when the application catches or reports a PHP failure and wants a useful issue rather than a title-only event. It builds first-class exception identity, mechanism and handled state, follows `getPrevious()` into a bounded parent-first exception chain, retains up to 32 newest-first frames with function/module identity, and keeps up to 64 application-supplied breadcrumbs in oldest-first order. Automatic node messages are redacted, missing per-node stacks are explicit, and cycles or the eight-node cap mark truncation. Symfony capture reuses the same projection. See the shared [exception-chain contract](../../README.md#exception-chains).
+Use `IssueDiagnostics::fromThrowable(...)` when the application catches or reports a PHP failure and wants a useful issue rather than a title-only event. It builds first-class exception identity, mechanism and handled state, follows `getPrevious()` into a bounded parent-first exception chain, retains up to 32 newest-first frames with function/module identity, and keeps up to 64 application-supplied breadcrumbs in oldest-first order. An issue without breadcrumbs gets the [request breadcrumbs](#request-breadcrumbs) from the active trace. Automatic node messages are redacted, missing per-node stacks are explicit, and cycles or the eight-node cap mark truncation. Symfony capture reuses the same projection. See the shared [exception-chain contract](../../README.md#exception-chains).
 
 ```php
 <?php
@@ -233,7 +233,9 @@ try {
 
 The final merge order is client context, active `LogBrewTelemetry` context plus `LogBrewTrace::current()`, then the event's optional `context`. Resource sections and tags merge field by field; a later trace, session, or subject replaces the earlier section. Builders validate and detach values before queue admission. Tags are limited to 32 low-cardinality string dimensions, identifiers are opaque and bounded, and subject IDs should never be email addresses, authorization values, or other direct PII.
 
-By default the client adds only safe PHP runtime identity: PHP version, OS family, and process architecture. Pass `captureRuntimeContext: false` when even that identity is inappropriate. The synchronous ambient scopes match the SDK's existing trace scope and must not be shared across overlapping Swoole coroutines or other concurrent request handlers; use an explicit client or event context in those environments.
+`LogBrewClient::create(...)` reads `LOGBREW_SERVICE_NAME`, `LOGBREW_ENVIRONMENT`, and `LOGBREW_RELEASE` from the environment and sets the service name, deployment environment, and release on every event. A value that you pass in `context` overrides the variable for the same field.
+
+The client also adds safe PHP runtime identity by default: PHP version, OS family, and process architecture. Pass `captureRuntimeContext: false` when even that identity is inappropriate. The synchronous ambient scopes match the SDK's existing trace scope and must not be shared across overlapping Swoole coroutines or other concurrent request handlers; use an explicit client or event context in those environments.
 
 ## Explicit Metrics
 
@@ -438,9 +440,13 @@ $request->finishSpanAndMetric(
 $outgoingHeaders = $request->outgoingHeaders();
 ```
 
-`LogBrewHttpRequestTelemetry::start(...)` continues valid incoming W3C `traceparent` values and falls back to a local root trace when propagation is missing or malformed, so bad upstream headers do not interrupt request handling. `LogBrewTrace::current()` returns the active request trace. The core client promotes it into first-class typed context on every signal, including direct client calls; `LogBrewPsrLogger` and `LogBrewMonologHandler` also retain compatibility trace metadata, and app metadata cannot spoof those correlation fields.
+The request span and the `http.server.duration` metric carry the request trace in `context`, also when you finish them after the request scope is closed. `LogBrewHttpRequestTelemetry::start(...)` continues valid incoming W3C `traceparent` values and falls back to a local root trace when propagation is missing or malformed, so bad upstream headers do not interrupt request handling. `LogBrewTrace::current()` returns the active request trace. The core client promotes it into first-class typed context on every signal, including direct client calls; `LogBrewPsrLogger` and `LogBrewMonologHandler` also retain compatibility trace metadata, and app metadata cannot spoof those correlation fields.
 
 For a copyable service example, run `php vendor/logbrew/sdk/examples/http_trace_correlation.php` or `make run-http-trace-correlation` from `vendor/logbrew/sdk/examples`.
+
+### Request Breadcrumbs
+
+While a request or job trace is active, each log that the client sends becomes a breadcrumb. This includes logs from `LogBrewPsrLogger`, `LogBrewMonologHandler`, the Symfony and Laravel channels, and direct `$client->log(...)` calls. The breadcrumb keeps the level, the logger name, and the message, with control characters replaced and at most 512 bytes. It does not keep the log metadata. An issue that the client sends in the same request or job carries the newest 64 breadcrumbs, oldest first, and sets `breadcrumbsTruncated` when older ones were dropped. An issue that already has `breadcrumbs` keeps its own. When the outermost trace scope closes, the breadcrumbs are cleared, so one request never sees the logs of another. Logs sent outside a trace scope do not become breadcrumbs.
 
 ## Dependency Spans
 

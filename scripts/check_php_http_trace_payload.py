@@ -87,6 +87,13 @@ def main():
     require(metadata(log_event).get("context.cartId") == "cart_123", "structured logger metadata missing")
     require(metadata(issue_event).get("exceptionMessage") == "payment provider failed", "issue error metadata missing")
     require(metadata(issue_event).get("routeTemplate") == "/checkout/:cart_id", "issue route metadata missing")
+    breadcrumbs = issue_event["attributes"].get("breadcrumbs")
+    require(
+        isinstance(breadcrumbs, list)
+        and [(crumb.get("level"), crumb.get("message"), crumb.get("data")) for crumb in breadcrumbs]
+        == [("warning", "checkout slow for cart_123", {"logger": "checkout.trace"})],
+        "issue must carry the request log as a breadcrumb",
+    )
     require(metadata(metric_event).get("routeTemplate") == "/checkout/:cart_id", "metric route metadata missing")
     require(metadata(metric_event).get("statusCode") == 503, "metric status metadata missing")
     require(metric_event["attributes"]["name"] == "http.server.duration", "metric name mismatch")
