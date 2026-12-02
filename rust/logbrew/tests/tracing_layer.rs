@@ -254,12 +254,20 @@ fn tracing_layer_can_queue_privacy_bounded_spans() {
             ("/metadata/sourceFileName", "tracing_layer.rs"),
             ("/metadata/issueGroupingSource", "tracing_callsite"),
             ("/metadata/issueEvidenceCompleteness", "partial"),
-            ("/metadata/issueMissingEvidence", "exception,stackFrames"),
+            (
+                "/metadata/issueMissingEvidence",
+                "exception,additionalStackFrames",
+            ),
+            ("/stackFrames/0/filename", "tracing_layer.rs"),
+            ("/stackFrames/0/module", "tracing_layer"),
         ],
     );
     assert_eq!(issue["metadata"]["handled"], true);
-    assert!(issue["metadata"]["sourceLineNumber"].as_u64().is_some());
-    assert_absent(issue, &["/stackFrames", "/exception"]);
+    let line = issue["metadata"]["sourceLineNumber"].as_u64().unwrap();
+    assert_eq!(issue["stackFrames"][0]["line"], line);
+    assert_eq!(issue["stackFrames"][0]["column"], 1_i32);
+    assert_eq!(issue["stackFrames"].as_array().unwrap().len(), 1);
+    assert_absent(issue, &["/exception", "/breadcrumbs"]);
 
     let child_span = &events[3]["attributes"];
     assert_strings(

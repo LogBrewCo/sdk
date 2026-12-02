@@ -84,14 +84,26 @@ def main() -> int:
         metadata__sourceModule="tracing_app",
         metadata__issueGroupingSource="tracing_callsite",
         metadata__issueEvidenceCompleteness="partial",
-        metadata__issueMissingEvidence="exception,stackFrames",
+        metadata__issueMissingEvidence="exception,additionalStackFrames",
         metadata__issueRedactedEvidence="unallowlistedEventFields",
     )
     expect_trace(issue, "0000000000000002", "0000000000000001")
     grouping_key = issue["metadata"]["issueGroupingKey"]
     require(grouping_key.startswith("rust.tracing.event:checkout:main.rs:"), "bad grouping key")
     require(isinstance(issue["metadata"].get("sourceLineNumber"), int), "missing source line")
-    require("stackFrames" not in issue and "exception" not in issue, "invented issue evidence")
+    require(
+        issue.get("stackFrames")
+        == [
+            {
+                "filename": "main.rs",
+                "line": issue["metadata"]["sourceLineNumber"],
+                "column": 1,
+                "module": "tracing_app",
+            }
+        ],
+        "expected one callsite stack frame",
+    )
+    require("exception" not in issue, "invented issue exception")
 
     child = events[5]["attributes"]
     expect(
