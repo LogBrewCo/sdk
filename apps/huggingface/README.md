@@ -28,11 +28,11 @@ The source is in [LogBrewCo/sdk](https://github.com/LogBrewCo/sdk/tree/main/apps
 
 | Tool | What it reads |
 | --- | --- |
-| `list_issues` | Grouped issues, newest first, with severity, status, and occurrence count. |
-| `investigate_issue` | One issue: stack trace, breadcrumbs, related issues, suspect commits, and affected users. |
-| `search_logs` | Logs that match a text and a severity. |
-| `list_traces` | Recent traces with duration, services, and error span count. |
-| `investigate_trace` | One trace: its spans, failure evidence, and linked logs and issues. |
+| `logbrew_list_issues` | Grouped issues, newest first, with severity, status, and occurrence count. |
+| `logbrew_investigate_issue` | One issue: stack trace, breadcrumbs, related issues, suspect commits, and affected users. |
+| `logbrew_search_logs` | Logs that match a text and a severity. |
+| `logbrew_list_traces` | Recent traces with duration, services, and error span count. |
+| `logbrew_investigate_trace` | One trace: its spans, failure evidence, and linked logs and issues. |
 
 ## Connect
 
