@@ -1,3 +1,4 @@
+use crate::breadcrumb_scope::{self, RequestBreadcrumbs};
 use crate::http_fields::{duration_millis, normalize_method, sanitize_route_template};
 use crate::issue_diagnostics::{error_type_name, require_exception_type};
 use crate::telemetry_context::merge_captured_contexts;
@@ -391,16 +392,20 @@ where
         let request_context = request_events(&telemetry)
             .ok()
             .and_then(|events| events.span.context);
+        let breadcrumbs = RequestBreadcrumbs::default();
         let guard = request_context
             .clone()
             .and_then(|context| activate_telemetry_context(context).ok());
+        let active_breadcrumbs = breadcrumb_scope::activate(&breadcrumbs);
         let mut future = Box::pin(self.inner.call(req));
+        drop(active_breadcrumbs);
         drop(guard);
 
         Box::pin(async move {
-            let mut result =
-                poll_fn(|cx| poll_with_context(future.as_mut(), request_context.as_ref(), cx))
-                    .await;
+            let mut result = poll_fn(|cx| {
+                poll_with_context(future.as_mut(), request_context.as_ref(), &breadcrumbs, cx)
+            })
+            .await;
             telemetry.duration_ms = Some(duration_millis(started.elapsed()));
             telemetry.status_code = result
                 .as_ref()
@@ -591,6 +596,7 @@ fn request_events(
 fn poll_with_context<F>(
     future: Pin<&mut F>,
     context: Option<&TelemetryContext>,
+    breadcrumbs: &RequestBreadcrumbs,
     cx: &mut Context<'_>,
 ) -> Poll<F::Output>
 where
@@ -599,7 +605,9 @@ where
     let guard = context
         .cloned()
         .and_then(|active| activate_telemetry_context(active).ok());
+    let active_breadcrumbs = breadcrumb_scope::activate(breadcrumbs);
     let result = future.poll(cx);
+    drop(active_breadcrumbs);
     drop(guard);
     result
 }

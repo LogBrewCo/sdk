@@ -1,12 +1,13 @@
 #[cfg(feature = "tracing-opentelemetry")]
 use crate::OpenTelemetrySpanContext;
+use crate::breadcrumb_scope;
 use crate::http_fields::duration_millis;
-use crate::issue_diagnostics::sanitize_filename;
+use crate::issue_diagnostics::{MAX_BREADCRUMB_MESSAGE, sanitize_filename};
 use crate::telemetry_context::merge_captured_contexts;
 use crate::{
-    IssueEvent, LogEvent, Metadata, MetadataValue, SharedLogBrewClient, SpanEvent,
-    TelemetryContext, TelemetryNamedVersion, TelemetryResource, TelemetryTraceContext, Traceparent,
-    TraceparentContext, http_fields::sanitize_route_template,
+    IssueBreadcrumb, IssueEvent, IssueStackFrame, LogEvent, Metadata, MetadataValue,
+    SharedLogBrewClient, SpanEvent, TelemetryContext, TelemetryNamedVersion, TelemetryResource,
+    TelemetryTraceContext, Traceparent, TraceparentContext, http_fields::sanitize_route_template,
 };
 use alloc::sync::Arc;
 use core::fmt;
@@ -221,14 +222,19 @@ where
         let Ok(context) = tracing_event_context(correlation.as_ref(), self.context.as_ref()) else {
             return;
         };
-        let issue = (self.capture_error_issues && *metadata.level() == Level::ERROR).then(|| {
-            tracing_error_issue(&message, metadata, log_metadata.clone(), context.clone())
-        });
+        let error_issue =
+            (self.capture_error_issues && *metadata.level() == Level::ERROR).then(|| {
+                tracing_error_issue(&message, metadata, log_metadata.clone(), context.clone())
+            });
         let level = match *metadata.level() {
             Level::ERROR => "error",
             Level::WARN => "warning",
             _ => "info",
         };
+        let timestamp = (self.timestamp)();
+        let issue = breadcrumb_scope::snapshot_and_record(error_issue, || {
+            tracing_breadcrumb(&timestamp, &message, metadata.target(), level)
+        });
         let mut log = LogEvent::new(message, level)
             .with_metadata(log_metadata)
             .with_context(context);
@@ -238,7 +244,6 @@ where
 
         let sequence = self.next_id.fetch_add(1, Ordering::Relaxed);
         let event_id = format!("{}_{}", self.event_id_prefix.trim(), sequence);
-        let timestamp = (self.timestamp)();
         if let Ok(mut client) = self.client.lock() {
             drop(client.log(&event_id, &timestamp, log));
             if let Some(issue_event) = issue {
@@ -511,6 +516,35 @@ fn insert_callsite_metadata(metadata: &mut Metadata, callsite: &tracing_core::Me
     ]);
 }
 
+fn tracing_breadcrumb(
+    timestamp: &str,
+    message: &str,
+    target: &str,
+    level: &str,
+) -> Option<IssueBreadcrumb> {
+    let cleaned = message
+        .chars()
+        .map(|character| {
+            if character.is_control() {
+                ' '
+            } else {
+                character
+            }
+        })
+        .take(MAX_BREADCRUMB_MESSAGE)
+        .collect::<String>();
+    let text = cleaned.trim();
+    [target, "tracing"].into_iter().find_map(|category| {
+        let mut breadcrumb = IssueBreadcrumb::new(timestamp, category)
+            .with_type("log")
+            .with_level(level);
+        if !text.is_empty() {
+            breadcrumb = breadcrumb.with_message(text);
+        }
+        breadcrumb.attributes().is_ok().then_some(breadcrumb)
+    })
+}
+
 fn tracing_error_issue(
     message: &str,
     callsite: &tracing_core::Metadata<'_>,
@@ -520,6 +554,22 @@ fn tracing_error_issue(
     let filename = callsite
         .file()
         .and_then(|value| sanitize_filename(value).ok());
+    let module = callsite
+        .module_path()
+        .filter(|value| !value.trim().is_empty())
+        .map(|value| value.chars().take(512).collect::<String>());
+    // `tracing` records no source column, so the frame points at the start of the callsite line.
+    let frame = filename
+        .clone()
+        .zip(callsite.line())
+        .map(|(name, line)| {
+            let frame = IssueStackFrame::new(name, line, 1);
+            match module.clone() {
+                Some(value) => frame.with_module(value),
+                None => frame,
+            }
+        })
+        .filter(|frame| frame.attributes().is_ok());
     let grouping_key = format!(
         "rust.tracing.event:{}:{}:{}",
         callsite.target(),
@@ -531,16 +581,18 @@ fn tracing_error_issue(
     .chars()
     .take(1024)
     .collect::<String>();
+    let missing_evidence = if frame.is_some() {
+        "exception,additionalStackFrames"
+    } else {
+        "exception,stackFrames"
+    };
     metadata.extend([
         ("mechanism".into(), "tracing.event".into()),
         ("handled".into(), true.into()),
         ("issueGroupingKey".into(), grouping_key.into()),
         ("issueGroupingSource".into(), "tracing_callsite".into()),
         ("issueEvidenceCompleteness".into(), "partial".into()),
-        (
-            "issueMissingEvidence".into(),
-            "exception,stackFrames".into(),
-        ),
+        ("issueMissingEvidence".into(), missing_evidence.into()),
         (
             "issueRedactedEvidence".into(),
             "unallowlistedEventFields".into(),
@@ -552,19 +604,17 @@ fn tracing_error_issue(
     if let Some(line) = callsite.line() {
         drop(metadata.insert("sourceLineNumber".into(), line.into()));
     }
-    if let Some(module) = callsite
-        .module_path()
-        .filter(|value| !value.trim().is_empty())
-    {
-        drop(metadata.insert(
-            "sourceModule".into(),
-            module.chars().take(512).collect::<String>().into(),
-        ));
+    if let Some(value) = module {
+        drop(metadata.insert("sourceModule".into(), value.into()));
     }
-    IssueEvent::new(message, "error")
+    let issue = IssueEvent::new(message, "error")
         .with_message(message)
         .with_metadata(metadata)
-        .with_context(context)
+        .with_context(context);
+    match frame {
+        Some(value) => issue.with_stack_frame(value),
+        None => issue,
+    }
 }
 
 fn tracing_event_context(

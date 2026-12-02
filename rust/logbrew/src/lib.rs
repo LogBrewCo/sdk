@@ -48,6 +48,8 @@
 
 extern crate alloc;
 
+#[cfg(any(feature = "tower", feature = "tracing"))]
+mod breadcrumb_scope;
 mod delivery;
 mod http_client;
 mod http_fields;

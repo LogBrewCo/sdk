@@ -358,3 +358,76 @@ async fn tower_request_error_capture_queues_correlated_issue_and_preserves_error
         ],
     );
 }
+
+#[cfg(feature = "tracing")]
+#[tokio::test]
+async fn tracing_error_issues_carry_only_their_own_request_breadcrumbs() {
+    use tracing::subscriber::set_default;
+    use tracing_subscriber::prelude::*;
+
+    let client = Arc::new(Mutex::new(sample_client()));
+    let tracing_layer = logbrew::LogBrewTracingLayer::new(Arc::clone(&client), || {
+        "2026-06-02T10:00:01Z".to_owned()
+    })
+    .with_error_issues();
+    let _subscriber = set_default(tracing_subscriber::registry().with(tracing_layer));
+    let service =
+        request_layer(Arc::clone(&client)).layer(service_fn(async |request: Request<Body>| {
+            let cart = request
+                .uri()
+                .path()
+                .trim_start_matches("/checkout/")
+                .to_owned();
+            tracing::info!(target: "checkout", "{cart} opened\nline two");
+            yield_now().await;
+            tracing::warn!(target: "checkout::payment", "{cart} payment retried");
+            yield_now().await;
+            tracing::error!(target: "checkout", "{cart} payment declined");
+            Ok::<_, Infallible>(Response::new(Body::empty()))
+        }));
+
+    tracing::warn!(target: "startup", "outside every request");
+    let (first, second) = tokio::join!(
+        service
+            .clone()
+            .oneshot(checkout_request("/checkout/cart_a")),
+        service.oneshot(checkout_request("/checkout/cart_b")),
+    );
+    assert_eq!(first.unwrap().status(), StatusCode::OK);
+    assert_eq!(second.unwrap().status(), StatusCode::OK);
+    tracing::error!(target: "startup", "failed outside every request");
+
+    let payload = preview(&client);
+    let issues = payload["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["type"] == "issue")
+        .map(|event| &event["attributes"])
+        .collect::<Vec<_>>();
+    assert_eq!(issues.len(), 3);
+    for (issue, cart) in issues.iter().take(2).zip(["cart_a", "cart_b"]) {
+        assert_eq!(issue["title"], format!("{cart} payment declined"));
+        assert_eq!(
+            issue["breadcrumbs"],
+            serde_json::json!([
+                {
+                    "timestamp": "2026-06-02T10:00:01Z",
+                    "category": "checkout",
+                    "type": "log",
+                    "level": "info",
+                    "message": format!("{cart} opened line two"),
+                },
+                {
+                    "timestamp": "2026-06-02T10:00:01Z",
+                    "category": "checkout::payment",
+                    "type": "log",
+                    "level": "warning",
+                    "message": format!("{cart} payment retried"),
+                },
+            ])
+        );
+    }
+    assert_eq!(issues[2]["title"], "failed outside every request");
+    assert!(issues[2].get("breadcrumbs").is_none());
+}
