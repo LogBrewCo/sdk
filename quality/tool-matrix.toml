@@ -229,6 +229,22 @@ replaces = "none"
 checked = 2026-11-23
 
 [[tool]]
+id = "java-maven-fetch"
+risk = "a Java or Kotlin check that fails when Maven Central rate-limits parallel jar downloads with 429 answers"
+tool = "scripts/java_logback_deps.sh and its seeded test"
+version = "repository"
+unpinned = "repository script, versioned by commit"
+commands = ["scripts/test-java-maven-fetch.sh"]
+runs_in = "CI Contract checks: Test Maven jar downloads under rate limiting"
+config = "none"
+conflicts = "none known"
+exceptions = "none"
+runtime = "new; local n=1, 6 s; record from CI runs at the next check"
+findings = "seeded: a stub repository answers 429 twice for a jar and twice for its .sha1 file; the download succeeds after the retries and passes its checksum, and a missing .sha256 file is asked for once"
+replaces = "none"
+checked = 2026-12-02
+
+[[tool]]
 id = "pin-check"
 risk = "a workflow or script that installs a tool or package the registry can change under us (an unpinned action, install, or download)"
 tool = "tools/pin-check (native Go), which runs the OpenSSF Scorecard Pinned-Dependencies check on the checkout"
