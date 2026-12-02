@@ -102,17 +102,20 @@ fetch_maven_jars() {
 fetch_maven_jar() {
   local artifact_path="$1"
   local deps_dir="$2"
-  local base_url="https://repo.maven.apache.org/maven2/$artifact_path"
+  local base_url="${LOGBREW_MAVEN_REMOTE_URL:-https://repo.maven.apache.org/maven2}/$artifact_path"
   local artifact_name
   artifact_name="$(basename "$artifact_path")"
   local jar_path="$deps_dir/$artifact_name.jar"
   local checksum_path="$jar_path.sha256"
   local cached_path="${LOGBREW_MAVEN_REPO:-$HOME/.m2/repository}/$artifact_path.jar"
+  # Maven Central answers 429 when many downloads start at once. curl retries
+  # a 429 after its Retry-After time. A missing .sha256 file answers 404, which
+  # curl does not retry, so the .sha1 fallback starts at once.
   local -a curl_args=(
-    --fail --silent --show-error --location --retry 1 --retry-all-errors
+    --fail --silent --show-error --location --retry 5 --retry-all-errors
     --connect-timeout 2 --max-time 120
   )
-  local -a checksum_args=(--fail --silent --location --connect-timeout 2 --max-time 30)
+  local -a checksum_args=(--fail --silent --location --retry 5 --connect-timeout 2 --max-time 30)
 
   if [[ -f "$cached_path" && -f "$cached_path.sha256" ]]; then
     cp "$cached_path" "$jar_path"
