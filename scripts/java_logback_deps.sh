@@ -108,14 +108,16 @@ fetch_maven_jar() {
   local jar_path="$deps_dir/$artifact_name.jar"
   local checksum_path="$jar_path.sha256"
   local cached_path="${LOGBREW_MAVEN_REPO:-$HOME/.m2/repository}/$artifact_path.jar"
-  # Maven Central answers 429 when many downloads start at once. curl retries
-  # a 429 after its Retry-After time. A missing .sha256 file answers 404, which
-  # curl does not retry, so the .sha1 fallback starts at once.
+  # Maven Central answers 429 when many downloads start at once. curl retries a
+  # timeout or an HTTP 408, 429, 500, 502, 503, or 504 after the Retry-After
+  # time or a doubling delay (1 s, 2 s, 4 s ... 128 s), for up to 5 minutes. It
+  # does not retry a 404, so a missing jar fails at once and a missing .sha256
+  # file falls back to .sha1 at once.
+  local -a retry_args=(--retry 8 --retry-max-time 300 --retry-connrefused)
   local -a curl_args=(
-    --fail --silent --show-error --location --retry 5 --retry-all-errors
-    --connect-timeout 2 --max-time 120
+    --fail --silent --show-error --location "${retry_args[@]}" --connect-timeout 2 --max-time 120
   )
-  local -a checksum_args=(--fail --silent --location --retry 5 --connect-timeout 2 --max-time 30)
+  local -a checksum_args=(--fail --silent --location "${retry_args[@]}" --connect-timeout 2 --max-time 30)
 
   if [[ -f "$cached_path" && -f "$cached_path.sha256" ]]; then
     cp "$cached_path" "$jar_path"

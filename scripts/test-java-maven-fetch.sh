@@ -4,7 +4,8 @@
 # Proves that fetch_maven_jar in scripts/java_logback_deps.sh rides out rate
 # limiting: the repository answers 429 Too Many Requests to the jar and to its
 # checksum before it serves them, and the download still succeeds and passes
-# its checksum. A missing .sha256 file still falls back to .sha1 at once.
+# its checksum. A missing .sha256 file still falls back to .sha1 at once, and a
+# jar the repository does not have fails after one request.
 
 set -euo pipefail
 
@@ -93,5 +94,12 @@ jar_requests="$(grep -c "^/$artifact.jar$" "$work/requests.log")"
 sha256_requests="$(grep -c "^/$artifact.jar.sha256$" "$work/requests.log")"
 [[ "$jar_requests" == 3 ]] || fail "expected 3 jar requests (2 limited, 1 served), saw $jar_requests"
 [[ "$sha256_requests" == 1 ]] || fail "a missing .sha256 file was requested $sha256_requests times, expected 1"
+
+missing="org/example/missing/1.0.0/missing-1.0.0"
+if fetch_maven_jar "$missing" "$work/deps"; then
+  fail "fetch_maven_jar passed for a jar the repository does not have"
+fi
+missing_requests="$(grep -c "^/$missing.jar$" "$work/requests.log" || true)"
+[[ "$missing_requests" == 1 ]] || fail "a missing jar was requested $missing_requests times, expected 1"
 
 echo "test-java-maven-fetch: ok"
