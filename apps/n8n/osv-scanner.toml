@@ -51,3 +51,8 @@ reason = "minimatch 10.2.6 has no fixed 10.x release, and @oclif/core, typescrip
 id = "GHSA-c859-jr93-m5j4"
 effectiveUntil = 2027-02-26T00:00:00Z
 reason = "minimatch 10.2.6 has no fixed 10.x release (the fix is in 11.0.8), and @oclif/core, typescript-eslint, ts-morph, and glob require ^10. The advisory is in minimatch.escape(); lint matches only glob patterns from this repository's own configuration."
+
+[[IgnoredVulns]]
+id = "GHSA-ghv9-86vm-4v8m"
+effectiveUntil = 2027-02-26T00:00:00Z
+reason = "cross-spawn 7.0.6 escapes batch-file arguments wrongly on Windows only. eslint and foreground-child run it in n8n-node lint and build on Linux and macOS. Moving it in bun.lock would change the published package's build inputs and need a release with no change for users."
