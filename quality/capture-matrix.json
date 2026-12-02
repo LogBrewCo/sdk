@@ -1001,15 +1001,15 @@
       "inputs": "29fa821983c74648f5dcdb388ad289a78a679a0412688a2665998a49c52ab961"
     },
     "kotlin/logbrew-kotlin-okhttp": {
-      "share": 66.7,
+      "share": 100.0,
       "signals": {
-        "errors": "missing",
-        "stack": "missing",
-        "breadcrumbs": "missing",
+        "errors": "sent",
+        "stack": "sent",
+        "breadcrumbs": "sent",
         "logs": "sent",
         "requests": "sent",
         "traces": "sent",
-        "metrics": "missing",
+        "metrics": "sent",
         "user": "sent",
         "session": "sent",
         "release": "sent",
@@ -1017,19 +1017,16 @@
         "service": "sent"
       },
       "not_applicable": {},
-      "missing": [
-        "errors",
-        "stack",
-        "breadcrumbs",
-        "metrics"
-      ],
+      "missing": [],
       "events": {
+        "issue": 1,
         "log": 2,
+        "metric": 2,
         "span": 2
       },
-      "method": "OkHttp 4 client with LogBrewOkHttpInterceptor, phase timings, and LogBrewOkHttpCallFactory under a W3C trace and session, on a LogBrewAndroid client with the documented service, deployment, and subject context; one call that succeeds against a local API, one that fails to connect, and Android log capture from the core for each",
+      "method": "OkHttp 4 client with LogBrewOkHttpInterceptor, phase timings, and LogBrewOkHttpCallFactory under a W3C trace and session, on a LogBrewAndroid client with the documented service, deployment, and subject context; one call that succeeds against a local API and one that fails to connect, so the interceptor sends a span, a breadcrumb, and a duration metric for each call and an issue for the failed one; Android log capture from the core for each",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin-okhttp",
-      "inputs": "4fe1c14f1d5a4a7537e314e2dd44265c07969ff2d5f7088e66960b2a5bf79945"
+      "inputs": "6b1cab7acc91dda9231a756a535eb94d6000c9c10359a075b6bf5d3f2d631c5c"
     },
     "objc/logbrew-objc": {
       "share": 100.0,
