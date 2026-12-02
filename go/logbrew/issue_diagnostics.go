@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"runtime"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -204,23 +205,7 @@ func captureIssueStackEvidence(skip int) issueStackEvidence {
 	truncated := false
 	for len(frames) < maxIssueStackFrames {
 		frame, more := iterator.Next()
-		filename := sanitizeIssueStackFilename(frame.File, true)
-		if !validIssueText(filename, maxIssueStackFilenameLength, false) || strings.ContainsAny(filename, "?#") {
-			filename = "unknown.go"
-		}
-		line := frame.Line
-		if line < 1 || line > maxIssueStackCoordinate {
-			line = 1
-		}
-		functionName, moduleName := issueRuntimeIdentity(frame.Function)
-		frames = append(frames, IssueStackFrame{
-			Filename: filename,
-			Line:     line,
-			Column:   1,
-			Function: functionName,
-			Module:   moduleName,
-			InApp:    issueFrameInApp(moduleName, mainModulePath()),
-		})
+		frames = append(frames, goIssueStackFrame(frame.File, frame.Line, frame.Function))
 		if len(frames) == maxIssueStackFrames && more {
 			truncated = true
 		}
@@ -229,6 +214,62 @@ func captureIssueStackEvidence(skip int) issueStackEvidence {
 		}
 	}
 	return issueStackEvidence{frames: frames, truncated: truncated}
+}
+
+// IssueStackFramesFromGoStack parses Go traceback text, as runtime/debug.Stack
+// and OpenTelemetry's RecordError with trace.WithStackTrace(true) write it,
+// into at most 32 structured frames, innermost first. Like
+// CaptureIssueStackFrames, it keeps only basename filenames and drops argument
+// values. The bool reports whether frames were left out.
+func IssueStackFramesFromGoStack(stack string) ([]IssueStackFrame, bool) {
+	lines := strings.Split(strings.ReplaceAll(stack, "\r\n", "\n"), "\n")
+	var frames []IssueStackFrame
+	for index := 0; index+1 < len(lines); index++ {
+		function, location := lines[index], lines[index+1]
+		if strings.HasPrefix(function, "\t") || !strings.HasPrefix(location, "\t") {
+			continue
+		}
+		if len(frames) == maxIssueStackFrames {
+			return frames, true
+		}
+		function = strings.TrimPrefix(function, "created by ")
+		if cut := strings.Index(function, " in goroutine "); cut >= 0 {
+			function = function[:cut]
+		} else if cut := strings.LastIndex(function, "("); cut > 0 && strings.HasSuffix(function, ")") {
+			function = function[:cut]
+		}
+		location = strings.TrimPrefix(location, "\t")
+		if cut := strings.LastIndex(location, " +0x"); cut >= 0 {
+			location = location[:cut]
+		}
+		line := 0
+		if cut := strings.LastIndex(location, ":"); cut >= 0 {
+			line, _ = strconv.Atoi(location[cut+1:])
+			location = location[:cut]
+		}
+		frames = append(frames, goIssueStackFrame(location, line, function))
+		index++
+	}
+	return frames, false
+}
+
+func goIssueStackFrame(file string, line int, function string) IssueStackFrame {
+	filename := sanitizeIssueStackFilename(file, true)
+	if !validIssueText(filename, maxIssueStackFilenameLength, false) || strings.ContainsAny(filename, "?#") {
+		filename = "unknown.go"
+	}
+	if line < 1 || line > maxIssueStackCoordinate {
+		line = 1
+	}
+	functionName, moduleName := issueRuntimeIdentity(function)
+	return IssueStackFrame{
+		Filename: filename,
+		Line:     line,
+		Column:   1,
+		Function: functionName,
+		Module:   moduleName,
+		InApp:    issueFrameInApp(moduleName, mainModulePath()),
+	}
 }
 
 // IssueAttributesFromError creates error-level issue attributes from a Go

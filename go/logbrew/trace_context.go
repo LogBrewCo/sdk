@@ -161,9 +161,13 @@ func LogAttributesWithTrace(ctx context.Context, attributes LogAttributes) LogAt
 	return attributes
 }
 
-// IssueAttributesWithTrace merges active trace metadata into issue attributes.
+// IssueAttributesWithTrace merges active trace metadata into issue attributes,
+// and the user and breadcrumbs of ctx's scope when the attributes have none.
 func IssueAttributesWithTrace(ctx context.Context, attributes IssueAttributes) IssueAttributes {
 	attributes.Context, attributes.Metadata = signalContextWithTrace(ctx, attributes.Context, attributes.Metadata)
+	if len(attributes.Breadcrumbs) == 0 {
+		attributes.Breadcrumbs, attributes.BreadcrumbsTruncated = scopeFromContext(ctx).breadcrumbsSnapshot()
+	}
 	return attributes
 }
 
@@ -183,9 +187,9 @@ func MetricAttributesWithTrace(ctx context.Context, attributes MetricAttributes)
 
 func signalContextWithTrace(ctx context.Context, current *TelemetryContext, metadata map[string]any) (*TelemetryContext, map[string]any) {
 	if trace, ok := LogBrewTraceFromContext(ctx); ok {
-		return telemetryContextWithTrace(current, trace), mergeMetadata(metadata, trace.Metadata())
+		current, metadata = telemetryContextWithTrace(current, trace), mergeMetadata(metadata, trace.Metadata())
 	}
-	return current, metadata
+	return telemetryContextWithScopeUser(ctx, current), metadata
 }
 
 // SpanAttributesFromTraceContext returns LogBrew span attributes from

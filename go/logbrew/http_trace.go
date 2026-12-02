@@ -151,7 +151,7 @@ func (h *httpTraceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	recorder := newStatusRecordingResponseWriter(w)
 	wrappedWriter := wrapStatusRecordingResponseWriter(w, recorder)
-	requestContext := context.WithValue(r.Context(), httpTraceOwnerContextKey{}, struct{}{})
+	requestContext := ContextWithLogBrewScope(context.WithValue(r.Context(), httpTraceOwnerContextKey{}, struct{}{}))
 	requestWithTrace := r.WithContext(ContextWithLogBrewTrace(requestContext, trace))
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -251,7 +251,7 @@ func (h *httpTraceHandler) captureRequestTelemetry(
 		return
 	}
 	timestamp := finished.UTC().Format(time.RFC3339Nano)
-	if err := h.config.Client.Span(h.eventID("span"), timestamp, span); err != nil {
+	if err := h.config.Client.Span(h.eventID("span"), timestamp, SpanAttributesWithUser(request.Context(), span)); err != nil {
 		h.report(err)
 	}
 
