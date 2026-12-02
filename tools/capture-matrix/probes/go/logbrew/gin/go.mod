@@ -39,3 +39,8 @@ require (
 	golang.org/x/text v0.44.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 )
+
+replace (
+	github.com/LogBrewCo/sdk/go/logbrew => ../../../../../../go/logbrew
+	github.com/LogBrewCo/sdk/go/logbrew/gin => ../../../../../../go/logbrew/gin
+)

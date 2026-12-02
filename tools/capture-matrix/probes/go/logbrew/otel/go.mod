@@ -20,3 +20,8 @@ require (
 	go.opentelemetry.io/otel/metric v1.47.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
 )
+
+replace (
+	github.com/LogBrewCo/sdk/go/logbrew => ../../../../../../go/logbrew
+	github.com/LogBrewCo/sdk/go/logbrew/otel => ../../../../../../go/logbrew/otel
+)
