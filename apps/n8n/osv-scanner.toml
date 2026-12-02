@@ -46,3 +46,8 @@ reason = "glob 11.1.0 comes only through rimraf, which only the n8n-node build c
 id = "GHSA-g3hv-75wg-m249"
 effectiveUntil = 2027-02-26T00:00:00Z
 reason = "minimatch 10.2.6 has no fixed 10.x release, and @oclif/core, typescript-eslint, and ts-morph require ^10. Lint passes it only glob patterns from this repository's own configuration, never untrusted patterns."
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+effectiveUntil = 2027-02-26T00:00:00Z
+reason = "minimatch 10.2.6 has no fixed 10.x release (the fix is in 11.0.8), and @oclif/core, typescript-eslint, ts-morph, and glob require ^10. The advisory is in minimatch.escape(); lint matches only glob patterns from this repository's own configuration."
