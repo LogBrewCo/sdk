@@ -23,7 +23,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * App-owned Jakarta Servlet filter for request trace, log, span, and metric correlation.
  *
  * <p>The filter reads only W3C {@code traceparent}, activates the request trace while the
- * downstream filter chain runs, then records one request span and one
+ * downstream filter chain runs, so {@link LogBrewTrace#setUser(String)} and logger breadcrumbs
+ * stay with this request, then records one request span and one
  * {@code http.server.duration} metric. Asynchronous requests finish at completion and reuse
  * the same trace during redispatch. An exception that escapes the chain also records one
  * correlated, type-only issue with bounded structured frames. The filter does not capture
@@ -100,7 +101,7 @@ public final class LogBrewServletFilter implements Filter {
         }
         state.request = httpRequest;
         state.response = httpResponse;
-        LogBrewTrace.Scope traceScope = LogBrewTrace.activate(state.traceContext);
+        LogBrewTrace.Scope traceScope = LogBrewTrace.activate(state.traceContext, state.scope);
 
         try {
             chain.doFilter(request, response);
@@ -115,6 +116,7 @@ public final class LogBrewServletFilter implements Filter {
 
     private final class RequestState implements AsyncListener {
         private final LogBrewTraceContext traceContext;
+        private final RequestScope scope = new RequestScope();
         private final long startedNanos = System.nanoTime();
         private final AtomicBoolean completed = new AtomicBoolean();
         private final AtomicBoolean listening = new AtomicBoolean();
@@ -145,7 +147,13 @@ public final class LogBrewServletFilter implements Filter {
 
         private void finish() {
             if (completed.compareAndSet(false, true)) {
-                finishTelemetry(request, traceContext, responseStatus(response, failure), elapsedMs(startedNanos), failure);
+                // The issue, span, and metric carry the user and breadcrumbs the request recorded.
+                LogBrewTrace.Scope traceScope = LogBrewTrace.activate(traceContext, scope);
+                try {
+                    finishTelemetry(request, traceContext, responseStatus(response, failure), elapsedMs(startedNanos), failure);
+                } finally {
+                    traceScope.close();
+                }
             }
         }
 

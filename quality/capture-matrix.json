@@ -431,16 +431,16 @@
       "inputs": "9ef3586c60fc1e976c8cdbf7f56a72ed1f9d83e97e1d484b0ca442a452dd9337"
     },
     "java/logbrew-java": {
-      "share": 81.8,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
-        "breadcrumbs": "missing",
+        "breadcrumbs": "sent",
         "logs": "sent",
         "requests": "sent",
         "traces": "sent",
         "metrics": "sent",
-        "user": "missing",
+        "user": "sent",
         "session": "n/a",
         "release": "sent",
         "environment": "sent",
@@ -449,19 +449,16 @@
       "not_applicable": {
         "session": "a server request has no client session"
       },
-      "missing": [
-        "breadcrumbs",
-        "user"
-      ],
+      "missing": [],
       "events": {
         "issue": 1,
         "log": 2,
         "metric": 2,
         "span": 2
       },
-      "method": "Spring Boot 4 web app (embedded Tomcat) with the auto-registered LogBrewServletFilter and LogBrewSpringExceptionResolver, the LogBrewLogbackAppender on an SLF4J logger, an automatic HttpTransport client with the documented service and deployment context, and a W3C traceparent; one request that succeeds and one whose controller throws",
+      "method": "Spring Boot 4 web app (embedded Tomcat) with the auto-registered LogBrewServletFilter and LogBrewSpringExceptionResolver, the LogBrewLogbackAppender on an SLF4J logger, LogBrewTrace.setUser in each controller, an automatic HttpTransport client with the documented service and deployment context, and a W3C traceparent; one request that succeeds and one whose controller throws",
       "probe": "tools/capture-matrix/probes/java/logbrew-java",
-      "inputs": "27ae7256332c9eb5d49470c2c65b084c4bb17e592a28c684e2c0619d2fae79d4"
+      "inputs": "fea28947bd3f63a058f6e7501b6c9f4258bfa5627008b8a6795bf172d02d7a79"
     },
     "js/logbrew-amqplib": {
       "share": 100.0,

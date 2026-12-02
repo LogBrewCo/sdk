@@ -190,6 +190,12 @@ public final class LogBrewJulHandler extends Handler {
             return;
         }
         try {
+            RequestScope.recordLog(
+                timestampFromRecord(record),
+                logbrewLevel(record.getLevel()),
+                record.getLoggerName(),
+                record.getMessage()
+            );
             client.log(
                 defaultEventId(record),
                 timestampFromRecord(record),

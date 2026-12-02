@@ -221,6 +221,12 @@ public final class LogBrewLogbackAppender extends AppenderBase<ILoggingEvent> {
         }
         try {
             event.prepareForDeferredProcessing();
+            RequestScope.recordLog(
+                timestampFromEvent(event),
+                logbrewLevel(event.getLevel()),
+                event.getLoggerName(),
+                event.getMessage()
+            );
             client.log(
                 nextEventId(),
                 timestampFromEvent(event),
