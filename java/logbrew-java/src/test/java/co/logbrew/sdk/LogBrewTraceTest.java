@@ -190,7 +190,7 @@ public final class LogBrewTraceTest {
             logger.addAppender(appender);
             withTrace(LogBrewTraceContext.fromTraceparent(TRACEPARENT, CHILD_SPAN_ID), () -> {
                 assertTrue(LogBrewTrace.setUser("user_123"), "setUser inside a trace");
-                logger.warn("payment for {} declined\nretrying", "card_secret");
+                logger.warn("payment for {} declined\nretrying", "order_7731");
                 client.issue("evt_issue_scoped", timestamp, IssueAttributes.create("Checkout failed", "error"));
                 client.issue(
                     "evt_issue_explicit",
