@@ -352,7 +352,7 @@ func operationWithLogBrewSpan[T any](
 			if enrich != nil {
 				config.metadata = mergeMetadata(config.metadata, enrich(zero, nil))
 			}
-			captureOperationPanicSpan(client, operationName, trace, recovered, finished.Sub(start), finished, config)
+			captureOperationPanicSpan(operationCtx, client, operationName, trace, recovered, finished.Sub(start), finished, config)
 			panic(recovered)
 		}
 	}()
@@ -361,7 +361,7 @@ func operationWithLogBrewSpan[T any](
 	if enrich != nil {
 		config.metadata = mergeMetadata(config.metadata, enrich(result, operationErr))
 	}
-	captureOperationSpan(client, operationName, trace, operationErr, finished.Sub(start), finished, config)
+	captureOperationSpan(operationCtx, client, operationName, trace, operationErr, finished.Sub(start), finished, config)
 	return result, operationErr
 }
 
@@ -544,6 +544,7 @@ func sanitizedQueueLink(link SpanLinkSummary) SpanLinkSummary {
 }
 
 func captureOperationSpan(
+	ctx context.Context,
 	client *Client,
 	operationName string,
 	trace TraceContext,
@@ -557,6 +558,7 @@ func captureOperationSpan(
 		extraMetadata["errorType"] = reflect.TypeOf(operationErr).String()
 	}
 	captureOperationSpanWithMetadata(
+		ctx,
 		client,
 		operationName,
 		trace,
@@ -569,6 +571,7 @@ func captureOperationSpan(
 }
 
 func captureOperationPanicSpan(
+	ctx context.Context,
 	client *Client,
 	operationName string,
 	trace TraceContext,
@@ -578,6 +581,7 @@ func captureOperationPanicSpan(
 	config operationSpanConfig,
 ) {
 	captureOperationSpanWithMetadata(
+		ctx,
 		client,
 		operationName,
 		trace,
@@ -590,6 +594,7 @@ func captureOperationPanicSpan(
 }
 
 func captureOperationSpanWithMetadata(
+	ctx context.Context,
 	client *Client,
 	operationName string,
 	trace TraceContext,
@@ -617,7 +622,7 @@ func captureOperationSpanWithMetadata(
 		reportOperationSpanError(config.onError, err)
 		return
 	}
-	if err := client.Span(operationEventID(config.eventIDPrefix, trace.SpanID), finished.UTC().Format(time.RFC3339Nano), span); err != nil {
+	if err := client.Span(operationEventID(config.eventIDPrefix, trace.SpanID), finished.UTC().Format(time.RFC3339Nano), SpanAttributesWithUser(ctx, span)); err != nil {
 		reportOperationSpanError(config.onError, err)
 	}
 }

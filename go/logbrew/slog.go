@@ -73,8 +73,19 @@ func (h *logbrewSlogHandler) Handle(ctx context.Context, record slog.Record) err
 		Logger:   h.config.Logger,
 		Metadata: metadata,
 	})
-	if err := h.config.Client.Log(h.eventID(), h.timestamp(record), attributes); err != nil {
+	timestamp := h.timestamp(record)
+	if err := h.config.Client.Log(h.eventID(), timestamp, attributes); err != nil {
 		h.report(err)
+	}
+	if message := breadcrumbText(record.Message); message != "" {
+		scopeFromContext(ctx).addBreadcrumb(IssueBreadcrumb{
+			Timestamp: timestamp,
+			Type:      "debug",
+			Category:  "logging",
+			Level:     attributes.Level,
+			Message:   message,
+			Data:      map[string]any{"logger": h.config.Logger},
+		})
 	}
 
 	wrappedRecord := record.Clone()

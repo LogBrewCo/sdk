@@ -565,6 +565,23 @@ must(client.LogContext(r.Context(), "evt_handler_log", "2026-06-02T10:00:03Z", l
 
 When the supplied context has no LogBrew trace, these methods preserve the direct capture behavior and do not manufacture a causal link. The standard HTTP, Gin, OpenTelemetry, and worker integrations attach a real request, dependency, or job trace before application code runs.
 
+## Request User and Breadcrumbs
+
+The `net/http` handler gives each request its own scope on the Go context. Set the user in that scope after your app knows who sent the request:
+
+```go
+mux.HandleFunc("POST /checkout", func(w http.ResponseWriter, r *http.Request) {
+  if _, err := logbrew.SetLogBrewUser(r.Context(), logbrew.TelemetrySubjectContext{ID: "user_123", Kind: "user"}); err != nil {
+    // The ID or kind is not valid. Telemetry continues without a user.
+  }
+  logger.InfoContext(r.Context(), "checkout started")
+})
+```
+
+Use an opaque ID from your app, never an email address or a name. `Kind` is `user` or `anonymous`. The request span and every issue, log, and metric that the request sends after the call carry the user. Outside a scope, `SetLogBrewUser` does nothing and returns `false`, so the user of one request never reaches another request. To give your own middleware, worker, or command a scope, wrap its context with `ContextWithLogBrewScope`. Use `SpanAttributesWithUser` when you build spans yourself.
+
+Each record that the slog handler writes inside a scope also becomes a breadcrumb. The breadcrumb keeps the level, the logger name, and the message, with control characters replaced and at most 512 characters. It does not keep the record attributes. An issue from the same request or job carries the newest 64 breadcrumbs and sets `breadcrumbsTruncated` when older ones were dropped. `IssueContext` and `IssueAttributesWithTrace` add the breadcrumbs when your issue has none.
+
 ## OpenTelemetry Bridge
 
 If your Go app already installs OpenTelemetry, add the optional bridge module instead of changing the base SDK install:

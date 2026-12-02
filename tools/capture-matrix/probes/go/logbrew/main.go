@@ -35,10 +35,14 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /checkout/{cartID}", func(w http.ResponseWriter, r *http.Request) {
+		_, err := logbrew.SetLogBrewUser(r.Context(), logbrew.TelemetrySubjectContext{ID: "user_123", Kind: "user"})
+		must(err)
 		logger.InfoContext(r.Context(), "checkout started")
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /fail/{cartID}", func(_ http.ResponseWriter, r *http.Request) {
+		_, err := logbrew.SetLogBrewUser(r.Context(), logbrew.TelemetrySubjectContext{ID: "user_123", Kind: "user"})
+		must(err)
 		logger.WarnContext(r.Context(), "payment step failing")
 		panic(errors.New("payment declined"))
 	})
