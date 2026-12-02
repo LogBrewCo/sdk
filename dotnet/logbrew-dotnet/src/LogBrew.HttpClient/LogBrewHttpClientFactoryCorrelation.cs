@@ -413,8 +413,20 @@ namespace LogBrew.HttpClient
                 }
 
                 var status = requestError == null && (response == null || (int)response.StatusCode < 500) ? "ok" : "error";
+                var durationMs = ElapsedMilliseconds(startedAt);
+                var timestamp = options.TimestampProvider();
+                if (requestError != null && !metadata.ContainsKey("cancelled"))
+                {
+                    client.Issue(
+                        options.EventIdPrefix + "_issue_" + Trace.SpanId,
+                        timestamp,
+                        IssueAttributes.FromException(requestError, "HTTP " + method + " failed", "http.client.factory", true)
+                            .WithMetadata(metadata)
+                            .WithContext(Trace.ToTelemetryContext()));
+                }
+
                 var attributes = SpanAttributes.Create("HTTP " + method, Trace.TraceId, Trace.SpanId, status)
-                    .WithDurationMs(ElapsedMilliseconds(startedAt))
+                    .WithDurationMs(durationMs)
                     .WithMetadata(metadata)
                     .WithContext(Trace.ToTelemetryContext());
                 if (Trace.ParentSpanId != null)
@@ -422,10 +434,14 @@ namespace LogBrew.HttpClient
                     attributes.WithParentSpanId(Trace.ParentSpanId);
                 }
 
-                client.Span(
-                    options.EventIdPrefix + "_span_" + Trace.SpanId,
-                    options.TimestampProvider(),
-                    attributes);
+                client.Span(options.EventIdPrefix + "_span_" + Trace.SpanId, timestamp, attributes);
+                client.Metric(
+                    options.EventIdPrefix + "_metric_" + Trace.SpanId,
+                    timestamp,
+                    MetricAttributes.Create("http.client.duration", "histogram", durationMs, "ms", "delta")
+                        .WithDescription("Duration of one outbound HTTP request.")
+                        .WithMetadata(new Dictionary<string, object?>(metadata, StringComparer.Ordinal) { ["status"] = status })
+                        .WithContext(Trace.ToTelemetryContext()));
             }
 
             private static string NormalizeMethod(string method)

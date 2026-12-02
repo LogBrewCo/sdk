@@ -73,7 +73,9 @@ namespace LogBrew.Hangfire
                 {
                     TryCapture(() => CaptureIssue(state, context.Exception));
                 }
-                TryCapture(() => CaptureSpan(state, context.Exception, context.Canceled));
+                var durationMs = Math.Max(0, (Stopwatch.GetTimestamp() - state.StartedAt) * 1000.0 / Stopwatch.Frequency);
+                TryCapture(() => CaptureSpan(state, durationMs, context.Exception, context.Canceled));
+                TryCapture(() => CaptureMetric(state, durationMs, context.Exception, context.Canceled));
             }
             finally
             {
@@ -92,14 +94,14 @@ namespace LogBrew.Hangfire
                     .WithContext(state.Trace.ToTelemetryContext()));
         }
 
-        private void CaptureSpan(JobState state, Exception? error, bool canceled)
+        private void CaptureSpan(JobState state, double durationMs, Exception? error, bool canceled)
         {
             var attributes = SpanAttributes.Create(
                     state.Name,
                     state.Trace.TraceId,
                     state.Trace.SpanId,
                     error == null && !canceled ? "ok" : "error")
-                .WithDurationMs(Math.Max(0, (Stopwatch.GetTimestamp() - state.StartedAt) * 1000.0 / Stopwatch.Frequency))
+                .WithDurationMs(durationMs)
                 .WithMetadata(Metadata(state, error, canceled))
                 .WithContext(state.Trace.ToTelemetryContext());
             if (state.Trace.ParentSpanId != null)
@@ -115,6 +117,19 @@ namespace LogBrew.Hangfire
                 }));
             }
             client.Span(EventId("span", state.Trace.SpanId), Timestamp(), attributes);
+        }
+
+        private void CaptureMetric(JobState state, double durationMs, Exception? error, bool canceled)
+        {
+            var metadata = Metadata(state, error, canceled);
+            metadata["status"] = error == null && !canceled ? "ok" : "error";
+            client.Metric(
+                EventId("metric", state.Trace.SpanId),
+                Timestamp(),
+                MetricAttributes.Create("messaging.process.duration", "histogram", durationMs, "ms", "delta")
+                    .WithDescription("Duration of one Hangfire job.")
+                    .WithMetadata(metadata)
+                    .WithContext(state.Trace.ToTelemetryContext()));
         }
 
         private static Dictionary<string, object?> Metadata(JobState state, Exception? error, bool canceled)

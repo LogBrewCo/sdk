@@ -249,19 +249,66 @@ namespace LogBrew
     public static class LogBrewTrace
     {
         private static readonly AsyncLocal<LogBrewTraceContext?> ActiveTrace = new AsyncLocal<LogBrewTraceContext?>();
+        private static readonly AsyncLocal<TraceScope?> ActiveScope = new AsyncLocal<TraceScope?>();
 
         public static LogBrewTraceContext? Current
         {
             get { return ActiveTrace.Value; }
         }
 
+        internal static TraceScope? CurrentScope
+        {
+            get { return ActiveScope.Value; }
+        }
+
+        /// <summary>
+        /// Activates a trace for the current asynchronous flow. The outermost activation also opens the
+        /// scope of one request or job, which keeps its user and newest breadcrumbs; nested activations share it.
+        /// </summary>
         public static IDisposable Activate(LogBrewTraceContext context)
         {
             ExceptionContract.ThrowIfNull(context, nameof(context));
 
             var previous = ActiveTrace.Value;
+            var previousScope = ActiveScope.Value;
             ActiveTrace.Value = context;
-            return new ActiveTraceScope(previous);
+            ActiveScope.Value = previousScope ?? new TraceScope();
+            return new ActiveTraceScope(previous, previousScope);
+        }
+
+        /// <summary>
+        /// Puts an opaque user on every later issue, log, span, and metric of the active request or job.
+        /// An activated context or event context that names a subject wins. Pass an app-owned id, never an
+        /// email address or name. Returns false outside an active trace, so one request's user never reaches another.
+        /// </summary>
+        public static bool SetUser(string id)
+        {
+            return SetUser(id, "user");
+        }
+
+        /// <summary>Sets the user of the active request or job with kind <c>user</c> or <c>anonymous</c>.</summary>
+        public static bool SetUser(string id, string kind)
+        {
+            var user = TelemetryContext.Create().WithSubject(id, kind).Build();
+            var scope = ActiveScope.Value;
+            if (scope == null)
+            {
+                return false;
+            }
+
+            scope.SetUser(user);
+            return true;
+        }
+
+        /// <summary>
+        /// Adds one app-owned step to the active request or job. Its issues carry the newest 64 breadcrumbs
+        /// unless they set their own. Returns false outside an active trace or when the breadcrumb is not valid.
+        /// </summary>
+        public static bool AddBreadcrumb(IssueBreadcrumb breadcrumb)
+        {
+            ExceptionContract.ThrowIfNull(breadcrumb, nameof(breadcrumb));
+            var scope = ActiveScope.Value;
+            return scope != null && scope.TryAdd(breadcrumb);
         }
 
         public static IDictionary<string, object?> MetadataWithCurrentTrace(IDictionary<string, object?>? metadata)
@@ -319,11 +366,13 @@ namespace LogBrew
         private sealed class ActiveTraceScope : IDisposable
         {
             private readonly LogBrewTraceContext? previous;
+            private readonly TraceScope? previousScope;
             private bool disposed;
 
-            internal ActiveTraceScope(LogBrewTraceContext? previous)
+            internal ActiveTraceScope(LogBrewTraceContext? previous, TraceScope? previousScope)
             {
                 this.previous = previous;
+                this.previousScope = previousScope;
             }
 
             public void Dispose()
@@ -334,6 +383,7 @@ namespace LogBrew
                 }
 
                 ActiveTrace.Value = previous;
+                ActiveScope.Value = previousScope;
                 disposed = true;
             }
         }

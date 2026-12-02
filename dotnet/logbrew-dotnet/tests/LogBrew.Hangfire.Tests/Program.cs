@@ -23,10 +23,16 @@ using (var server = new BackgroundJobServer(new BackgroundJobServerOptions { Wor
 var payload = client.PreviewJson();
 using var document = JsonDocument.Parse(payload);
 var events = document.RootElement.GetProperty("events").EnumerateArray().ToArray();
-Require(events.Length == 5, "expected two logs, two spans, and one issue");
+Require(events.Length == 7, "expected two logs, two spans, two metrics, and one issue");
 Require(events.Count(item => Type(item) == "log") == 2, "expected two job logs");
 Require(events.Count(item => Type(item) == "span") == 2, "expected two job spans");
 Require(events.Count(item => Type(item) == "issue") == 1, "expected one failed-job issue");
+foreach (var status in new[] { "ok", "error" })
+{
+    var metric = events.Single(item => Type(item) == "metric" && Metadata(item, "status") == status);
+    Require(Attribute(metric, "name") == "messaging.process.duration", "expected the job duration metric");
+    Require(Metadata(metric, "source") == "hangfire.job", "expected Hangfire metric source");
+}
 
 foreach (var name in new[] { "Jobs.Success", "Jobs.Failure" })
 {
@@ -49,6 +55,12 @@ Require(!mechanism.GetProperty("handled").GetBoolean(), "expected unhandled job 
 Require(Trace(issue, "traceId") == Attribute(errorSpan, "traceId"), "issue did not inherit job trace id");
 Require(Trace(issue, "spanId") == Attribute(errorSpan, "spanId"), "issue did not inherit job span id");
 Require(Attribute(errorSpan, "status") == "error", "failed job span was not an error");
+var breadcrumbs = issueAttributes.GetProperty("breadcrumbs").EnumerateArray().ToArray();
+Require(breadcrumbs.Length == 1, "expected the failed job's own log as its only breadcrumb");
+Require(breadcrumbs[0].GetProperty("message").GetString() == "Jobs.Failure running", "expected the job log breadcrumb");
+Require(Subject(issue) == "user_123", "expected the job user on the issue");
+Require(Subject(errorSpan) == "user_123", "expected the job user on the failed job span");
+Require(Subject(events.Single(item => Type(item) == "span" && Attribute(item, "name") == "Jobs.Success")) == null, "user leaked into another job");
 Require(!payload.Contains(PrivateArgument, StringComparison.Ordinal), "job argument leaked");
 Require(!payload.Contains(Jobs.PrivateException, StringComparison.Ordinal), "exception message leaked");
 Console.WriteLine(JsonSerializer.Serialize(new { integration = "hangfire", ok = true }));
@@ -57,6 +69,14 @@ static string Type(JsonElement item) => item.GetProperty("type").GetString() ?? 
 
 static string Attribute(JsonElement item, string name) =>
     item.GetProperty("attributes").GetProperty(name).GetString() ?? "";
+
+static string Metadata(JsonElement item, string name) =>
+    item.GetProperty("attributes").GetProperty("metadata").GetProperty(name).GetString() ?? "";
+
+static string? Subject(JsonElement item) =>
+    item.GetProperty("attributes").GetProperty("context").TryGetProperty("subject", out var subject)
+        ? subject.GetProperty("id").GetString()
+        : null;
 
 static string Trace(JsonElement item, string name) =>
     item.GetProperty("attributes").GetProperty("context").GetProperty("trace").GetProperty(name).GetString() ?? "";
@@ -102,6 +122,7 @@ internal static class Jobs
     public static void Failure(string ignored)
     {
         _ = ignored;
+        LogBrewTrace.SetUser("user_123");
         logger!.Log(LogLevel.Information, new EventId(2, "Failure"), "Jobs.Failure running", null, static (state, _) => state);
         Completed.Signal();
         throw new InvalidOperationException(PrivateException);

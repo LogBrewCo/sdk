@@ -145,7 +145,7 @@ namespace LogBrew
                         options.EventIdPrefix + "_" + eventNumber.ToString(CultureInfo.InvariantCulture),
                         timestamp,
                         attributes);
-                    LogBrewActivitySpanTelemetry.RecordLogBreadcrumb(
+                    TraceScope.RecordLog(
                         categoryName,
                         LogBrewLoggingMetadata.ToLogBrewLevel(logLevel),
                         message,

@@ -25,6 +25,8 @@ var value = redis.TraceLogBrewCommand(
 
 `TraceLogBrewCommand(...)` and `TraceLogBrewCommandAsync(...)` capture one sanitized `stackexchange_redis.command:<COMMAND>` span around the app-owned Redis call. They keep the active `LogBrewTrace.Current` child trace available while the command runs, preserve the original result or exception, infer safe coarse result metadata for Redis values, and report SDK capture failures through optional `OnError(...)`.
 
-The helper records the normalized Redis command name, operation kind, optional cache name, database index when available, duration, sampled state, coarse hit/count/size metadata, and type-only failures. It does not capture Redis keys, values, command arguments, raw command text, connection strings, endpoints, server names, arbitrary headers, payloads, exception messages, stacks, baggage, tracestate, profiler sessions, or support tickets.
+Each command also sends one `cache.operation.duration` histogram in milliseconds with the span fields and `status`. A command that throws, other than a cancellation, sends one handled issue (`stackexchange_redis.command:<COMMAND> failed`) with structured stack frames and the breadcrumbs of the active request.
+
+The helper records the normalized Redis command name, operation kind, optional cache name, database index when available, duration, sampled state, coarse hit/count/size metadata, and type-only failures. It does not capture Redis keys, values, command arguments, raw command text, connection strings, endpoints, server names, arbitrary headers, payloads, exception messages, raw stack text, baggage, tracestate, profiler sessions, or support tickets.
 
 The package includes `examples/StackExchangeRedisCommandTelemetry.cs` as a copyable example that compiles from the installed NuGet package without requiring a live Redis server.

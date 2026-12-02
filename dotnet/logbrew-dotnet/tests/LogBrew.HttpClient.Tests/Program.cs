@@ -96,6 +96,8 @@ static async Task SelectedNamedAndTypedClientsAreScopedAndDeduplicated()
     Require(plainHeaders.Count == 0, "unselected client must stay untouched");
     var preview = telemetry.PreviewJson();
     Require(Count(preview, "\"type\": \"span\"") == 2, "selected clients must capture exactly two spans");
+    Require(Count(preview, "\"name\": \"http.client.duration\"") == 2, "selected clients must send one duration metric per request");
+    Require(Count(preview, "\"type\": \"issue\"") == 0, "successful requests must send no issue");
     using var document = JsonDocument.Parse(preview);
     foreach (var telemetryEvent in document.RootElement.GetProperty("events").EnumerateArray())
     {
@@ -344,6 +346,10 @@ static async Task OriginalErrorAndCancellationRemainExact()
     Require(payload.Contains("\"errorType\": \"System.OperationCanceledException\"", StringComparison.Ordinal), "expected type-only cancellation");
     Require(payload.Contains("\"cancelled\": true", StringComparison.Ordinal), "expected real cancellation marker");
     Require(!payload.Contains("app-owned", StringComparison.Ordinal), "exception text must remain private");
+    Require(Count(payload, "\"type\": \"issue\"") == 1, "a failed request must send one issue and a cancelled one none");
+    Require(payload.Contains("\"title\": \"HTTP GET failed\"", StringComparison.Ordinal), "expected the failed request issue");
+    Require(payload.Contains("\"type\": \"http.client.factory\"", StringComparison.Ordinal), "expected the HttpClient issue mechanism");
+    Require(Count(payload, "\"name\": \"http.client.duration\"") == 2, "each request must send one duration metric");
 }
 
 static async Task ActiveParentSetupFailureSendsOnceUntraced()

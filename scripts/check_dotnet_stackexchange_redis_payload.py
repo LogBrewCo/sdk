@@ -17,7 +17,7 @@ def require(condition, message):
 
 def event_by_name(events, name):
     for event in events:
-        if event.get("attributes", {}).get("name") == name:
+        if event.get("type") == "span" and event.get("attributes", {}).get("name") == name:
             return event
     raise SystemExit(f"missing span {name}")
 
@@ -54,10 +54,10 @@ def main():
     events = payload.get("events", [])
 
     require(summary.get("ok") is True, "summary ok flag missing")
-    require(summary.get("events") == 3, "summary event count mismatch")
+    require(summary.get("events") == 7, "summary event count mismatch")
     require(summary.get("status") == 202, "summary status mismatch")
     require(summary.get("attempts") == 1, "summary attempts mismatch")
-    require(len(events) == 3, f"expected 3 events, got {len(events)}")
+    require(len(events) == 7, f"expected 3 spans, 3 metrics, and 1 issue, got {len(events)}")
 
     for blocked in (
         "cart:private",
@@ -105,6 +105,25 @@ def main():
     exception_meta = exception_event.get("metadata", {})
     require(exception_meta.get("exceptionType") == "System.InvalidOperationException", "exception event type mismatch")
     require(exception_meta.get("exceptionEscaped") is True, "exception escaped flag mismatch")
+
+    metrics = [event for event in events if event.get("type") == "metric"]
+    require(len(metrics) == 3, "expected one duration metric per command")
+    for metric in metrics:
+        attrs = metric.get("attributes", {})
+        require(attrs.get("name") == "cache.operation.duration", "metric name mismatch")
+        require(attrs.get("kind") == "histogram" and attrs.get("unit") == "ms", "metric shape mismatch")
+    require(
+        sorted(metadata(metric).get("status") for metric in metrics) == ["error", "ok", "ok"],
+        "metric status mismatch",
+    )
+
+    issues = [event for event in events if event.get("type") == "issue"]
+    require(len(issues) == 1, "expected one issue for the failing command")
+    issue_attrs = issues[0].get("attributes", {})
+    require(issue_attrs.get("title") == "stackexchange_redis.command:SET failed", "issue title mismatch")
+    mechanism = issue_attrs.get("exception", {}).get("mechanism", {})
+    require(mechanism.get("type") == "stackexchange_redis.command", "issue mechanism mismatch")
+    require(mechanism.get("handled") is True, "issue handled flag mismatch")
 
 
 if __name__ == "__main__":

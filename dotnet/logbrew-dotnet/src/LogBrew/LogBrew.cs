@@ -687,8 +687,11 @@ namespace LogBrew
     {
         private const int DefaultMaxQueueSize = 1000;
         private const int DefaultMaxQueueBytes = 4 * 1024 * 1024;
+        private static readonly object CapturedMarker = new object();
         private readonly DeliveryEngine delivery;
         private readonly TelemetryContext? context;
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<System.Exception, object> capturedExceptions =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<System.Exception, object>();
 
         internal static readonly string[] SeverityValues = { "trace", "debug", "info", "warn", "warning", "error", "fatal", "critical" };
         internal static readonly string[] SpanStatuses = { "ok", "error" };
@@ -945,9 +948,24 @@ namespace LogBrew
             PushEvent("environment", id, timestamp, attributes.ToJsonObject(), attributes.Context);
         }
 
+        /// <summary>
+        /// Queues one issue. Inside an active trace, an issue without its own breadcrumbs carries the newest
+        /// breadcrumbs of the request or job. An issue built from an exception that this client already sent is skipped,
+        /// so an integration and the framework around it never report one failure twice.
+        /// </summary>
         public void Issue(string id, string timestamp, IssueAttributes attributes)
         {
-            PushEvent("issue", id, timestamp, attributes.ToJsonObject(), attributes.Context);
+            var source = attributes.SourceException;
+            if (source != null && capturedExceptions.TryGetValue(source, out _))
+            {
+                return;
+            }
+
+            PushEvent("issue", id, timestamp, attributes.ToJsonObject(LogBrewTrace.CurrentScope), attributes.Context);
+            if (source != null)
+            {
+                capturedExceptions.GetValue(source, _ => CapturedMarker);
+            }
         }
 
         public void Log(string id, string timestamp, LogAttributes attributes)
@@ -958,6 +976,7 @@ namespace LogBrew
         public void Span(string id, string timestamp, SpanAttributes attributes)
         {
             PushEvent("span", id, timestamp, attributes.ToJsonObject(), attributes.Context);
+            TraceScope.RecordSpan(timestamp, attributes);
         }
 
         public void Metric(string id, string timestamp, MetricAttributes attributes)
@@ -1011,7 +1030,8 @@ namespace LogBrew
         {
             Validation.RequireNonEmpty("event id", id);
             Validation.RequireTimestamp(timestamp);
-            var ambientContext = LogBrewTrace.ContextWithCurrentTrace(LogBrewTelemetry.CurrentContext);
+            var ambientContext = LogBrewTrace.ContextWithCurrentTrace(
+                TelemetryContext.Merge(LogBrewTrace.CurrentScope?.User, LogBrewTelemetry.CurrentContext));
             var mergedContext = TelemetryContext.Merge(
                 TelemetryContext.Merge(context, ambientContext),
                 eventContext);

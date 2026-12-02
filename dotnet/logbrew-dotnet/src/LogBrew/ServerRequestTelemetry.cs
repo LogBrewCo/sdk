@@ -118,19 +118,20 @@ namespace LogBrew
             var request = LogBrewHttpRequestTelemetry.Start(client, method, routeTemplate, incomingTraceparent);
             var statusCode = 500;
             Exception? handlerError = null;
-            try
+            using (request.Activate())
             {
-                using (request.Activate())
+                try
                 {
                     statusCode = await handler(request).ConfigureAwait(false);
                 }
-            }
-            catch (Exception error)
-            {
-                handlerError = error;
+                catch (Exception error)
+                {
+                    handlerError = error;
+                }
+
+                CaptureRequest(client, request, statusCode, handlerError, safeOptions);
             }
 
-            CaptureRequest(client, request, statusCode, handlerError, safeOptions);
             if (handlerError != null)
             {
                 ExceptionDispatchInfo.Capture(handlerError).Throw();

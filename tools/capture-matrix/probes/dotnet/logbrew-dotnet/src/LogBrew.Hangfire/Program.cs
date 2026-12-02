@@ -66,19 +66,15 @@ public static class Jobs
 
     public static void ChargeCard(string cartId)
     {
-        using (LogBrewTelemetry.ActivateContext(TelemetryContext.Create().WithSubject("user_123", "user").Build()))
-        {
-            Logger.LogInformation("charging {CartId}", cartId);
-        }
+        LogBrewTrace.SetUser("user_123");
+        Logger.LogInformation("charging {CartId}", cartId);
     }
 
     [AutomaticRetry(Attempts = 0)]
     public static void ChargeDeclined(string cartId)
     {
-        using (LogBrewTelemetry.ActivateContext(TelemetryContext.Create().WithSubject("user_123", "user").Build()))
-        {
-            Logger.LogWarning("charge failing for {CartId}", cartId);
-            throw new InvalidOperationException("payment declined");
-        }
+        LogBrewTrace.SetUser("user_123");
+        Logger.LogWarning("charge failing for {CartId}", cartId);
+        throw new InvalidOperationException("payment declined");
     }
 }
