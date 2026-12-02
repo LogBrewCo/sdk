@@ -32,6 +32,12 @@ const { slugify } = require("./span-support.cjs");
  *   routeTemplateFactory?: unknown,
  *   trace?: LogBrewTraceContext | undefined
  * }>} ErrorEventOptions
+ * @typedef {Readonly<{
+ *   durationMs?: unknown,
+ *   metricName?: unknown,
+ *   now?: unknown,
+ *   routeTemplateFactory?: unknown
+ * }>} RequestMetricEventOptions
  * @typedef {Readonly<{ spanIdFactory?: unknown, traceIdFactory?: unknown }>} RequestTraceOptions
  * @typedef {Readonly<{
  *   durationMs: unknown,
@@ -50,6 +56,7 @@ const NO_STATUS = 0;
 const SERVER_ERROR_STATUS = 500;
 const FIRST_VALUE = 0;
 const NO_DURATION = 0;
+const STATUS_CLASS_SIZE = 100;
 
 /**
  * @returns {string}
@@ -195,6 +202,52 @@ function createHttpRequestEvent(req, res, {
 }
 
 /**
+ * @param {number} statusCode
+ * @returns {string}
+ */
+function statusCodeClass(statusCode) {
+  return Number.isFinite(statusCode) && statusCode > NO_STATUS
+    ? `${String(Math.floor(statusCode / STATUS_CLASS_SIZE))}xx`
+    : "unknown";
+}
+
+/**
+ * @param {unknown} req
+ * @param {unknown} res
+ * @param {RequestMetricEventOptions} [options]
+ * @returns {Readonly<Record<string, unknown>>}
+ */
+function createHttpRequestMetricEvent(req, res, {
+  now = currentTimestamp,
+  durationMs = NO_DURATION,
+  metricName = "http.server.duration",
+  routeTemplateFactory
+} = {}) {
+  const method = readMember(req, "method") ?? "GET";
+  const { route } = requestRoute(req, routeTemplateFactory);
+  const statusCode = Number(readMember(res, "statusCode") ?? NO_STATUS);
+  return {
+    id: createAutomaticEventId("evt_node_metric", slugify(`${templateText(method)}_${route}_${templateText(statusCode)}`)),
+    timestamp: callHook(now, "now", []),
+    attributes: {
+      name: metricName,
+      description: "Duration of one completed server request.",
+      kind: "histogram",
+      value: Number(durationMs),
+      unit: "ms",
+      temporality: "delta",
+      metadata: {
+        framework: "node:http",
+        method,
+        routeTemplate: route,
+        statusCode,
+        statusCodeClass: statusCodeClass(statusCode)
+      }
+    }
+  };
+}
+
+/**
  * @param {unknown} error
  * @param {unknown} req
  * @param {ErrorEventOptions} [options]
@@ -226,6 +279,7 @@ function createHttpErrorEvent(error, req, {
 module.exports = {
   createHttpErrorEvent,
   createHttpRequestEvent,
+  createHttpRequestMetricEvent,
   createRequestTraceContext,
   getRequestTraceContext
 };

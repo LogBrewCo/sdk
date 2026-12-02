@@ -4,7 +4,12 @@ const { STATUS_CODES } = require("node:http");
 const { SdkError } = require("@logbrew/sdk");
 const { applyFunction, callMethod, readMember } = require("./internal.cjs");
 const { runWithLogBrewTrace, setLogBrewUser } = require("./active-trace.cjs");
-const { createHttpErrorEvent, createHttpRequestEvent, createRequestTraceContext } = require("./http-events.cjs");
+const {
+  createHttpErrorEvent,
+  createHttpRequestEvent,
+  createHttpRequestMetricEvent,
+  createRequestTraceContext
+} = require("./http-events.cjs");
 const { durationSince, notifyFailure, nowMs } = require("./span-support.cjs");
 
 /**
@@ -195,10 +200,16 @@ async function captureHttpRequestFinish({ client, options, req, res, startedAt, 
   const trace = req.logbrew?.trace;
   try {
     const durationMs = durationSince(options, startedAt);
-    const event = typeof options.requestEvent === "function"
-      ? options.requestEvent(req, res, { client, durationMs, trace })
-      : createHttpRequestEvent(req, res, { ...options, durationMs, trace });
-    captureRequestEvent(client, event);
+    if (options.captureRequests !== false) {
+      const event = typeof options.requestEvent === "function"
+        ? options.requestEvent(req, res, { client, durationMs, trace })
+        : createHttpRequestEvent(req, res, { ...options, durationMs, trace });
+      captureRequestEvent(client, event);
+    }
+    if (options.captureRequestMetrics === true) {
+      const metric = createHttpRequestMetricEvent(req, res, { ...options, durationMs });
+      callMethod(client, "metric", [metric.id, metric.timestamp, metric.attributes]);
+    }
     const response = await (shutdown ? releaseClient(client, transport) : client.flush(transport));
     await notifyFlush(options, response, { client, req, res, trace });
   } catch (error) {
@@ -423,7 +434,7 @@ function createHttpHandler(handler, options, createClient) {
     /** @type {HandlerState} */
     const state = { errorCaptured: false, finalized: false, handlerSettled: false, requestFlush: undefined, requestShutdown: false };
     req.logbrew = context;
-    if (options.captureRequests !== false) {
+    if (options.captureRequests !== false || options.captureRequestMetrics === true) {
       watchRequestEnd(request, state);
     }
     invokeHandler(handler, { context, request, state });

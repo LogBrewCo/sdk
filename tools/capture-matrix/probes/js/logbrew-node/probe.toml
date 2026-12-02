@@ -1,5 +1,5 @@
 family = "js"
-method = "node:http server wrapped with withLogBrewHttpHandler, with request user, Pino capture, and console breadcrumbs; one request that succeeds and one that throws"
+method = "node:http server wrapped with withLogBrewHttpHandler, with request metrics, request user, Pino capture, and console breadcrumbs; one request that succeeds and one that throws"
 run = ["node", "probe.mjs"]
 inputs = ["js/logbrew-node", "js/logbrew-js"]
 

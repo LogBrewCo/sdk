@@ -23,7 +23,11 @@ const server = createServer(withLogBrewHttpHandler((req, res) => {
     throw new Error("payment declined");
   }
   res.end("ok");
-}, { serverApiKey: "LOGBREW_SERVER_API_KEY", transport: createNodeFetchTransport({ endpoint: process.env.LOGBREW_CAPTURE_ENDPOINT }) }));
+}, {
+  serverApiKey: "LOGBREW_SERVER_API_KEY",
+  captureRequestMetrics: true,
+  transport: createNodeFetchTransport({ endpoint: process.env.LOGBREW_CAPTURE_ENDPOINT })
+}));
 
 server.listen(0, "127.0.0.1");
 await new Promise((resolve) => server.once("listening", resolve));
