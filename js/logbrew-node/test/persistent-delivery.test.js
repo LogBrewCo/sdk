@@ -15,6 +15,7 @@ import {
   writeFileSync
 } from "node:fs";
 import { tmpdir } from "node:os";
+import { performance } from "node:perf_hooks";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -644,30 +645,38 @@ test("hard exit replays retained events oldest first in the next process", async
   assert.deepEqual(payloadEventIds(transport.sentBodies), ["restart-0", "restart-1", "restart-2"]);
 });
 
-test("a process crash with an unreachable intake is sent by the next process", async (t) => {
-  const parent = temporaryParent(t);
-  const childSource = `
-    import { createLogBrewNodeClient, installLogBrewProcessErrorCapture } from ${JSON.stringify(SOURCE_MODULE_URL)};
-    const client = createLogBrewNodeClient({
-      apiKey: "CHILD_KEY",
-      endpoint: "http://192.0.2.1:9/v1/events",
-      maxRetries: 0,
-      persistentQueuePath: process.argv[1]
-    });
-    installLogBrewProcessErrorCapture({ client, flushTimeoutMs: 200 });
-    setTimeout(() => { throw new TypeError("crashed while offline"); }, 0);
-  `;
-  const child = spawnSync(process.execPath, ["--input-type=module", "--eval", childSource, parent], {
+const OFFLINE_CRASH_CHILD = `
+  import { createLogBrewNodeClient, installLogBrewProcessErrorCapture } from ${JSON.stringify(SOURCE_MODULE_URL)};
+  const client = createLogBrewNodeClient({
+    apiKey: "CHILD_KEY",
+    endpoint: "http://192.0.2.1:9/v1/events",
+    maxRetries: 0,
+    persistentQueuePath: process.argv[1]
+  });
+  installLogBrewProcessErrorCapture({ client, flushTimeoutMs: 200 });
+  setTimeout(() => { throw new TypeError("crashed while offline"); }, 0);
+`;
+
+function crashOwner(parent) {
+  const child = spawnSync(process.execPath, ["--input-type=module", "--eval", OFFLINE_CRASH_CHILD, parent], {
     encoding: "utf8",
     timeout: 10_000
   });
   assert.equal(child.status, 1);
   assert.match(child.stderr, /TypeError: crashed while offline/u);
+  return performance.now();
+}
 
+function leaseMarker(parent) {
   const ownerDirectory = join(queueDirectory(parent), ".owner");
-  const expired = new Date(0);
-  utimesSync(join(ownerDirectory, readdirSync(ownerDirectory)[0]), expired, expired);
+  return join(ownerDirectory, readdirSync(ownerDirectory)[0]);
+}
+
+test("a process restarted at once after a crash owns the queue and sends the stored crash", async (t) => {
+  const parent = temporaryParent(t);
+  const crashedAt = crashOwner(parent);
   const recovered = createClient(parent);
+  assert.ok(performance.now() - crashedAt < 1000, "restarted within 1 s of the crash");
   const transport = RecordingTransport.alwaysAccept();
   await recovered.shutdown(transport);
   const [crash] = transport.sentBodies.flatMap((body) => JSON.parse(body).events);
@@ -677,6 +686,33 @@ test("a process crash with an unreachable intake is sent by the next process", a
   assert.equal(crash.attributes.exception.mechanism.type, "node.uncaught_exception");
   assert.deepEqual(eventFiles(parent), []);
 });
+
+const heldLeaseCases = [
+  { name: "a live holder on this host", holder: ({ scope }) => JSON.stringify({ pid: process.pid, scope }) },
+  { name: "a live holder another user owns", holder: ({ scope }) => JSON.stringify({ pid: 1, scope }) },
+  { name: "an exited holder on another host", holder: ({ pid }) => JSON.stringify({ pid, scope: "0".repeat(64) }) },
+  { name: "a holder with an invalid process ID", holder: ({ scope }) => JSON.stringify({ pid: -999_999, scope }) },
+  { name: "no holder record", holder: () => "" },
+  { name: "a malformed holder record", holder: () => "{" }
+];
+
+for (const scenario of heldLeaseCases) {
+  test(`a lease from ${scenario.name} waits for heartbeat expiry`, async (t) => {
+    const parent = temporaryParent(t);
+    crashOwner(parent);
+    const marker = leaseMarker(parent);
+    writeFileSync(marker, scenario.holder(JSON.parse(readFileSync(marker, "utf8"))));
+
+    assertFixedStorageError(captureThrown(() => createClient(parent)), "persistent_queue_in_use");
+    const expired = new Date(0);
+    utimesSync(marker, expired, expired);
+    const recovered = createClient(parent);
+    const transport = RecordingTransport.alwaysAccept();
+    await recovered.shutdown(transport);
+    assert.equal(transport.sentBodies.length, 1);
+    assert.deepEqual(eventFiles(parent), []);
+  });
+}
 
 test("a fatal at a full persistent queue evicts the oldest log on disk across restart", async (t) => {
   const parent = temporaryParent(t);

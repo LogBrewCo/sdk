@@ -1,6 +1,6 @@
 "use strict";
 
-const { randomBytes } = require("node:crypto");
+const { createHash, randomBytes } = require("node:crypto");
 const {
   closeSync,
   constants,
@@ -8,15 +8,19 @@ const {
   lstatSync,
   mkdirSync,
   openSync,
+  readFileSync,
   readdirSync,
+  readlinkSync,
   renameSync,
   rmdirSync,
   unlinkSync,
-  utimesSync
+  utimesSync,
+  writeSync
 } = require("node:fs");
+const { hostname, uptime } = require("node:os");
 const nodePath = require("node:path");
 const { clearInterval, setInterval } = require("node:timers");
-const { attempt } = require("./internal.cjs");
+const { attempt, isObjectLike } = require("./internal.cjs");
 const {
   DIRECTORY_MODE,
   FILE_MODE,
@@ -45,6 +49,7 @@ const {
  * @typedef {Readonly<{ childPath: string, leasePath: string, markerPath: string }>} LeasePaths
  * @typedef {Readonly<{ lease: FileIdentity, marker: FileIdentity }>} LeaseIdentities
  * @typedef {{ heartbeatFailed: boolean, released: boolean, timer: NodeJS.Timeout | undefined }} LeaseState
+ * @typedef {Readonly<{ pid: number, scope: string }>} LeaseHolder
  */
 
 const OWNER_NAME = ".owner";
@@ -54,6 +59,73 @@ const STALE_LEASE_MS = 30_000;
 const HEARTBEAT_MS = 1000;
 const MARKER_BYTES = 16;
 const MAX_LEASE_ENTRIES = 1;
+const MAX_HOLDER_BYTES = 256;
+const SCOPE_PATTERN = /^[0-9a-f]{64}$/u;
+const NO_PROCESS = 0;
+const SIGNAL_PROBE = 0;
+const MS_PER_SECOND = 1000;
+
+/**
+ * @returns {string | undefined}
+ */
+function pidNamespaceScope() {
+  try {
+    const parts = [process.platform, hostname()];
+    if (process.platform === "linux") {
+      parts.push(readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim(), readlinkSync("/proc/self/ns/pid"));
+    } else if (process.platform === "darwin") {
+      parts.push(String(Math.floor(Date.now() / MS_PER_SECOND - uptime())));
+    } else {
+      return undefined;
+    }
+    return createHash("sha256").update(parts.join("\n")).digest("hex");
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * @param {string} markerPath
+ * @returns {LeaseHolder | undefined}
+ */
+function readLeaseHolder(markerPath) {
+  try {
+    if (lstatSync(markerPath).size > MAX_HOLDER_BYTES) {
+      return undefined;
+    }
+    /** @type {unknown} */
+    const value = JSON.parse(readFileSync(markerPath, "utf8"));
+    if (!isObjectLike(value)) {
+      return undefined;
+    }
+    /** @type {unknown} */
+    const pid = Reflect.get(value, "pid");
+    /** @type {unknown} */
+    const scope = Reflect.get(value, "scope");
+    return typeof pid === "number" && Number.isSafeInteger(pid) && pid > NO_PROCESS && typeof scope === "string" && SCOPE_PATTERN.test(scope)
+      ? { pid, scope }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * @param {string} markerPath
+ * @returns {boolean}
+ */
+function holderExited(markerPath) {
+  const holder = readLeaseHolder(markerPath);
+  if (holder === undefined || holder.scope !== pidNamespaceScope()) {
+    return false;
+  }
+  try {
+    process.kill(holder.pid, SIGNAL_PROBE);
+    return false;
+  } catch (error) {
+    return errorCode(error) === "ESRCH";
+  }
+}
 
 /**
  * @param {string} path
@@ -106,10 +178,11 @@ function validateLeaseDirectory(path, stat) {
 function leaseIsStale(path, stat) {
   const entries = readdirSync(path);
   const [marker] = entries;
-  const timestamp = entries.length === MAX_LEASE_ENTRIES && marker !== undefined
-    ? lstatSync(nodePath.join(path, marker)).mtimeMs
-    : stat.mtimeMs;
-  return Date.now() - timestamp >= STALE_LEASE_MS;
+  if (entries.length !== MAX_LEASE_ENTRIES || marker === undefined) {
+    return Date.now() - stat.mtimeMs >= STALE_LEASE_MS;
+  }
+  const markerPath = nodePath.join(path, marker);
+  return Date.now() - lstatSync(markerPath).mtimeMs >= STALE_LEASE_MS || holderExited(markerPath);
 }
 
 /**
@@ -307,6 +380,10 @@ function claimLeaseDirectory(childPath, leasePath) {
 function createMarkerFile(markerPath) {
   const descriptor = openSync(markerPath, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, FILE_MODE);
   try {
+    const scope = pidNamespaceScope();
+    if (scope !== undefined) {
+      writeSync(descriptor, JSON.stringify({ pid: process.pid, scope }));
+    }
     fsyncSync(descriptor);
   } finally {
     closeSync(descriptor);
