@@ -191,6 +191,9 @@ jobs:
           go -C tools/pin-check run . "$GITHUB_WORKSPACE"
           bash scripts/test-npm-locked.sh
 
+      - name: Test Maven jar downloads under rate limiting
+        run: bash scripts/test-java-maven-fetch.sh
+
       - name: Set up Java
         if: ${{ needs.changed-areas.outputs.java == 'true' || needs.changed-areas.outputs.kotlin == 'true' || needs.changed-areas.outputs.maven == 'true' }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
