@@ -6,6 +6,7 @@ import co.logbrew.sdk.HttpTransport;
 import co.logbrew.sdk.LogBrewClient;
 import co.logbrew.sdk.LogBrewClientOptions;
 import co.logbrew.sdk.LogBrewLogbackAppender;
+import co.logbrew.sdk.LogBrewTrace;
 import co.logbrew.sdk.TelemetryContext;
 import co.logbrew.sdk.TelemetryResource;
 import java.net.URI;
@@ -52,12 +53,14 @@ public class Probe {
     static class CheckoutController {
         @GetMapping("/checkout/{cartId}")
         String checkout(@PathVariable String cartId) {
+            LogBrewTrace.setUser("user_123");
             LOG.info("checkout started");
             return "ok";
         }
 
         @GetMapping("/fail/{cartId}")
         String fail(@PathVariable String cartId) {
+            LogBrewTrace.setUser("user_123");
             LOG.warn("payment step failing");
             throw new IllegalStateException("payment declined");
         }

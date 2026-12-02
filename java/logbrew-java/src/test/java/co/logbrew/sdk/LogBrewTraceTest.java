@@ -28,6 +28,8 @@ public final class LogBrewTraceTest {
         testTraceScopesReinstateAndPropagateExplicitAsyncWork();
         testJulHandlerAddsActiveTraceMetadata();
         testLogbackAppenderAddsActiveTraceMetadata();
+        testTraceScopeCarriesUserAndLogBreadcrumbsToIssues();
+        testNestedAndWrappedWorkShareOneBoundedScope();
         testHttpRequestTelemetryLinksSpanMetricLogAndIssue();
         testHttpRequestTelemetryIgnoresMalformedIncomingTraceparent();
         System.out.println("java trace correlation tests ok (" + testsRun + " tests)");
@@ -170,6 +172,80 @@ public final class LogBrewTraceTest {
         testsRun++;
     }
 
+    private void testTraceScopeCarriesUserAndLogBreadcrumbsToIssues() {
+        LogBrewClient client = sampleClient();
+        String timestamp = "2026-06-02T10:00:05Z";
+        assertTrue(!LogBrewTrace.setUser("user_123"), "setUser outside a trace does nothing");
+        assertTrue(
+            !LogBrewTrace.addBreadcrumb(IssueBreadcrumb.create(timestamp, "checkout")),
+            "addBreadcrumb outside a trace does nothing"
+        );
+        LogBrewLogbackAppender appender = new LogBrewLogbackAppender(client);
+        appender.setName("LOGBREW_SCOPE");
+        appender.start();
+        ch.qos.logback.classic.Logger logger = logbackLogger("checkout.slf4j.scope");
+        boolean originalAdditive = logger.isAdditive();
+        try {
+            logger.setAdditive(false);
+            logger.addAppender(appender);
+            withTrace(LogBrewTraceContext.fromTraceparent(TRACEPARENT, CHILD_SPAN_ID), () -> {
+                assertTrue(LogBrewTrace.setUser("user_123"), "setUser inside a trace");
+                logger.warn("payment for {} declined\nretrying", "card_secret");
+                client.issue("evt_issue_scoped", timestamp, IssueAttributes.create("Checkout failed", "error"));
+                client.issue(
+                    "evt_issue_explicit",
+                    timestamp,
+                    IssueAttributes.create("Refund failed", "error")
+                        .breadcrumb(IssueBreadcrumb.create(timestamp, "refund").message("refund requested"))
+                );
+            });
+        } finally {
+            logger.detachAppender(appender);
+            logger.setAdditive(originalAdditive);
+            appender.stop();
+        }
+        client.issue("evt_issue_outside", timestamp, IssueAttributes.create("Startup failed", "error"));
+
+        String payload = client.previewJson();
+        assertContains(payload, "\"message\": \"payment for {} declined retrying\"");
+        assertContains(payload, "\"level\": \"warning\"");
+        assertContains(payload, "\"logger\": \"checkout.slf4j.scope\"");
+        assertOccurrences(payload, "\"category\": \"logging\"", 1, "explicit breadcrumbs replace scope breadcrumbs");
+        assertOccurrences(payload, "\"category\": \"refund\"", 1, "explicit breadcrumb kept");
+        assertOccurrences(payload, "\"id\": \"user_123\"", 3, "log and both scoped issues carry the user");
+        testsRun++;
+    }
+
+    private void testNestedAndWrappedWorkShareOneBoundedScope() {
+        LogBrewClient client = sampleClient();
+        String timestamp = "2026-06-02T10:00:06Z";
+        withTrace(LogBrewTraceContext.generate(), () -> {
+            LogBrewTrace.setUser("visitor_7", "anonymous");
+            withTrace(LogBrewTraceContext.generate(), () ->
+                LogBrewTrace.addBreadcrumb(IssueBreadcrumb.create(timestamp, "nested")));
+            Thread worker = new Thread(LogBrewTrace.wrapCurrent(() -> {
+                for (int step = 1; step <= 64; step++) {
+                    LogBrewTrace.addBreadcrumb(IssueBreadcrumb.create(timestamp, "step").message("step " + step));
+                }
+            }));
+            worker.start();
+            join(worker);
+            client.issue("evt_issue_shared", timestamp, IssueAttributes.create("Checkout failed", "error"));
+        });
+        withTrace(LogBrewTraceContext.generate(), () ->
+            client.issue("evt_issue_other", timestamp, IssueAttributes.create("Other failed", "error")));
+
+        String payload = client.previewJson();
+        assertNotContains(payload, "\"category\": \"nested\"");
+        assertContains(payload, "\"message\": \"step 1\"");
+        assertContains(payload, "\"message\": \"step 64\"");
+        assertOccurrences(payload, "\"breadcrumbsTruncated\": true", 1, "oldest breadcrumb dropped at 64");
+        assertOccurrences(payload, "\"breadcrumbs\": [", 1, "a separate trace starts empty");
+        assertOccurrences(payload, "\"id\": \"visitor_7\"", 1, "a separate trace has no user");
+        assertContains(payload, "\"kind\": \"anonymous\"");
+        testsRun++;
+    }
+
     private void testHttpRequestTelemetryLinksSpanMetricLogAndIssue() {
         LogBrewClient client = sampleClient();
         LogBrewTraceContext context = LogBrewTraceContext.fromTraceparent(TRACEPARENT, CHILD_SPAN_ID);
@@ -284,6 +360,13 @@ public final class LogBrewTraceTest {
     private static void assertContains(String value, String needle) {
         if (!value.contains(needle)) {
             throw new AssertionError("expected " + value + " to contain " + needle);
+        }
+    }
+
+    private static void assertOccurrences(String value, String needle, int expected, String label) {
+        int count = value.split(java.util.regex.Pattern.quote(needle), -1).length - 1;
+        if (count != expected) {
+            throw new AssertionError(label + ": expected " + expected + " of " + needle + " but got " + count + " in " + value);
         }
     }
 

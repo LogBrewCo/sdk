@@ -232,7 +232,7 @@ try {
 
 The automatic projection records the exception type plus at most 32 newest-first frames with basename, line, column, function, and module identity. It also walks `getCause()` and suppressed exceptions into a bounded parent-first graph, marks automatic messages redacted rather than copying them, and reports missing or truncated per-node stacks explicitly. Cycles and the eight-node cap set the graph's truncation receipt. It never records the exception message, raw stack text, source lines, local variables, or absolute paths. Add a display-safe issue message explicitly only when your application has approved it. See the shared [exception-chain contract](../../README.md#exception-chains).
 
-For app-owned diagnostics, `IssueException`, `IssueExceptionMechanism`, `IssueExceptionChain`, `IssueExceptionChainEntry`, `IssueStackFrame`, and `IssueBreadcrumb` expose the same validated event contract. Frame lists are capped at 32. Breadcrumb lists are capped at 64 and stay caller-supplied rather than process-global; each breadcrumb accepts an RFC 3339 timestamp, stable category/type, normalized level, bounded message, and at most eight flat finite primitive data fields. Use `breadcrumbsTruncated(true)` when older entries were evicted before the snapshot.
+For app-owned diagnostics, `IssueException`, `IssueExceptionMechanism`, `IssueExceptionChain`, `IssueExceptionChainEntry`, `IssueStackFrame`, and `IssueBreadcrumb` expose the same validated event contract. Frame lists are capped at 32. Breadcrumb lists are capped at 64 and replace the request's automatic breadcrumbs (see [Request User and Breadcrumbs](#request-user-and-breadcrumbs)); each breadcrumb accepts an RFC 3339 timestamp, stable category/type, normalized level, bounded message, and at most eight flat finite primitive data fields. Use `breadcrumbsTruncated(true)` when older entries were evicted before the snapshot.
 
 ## Product and Network Timelines
 
@@ -503,6 +503,25 @@ FilterRegistrationBean<LogBrewServletFilter> logbrewServletFilter(LogBrewClient 
 The filter reads only the incoming `traceparent` header, makes the request trace active while your handler/logger code runs, and emits one span plus one `http.server.duration` metric after the chain completes. Route naming prefers `LogBrewServletFilter.ROUTE_TEMPLATE_ATTRIBUTE`, then Spring's best-matching route attribute, then servlet path/request URI fallback for the legacy request span. An exception that escapes the filter also emits one correlated type-only issue with `jakarta_servlet.filter`, `handled=false`, and bounded basename-only frames before the original error is rethrown. When no low-cardinality route template is available, that issue uses `/` rather than the raw request path. A plain 500 response does not invent exception diagnostics.
 
 Spring can resolve controller exceptions before they escape a servlet filter. `LogBrewSpringExceptionResolver` observes that earlier MVC boundary, records the same correlated typed issue with `spring.mvc.exception_resolver`, and returns `null` so the application's remaining resolvers keep normal control. The request marker shared with the filter prevents duplicate issues if an exception later escapes. Both paths omit exception messages, raw stack text, source code, local variables, bodies, arbitrary headers, cookies, full URLs, baggage, and tracestate.
+
+## Request User and Breadcrumbs
+
+Call `LogBrewTrace.setUser(...)` once you know who made the request, for example after authentication. Inside a servlet request, or any other active `LogBrewTrace` scope, every later log, issue, span, and metric of that request carries `context.subject`:
+
+```java
+import co.logbrew.sdk.LogBrewTrace;
+
+LogBrewTrace.setUser(account.publicId()); // an opaque app-owned ID, not an email address or name
+```
+
+The ID stays with its own request, so it never reaches another request's events. Outside an active trace the call does nothing and returns `false`. Use `setUser(id, "anonymous")` for visitors who have not signed in. LogBrew stores only the ID and kind; it never collects email addresses, names, or IP addresses for you.
+
+Each request also keeps the breadcrumbs that led up to an error, and its issues carry them in order:
+
+- Every record that `LogBrewLogbackAppender` or `LogBrewJulHandler` receives inside the request, as level, logger name, and message template. Arguments are never interpolated, so values passed to a logger stay out of breadcrumbs.
+- Your own steps, added with `LogBrewTrace.addBreadcrumb(IssueBreadcrumb.create(timestamp, "checkout").message("payment submitted"))`.
+
+A request keeps its newest 64 breadcrumbs and marks the issue `breadcrumbsTruncated` when older ones were dropped. Work handed to another thread with `LogBrewTrace.wrapCurrent(...)` shares the request's user and breadcrumbs. An issue that sets its own breadcrumbs keeps only those.
 
 ## Dependency Spans
 
@@ -1111,6 +1130,7 @@ The `examples` directory contains copyable snippets for creating a client, confi
 - `LogBrewOpenTelemetry` copies valid app-owned OpenTelemetry span context into LogBrew child trace context when only OpenTelemetry API jars are present; `LogBrewOpenTelemetrySdk` exposes an app-owned `spanExporter` or `spanProcessor` when the app also uses `opentelemetry-sdk-trace`.
 - `LogBrewHttpClientTracing` wraps app-owned Java 11 `HttpClient.send(...)` and `sendAsync(...)` calls with one W3C `traceparent` and one privacy-bounded `http.client` span.
 - `IssueAttributes.fromThrowable(...)` and the typed issue builders produce bounded exception identity, mechanism/handled state, structured frames, and caller-owned breadcrumbs without automatic exception messages or raw stacks.
+- `LogBrewTrace.setUser(...)` and `LogBrewTrace.addBreadcrumb(...)` attach an opaque user and ordered breadcrumbs to the active request; Logback and JUL records inside the request become breadcrumbs as message templates.
 - `LogBrewSpringHttpTracing` and `LogBrewSpringWebClientTracing` add privacy-bounded outbound spans to app-owned Spring HTTP clients without global hooks; Boot auto-configuration instruments matching builder/template beans once and honors `logbrew.http-client.enabled=false`.
 - `LogBrewServletFilter` activates request-local trace context for Jakarta Servlet/Spring Boot handlers, emits one request span plus one duration metric, and records typed diagnostics only when an exception escapes.
 - `LogBrewSpringBootAutoConfiguration` registers that filter only when Spring Boot, Jakarta Servlet, and an app-owned `LogBrewClient` bean are present.

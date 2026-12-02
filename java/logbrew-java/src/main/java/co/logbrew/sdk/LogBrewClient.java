@@ -596,8 +596,17 @@ public final class LogBrewClient {
             throw new SdkException("validation_error", "event context must be a TelemetryContext");
         }
         TelemetryContext eventContext = (TelemetryContext) rawEventContext;
-        TelemetryContext ambientContext = "span".equals(type)
-            ? context : LogBrewTrace.contextWithCurrentTrace(context);
+        TelemetryContext ambientContext = context;
+        LogBrewTrace.Active active = LogBrewTrace.active();
+        if (active != null) {
+            if (!"span".equals(type)) {
+                ambientContext = TelemetryContext.withTrace(ambientContext, active.trace);
+            }
+            ambientContext = TelemetryContext.merge(ambientContext, active.scope.user());
+            if ("issue".equals(type)) {
+                active.scope.attachBreadcrumbs(attributes);
+            }
+        }
         TelemetryContext mergedContext = TelemetryContext.merge(ambientContext, eventContext);
         if (mergedContext != null) {
             attributes.put("context", mergedContext.asMap());

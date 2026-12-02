@@ -40,6 +40,7 @@ public final class LogBrewServletFilterTest {
     private void run() throws Exception {
         testServletFilterCorrelatesLogsSpanAndMetric();
         testServletFilterRethrowsAndRecordsUnhandledIssue();
+        testRequestUserAndBreadcrumbsStayWithTheirRequest();
         testServletFilterDoesNotInventIssueForStatusOnlyServerError();
         testAsyncCompletionCapturesFinalStatus();
         testAsyncErrorWaitsForCompletionAndKeepsPrivacy(false);
@@ -147,6 +148,48 @@ public final class LogBrewServletFilterTest {
         assertNotContains(payload, "traceparent");
         assertTrue(LogBrewTrace.current().isEmpty(), "servlet filter closes trace after error");
         testsRun++;
+    }
+
+    private void testRequestUserAndBreadcrumbsStayWithTheirRequest() throws Exception {
+        LogBrewClient client = sampleClient();
+        LogBrewServletFilter filter = new LogBrewServletFilter(client);
+        LogBrewJulHandler handler = new LogBrewJulHandler(client);
+        java.util.logging.Logger logger = java.util.logging.Logger.getLogger("checkout.servlet.scope");
+        logger.setUseParentHandlers(false);
+        logger.addHandler(handler);
+        try {
+            failRequest(filter, (servletRequest, servletResponse) -> {
+                assertTrue(LogBrewTrace.setUser("user_123"), "request user set inside the request");
+                logger.log(java.util.logging.Level.WARNING, "payment {0} declined", "card_secret");
+            });
+            failRequest(filter, (servletRequest, servletResponse) -> logger.info("guest checkout started"));
+        } finally {
+            logger.removeHandler(handler);
+        }
+
+        String payload = client.previewJson();
+        assertOccurrences(payload, "\"breadcrumbs\": [", 2, "each failing request's issue has breadcrumbs");
+        assertOccurrences(payload, "\"message\": \"payment {0} declined\"", 1, "breadcrumb keeps the template");
+        assertOccurrences(payload, "\"category\": \"logging\"", 2, "each issue has only its own request's log breadcrumb");
+        assertOccurrences(payload, "\"id\": \"user_123\"", 4, "only the first request's log, issue, span, and metric carry the user");
+        assertTrue(LogBrewTrace.current().isEmpty(), "servlet filter closes trace after both requests");
+        testsRun++;
+    }
+
+    private static void failRequest(LogBrewServletFilter filter, ThrowingChain handler) throws Exception {
+        try {
+            filter.doFilter(
+                new FakeHttpServletRequest("GET", "/checkout").header("traceparent", TRACEPARENT).proxy(),
+                new FakeHttpServletResponse().proxy(),
+                chain((servletRequest, servletResponse) -> {
+                    handler.run(servletRequest, servletResponse);
+                    throw new IllegalStateException("payment declined");
+                })
+            );
+            throw new AssertionError("expected servlet filter to rethrow request failure");
+        } catch (IllegalStateException expected) {
+            // The filter reports the escaped failure as an issue.
+        }
     }
 
     private void testServletFilterDoesNotInventIssueForStatusOnlyServerError() throws Exception {
@@ -417,6 +460,13 @@ public final class LogBrewServletFilterTest {
     private static void assertContains(String value, String needle) {
         if (!value.contains(needle)) {
             throw new AssertionError("expected " + value + " to contain " + needle);
+        }
+    }
+
+    private static void assertOccurrences(String value, String needle, int expected, String label) {
+        int count = value.split(java.util.regex.Pattern.quote(needle), -1).length - 1;
+        if (count != expected) {
+            throw new AssertionError(label + ": expected " + expected + " of " + needle + " but got " + count + " in " + value);
         }
     }
 
