@@ -5,8 +5,8 @@
     "libnpmpublish": "12.0.1"
   },
   "overrides": {
-    "glob": "14.0.3",
-    "minimatch": "11.0.3"
+    "glob": "14.0.7",
+    "minimatch": "11.0.10"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
