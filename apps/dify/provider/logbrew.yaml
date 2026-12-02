@@ -1,0 +1,31 @@
+identity:
+  author: logbrew
+  name: logbrew
+  label:
+    en_US: LogBrew
+  description:
+    en_US: Read the issues, logs, and traces of 1 LogBrew project. Read-only.
+  icon: icon.png
+  tags:
+    - utilities
+    - productivity
+credentials_for_provider:
+  logbrew_read_key:
+    type: secret-input
+    required: true
+    label:
+      en_US: Project read key
+    placeholder:
+      en_US: LogBrew project read key
+    help:
+      en_US: "Create one with the LogBrew CLI: logbrew projects keys create <project_id> --kind read"
+    url: https://docs.logbrew.co/guides/verify-setup
+tools:
+  - tools/list_issues.yaml
+  - tools/investigate_issue.yaml
+  - tools/search_logs.yaml
+  - tools/list_traces.yaml
+  - tools/investigate_trace.yaml
+extra:
+  python:
+    source: provider/logbrew.py

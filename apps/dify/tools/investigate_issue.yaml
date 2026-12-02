@@ -1,0 +1,22 @@
+identity:
+  name: investigate_issue
+  author: logbrew
+  label:
+    en_US: Investigate issue
+description:
+  human:
+    en_US: "Read one LogBrew issue: stack trace, breadcrumbs, related issues, suspect commits, and affected users."
+  llm: "Read one LogBrew issue: stack trace, breadcrumbs, related issues, suspect commits, and affected users."
+parameters:
+  - name: issue_id
+    type: string
+    required: true
+    form: llm
+    label:
+      en_US: Issue ID
+    human_description:
+      en_US: The issue ID that list_issues returned.
+    llm_description: The issue ID that list_issues returned.
+extra:
+  python:
+    source: tools/investigate_issue.py

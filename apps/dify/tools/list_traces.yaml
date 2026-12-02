@@ -1,0 +1,44 @@
+identity:
+  name: list_traces
+  author: logbrew
+  label:
+    en_US: List traces
+description:
+  human:
+    en_US: List recent LogBrew traces with duration, services, and error span count.
+  llm: List recent LogBrew traces with duration, services, and error span count.
+parameters:
+  - name: status
+    type: string
+    required: false
+    form: llm
+    label:
+      en_US: Status
+    human_description:
+      en_US: error or ok. Leave empty for all traces.
+    llm_description: error or ok. Leave empty for all traces.
+  - name: since
+    type: string
+    required: false
+    form: llm
+    default: 24h
+    label:
+      en_US: Time window
+    human_description:
+      en_US: Time window, such as 1h, 24h, or 7d, or an RFC 3339 time.
+    llm_description: Time window, such as 1h, 24h, or 7d, or an RFC 3339 time.
+  - name: limit
+    type: number
+    required: false
+    form: llm
+    default: 20
+    min: 1
+    max: 100
+    label:
+      en_US: Limit
+    human_description:
+      en_US: Maximum number of traces, 1 to 100.
+    llm_description: Maximum number of traces, 1 to 100.
+extra:
+  python:
+    source: tools/list_traces.py

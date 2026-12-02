@@ -19,6 +19,9 @@ DEFAULT_PATHS = (
     ROOT / "python" / "logbrew_django" / "src",
     ROOT / "python" / "logbrew_django" / "tests",
     ROOT / "python" / "logbrew_django" / "examples",
+    ROOT / "apps" / "huggingface",
+    ROOT / "apps" / "open-webui",
+    ROOT / "apps" / "dify",
 )
 
 
