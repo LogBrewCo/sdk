@@ -718,8 +718,12 @@ public final class LogBrewClientTest {
     private void testShutdownFlushesAndPreventsFutureEvents() {
         LogBrewClient client = sampleClient();
         enqueueAll(client);
-        TransportResponse response = client.shutdown(RecordingTransport.alwaysAccept());
+        RecordingTransport transport = RecordingTransport.alwaysAccept();
+        TransportResponse response = client.shutdown(transport);
         assertEquals(202, response.statusCode(), "shutdown status");
+        TransportResponse repeated = client.shutdown(transport);
+        assertEquals(0, repeated.acceptedEvents(), "repeated shutdown accepted events");
+        assertEquals(1, transport.sentBodies().size(), "repeated shutdown sends nothing");
         SdkException error = expectSdkException(() -> client.action(
             "evt_action_002",
             "2026-06-02T10:00:06Z",

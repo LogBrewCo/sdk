@@ -52,6 +52,7 @@ public final class LogBrewAutomaticDeliveryTest {
         testPersistentRecoverySchedulesHydratedWork();
         testShutdownInvalidatesStaleWakeAndRejectsMutation();
         testConcurrentAutomaticDeliveryAndShutdownSerialize();
+        testRepeatedShutdownReturnsWithoutSending();
         testFailedShutdownRetainsWorkForExplicitRecovery();
         testRetryBudgetPausesWithoutHotLooping();
         testForbiddenPauseProbesAndResumesWithoutAppCall();
@@ -648,6 +649,52 @@ public final class LogBrewAutomaticDeliveryTest {
         assertNotContains(transport.bodies.get(0), "evt_java_shutdown_later");
         assertContains(transport.bodies.get(1), "evt_java_shutdown_later");
         assertEquals(DeliveryHealth.Lifecycle.CLOSED, client.deliveryHealth().lifecycle(), "shutdown lifecycle");
+        testsRun++;
+    }
+
+    private void testRepeatedShutdownReturnsWithoutSending() throws Exception {
+        BlockingTransport transport = new BlockingTransport();
+        LogBrewClient client = LogBrewClient.createAutomatic(
+            API_KEY,
+            "logbrew-java",
+            "0.1.0",
+            transport,
+            DeliveryOptions.builder().maxRetries(0).build(),
+            automaticOptions(10)
+        );
+        enqueueLog(client, "evt_java_shutdown_twice", "twice");
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        Runnable shutdownCall = () -> {
+            try {
+                client.shutdown();
+            } catch (Throwable error) {
+                failure.compareAndSet(null, error);
+            }
+        };
+        Thread first = new Thread(shutdownCall, "first-shutdown-caller");
+        first.start();
+        assertTrue(transport.entered.await(5, TimeUnit.SECONDS), "first shutdown sends");
+        Thread second = new Thread(shutdownCall, "second-shutdown-caller");
+        second.start();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (second.getState() != Thread.State.BLOCKED && System.nanoTime() < deadline) {
+            Thread.sleep(5L);
+        }
+        assertEquals(Thread.State.BLOCKED, second.getState(), "second shutdown waits for the first");
+        transport.release.countDown();
+        first.join(5_000L);
+        second.join(5_000L);
+
+        assertEquals(null, failure.get(), "overlapping shutdown failure");
+        long attempts = client.deliveryHealth().automaticAttempts();
+        TransportResponse again = client.shutdown();
+        TransportResponse explicit = client.shutdown(RecordingTransport.alwaysAccept());
+
+        assertEquals(0, again.acceptedEvents(), "repeated shutdown accepted events");
+        assertEquals(0, explicit.acceptedEvents(), "repeated explicit shutdown accepted events");
+        assertEquals(1, transport.bodies.size(), "only the first shutdown sends");
+        assertEquals(attempts, client.deliveryHealth().automaticAttempts(), "repeated shutdown leaves health alone");
+        assertEquals(DeliveryHealth.Lifecycle.CLOSED, client.deliveryHealth().lifecycle(), "repeated shutdown lifecycle");
         testsRun++;
     }
 

@@ -553,22 +553,35 @@ public final class LogBrewClient {
     /**
      * Flushes queued events, then marks the client closed so later writes fail.
      *
-     * <p>A failed shutdown retains unaccepted work and reopens the client for recovery.</p>
+     * <p>A failed shutdown retains unaccepted work and reopens the client for recovery. Calling
+     * shutdown on a closed client sends nothing and returns an empty response.</p>
      */
     public TransportResponse shutdown(Transport transport) {
-        if (automaticDelivery != null) {
-            return automaticDelivery.shutdown(Objects.requireNonNull(transport, "transport"));
+        Objects.requireNonNull(transport, "transport");
+        if (isClosed()) {
+            return emptyResponse();
         }
-        return deliver(Objects.requireNonNull(transport, "transport"), true);
+        if (automaticDelivery != null) {
+            return automaticDelivery.shutdown(transport);
+        }
+        return deliver(transport, true);
     }
 
-    /** Flushes queued work once and closes an explicit automatic client. */
+    /**
+     * Flushes queued work once and closes an explicit automatic client.
+     *
+     * <p>Calling it again, for example from a framework that closes the client bean after the
+     * application did, sends nothing and returns an empty response.</p>
+     */
     public TransportResponse shutdown() {
         if (automaticDelivery == null) {
             throw new SdkException(
                 "automatic_delivery_disabled",
                 "automatic delivery is not enabled for this client"
             );
+        }
+        if (isClosed()) {
+            return emptyResponse();
         }
         return automaticDelivery.shutdown();
     }
@@ -922,6 +935,9 @@ public final class LogBrewClient {
             try {
                 List<QueuedEvent> snapshot;
                 synchronized (stateLock) {
+                    if (closed && shutdown) {
+                        return emptyResponse();
+                    }
                     if (closed) {
                         throw new SdkException("shutdown_error", "client is already shut down");
                     }
@@ -964,6 +980,10 @@ public final class LogBrewClient {
         }
     }
 
+    private static TransportResponse emptyResponse() {
+        return new TransportResponse(204, 0, 0, 0);
+    }
+
     private TransportResponse flushSnapshot(
         Transport transport,
         List<QueuedEvent> snapshot,
@@ -971,7 +991,7 @@ public final class LogBrewClient {
         int maxAttempts
     ) {
         if (snapshot.isEmpty()) {
-            return new TransportResponse(204, 0, 0, 0);
+            return emptyResponse();
         }
 
         int offset = 0;
