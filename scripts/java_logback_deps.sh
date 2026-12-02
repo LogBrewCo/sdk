@@ -110,9 +110,9 @@ fetch_maven_jar() {
   local cached_path="${LOGBREW_MAVEN_REPO:-$HOME/.m2/repository}/$artifact_path.jar"
   local -a curl_args=(
     --fail --silent --show-error --location --retry 1 --retry-all-errors
-    --connect-timeout 2 --max-time 5
+    --connect-timeout 2 --max-time 120
   )
-  local -a checksum_args=(--fail --silent --location --connect-timeout 2 --max-time 5)
+  local -a checksum_args=(--fail --silent --location --connect-timeout 2 --max-time 30)
 
   if [[ -f "$cached_path" && -f "$cached_path.sha256" ]]; then
     cp "$cached_path" "$jar_path"
