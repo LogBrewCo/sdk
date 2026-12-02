@@ -239,8 +239,8 @@ runs_in = "CI Contract checks: Test Maven jar downloads under rate limiting"
 config = "none"
 conflicts = "none known"
 exceptions = "none"
-runtime = "new; local n=1, 6 s; record from CI runs at the next check"
-findings = "seeded: a stub repository answers 429 twice for a jar and twice for its .sha1 file; the download succeeds after the retries and passes its checksum, and a missing .sha256 file is asked for once"
+runtime = "new; local n=2, max 6 s; record from CI runs at the next check"
+findings = "seeded: a stub repository answers 429 twice for a jar and twice for its .sha1 file; the download succeeds after the retries and passes its checksum, a missing .sha256 file is asked for once, and a missing jar is asked for once"
 replaces = "none"
 checked = 2026-12-02
 
