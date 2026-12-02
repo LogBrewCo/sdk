@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 
 const launch = { failure: new Error("Search Issues is disabled") };
-const toasts: unknown[] = [];
+const huds: string[] = [];
 
 await mock.module("@raycast/api", () => ({
   LaunchType: { UserInitiated: "userInitiated" },
@@ -9,27 +9,17 @@ await mock.module("@raycast/api", () => ({
     await Promise.resolve();
     throw launch.failure;
   },
-}));
-await mock.module("@raycast/utils", () => ({
-  showFailureToast: async (shown: unknown, options: unknown): Promise<void> => {
+  showHUD: async (title: string): Promise<void> => {
     await Promise.resolve();
-    toasts.push({ error: shown, options });
+    huds.push(title);
   },
 }));
 
 const { openSearchIssues } = await import("./launch");
 
 describe("openSearchIssues", () => {
-  test("shows a failure toast when Raycast cannot open Search Issues", async () => {
+  test("shows a HUD when Raycast cannot open Search Issues from the menu bar", async () => {
     await openSearchIssues();
-    expect(toasts).toEqual([
-      {
-        error: launch.failure,
-        options: {
-          message: "Turn on Search Issues in Raycast Settings, then retry.",
-          title: "Can't Open Search Issues",
-        },
-      },
-    ]);
+    expect(huds).toEqual(["Search Issues is off. Turn it on in Raycast Settings."]);
   });
 });
