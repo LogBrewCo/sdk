@@ -23,7 +23,10 @@ internal static class TraceScopeTests
 
     private static readonly string[] UserEventIds = { "evt_log", "evt_span", "evt_metric", "evt_issue" };
 
-    private static readonly string[] OneIssuePerException = { "evt_first", "evt_other", "evt_plain", "evt_plain_again" };
+    private static readonly string[] OneIssuePerException =
+    {
+        "evt_first", "evt_other", "evt_plain", "evt_plain_again", "evt_next_request", "evt_untraced", "evt_untraced_again",
+    };
 
     private static readonly Action<ILogger, string, Exception?> PaymentFailing =
         LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "PaymentFailing"), "payment step failing for {CartId}");
@@ -147,16 +150,30 @@ internal static class TraceScopeTests
     private static void OneExceptionBecomesOneIssue()
     {
         var client = LogBrewClient.Create("LOGBREW_API_KEY", "scope-tests", "0.1.0");
+        var otherClient = LogBrewClient.Create("LOGBREW_API_KEY", "scope-tests", "0.1.0");
         var error = Thrown("payment declined");
-        client.Issue("evt_first", Now, IssueAttributes.FromException(error, "Command failed", "dotnet.test", true));
-        client.Issue("evt_again", Now, IssueAttributes.FromException(error, "Request failed", "dotnet.test", false));
-        client.Issue("evt_other", Now, IssueAttributes.FromException(Thrown("payment declined"), "Command failed", "dotnet.test", true));
-        client.Issue("evt_plain", Now, IssueAttributes.Create("Checkout failed", "error"));
-        client.Issue("evt_plain_again", Now, IssueAttributes.Create("Checkout failed", "error"));
+        using (LogBrewTrace.Activate(LogBrewTraceContext.CreateRoot()))
+        {
+            client.Issue("evt_first", Now, IssueAttributes.FromException(error, "Command failed", "dotnet.test", true));
+            client.Issue("evt_again", Now, IssueAttributes.FromException(error, "Request failed", "dotnet.test", false));
+            client.Issue("evt_other", Now, IssueAttributes.FromException(Thrown("payment declined"), "Command failed", "dotnet.test", true));
+            client.Issue("evt_plain", Now, IssueAttributes.Create("Checkout failed", "error"));
+            client.Issue("evt_plain_again", Now, IssueAttributes.Create("Checkout failed", "error"));
+            otherClient.Issue("evt_other_client", Now, IssueAttributes.FromException(error, "Request failed", "dotnet.test", false));
+        }
+
+        using (LogBrewTrace.Activate(LogBrewTraceContext.CreateRoot()))
+        {
+            client.Issue("evt_next_request", Now, IssueAttributes.FromException(error, "Request failed", "dotnet.test", false));
+        }
+
+        client.Issue("evt_untraced", Now, IssueAttributes.FromException(error, "Command failed", "dotnet.test", true));
+        client.Issue("evt_untraced_again", Now, IssueAttributes.FromException(error, "Request failed", "dotnet.test", false));
 
         Require(
             Events(client, "issue").Keys.SequenceEqual(OneIssuePerException),
-            "expected one issue per exception instance");
+            "expected one issue per exception in a request and every untraced issue");
+        Require(Events(otherClient, "issue").Count == 1, "expected another client to send its own issue for the exception");
     }
 
     private static InvalidOperationException Thrown(string message)

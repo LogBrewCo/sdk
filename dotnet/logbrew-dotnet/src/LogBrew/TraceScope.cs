@@ -1,18 +1,22 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace LogBrew
 {
     /// <summary>
-    /// What one request or job learns while it runs: the user the app sets and its newest breadcrumbs.
+    /// What one request or job learns while it runs: the user the app sets, its newest breadcrumbs, and the
+    /// exceptions each client already sent as issues.
     /// The outermost <see cref="LogBrewTrace.Activate"/> opens it and nested activations share it.
     /// </summary>
     internal sealed class TraceScope
     {
         private const int MaxBreadcrumbCategory = 64;
         private readonly BreadcrumbTrail breadcrumbs = new BreadcrumbTrail();
+        private readonly ConditionalWeakTable<System.Exception, List<LogBrewClient>> issueSenders =
+            new ConditionalWeakTable<System.Exception, List<LogBrewClient>>();
         private TelemetryContext? user;
 
         internal TelemetryContext? User
@@ -34,6 +38,33 @@ namespace LogBrew
 
             breadcrumbs.Add(breadcrumb);
             return true;
+        }
+
+        internal bool IssueSent(LogBrewClient client, System.Exception? error)
+        {
+            if (error == null || !issueSenders.TryGetValue(error, out var senders))
+            {
+                return false;
+            }
+
+            lock (senders)
+            {
+                return senders.Contains(client);
+            }
+        }
+
+        internal void RecordIssueSent(LogBrewClient client, System.Exception? error)
+        {
+            if (error == null)
+            {
+                return;
+            }
+
+            var senders = issueSenders.GetOrCreateValue(error);
+            lock (senders)
+            {
+                senders.Add(client);
+            }
         }
 
         internal List<IssueBreadcrumb> Breadcrumbs(out bool truncated)
