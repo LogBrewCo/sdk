@@ -131,7 +131,7 @@ func (m *middleware) handle(c *gin.Context) {
 		c.Next()
 		return
 	}
-	c.Request = c.Request.WithContext(logbrew.ContextWithLogBrewTrace(c.Request.Context(), trace))
+	c.Request = c.Request.WithContext(logbrew.ContextWithLogBrewTrace(logbrew.ContextWithLogBrewScope(c.Request.Context()), trace))
 
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -299,7 +299,7 @@ func (m *middleware) capture(
 	timestamp := finished.UTC().Format(time.RFC3339Nano)
 	if spanErr != nil {
 		m.report(spanErr)
-	} else if err := m.client.Span(m.eventID("span"), timestamp, span); err != nil {
+	} else if err := m.client.Span(m.eventID("span"), timestamp, logbrew.SpanAttributesWithUser(c.Request.Context(), span)); err != nil {
 		m.report(err)
 	}
 

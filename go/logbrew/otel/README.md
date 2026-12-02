@@ -2,14 +2,14 @@
 
 Optional OpenTelemetry bridge for the LogBrew Go SDK.
 
-Use this module only when your app already has OpenTelemetry Go installed and you want ended OTel spans or active OTel contexts to correlate with LogBrew events.
+Use this module only when your app already has OpenTelemetry Go installed and you want ended OTel spans, recorded errors, metrics, or active OTel contexts to correlate with LogBrew events.
 
 ## Install
 
 The module requires Go 1.26.0 or newer:
 
 ```bash
-go get github.com/LogBrewCo/sdk/go/logbrew/otel@v0.1.0
+go get github.com/LogBrewCo/sdk/go/logbrew/otel@latest
 ```
 
 The base module stays separate:
@@ -54,6 +54,46 @@ func main() {
 
 `NewSpanExporter` queues ended OTel spans into the app-owned LogBrew client. It records a stable operation such as `http.server`, the OTel span kind, instrumentation scope, allowed protocol attributes, and a bounded code location when OTel supplies one. It does not create global providers, own delivery transports, retry, or flush. Keep using `client.Flush` or `client.Shutdown` with an app-owned LogBrew transport.
 
+## Errors, Users, and Breadcrumbs
+
+When `span.RecordError` adds an `exception` event to a span, the span exporter also sends one issue for that span. The issue uses the last `exception` event:
+
+- The title is the span name followed by `failed`, and the exception type comes from `exception.type`. The mechanism is `opentelemetry.record_error`.
+- Structured stack frames come from `exception.stacktrace`. OpenTelemetry Go writes that attribute only when you pass `trace.WithStackTrace(true)` to `RecordError`.
+- The span events before the exception become breadcrumbs. Each one keeps the event name and time, but not the event attributes.
+- The issue shares the trace ID and span ID of its span.
+
+Set the OpenTelemetry `user.id` attribute (or the older `enduser.id`) on a span to an opaque ID from your app. The span and its issue then carry that user. Never use an email address or a name.
+
+```go
+ctx, span := tracer.Start(ctx, "POST /checkout", trace.WithAttributes(attribute.String("user.id", "user_123")))
+defer span.End()
+span.AddEvent("payment authorization started")
+if err := charge(ctx); err != nil {
+  span.RecordError(err, trace.WithStackTrace(true))
+  span.SetStatus(codes.Error, "charge failed")
+}
+```
+
+## Metric Exporter
+
+```go
+metricExporter, err := logbrewotel.NewMetricExporter(client, logbrewotel.MetricExporterConfig{EventIDPrefix: "checkout_otel"})
+if err != nil {
+  panic(err)
+}
+meterProvider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExporter)))
+defer meterProvider.Shutdown(context.Background())
+```
+
+`NewMetricExporter` maps each data point the same way LogBrew's OTLP intake does:
+
+- A gauge, or a sum that is not monotonic, becomes a `gauge` metric.
+- A monotonic sum becomes a `counter` metric.
+- Each histogram point becomes a `<name>.count` counter and a `<name>.sum` counter. The exporter skips a negative sum.
+
+The exporter asks for delta temporality, except for up-down counters, which stay cumulative. Point attributes pass through the same allow list as span attributes. Shut down the meter provider before `client.Shutdown`, so the last points are queued.
+
 ## Context Copy
 
 ```go
@@ -70,4 +110,4 @@ The bridge copies only valid OTel trace ID, span ID, and sampled flags into LogB
 
 ## Privacy Boundary
 
-The exporter keeps method, route, status, database system/operation, messaging system/operation, RPC system/service/method, exception type, semantic operation, span kind, instrumentation scope, span-link summaries, code function and namespace, source line, and only the source filename. It drops full source paths, full URLs, query strings, headers, cookies, payloads, SQL statements, exception messages, stacks, baggage, tracestate, and raw propagation values. The exporter reads the database, RPC, and messaging system names from the current keys (`db.system.name`, `rpc.system.name`, `messaging.system.name`) and from the older keys (`db.system`, `rpc.system`, `messaging.system`).
+The exporters keep method, route, status, database system/operation, messaging system/operation, RPC system/service/method, exception type, semantic operation, span kind, instrumentation scope, span-link summaries, code function and namespace, source line, and only the source filename. Issue stack frames keep the function, package, line, and only the file name. The exporters drop full source paths, full URLs, query strings, headers, cookies, payloads, SQL statements, exception messages, raw stack text, span event attributes, baggage, tracestate, and raw propagation values. The exporter reads the database, RPC, and messaging system names from the current keys (`db.system.name`, `rpc.system.name`, `messaging.system.name`) and from the older keys (`db.system`, `rpc.system`, `messaging.system`).

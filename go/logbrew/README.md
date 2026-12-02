@@ -567,7 +567,7 @@ When the supplied context has no LogBrew trace, these methods preserve the direc
 
 ## Request User and Breadcrumbs
 
-The `net/http` handler gives each request its own scope on the Go context. Set the user in that scope after your app knows who sent the request:
+The `net/http` handler, the Gin middleware, and the Asynq middleware give each request or job its own scope on the Go context. Set the user in that scope after your app knows who sent the request:
 
 ```go
 mux.HandleFunc("POST /checkout", func(w http.ResponseWriter, r *http.Request) {
@@ -607,13 +607,13 @@ provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(sdktrace.NewSi
 _ = provider
 ```
 
-`TraceContextFromContext` and `TraceContextFromSpanContext` copy only valid OTel trace ID, span ID, and sampled flags into LogBrew child trace context. `NewSpanExporter` queues ended OTel spans as LogBrew span events with safe method/route/status, database, messaging, RPC, exception-type, span-kind, instrumentation-scope, and span-link summaries. It does not install global providers, own exporters/processors, retry, flush, capture full URLs, headers, payloads, SQL statements, exception messages, stacks, baggage, tracestate, or raw propagation values. Keep using `client.Flush` or `client.Shutdown` with your app-owned transport.
+`TraceContextFromContext` and `TraceContextFromSpanContext` copy only valid OTel trace ID, span ID, and sampled flags into LogBrew child trace context. `NewSpanExporter` queues ended OTel spans as LogBrew span events with safe method/route/status, database, messaging, RPC, exception-type, span-kind, instrumentation-scope, and span-link summaries. A span that `RecordError` marked also sends one issue, with the user from the `user.id` attribute and breadcrumbs from the span events. `NewMetricExporter` sends OTel metrics. The bridge does not install global providers, retry, flush, or capture full URLs, headers, payloads, SQL statements, exception messages, baggage, tracestate, or raw propagation values. Keep using `client.Flush` or `client.Shutdown` with your app-owned transport. See the [OpenTelemetry bridge guide](./otel/README.md).
 
 ## Asynq Background Jobs
 
 Install `github.com/LogBrewCo/sdk/go/logbrew/asynq@latest` for first-class
-producer-to-worker trace propagation, enqueue/process spans, and terminal job
-issues plus unhandled panic evidence. The adapter preserves application-owned
+producer-to-worker trace propagation, enqueue/process spans, a duration
+metric for each attempt, and terminal job issues plus unhandled panic evidence. The adapter preserves application-owned
 Asynq options and headers while keeping task payloads, headers, and error
 messages out of telemetry. See the [Asynq integration guide](./asynq/README.md).
 

@@ -9,13 +9,16 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/LogBrewCo/sdk/go/logbrew"
 	logbrewotel "github.com/LogBrewCo/sdk/go/logbrew/otel"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -40,6 +43,12 @@ func main() {
 	otel.SetTracerProvider(provider)
 	otel.SetTextMapPropagator(propagation.TraceContext{})
 	tracer := otel.Tracer("checkout-api")
+	metricExporter, err := logbrewotel.NewMetricExporter(client, logbrewotel.MetricExporterConfig{EventIDPrefix: "checkout_otel"})
+	must(err)
+	meterProvider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExporter)))
+	otel.SetMeterProvider(meterProvider)
+	requestDuration, err := otel.Meter("checkout-api").Float64Histogram("http.server.request.duration", metric.WithUnit("s"))
+	must(err)
 
 	slogHandler, err := logbrew.NewSlogHandler(logbrew.SlogHandlerConfig{
 		Client:  client,
@@ -51,20 +60,25 @@ func main() {
 
 	instrument := func(route string, handle func(context.Context) error) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
+			started := time.Now()
 			ctx := otel.GetTextMapPropagator().Extract(r.Context(), propagation.HeaderCarrier(r.Header))
 			ctx, span := tracer.Start(ctx, r.Method+" "+route, trace.WithSpanKind(trace.SpanKindServer),
-				trace.WithAttributes(attribute.String("http.request.method", r.Method), attribute.String("http.route", route)))
+				trace.WithAttributes(attribute.String("http.request.method", r.Method), attribute.String("http.route", route),
+					attribute.String("user.id", "user_123")))
 			defer span.End()
 			if copied, ok, err := logbrewotel.TraceContextFromContext(ctx, spanID()); err == nil && ok {
 				ctx = logbrew.ContextWithLogBrewTrace(ctx, copied)
 			}
 			status := http.StatusNoContent
 			if err := handle(ctx); err != nil {
-				span.RecordError(err)
+				span.RecordError(err, trace.WithStackTrace(true))
 				span.SetStatus(codes.Error, "request failed")
 				status = http.StatusInternalServerError
 			}
 			span.SetAttributes(attribute.Int("http.response.status_code", status))
+			requestDuration.Record(ctx, time.Since(started).Seconds(), metric.WithAttributes(
+				attribute.String("http.request.method", r.Method), attribute.String("http.route", route),
+				attribute.Int("http.response.status_code", status)))
 			w.WriteHeader(status)
 		}
 	}
@@ -74,6 +88,7 @@ func main() {
 		return nil
 	}))
 	mux.Handle("GET /fail/{cartID}", instrument("/fail/{cartID}", func(ctx context.Context) error {
+		trace.SpanFromContext(ctx).AddEvent("payment authorization started")
 		logger.WarnContext(ctx, "payment step failing")
 		return errors.New("payment declined")
 	}))
@@ -93,6 +108,7 @@ func main() {
 	}
 	must(server.Shutdown(context.Background()))
 	must(provider.Shutdown(context.Background()))
+	must(meterProvider.Shutdown(context.Background()))
 	_, err = client.Shutdown(nil)
 	must(err)
 }

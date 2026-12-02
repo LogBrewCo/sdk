@@ -37,14 +37,17 @@ type EnqueueConfig struct {
 
 // Config controls worker middleware. Terminal returned errors and unhandled
 // panics create issues by default; DisableIssues leaves them as spans only.
+// Each processing attempt sends one messaging.process.duration histogram in
+// milliseconds unless DisableMetrics is set.
 type Config struct {
-	Client        *logbrew.Client
-	DisableIssues bool
-	EventIDPrefix string
-	Metadata      map[string]any
-	SpanIDFactory func() string
-	Now           func() time.Time
-	OnError       func(error)
+	Client         *logbrew.Client
+	DisableIssues  bool
+	DisableMetrics bool
+	EventIDPrefix  string
+	Metadata       map[string]any
+	SpanIDFactory  func() string
+	Now            func() time.Time
+	OnError        func(error)
 }
 
 // EnqueueContext constructs and enqueues one task inside a producer span. The
@@ -114,15 +117,18 @@ func NewMiddleware(config Config) (asynq.MiddlewareFunc, error) {
 			if value, ok := asynq.GetQueueName(ctx); ok && strings.TrimSpace(value) != "" {
 				queue = value
 			}
+			ctx = logbrew.ContextWithLogBrewScope(ctx)
 			metadata := taskMetadata(ctx, config.Metadata)
 			messageCount := 1
 			_, err := logbrew.QueueOperationWithLogBrewSpan(ctx, config.Client, "process "+task.Type(), func(operationCtx context.Context) (struct{}, error) {
+				started := now(config.Now)
 				defer func() {
 					if recovered := recover(); recovered != nil {
 						if !config.DisableIssues {
 							attributes, issueErr := logbrew.IssueAttributesFromPanic(recovered, "Asynq task panicked", "asynq.process", false, logbrew.CaptureIssueStackFrames())
 							captureIssue(operationCtx, task.Type(), queue, attributes, issueErr, config)
 						}
+						captureMetric(operationCtx, task.Type(), queue, started, "error", config)
 						panic(recovered)
 					}
 				}()
@@ -131,6 +137,11 @@ func NewMiddleware(config Config) (asynq.MiddlewareFunc, error) {
 					attributes, issueErr := logbrew.IssueAttributesFromError(handlerErr, "Asynq task failed", "asynq.process", true)
 					captureIssue(operationCtx, task.Type(), queue, attributes, issueErr, config)
 				}
+				status := "ok"
+				if handlerErr != nil {
+					status = "error"
+				}
+				captureMetric(operationCtx, task.Type(), queue, started, status, config)
 				return struct{}{}, handlerErr
 			}, logbrew.QueueOperationConfig{
 				System:              "asynq",
@@ -176,6 +187,34 @@ func captureIssue(ctx context.Context, taskType, queue string, attributes logbre
 	attributes.Metadata["terminal"] = true
 	attributes = logbrew.IssueAttributesWithTrace(ctx, attributes)
 	if err := config.Client.Issue(fmt.Sprintf("%s_issue_%s", prefix(config.EventIDPrefix), trace.SpanID), now(config.Now).Format(time.RFC3339Nano), attributes); err != nil {
+		report(config.OnError, err)
+	}
+}
+
+func captureMetric(ctx context.Context, taskType, queue string, started time.Time, status string, config Config) {
+	if config.DisableMetrics {
+		return
+	}
+	trace, ok := logbrew.LogBrewTraceFromContext(ctx)
+	if !ok {
+		return
+	}
+	finished := now(config.Now)
+	metadata := taskMetadata(ctx, config.Metadata)
+	metadata["queueSystem"] = "asynq"
+	metadata["queueName"] = queue
+	metadata["taskName"] = taskType
+	metadata["status"] = status
+	metric := logbrew.MetricAttributesWithTrace(ctx, logbrew.MetricAttributes{
+		Name:        "messaging.process.duration",
+		Description: "Duration of one Asynq task processing attempt.",
+		Kind:        "histogram",
+		Value:       max(float64(finished.Sub(started).Microseconds())/1000, 0),
+		Unit:        "ms",
+		Temporality: "delta",
+		Metadata:    metadata,
+	})
+	if err := config.Client.Metric(fmt.Sprintf("%s_metric_%s", prefix(config.EventIDPrefix), trace.SpanID), finished.Format(time.RFC3339Nano), metric); err != nil {
 		report(config.OnError, err)
 	}
 }

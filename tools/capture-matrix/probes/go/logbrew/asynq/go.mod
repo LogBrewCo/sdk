@@ -3,7 +3,7 @@ module capture-probe/go/logbrew/asynq
 go 1.26.0
 
 require (
-	github.com/LogBrewCo/sdk/go/logbrew v0.2.2
+	github.com/LogBrewCo/sdk/go/logbrew v0.2.4
 	github.com/LogBrewCo/sdk/go/logbrew/asynq v0.0.0-00010101000000-000000000000
 	github.com/hibiken/asynq v0.26.0
 )

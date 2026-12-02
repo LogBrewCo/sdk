@@ -68,10 +68,16 @@ func main() {
 		})
 	}, instrumentation)
 	mux.HandleFunc("receipt:email", func(ctx context.Context, _ *asynq.Task) error {
+		if _, err := logbrew.SetLogBrewUser(ctx, logbrew.TelemetrySubjectContext{ID: "user_123", Kind: "user"}); err != nil {
+			return err
+		}
 		logger.InfoContext(ctx, "receipt sent")
 		return nil
 	})
 	mux.HandleFunc("payment:capture", func(ctx context.Context, _ *asynq.Task) error {
+		if _, err := logbrew.SetLogBrewUser(ctx, logbrew.TelemetrySubjectContext{ID: "user_123", Kind: "user"}); err != nil {
+			return err
+		}
 		logger.WarnContext(ctx, "payment step failing")
 		return errors.New("payment declined")
 	})

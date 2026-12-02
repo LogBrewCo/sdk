@@ -45,10 +45,14 @@ func main() {
 	router := gin.New()
 	router.Use(gin.Recovery(), middleware)
 	router.GET("/checkout/:cart_id", func(c *gin.Context) {
+		_, err := logbrew.SetLogBrewUser(c.Request.Context(), logbrew.TelemetrySubjectContext{ID: "user_123", Kind: "user"})
+		must(err)
 		logger.InfoContext(c.Request.Context(), "checkout started")
 		c.Status(http.StatusNoContent)
 	})
 	router.GET("/fail/:cart_id", func(c *gin.Context) {
+		_, err := logbrew.SetLogBrewUser(c.Request.Context(), logbrew.TelemetrySubjectContext{ID: "user_123", Kind: "user"})
+		must(err)
 		logger.WarnContext(c.Request.Context(), "payment step failing")
 		panic(errors.New("payment declined"))
 	})

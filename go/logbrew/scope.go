@@ -19,9 +19,9 @@ type requestScope struct {
 }
 
 // ContextWithLogBrewScope returns ctx with a scope that collects the user and
-// breadcrumbs of one request or job. The SDK's net/http handler calls it for
-// you. A ctx that already has a scope is returned unchanged, so
-// nested middleware shares one scope.
+// breadcrumbs of one request or job. The SDK's net/http handler, Gin
+// middleware, and Asynq middleware call it for you. A ctx that already has a
+// scope is returned unchanged, so nested middleware shares one scope.
 func ContextWithLogBrewScope(parent context.Context) context.Context {
 	parent = ctxWithDefault(parent)
 	if scopeFromContext(parent) != nil {
