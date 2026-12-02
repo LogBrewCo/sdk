@@ -68,6 +68,10 @@ type LogBrewNodeOptions = Omit<CreateLogBrewNodeClientConfig, "transport"> & {
   client?: LogBrewClient | LogBrewClientFactory;
   transport?: Transport | LogBrewTransportFactory;
   captureRequests?: boolean;
+  /** Send an `http.server.duration` histogram for each completed request. Defaults to false. */
+  captureRequestMetrics?: boolean;
+  /** Names the request duration metric. Defaults to `http.server.duration`. */
+  metricName?: string;
   /** Report errors with a 4xx `status` or `statusCode` as issues too. Defaults to false. */
   captureClientErrors?: boolean;
   now?: () => string;

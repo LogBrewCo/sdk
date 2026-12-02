@@ -64,3 +64,54 @@ test("HTTP handler setup fails when neither the handler nor its client has a tra
     { code: "configuration_error" }
   );
 });
+
+test("HTTP handler sends a request duration metric when captureRequestMetrics is on", { timeout: 10_000 }, async (t) => {
+  const { bodies, fetchImpl } = recordingFetch();
+  const request = await serve(t, (onFlush) => withLogBrewHttpHandler((_req, res) => {
+    res.statusCode = 201;
+    res.end("ok");
+  }, {
+    serverApiKey: "LOGBREW_SERVER_API_KEY",
+    captureRequestMetrics: true,
+    fetchImpl,
+    onFlush
+  }));
+
+  await request("/orders/8412?coupon=SPRING");
+
+  const events = bodies.flatMap((body) => body.events);
+  const span = events.find(({ type }) => type === "span");
+  const metric = events.find(({ type }) => type === "metric");
+  assert.deepEqual(eventTypes(bodies), ["span", "metric"]);
+  assert.match(metric.id, /^evt_node_metric_get_orders_id_201_/u);
+  assert.equal(metric.attributes.name, "http.server.duration");
+  assert.equal(metric.attributes.kind, "histogram");
+  assert.equal(metric.attributes.unit, "ms");
+  assert.ok(metric.attributes.value >= 0);
+  assert.deepEqual(metric.attributes.metadata, {
+    framework: "node:http",
+    method: "GET",
+    routeTemplate: "/orders/:id",
+    statusCode: 201,
+    statusCodeClass: "2xx"
+  });
+  assert.equal(metric.attributes.context.trace.traceId, span.attributes.traceId);
+  assert.equal(JSON.stringify(metric).includes("SPRING"), false);
+});
+
+test("HTTP handler sends only the metric when request spans are off", { timeout: 10_000 }, async (t) => {
+  const { bodies, fetchImpl } = recordingFetch();
+  const request = await serve(t, (onFlush) => withLogBrewHttpHandler((_req, res) => { res.end("ok"); }, {
+    serverApiKey: "LOGBREW_SERVER_API_KEY",
+    captureRequests: false,
+    captureRequestMetrics: true,
+    metricName: "checkout.request.duration",
+    fetchImpl,
+    onFlush
+  }));
+
+  await request("/ok");
+
+  assert.deepEqual(eventTypes(bodies), ["metric"]);
+  assert.equal(bodies[0].events[0].attributes.name, "checkout.request.duration");
+});
