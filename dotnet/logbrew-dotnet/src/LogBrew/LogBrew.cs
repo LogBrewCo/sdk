@@ -687,11 +687,8 @@ namespace LogBrew
     {
         private const int DefaultMaxQueueSize = 1000;
         private const int DefaultMaxQueueBytes = 4 * 1024 * 1024;
-        private static readonly object CapturedMarker = new object();
         private readonly DeliveryEngine delivery;
         private readonly TelemetryContext? context;
-        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<System.Exception, object> capturedExceptions =
-            new System.Runtime.CompilerServices.ConditionalWeakTable<System.Exception, object>();
 
         internal static readonly string[] SeverityValues = { "trace", "debug", "info", "warn", "warning", "error", "fatal", "critical" };
         internal static readonly string[] SpanStatuses = { "ok", "error" };
@@ -950,22 +947,20 @@ namespace LogBrew
 
         /// <summary>
         /// Queues one issue. Inside an active trace, an issue without its own breadcrumbs carries the newest
-        /// breadcrumbs of the request or job. An issue built from an exception that this client already sent is skipped,
-        /// so an integration and the framework around it never report one failure twice.
+        /// breadcrumbs of the request or job, and an issue built from an exception that this client already sent
+        /// in the same request or job is skipped, so an integration and the framework around it report one failure once.
+        /// Outside a trace, every call sends its issue.
         /// </summary>
         public void Issue(string id, string timestamp, IssueAttributes attributes)
         {
-            var source = attributes.SourceException;
-            if (source != null && capturedExceptions.TryGetValue(source, out _))
+            var scope = LogBrewTrace.CurrentScope;
+            if (scope?.IssueSent(this, attributes.SourceException) == true)
             {
                 return;
             }
 
-            PushEvent("issue", id, timestamp, attributes.ToJsonObject(LogBrewTrace.CurrentScope), attributes.Context);
-            if (source != null)
-            {
-                capturedExceptions.GetValue(source, _ => CapturedMarker);
-            }
+            PushEvent("issue", id, timestamp, attributes.ToJsonObject(scope), attributes.Context);
+            scope?.RecordIssueSent(this, attributes.SourceException);
         }
 
         public void Log(string id, string timestamp, LogAttributes attributes)
