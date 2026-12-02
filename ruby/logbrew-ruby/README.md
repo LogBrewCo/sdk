@@ -51,9 +51,20 @@ Escaped request failures include exception identity,
 `rails.middleware` with `handled: false`, and up to 32 newest-first sanitized
 frames. Handled Rails reports use `rails.error_reporter` with `handled: true`.
 It does not record concrete request paths, query strings, request or response
-bodies, arbitrary headers, authorization values, cookies, user IDs, exception
-messages, raw backtrace text, source snippets, locals, arguments, or absolute
-paths. Exception messages and raw backtrace text are separate opt-ins.
+bodies, arbitrary headers, authorization values, cookies, exception messages,
+raw backtrace text, source snippets, locals, arguments, or absolute paths.
+Exception messages and raw backtrace text are separate opt-ins.
+
+To see which user hit an error, call `LogBrew.set_user` with your app's opaque
+user ID, for example in a `before_action`. Every issue, log, span, and metric
+of that request then carries the user. Pass an ID, never an email address or a
+name. Outside a request, the call does nothing and returns `false`:
+
+```ruby
+class ApplicationController < ActionController::Base
+  before_action { LogBrew.set_user(current_user.id.to_s) if current_user }
+end
+```
 
 ActiveJob needs no extra initializer. Each enqueue and execution emits a
 producer or worker span, including bounded adapter identity, retry count, and
@@ -79,6 +90,13 @@ gem, startup, and out-of-trace logs remain local. Messages are limited to 2,048
 characters and include `messageState: captured` or `messageState: truncated`.
 Log messages are application-provided telemetry and can contain sensitive
 values, so enable this only after the application applies its normal filtering.
+Each captured message in a request also becomes a breadcrumb, so an issue shows
+the last 64 log lines that led to it. Messages longer than 512 characters are
+cut in the breadcrumb. Add your own breadcrumbs with `LogBrew.add_breadcrumb`.
+
+Set `LOGBREW_CAPTURE_REQUEST_METRICS=true` to record an `http.server.duration`
+histogram in milliseconds for each request. Its metadata holds only the method,
+route template, status code, status class, service, environment, and release.
 
 The explicit Rails capture settings are:
 
@@ -95,6 +113,7 @@ The explicit Rails capture settings are:
 | `LOGBREW_FLUSH_THRESHOLD` | `100` | Queue size from 1 to 1000 that requests an earlier flush |
 | `LOGBREW_CAPTURE_EXCEPTION_MESSAGES` | `false` | Opt in to exception message capture |
 | `LOGBREW_CAPTURE_RAILS_LOGS` | `false` | Opt in to bounded application-origin logs on active request and job traces |
+| `LOGBREW_CAPTURE_REQUEST_METRICS` | `false` | Opt in to one request duration metric per request |
 | `LOGBREW_INCLUDE_EXCEPTION_BACKTRACE` | `false` | Opt in to raw exception backtrace text; sanitized structured frames are always captured |
 
 `LOGBREW_API_KEY` and `LOGBREW_INGEST_KEY` are not Rails aliases. If either is
@@ -580,7 +599,7 @@ client.metric(
 )
 ```
 
-Supported metric kinds are `counter`, `gauge`, and `histogram`. Counters and histograms require `delta` or `cumulative` temporality and non-negative values; gauges require `instant` temporality and may be negative. An optional `description` gives people and investigation tools the stable meaning of the measurement. Keep it generic, single-line, between 1 and 1,024 Unicode scalar values, and free of identifiers, personal data, or changing values. It is not a query dimension. Keep metadata low-cardinality and primitive. This SDK does not automatically collect Ruby runtime, Rack, Rails, or database metrics yet.
+Supported metric kinds are `counter`, `gauge`, and `histogram`. Counters and histograms require `delta` or `cumulative` temporality and non-negative values; gauges require `instant` temporality and may be negative. An optional `description` gives people and investigation tools the stable meaning of the measurement. Keep it generic, single-line, between 1 and 1,024 Unicode scalar values, and free of identifiers, personal data, or changing values. It is not a query dimension. Keep metadata low-cardinality and primitive. The Rails integration records request duration with `LOGBREW_CAPTURE_REQUEST_METRICS=true`. This SDK does not collect Ruby runtime, Rack, or database metrics automatically.
 
 ## Product And Network Timelines
 
@@ -881,6 +900,12 @@ is omitted unless `include_exception_backtrace: true` is set; sanitized
 structured frames remain available either way. Events queue by default; pass
 `transport:` plus `flush_on_response: true` when each response should flush.
 
+Inside a request, `LogBrew.set_user("user_123")` adds the user to every event
+of that request. `LogBrew.add_breadcrumb(category: "checkout", level: "info",
+message: "Cart loaded")` adds a breadcrumb to the request's next issue. An issue
+keeps the newest 64 breadcrumbs. Breadcrumbs you pass to `client.issue` replace
+them.
+
 ## Rails Error Subscriber
 
 The automatic Rails integration already subscribes to handled Rails errors.
@@ -931,6 +956,7 @@ unhandled request exceptions are not captured twice.
 - `LogBrew::IssueDiagnostics` builds typed exception identity, mechanism/handled state, basename-only structured frames, and bounded ordered breadcrumbs without raw exception internals.
 - `LogBrew::HttpTransport` sends queued batches through Ruby's standard `Net::HTTP` with configurable endpoint, headers, timeout, and app-owned HTTP client support.
 - `LogBrew::RackMiddleware` captures Rack request spans and unhandled app exceptions without requiring Rails or Rack at runtime.
+- `LogBrew.set_user` and `LogBrew.add_breadcrumb` add the user and breadcrumbs to the events of the current request.
 - `LogBrew::RailsErrorSubscriber` captures handled/manual Rails error reports without requiring Rails at runtime.
 - `LogBrew::Rails` automatically installs privacy-bounded Rails request spans, handled-error issues, per-process delivery, health access, and idempotent shutdown when the canonical server key is configured.
 - `shutdown(transport)` flushes queued events and rejects later writes.

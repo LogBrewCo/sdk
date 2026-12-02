@@ -1203,16 +1203,16 @@
       "inputs": "7f0d32bb44609f2bf8b52a9420b519235e322641dc6ac69ae0903b50a6bce8a0"
     },
     "ruby/logbrew-ruby": {
-      "share": 72.7,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
-        "breadcrumbs": "missing",
+        "breadcrumbs": "sent",
         "logs": "sent",
         "requests": "sent",
         "traces": "sent",
-        "metrics": "missing",
-        "user": "missing",
+        "metrics": "sent",
+        "user": "sent",
         "session": "n/a",
         "release": "sent",
         "environment": "sent",
@@ -1221,21 +1221,18 @@
       "not_applicable": {
         "session": "a server request has no client session"
       },
-      "missing": [
-        "breadcrumbs",
-        "metrics",
-        "user"
-      ],
+      "missing": [],
       "events": {
         "environment": 1,
         "issue": 1,
         "log": 2,
+        "metric": 2,
         "release": 1,
         "span": 2
       },
-      "method": "Rails 8.1 app with the gem's automatic Railtie (LOGBREW_SERVER_API_KEY, LOGBREW_ENDPOINT, LOGBREW_CAPTURE_RAILS_LOGS), an ActionController around_action that sets the user through LogBrew::Telemetry.with_context, and Rails.logger calls; one request that succeeds and one that raises, through the full Rails middleware stack with Rack::MockRequest",
+      "method": "Rails 8.1 app with the gem's automatic Railtie (LOGBREW_SERVER_API_KEY, LOGBREW_ENDPOINT, LOGBREW_CAPTURE_RAILS_LOGS, LOGBREW_CAPTURE_REQUEST_METRICS), an ActionController before_action that calls LogBrew.set_user, and Rails.logger calls; one request that succeeds and one that raises, through the full Rails middleware stack with Rack::MockRequest",
       "probe": "tools/capture-matrix/probes/ruby/logbrew-ruby",
-      "inputs": "b524eacb13045cd84f09e542e9e71acc4956eb9b8baa65df37692ea4d1585e05"
+      "inputs": "418d95f2d13126619d3331449094d6de13d911f8ebb62403998b86d1f7642d5b"
     },
     "rust/logbrew": {
       "share": 81.8,

@@ -10,6 +10,7 @@ ENV["LOGBREW_RELEASE"] = "checkout@1.2.3"
 ENV["LOGBREW_ENVIRONMENT"] = "production"
 ENV["LOGBREW_SERVICE_NAME"] = "checkout-api"
 ENV["LOGBREW_CAPTURE_RAILS_LOGS"] = "true"
+ENV["LOGBREW_CAPTURE_REQUEST_METRICS"] = "true"
 
 require "rails"
 require "action_controller/railtie"
@@ -27,9 +28,7 @@ CheckoutProbe.initialize!
 class CheckoutController < ActionController::Base
   protect_from_forgery with: :exception
 
-  around_action do |_controller, action|
-    LogBrew::Telemetry.with_context(LogBrew::TelemetryContext.create.with_subject(id: "user_123", kind: "user").build) { action.call }
-  end
+  before_action { LogBrew.set_user("user_123") }
 
   def show
     Rails.logger.info("checkout started")

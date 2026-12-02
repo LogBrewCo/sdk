@@ -21,7 +21,7 @@ module LogBrew
       ATTRIBUTES = %i[
         enabled api_key service_name app_environment rails_version release endpoint
         request_timeout flush_interval flush_threshold capture_exception_messages
-        capture_rails_logs include_exception_backtrace
+        capture_rails_logs capture_request_metrics include_exception_backtrace
       ].freeze
       private_constant :ATTRIBUTES
       attr_reader(*ATTRIBUTES.drop(1).reject { |name| name.to_s.start_with?("capture_", "include_") })
@@ -89,6 +89,7 @@ module LogBrew
             false
           ),
           capture_rails_logs: boolean_value(environment, "LOGBREW_CAPTURE_RAILS_LOGS", false),
+          capture_request_metrics: boolean_value(environment, "LOGBREW_CAPTURE_REQUEST_METRICS", false),
           include_exception_backtrace: boolean_value(
             environment,
             "LOGBREW_INCLUDE_EXCEPTION_BACKTRACE",
@@ -111,6 +112,7 @@ module LogBrew
           flush_threshold: DEFAULT_FLUSH_THRESHOLD,
           capture_exception_messages: false,
           capture_rails_logs: false,
+          capture_request_metrics: false,
           include_exception_backtrace: false
         )
       end
@@ -219,6 +221,10 @@ module LogBrew
 
       def capture_rails_logs?
         @capture_rails_logs
+      end
+
+      def capture_request_metrics?
+        @capture_request_metrics
       end
 
       def include_exception_backtrace?
@@ -382,6 +388,7 @@ module LogBrew
     # Adds one bounded, trace-aware LogBrew sink without replacing the app logger.
     module ApplicationLogCapture
       MAX_MESSAGE_CHARACTERS = 2_048
+      MAX_BREADCRUMB_CHARACTERS = 512
       SINK_IVAR = :@logbrew_rails_log_sink
       ROOT_IVAR = :@logbrew_rails_application_root
       GUARD_KEY = :logbrew_rails_log_capture
@@ -391,7 +398,7 @@ module LogBrew
       LOGGER_WRAPPER_PATH = %r{/active_support/(?:broadcast_logger|tagged_logging|logger(?:_silence|_thread_safe_level)?)\.rb\z}
       GEM_ROOTS = (defined?(::Gem) ? ::Gem.path : []).map { |root| "#{File.expand_path(root)}#{File::SEPARATOR}" }.freeze
       LEVELS = LogBrew::Logger::SEVERITY_TO_LOGBREW_LEVEL
-      private_constant :MAX_MESSAGE_CHARACTERS, :SINK_IVAR, :ROOT_IVAR, :GUARD_KEY, :ORIGIN_KEY,
+      private_constant :MAX_MESSAGE_CHARACTERS, :MAX_BREADCRUMB_CHARACTERS, :SINK_IVAR, :ROOT_IVAR, :GUARD_KEY, :ORIGIN_KEY,
                        :LIBRARY_ROOT, :LOGGER_PATH, :LOGGER_WRAPPER_PATH, :GEM_ROOTS, :LEVELS
 
       class Sink < ::Logger
@@ -486,13 +493,21 @@ module LogBrew
             "rubySeverity" => ::Logger::SEV_LABEL[severity.to_i] || "ANY",
             "messageState" => truncated ? "truncated" : "captured"
           )
+          level = LEVELS.fetch(severity.to_i, severity.to_i >= ::Logger::FATAL ? "critical" : "info")
           client.log(
             "ruby_rails_log_#{SecureRandom.hex(8)}",
             Time.now.utc.iso8601(6),
             message: text[0, MAX_MESSAGE_CHARACTERS],
-            level: LEVELS.fetch(severity.to_i, severity.to_i >= ::Logger::FATAL ? "critical" : "info"),
+            level: level,
             logger: "rails",
             metadata: metadata
+          )
+          LogBrew.add_breadcrumb(
+            category: "logging",
+            type: "debug",
+            level: level,
+            message: text.gsub(/[[:cntrl:]]/, " ")[0, MAX_BREADCRUMB_CHARACTERS],
+            data: { "logger" => "rails" }
           )
         rescue StandardError => error
           runtime.report_error("application_log_capture", error)
@@ -772,17 +787,42 @@ module LogBrew
     # Internal Rack adapter that replaces concrete request paths with Rails
     # route templates while reusing the core request/error lifecycle.
     class RailsRackMiddleware < LogBrew::RackMiddleware
+      def initialize(app, capture_request_metrics: false, **options)
+        super(app, **options)
+        @capture_request_metrics = capture_request_metrics
+      end
+
       private
 
-      def capture_request_span(*arguments)
+      def capture_request_span(env, status_code, elapsed_ms, status, timestamp)
         super.tap do
-          RequestOperations.snapshot[1].sort_by(&:last).each do |duration_ms, kind, name, metadata, error, timestamp|
+          RequestOperations.snapshot[1].sort_by(&:last).each do |duration_ms, kind, name, metadata, error, operation_timestamp|
             LogBrew::OperationTracing.capture_span(
               @client, kind, name, LogBrew::OperationTracing.child_context, nil,
-              { duration_ms: duration_ms, timestamp: timestamp, source: "rails.active_support", system: kind == "database" ? "active_record" : "rails", operation: name, metadata: metadata, on_error: @on_error }, error
+              { duration_ms: duration_ms, timestamp: operation_timestamp, source: "rails.active_support", system: kind == "database" ? "active_record" : "rails", operation: name, metadata: metadata, on_error: @on_error }, error
             )
           end
+          capture_request_metric(env, status_code, elapsed_ms) if @capture_request_metrics
         end
+      end
+
+      def capture_request_metric(env, status_code, elapsed_ms)
+        @client.metric(
+          next_event_id("metric"),
+          logbrew_timestamp(6),
+          name: "http.server.duration",
+          description: "Duration of one completed server request.",
+          kind: "histogram",
+          value: elapsed_ms,
+          unit: "ms",
+          temporality: "delta",
+          metadata: @metadata.merge(
+            "method" => request_method(env),
+            "routeTemplate" => route_template(env),
+            "statusCode" => status_code,
+            "statusCodeClass" => "#{status_code.to_i / 100}xx"
+          )
+        )
       end
 
       def exception_mechanism_type
@@ -918,6 +958,7 @@ module LogBrew
             metadata: @runtime.metadata,
             include_exception_message: @runtime.configuration.capture_exception_messages?,
             include_exception_backtrace: @runtime.configuration.include_exception_backtrace?,
+            capture_request_metrics: @runtime.configuration.capture_request_metrics?,
             on_error: ->(error) { @runtime.report_error("request_capture", error) }
           )
           @adapter_client = active_client
