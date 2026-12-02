@@ -1235,11 +1235,11 @@
       "inputs": "418d95f2d13126619d3331449094d6de13d911f8ebb62403998b86d1f7642d5b"
     },
     "rust/logbrew": {
-      "share": 81.8,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
-        "stack": "missing",
-        "breadcrumbs": "missing",
+        "stack": "sent",
+        "breadcrumbs": "sent",
         "logs": "sent",
         "requests": "sent",
         "traces": "sent",
@@ -1253,10 +1253,7 @@
       "not_applicable": {
         "session": "a server request has no client session"
       },
-      "missing": [
-        "stack",
-        "breadcrumbs"
-      ],
+      "missing": [],
       "events": {
         "issue": 1,
         "log": 3,
@@ -1265,7 +1262,7 @@
       },
       "method": "Axum 0.8 server with the crate's tower, tracing, and http features: TowerRequestTelemetryLayer as a route layer with error issues on, LogBrewTracingLayer with span events and error issues for logs, an app middleware that sets the user in a scoped TelemetryContext, release, environment, and service in the client context, and automatic HTTP delivery; one request that succeeds and one whose handler returns an error response that logs through tracing::error!, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/rust/logbrew",
-      "inputs": "53c0f7885552027c6668e3251fddae39cc8beba79c0204e43c6a50ab98874f36"
+      "inputs": "fc5982b75731074296412737b8515c2d42066b336f51cb3cc2d8f76e04979e5c"
     },
     "swift/logbrew-swift": {
       "share": 100.0,
