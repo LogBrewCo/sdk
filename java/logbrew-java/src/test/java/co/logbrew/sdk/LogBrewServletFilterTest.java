@@ -160,7 +160,7 @@ public final class LogBrewServletFilterTest {
         try {
             failRequest(filter, (servletRequest, servletResponse) -> {
                 assertTrue(LogBrewTrace.setUser("user_123"), "request user set inside the request");
-                logger.log(java.util.logging.Level.WARNING, "payment {0} declined", "card_secret");
+                logger.log(java.util.logging.Level.WARNING, "payment {0} declined", "order_7731");
             });
             failRequest(filter, (servletRequest, servletResponse) -> logger.info("guest checkout started"));
         } finally {
