@@ -982,6 +982,35 @@ expect_sdk_error("validation_error", "support ticket diagnostics must be an obje
 end
 tests += 1
 
+client = sample_client
+assert(!LogBrew.add_breadcrumb(category: "checkout"), "expected no breadcrumb outside a request")
+scoped_rack = LogBrew::RackMiddleware.new(
+  lambda do |environment|
+    LogBrew.set_user("user_opaque_9", kind: "anonymous")
+    assert(!LogBrew.add_breadcrumb(category: "not a machine name"), "expected an invalid breadcrumb to be dropped")
+    65.times { |index| LogBrew.add_breadcrumb(category: "checkout", level: "info", message: "step #{index}") }
+    client.issue("evt_explicit_breadcrumbs", "2026-06-02T10:00:07Z", title: "Explicit", level: "error", breadcrumbs: [{ timestamp: "2026-06-02T10:00:07Z", category: "explicit" }])
+    raise "payment declined" if environment.fetch("PATH_INFO") == "/fail"
+
+    [200, {}, []]
+  end,
+  client: client
+)
+begin
+  scoped_rack.call("REQUEST_METHOD" => "GET", "PATH_INFO" => "/fail")
+rescue RuntimeError
+  nil
+end
+scoped_rack.call("REQUEST_METHOD" => "GET", "PATH_INFO" => "/next")
+scoped_issues = JSON.parse(client.preview_json).fetch("events").select { |event| event.fetch("type") == "issue" }.map { |event| event.fetch("attributes") }
+middleware_issue = scoped_issues.find { |issue| issue.dig("exception", "type") == "RuntimeError" }
+assert_values("expected the newest 64 request breadcrumbs on the middleware issue", [
+  middleware_issue.fetch("breadcrumbs").map { |crumb| crumb.fetch("message") }.values_at(0, -1), middleware_issue.fetch("breadcrumbs").length,
+  middleware_issue.fetch("breadcrumbsTruncated"), middleware_issue.dig("context", "subject")
+], [["step 1", "step 64"], 64, true, { "id" => "user_opaque_9", "kind" => "anonymous" }])
+assert_values("expected explicit issue breadcrumbs to win", scoped_issues.reject { |issue| issue.equal?(middleware_issue) }.map { |issue| issue.fetch("breadcrumbs").map { |crumb| crumb.fetch("category") } }, [["explicit"], ["explicit"]])
+tests += 1
+
 puts "ruby package tests ok (#{tests} tests)"
 load File.expand_path("trace_correlation.rb", __dir__)
 load File.expand_path("operation_tracing.rb", __dir__)

@@ -37,7 +37,7 @@ grep -q '^summary: Public LogBrew Ruby SDK$' "$tmp_dir/spec.yaml"
 gem unpack "$tmp_dir/logbrew-sdk-${package_version}.gem" --target "$tmp_dir/unpacked" >/dev/null
 unpacked_dir="$tmp_dir/unpacked/logbrew-sdk-${package_version}"
 for path in README.md lib/logbrew{,-sdk}.rb \
-  lib/logbrew/{version,rails,rails_integration,bounded_event_queue,event_batcher,persistent_event_store,trace,support_ticket,worker_lifecycle,automatic_delivery,http_client_tracing,issue_diagnostics,queue_carrier,telemetry,telemetry_context,telemetry_context_value,telemetry_resource,faraday_tracing,sidekiq}.rb \
+  lib/logbrew/{version,rails,rails_integration,request_scope,bounded_event_queue,event_batcher,persistent_event_store,trace,support_ticket,worker_lifecycle,automatic_delivery,http_client_tracing,issue_diagnostics,queue_carrier,telemetry,telemetry_context,telemetry_context_value,telemetry_resource,faraday_tracing,sidekiq}.rb \
   examples/{readme_example,real_user_smoke,http_trace_correlation,issue_diagnostics,persistent_worker_delivery,automatic_delivery,sidekiq_tracing}.rb examples/Makefile; do
   test -f "$unpacked_dir/$path"
 done

@@ -80,6 +80,7 @@ module LogBrew
   require_relative "logbrew/telemetry_resource"
   require_relative "logbrew/telemetry_context"
   require_relative "logbrew/telemetry"
+  require_relative "logbrew/request_scope"
 
   require_relative "logbrew/event_batcher"
   require_relative "logbrew/persistent_event_store"
@@ -478,16 +479,18 @@ module LogBrew
     end
 
     def call(env)
-      started_at = monotonic_time
-      started_timestamp, timestamp_error = request_timestamp
-      response = begin
-        @app.call(env)
-      rescue StandardError => error
-        capture_request(env, exception_status_code(error), started_at, started_timestamp, timestamp_error, error)
-        raise
+      RequestScope.open do
+        started_at = monotonic_time
+        started_timestamp, timestamp_error = request_timestamp
+        response = begin
+          @app.call(env)
+        rescue StandardError => error
+          capture_request(env, exception_status_code(error), started_at, started_timestamp, timestamp_error, error)
+          raise
+        end
+        capture_request(env, rack_status(response), started_at, started_timestamp, timestamp_error)
+        response
       end
-      capture_request(env, rack_status(response), started_at, started_timestamp, timestamp_error)
-      response
     end
 
     private
@@ -1109,7 +1112,7 @@ module LogBrew
     end
 
     def issue(id, timestamp, attributes)
-      push_event("issue", id, timestamp, validate_issue(attributes), event_context(attributes))
+      push_event("issue", id, timestamp, RequestScope.with_breadcrumbs(validate_issue(attributes)), event_context(attributes))
     end
 
     def log(id, timestamp, attributes)
@@ -1187,6 +1190,8 @@ module LogBrew
       Validation.require_non_empty("event id", id)
       Validation.require_timestamp(timestamp)
       ambient_context = Telemetry.current_context
+      user_context = RequestScope.subject_context
+      ambient_context = TelemetryContext.merge(user_context, ambient_context) unless user_context.nil?
       active_trace = defined?(LogBrew::Trace) ? LogBrew::Trace.current : nil
       ambient_context = TelemetryContext.with_trace(ambient_context, active_trace) unless active_trace.nil?
       merged_context = TelemetryContext.merge(

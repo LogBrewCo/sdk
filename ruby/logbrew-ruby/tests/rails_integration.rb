@@ -48,6 +48,7 @@ end
 {
   "LOGBREW_ENABLED" => "sometimes",
   "LOGBREW_CAPTURE_RAILS_LOGS" => "sometimes",
+  "LOGBREW_CAPTURE_REQUEST_METRICS" => "sometimes",
   "LOGBREW_ENDPOINT" => "http://example.test/v1/events",
   "LOGBREW_REQUEST_TIMEOUT_MS" => "unbounded",
   "LOGBREW_FLUSH_THRESHOLD" => "1001",
@@ -68,10 +69,11 @@ configuration = rails_configuration(
 configuration_values = [
   configuration.enabled?, configuration.service_name, configuration.app_environment,
   configuration.release, configuration.request_timeout, configuration.flush_interval,
-  configuration.flush_threshold, configuration.capture_exception_messages?, configuration.capture_rails_logs?
+  configuration.flush_threshold, configuration.capture_exception_messages?, configuration.capture_rails_logs?,
+  configuration.capture_request_metrics?
 ]
 assert(
-  configuration_values == [true, "circulate-web", "staging", "circulate@2026.08.01", 2.5, 60.0, 50, false, false],
+  configuration_values == [true, "circulate-web", "staging", "circulate@2026.08.01", 2.5, 60.0, 50, false, false, false],
   "expected normalized Rails configuration"
 )
 
@@ -242,6 +244,48 @@ assert_values("expected bounded privacy-safe handled Rails issue", [
   { "type" => "RuntimeError", "mechanism" => { "type" => "rails.error_reporter", "handled" => true } },
   [true, true, "rails.error_reporter"], false, false
 ])
+
+assert(error_events.none? { |event| event.fetch("type") == "metric" }, "expected no request metric without the opt-in")
+assert(!LogBrew.set_user("user_opaque_7"), "expected no user outside a request")
+expect_sdk_error("validation_error") { LogBrew.set_user("") }
+scope_runtime = rails_runtime(rails_configuration({ "LOGBREW_CAPTURE_RAILS_LOGS" => "true", "LOGBREW_CAPTURE_REQUEST_METRICS" => "true" }))
+scope_logger = Logger.new(StringIO.new)
+log_capture.install(scope_logger, scope_runtime, application_root: __dir__)
+scope_app = lambda do |environment|
+  environment["action_dispatch.route_uri_pattern"] = "/carts/:id(.:format)"
+  assert(LogBrew.set_user("user_opaque_7"), "expected the user inside a request") if environment.fetch("REQUEST_METHOD") == "POST"
+  scope_logger.warn("payment step failing\nfor opaque-cart")
+  raise "payment declined" if environment.fetch("REQUEST_METHOD") == "POST"
+
+  [200, {}, []]
+end
+scope_middleware = LogBrew::Rails::RequestMiddleware.new(scope_app, runtime: scope_runtime)
+begin
+  scope_middleware.call("REQUEST_METHOD" => "POST", "PATH_INFO" => "/carts/opaque-cart-1")
+rescue RuntimeError
+  nil
+end
+scope_middleware.call("REQUEST_METHOD" => "GET", "PATH_INFO" => "/carts/opaque-cart-2")
+scope_events = JSON.parse(scope_runtime.client.preview_json).fetch("events").reject { |event| %w[environment release].include?(event.fetch("type")) }
+scope_issue = scope_events.find { |event| event.fetch("type") == "issue" }.fetch("attributes")
+failed_request, served_request = scope_events.partition do |event|
+  event.dig("attributes", "context", "trace", "traceId") == scope_issue.dig("context", "trace", "traceId")
+end
+scope_metrics = scope_events.select { |event| event.fetch("type") == "metric" }.map { |event| event.fetch("attributes") }
+assert_values("expected the request user on every event of its request only", [
+  failed_request.map { |event| event.fetch("type") }.sort, failed_request.map { |event| event.dig("attributes", "context", "subject") }.uniq,
+  served_request.map { |event| event.fetch("type") }.sort, served_request.map { |event| event.dig("attributes", "context", "subject") }.uniq
+], [%w[issue log metric span], [{ "id" => "user_opaque_7", "kind" => "user" }], %w[log metric span], [nil]])
+assert_values("expected the request log as a breadcrumb", scope_issue.fetch("breadcrumbs").map { |crumb| crumb.reject { |key, _| key == "timestamp" } }, [
+  { "category" => "logging", "type" => "debug", "level" => "warning", "message" => "payment step failing for opaque-cart", "data" => { "logger" => "rails" } }
+])
+assert_values("expected one route-template duration metric per request", scope_metrics.map { |metric|
+  [metric.values_at("name", "kind", "unit", "temporality"), metric["value"] >= 0, metric.fetch("metadata").values_at("method", "routeTemplate", "statusCode", "statusCodeClass", "service")]
+}, [
+  [%w[http.server.duration histogram ms delta], true, ["POST", "/carts/:id(.:format)", 500, "5xx", "circulate"]],
+  [%w[http.server.duration histogram ms delta], true, ["GET", "/carts/:id(.:format)", 200, "2xx", "circulate"]]
+])
+assert(!JSON.generate(scope_metrics).include?("opaque-cart"), "expected metrics to omit concrete request paths")
 
 concurrent_runtime = rails_runtime
 concurrent_app = lambda do |environment|
