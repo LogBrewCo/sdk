@@ -92,7 +92,10 @@ def investigate_trace(trace_id: str, x_logbrew_key: gr.Header | None = None) -> 
 
 @spaces.GPU
 def zerogpu_startup_check() -> None:
-    """ZeroGPU, the only free Space hardware, refuses to start an app without 1 @spaces.GPU function. No tool calls it."""
+    """ZeroGPU, the only free Space hardware, refuses to start an app without 1 @spaces.GPU function.
+
+    No tool calls it.
+    """
 
 
 with gr.Blocks(title="LogBrew") as demo:
