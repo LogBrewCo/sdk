@@ -187,6 +187,10 @@ static void EntityFrameworkCoreInterceptorCapturesFailureAsTypeOnlySpan()
     Require(payload.Contains("\"errorType\": \"System.InvalidOperationException\"", StringComparison.Ordinal), "expected provider error type");
     Require(payload.Contains("\"name\": \"exception\"", StringComparison.Ordinal), "expected exception span event");
     Require(payload.Contains("\"exceptionEscaped\": true", StringComparison.Ordinal), "expected exception escaped flag");
+    Require(Count(payload, "\"type\": \"issue\"") == 1, "expected one issue for the failed command");
+    Require(payload.Contains("\"title\": \"entity_framework_core.command:orders.execute_non_query failed\"", StringComparison.Ordinal), "expected the failed command issue");
+    Require(payload.Contains("\"type\": \"entity_framework_core.command\"", StringComparison.Ordinal), "expected the EF Core issue mechanism");
+    Require(Count(payload, "\"name\": \"db.client.operation.duration\"") == 1, "expected one duration metric for the failed command");
     foreach (var blocked in new[] { "UNIQUE constraint failed", "duplicate", "INSERT INTO" })
     {
         Require(!payload.Contains(blocked, StringComparison.Ordinal), "expected EF Core error payload to omit unsafe value: " + blocked);
@@ -227,6 +231,8 @@ static void EntityFrameworkCoreInterceptorCapturesCancellationAndReturnsToRootTr
     Require(payload.Contains("\"status\": \"error\"", StringComparison.Ordinal), "expected canceled EF Core status");
     Require(payload.Contains("\"errorType\": \"System.OperationCanceledException\"", StringComparison.Ordinal), "expected cancellation error type");
     Require(payload.Contains("\"dbOperation\": \"orders.execute_reader\"", StringComparison.Ordinal), "expected canceled operation name");
+    Require(Count(payload, "\"type\": \"issue\"") == 0, "expected no issue for a canceled command");
+    Require(Count(payload, "\"name\": \"db.client.operation.duration\"") == 1, "expected one duration metric for the canceled command");
     foreach (var blocked in new[] { "SELECT card_number", "orders.card_number" })
     {
         Require(!payload.Contains(blocked, StringComparison.Ordinal), "expected EF Core canceled payload to omit unsafe value: " + blocked);
@@ -354,6 +360,17 @@ static CommandEndEventData CreateCommandEndEventData(
         DateTimeOffset.UtcNow.AddMilliseconds(-11),
         TimeSpan.FromMilliseconds(11),
         commandSource);
+}
+
+static int Count(string value, string needle)
+{
+    var count = 0;
+    for (var index = value.IndexOf(needle, StringComparison.Ordinal); index >= 0; index = value.IndexOf(needle, index + needle.Length, StringComparison.Ordinal))
+    {
+        count++;
+    }
+
+    return count;
 }
 
 static void Require(bool condition, string message)

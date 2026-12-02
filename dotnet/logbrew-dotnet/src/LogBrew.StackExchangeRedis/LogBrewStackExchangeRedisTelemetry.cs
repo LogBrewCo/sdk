@@ -261,13 +261,14 @@ namespace LogBrew.StackExchangeRedis
             object? result)
         {
             var finishedAt = DateTimeOffset.UtcNow;
+            var durationMs = ElapsedMilliseconds(startedAt);
             var metadata = CommandMetadata(database, options, command, operationKind, trace, commandError, result);
             var attributes = SpanAttributes.Create(
                     Source + ":" + command,
                     trace.TraceId,
                     trace.SpanId,
                     commandError == null ? "ok" : "error")
-                .WithDurationMs(ElapsedMilliseconds(startedAt))
+                .WithDurationMs(durationMs)
                 .WithMetadata(metadata)
                 .WithContext(trace.ToTelemetryContext());
 
@@ -285,12 +286,28 @@ namespace LogBrew.StackExchangeRedis
                 }));
             }
 
+            var eventIdPrefix = (options.EventIdPrefix ?? DefaultEventIdPrefix) + "_";
+            var timestamp = finishedAt.ToString("O", CultureInfo.InvariantCulture);
             try
             {
-                client.Span(
-                    (options.EventIdPrefix ?? DefaultEventIdPrefix) + "_span_" + trace.SpanId,
-                    finishedAt.ToString("O", CultureInfo.InvariantCulture),
-                    attributes);
+                if (commandError != null && !(commandError is OperationCanceledException))
+                {
+                    client.Issue(
+                        eventIdPrefix + "issue_" + trace.SpanId,
+                        timestamp,
+                        IssueAttributes.FromException(commandError, Source + ":" + command + " failed", Source, true)
+                            .WithMetadata(metadata)
+                            .WithContext(trace.ToTelemetryContext()));
+                }
+
+                client.Span(eventIdPrefix + "span_" + trace.SpanId, timestamp, attributes);
+                client.Metric(
+                    eventIdPrefix + "metric_" + trace.SpanId,
+                    timestamp,
+                    MetricAttributes.Create("cache.operation.duration", "histogram", durationMs, "ms", "delta")
+                        .WithDescription("Duration of one Redis command.")
+                        .WithMetadata(new Dictionary<string, object?>(metadata, StringComparer.Ordinal) { ["status"] = commandError == null ? "ok" : "error" })
+                        .WithContext(trace.ToTelemetryContext()));
             }
             catch (SdkException error)
             {

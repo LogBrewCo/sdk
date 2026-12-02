@@ -43,6 +43,8 @@ namespace LogBrew
 
         public bool BreadcrumbsTruncated { get; private set; }
 
+        internal System.Exception? SourceException { get; private set; }
+
         public static IssueAttributes Create(string title, string level)
         {
             return new IssueAttributes(title, level);
@@ -70,10 +72,9 @@ namespace LogBrew
             bool handled)
         {
             var exceptionType = IssueDiagnostics.SafeExceptionType(error);
-            var attributes = Create(title, "error")
-                .WithException(
-                    IssueExceptionInfo.Create(exceptionType)
-                        .WithMechanism(IssueExceptionMechanism.Create(mechanismType, handled)));
+            var attributes = Create(title, "error").WithException(
+                IssueExceptionInfo.Create(exceptionType).WithMechanism(IssueExceptionMechanism.Create(mechanismType, handled)));
+            attributes.SourceException = error;
             var stack = IssueDiagnostics.StackEvidence(error);
             if (stack.Frames.Count > 0)
             {
@@ -216,6 +217,23 @@ namespace LogBrew
 
         internal OrderedJsonObject ToJsonObject()
         {
+            return ToJsonObject(null);
+        }
+
+        internal OrderedJsonObject ToJsonObject(TraceScope? scope)
+        {
+            var shownBreadcrumbs = breadcrumbs;
+            var truncated = BreadcrumbsTruncated;
+            if (shownBreadcrumbs == null && scope != null)
+            {
+                var scoped = scope.Breadcrumbs(out var dropped);
+                if (scoped.Count > 0)
+                {
+                    shownBreadcrumbs = scoped;
+                    truncated |= dropped;
+                }
+            }
+
             Validation.RequireNonEmpty("issue title", Title);
             var level = Validation.NormalizeSeverity("issue level", Level);
             var payload = new OrderedJsonObject().Add("title", Title).Add("level", level);
@@ -229,12 +247,12 @@ namespace LogBrew
                 payload.Add("stackFrames", stackFrames.Select(frame => frame.ToJsonObject()).ToList());
             }
 
-            if (breadcrumbs != null)
+            if (shownBreadcrumbs != null)
             {
-                payload.Add("breadcrumbs", breadcrumbs.Select(breadcrumb => breadcrumb.ToJsonObject()).ToList());
+                payload.Add("breadcrumbs", shownBreadcrumbs.Select(breadcrumb => breadcrumb.ToJsonObject()).ToList());
             }
 
-            if (BreadcrumbsTruncated)
+            if (truncated)
             {
                 payload.Add("breadcrumbsTruncated", true);
             }

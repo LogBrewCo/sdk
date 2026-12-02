@@ -1,5 +1,5 @@
 family = "dotnet"
-method = "Hangfire BackgroundJobServer on Hangfire.InMemory storage (as the package's tests use) with UseLogBrewHangfire, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; one job that succeeds and one that throws with retries off, each logging and activating the user context inside the job"
+method = "Hangfire BackgroundJobServer on Hangfire.InMemory storage (as the package's tests use) with UseLogBrewHangfire, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; one job that succeeds and one that throws with retries off, each setting the user with LogBrewTrace.SetUser and logging inside the job"
 run = ["dotnet", "run", "--configuration", "Release"]
 inputs = ["dotnet/logbrew-dotnet/src/LogBrew.Hangfire", "dotnet/logbrew-dotnet/src/LogBrew"]
 

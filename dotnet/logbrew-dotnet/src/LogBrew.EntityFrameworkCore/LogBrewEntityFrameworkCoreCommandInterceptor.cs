@@ -345,12 +345,28 @@ namespace LogBrew.EntityFrameworkCore
                 }));
             }
 
+            var eventIdPrefix = (options.EventIdPrefix ?? DefaultEventIdPrefix) + "_";
+            var timestamp = finishedAt.ToString("O", CultureInfo.InvariantCulture);
             try
             {
-                client.Span(
-                    (options.EventIdPrefix ?? DefaultEventIdPrefix) + "_span_" + state.Trace.SpanId,
-                    finishedAt.ToString("O", CultureInfo.InvariantCulture),
-                    attributes);
+                if (error != null && !(error is OperationCanceledException))
+                {
+                    client.Issue(
+                        eventIdPrefix + "issue_" + state.Trace.SpanId,
+                        timestamp,
+                        IssueAttributes.FromException(error, SpanNamePrefix + ":" + operationName + " failed", Source, true)
+                            .WithMetadata(metadata)
+                            .WithContext(state.Trace.ToTelemetryContext()));
+                }
+
+                client.Span(eventIdPrefix + "span_" + state.Trace.SpanId, timestamp, attributes);
+                client.Metric(
+                    eventIdPrefix + "metric_" + state.Trace.SpanId,
+                    timestamp,
+                    MetricAttributes.Create("db.client.operation.duration", "histogram", eventData.Duration.TotalMilliseconds, "ms", "delta")
+                        .WithDescription("Duration of one database command.")
+                        .WithMetadata(new Dictionary<string, object?>(metadata, StringComparer.Ordinal) { ["status"] = error == null ? "ok" : "error" })
+                        .WithContext(state.Trace.ToTelemetryContext()));
             }
             catch (SdkException sdkError)
             {

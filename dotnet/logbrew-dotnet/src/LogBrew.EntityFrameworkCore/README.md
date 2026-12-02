@@ -25,6 +25,8 @@ optionsBuilder
 
 `AddLogBrewCommandTelemetry(...)` installs `LogBrewEntityFrameworkCoreCommandInterceptor`. The interceptor captures one sanitized span per EF Core command and keeps the active LogBrew trace correlated while the command executes. It records command method, EF command source, command type, duration, row count for non-query commands, provider failure or cancellation type, release/environment correlation from the parent client payload, and primitive caller metadata.
 
-It does not capture raw database statements, bind values, connection details, network names, raw trace headers, payloads, baggage, tracestate, or exception call stacks. Use `WithCommandFilter(...)` for noisy commands and `WithMetadataProvider(...)` for low-cardinality primitive context.
+Each command also sends one `db.client.operation.duration` histogram in milliseconds with the span fields and `status`. A command that fails, other than a cancellation, sends one handled issue (`entity_framework_core.command:<operation> failed`) with structured stack frames and the breadcrumbs of the active request.
+
+It does not capture raw database statements, bind values, connection details, network names, raw trace headers, payloads, baggage, tracestate, exception messages, or raw stack text. Use `WithCommandFilter(...)` for noisy commands and `WithMetadataProvider(...)` for low-cardinality primitive context.
 
 The package includes `examples/EntityFrameworkCoreCommandTelemetry.cs` as a copyable setup snippet.

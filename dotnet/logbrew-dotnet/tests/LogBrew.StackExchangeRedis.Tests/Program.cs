@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -164,6 +165,14 @@ static void CommandFailurePreservesOriginalExceptionAndCapturesTypeOnlyEvent()
     Require(payload.Contains("\"exceptionEscaped\": true", StringComparison.Ordinal), "expected escaped exception event");
     Require(!payload.Contains("redis failure includes", StringComparison.Ordinal), "expected exception message to be omitted");
     Require(!payload.Contains("private:key", StringComparison.Ordinal), "expected failing Redis key to be omitted");
+    using var document = JsonDocument.Parse(payload);
+    var events = document.RootElement.GetProperty("events").EnumerateArray().ToArray();
+    var issue = events.Single(item => item.GetProperty("type").GetString() == "issue").GetProperty("attributes");
+    Require(issue.GetProperty("title").GetString() == "stackexchange_redis.command:SET failed", "expected the failed command issue");
+    Require(issue.GetProperty("stackFrames").GetArrayLength() > 0, "expected stack frames on the failed command issue");
+    var metric = events.Single(item => item.GetProperty("type").GetString() == "metric").GetProperty("attributes");
+    Require(metric.GetProperty("name").GetString() == "cache.operation.duration", "expected the Redis duration metric");
+    Require(metric.GetProperty("metadata").GetProperty("status").GetString() == "error", "expected the failed status on the metric");
 }
 
 static void CaptureFailureDoesNotReplaceRedisResult()

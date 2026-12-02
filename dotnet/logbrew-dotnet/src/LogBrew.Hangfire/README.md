@@ -1,9 +1,11 @@
 # LogBrew for Hangfire
 
 `LogBrew.Hangfire` adds one opt-in Hangfire server filter. Every performed job
-gets a named `job.execute` root span, logs written through LogBrew's
+gets a named `job.execute` root span and one `messaging.process.duration`
+histogram in milliseconds. Logs written through LogBrew's
 `Microsoft.Extensions.Logging` provider inherit that trace, and an escaped job
-exception creates a typed unhandled issue on the same root.
+exception creates a typed unhandled issue on the same root. The issue carries
+the job's log and span breadcrumbs.
 
 ```bash
 dotnet add package LogBrew.Hangfire
@@ -29,6 +31,10 @@ Register the filter once before starting Hangfire workers. Use the same client
 with `AddLogBrew(...)` when job code logs through `ILogger`; those records then
 carry the job root's exact trace and span IDs. App-owned child instrumentation
 also inherits the active job trace.
+
+Call `LogBrewTrace.SetUser(userId)` in the job when it acts for a user. The
+job's later logs, issue, span, and metric then carry that opaque ID, and the
+next job starts without one.
 
 The adapter records only the bounded job type and method, duration, outcome,
 framework/source/operation classification, and exception type. It never reads

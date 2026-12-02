@@ -462,6 +462,15 @@ IReadOnlyDictionary<string, string> outgoingHeaders = request.OutgoingHeaders;
 
 `LogBrewTraceContext` generates W3C-shaped non-zero trace/span IDs, continues valid incoming `traceparent` values, preserves sampled flags, and omits malformed propagation values non-fatally for request helpers. `LogBrewTrace.Activate()` and `LogBrewTelemetry.ActivateContext(...)` use .NET `AsyncLocal`, so normal async work keeps both the active trace and the approved session/subject/tags. Request spans, metrics, issues, logs, actions, dependency integrations, and `ILogger` records receive matching typed trace context; the logger also retains compatible flat trace metadata. `MetadataWithCurrentTrace()` remains available for older app-owned metadata flows. `FromException(...)` adds typed diagnostics without copying the raw exception message or stack text. ASP.NET Core apps can supply approved opaque request identity through `WithContextProvider(...)`. The packaged `examples/HttpTraceCorrelation.cs` file shows copyable request trace, async logger, handler error, span, metric, and outgoing propagation usage.
 
+### Request User and Breadcrumbs
+
+The outermost `LogBrewTrace.Activate(...)` opens the scope of one request or job. Nested activations, such as dependency spans and LogBrew integrations, use the same scope. The scope keeps 2 things until the outermost activation ends:
+
+- The user. Call `LogBrewTrace.SetUser("user_123")` (or `SetUser(id, "anonymous")`) when your code knows who the request is for. Every later issue, log, span, and metric of that request or job carries `context.subject`. A subject from `LogBrewTelemetry.ActivateContext(...)` or from the event wins. Pass an opaque app-owned ID, never an email address or name. Outside an active trace, `SetUser` does nothing and returns `false`, so one request's user never reaches another request.
+- The newest 64 breadcrumbs. Each `ILogger` record from `AddLogBrew(...)` adds one with its category, level, and message, and each span adds one with its name and status. `LogBrewTrace.AddBreadcrumb(IssueBreadcrumb.Create(timestamp, "checkout.step"))` adds an app-owned step. An issue sent inside the scope carries these breadcrumbs unless it sets its own.
+
+`client.Issue(...)` sends one issue per exception instance: an issue from `IssueAttributes.FromException(...)` for an exception that the client already sent is skipped. An integration that reports a failed command and the framework that sees the same exception later therefore report it once.
+
 If your service already creates `System.Diagnostics.Activity` spans through OpenTelemetry or framework instrumentation, create a LogBrew child context from the current Activity instead of reparsing headers:
 
 ```csharp
