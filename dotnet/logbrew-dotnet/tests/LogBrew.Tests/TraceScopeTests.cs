@@ -10,6 +10,21 @@ internal static class TraceScopeTests
 {
     private const string Now = "2026-06-02T10:00:00Z";
 
+    private static readonly string[] RequestBreadcrumbs =
+    {
+        "log.Checkout|warning|payment step failing for cart-1",
+        "span|error|HTTP GET",
+        "checkout||cart priced",
+    };
+
+    private static readonly string[] OwnBreadcrumbs = { "own||own step" };
+
+    private static readonly string[] HandlerBreadcrumbs = { "log.Checkout|warning|payment step failing for cart-2" };
+
+    private static readonly string[] UserEventIds = { "evt_log", "evt_span", "evt_metric", "evt_issue" };
+
+    private static readonly string[] OneIssuePerException = { "evt_first", "evt_other", "evt_plain", "evt_plain_again" };
+
     private static readonly Action<ILogger, string, Exception?> PaymentFailing =
         LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "PaymentFailing"), "payment step failing for {CartId}");
 
@@ -58,14 +73,9 @@ internal static class TraceScopeTests
 
         var issues = Events(client, "issue");
         Require(
-            Breadcrumbs(issues["evt_issue"]).SequenceEqual(new[]
-            {
-                "log.Checkout|warning|payment step failing for cart-1",
-                "span|error|HTTP GET",
-                "checkout||cart priced",
-            }),
+            Breadcrumbs(issues["evt_issue"]).SequenceEqual(RequestBreadcrumbs),
             "expected the request's log, span, and app breadcrumbs in order: " + string.Join(", ", Breadcrumbs(issues["evt_issue"])));
-        Require(Breadcrumbs(issues["evt_own"]).SequenceEqual(new[] { "own||own step" }), "expected an issue's own breadcrumbs to win");
+        Require(Breadcrumbs(issues["evt_own"]).SequenceEqual(OwnBreadcrumbs), "expected an issue's own breadcrumbs to win");
         Require(Breadcrumbs(issues["evt_next"]).Count == 0, "expected a new request to start without breadcrumbs");
     }
 
@@ -93,7 +103,7 @@ internal static class TraceScopeTests
         }
 
         var events = Events(client, null);
-        foreach (var id in new[] { "evt_log", "evt_span", "evt_metric", "evt_issue" })
+        foreach (var id in UserEventIds)
         {
             Require(Subject(events[id]) == "user:user_123", "expected the request user on " + id);
         }
@@ -130,7 +140,7 @@ internal static class TraceScopeTests
 
         var issue = Events(client, "issue").Values.Single();
         Require(
-            Breadcrumbs(issue).SequenceEqual(new[] { "log.Checkout|warning|payment step failing for cart-2" }),
+            Breadcrumbs(issue).SequenceEqual(HandlerBreadcrumbs),
             "expected the request issue to carry the handler's log breadcrumb");
     }
 
@@ -145,7 +155,7 @@ internal static class TraceScopeTests
         client.Issue("evt_plain_again", Now, IssueAttributes.Create("Checkout failed", "error"));
 
         Require(
-            Events(client, "issue").Keys.SequenceEqual(new[] { "evt_first", "evt_other", "evt_plain", "evt_plain_again" }),
+            Events(client, "issue").Keys.SequenceEqual(OneIssuePerException),
             "expected one issue per exception instance");
     }
 
