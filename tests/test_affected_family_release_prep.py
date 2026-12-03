@@ -236,10 +236,10 @@ class AffectedFamilyReleasePrepTests(unittest.TestCase):
         self.assertEqual(xml_value(ROOT / "kotlin/logbrew-kotlin-okhttp/pom.xml", "{*}version"), "0.2.3")
 
         expected = {
-            "LogBrew.AspNetCore": "0.1.4",
-            "LogBrew.EntityFrameworkCore": "0.1.0",
-            "LogBrew.Hangfire": "0.1.0",
-            "LogBrew.StackExchangeRedis": "0.1.0",
+            "LogBrew.AspNetCore": "0.1.5",
+            "LogBrew.EntityFrameworkCore": "0.1.1",
+            "LogBrew.Hangfire": "0.1.1",
+            "LogBrew.StackExchangeRedis": "0.1.1",
             "LogBrew.OpenTelemetry": "0.1.1",
         }
         for package_id, version in expected.items():
@@ -254,11 +254,11 @@ class AffectedFamilyReleasePrepTests(unittest.TestCase):
             {package["id"]: package["version"] for package in CATALOG["nuget"]},
             {
                 "LogBrew": "0.1.14",
-                "LogBrew.AspNetCore": "0.1.4",
-                "LogBrew.EntityFrameworkCore": "0.1.0",
-                "LogBrew.Hangfire": "0.1.0",
+                "LogBrew.AspNetCore": "0.1.5",
+                "LogBrew.EntityFrameworkCore": "0.1.1",
+                "LogBrew.Hangfire": "0.1.1",
                 "LogBrew.HttpClient": "0.1.9",
-                "LogBrew.StackExchangeRedis": "0.1.0",
+                "LogBrew.StackExchangeRedis": "0.1.1",
                 "LogBrew.OpenTelemetry": "0.1.1",
             },
         )

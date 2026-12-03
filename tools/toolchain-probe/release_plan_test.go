@@ -336,7 +336,7 @@ func TestReleasePlanNuGet(t *testing.T) {
 		{map[string]string{"P": " LogBrew.Hangfire\x1c"}, "nuget release plan ok\n", "", create, exitOK},
 	})
 	const hangfire = `{"schemaVersion":1,"selected":[{"packageId":"LogBrew.Hangfire","projectPath":` +
-		`"dotnet/logbrew-dotnet/src/LogBrew.Hangfire/LogBrew.Hangfire.csproj","version":"0.1.0",` +
+		`"dotnet/logbrew-dotnet/src/LogBrew.Hangfire/LogBrew.Hangfire.csproj","version":"0.1.1",` +
 		`"versionOutput":"hangfire_version"}],"selectionMode":"selected"}` + "\n"
 	if readText(t, plan) != hangfire {
 		t.Errorf("plan: %s", readText(t, plan))

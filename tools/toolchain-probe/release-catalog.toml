@@ -74,17 +74,17 @@ version_output = "core_version"
 
 [[nuget]]
 id = "LogBrew.AspNetCore"
-version = "0.1.4"
+version = "0.1.5"
 version_output = "aspnetcore_version"
 
 [[nuget]]
 id = "LogBrew.EntityFrameworkCore"
-version = "0.1.0"
+version = "0.1.1"
 version_output = "efcore_version"
 
 [[nuget]]
 id = "LogBrew.Hangfire"
-version = "0.1.0"
+version = "0.1.1"
 version_output = "hangfire_version"
 
 [[nuget]]
@@ -94,7 +94,7 @@ version_output = "httpclient_version"
 
 [[nuget]]
 id = "LogBrew.StackExchangeRedis"
-version = "0.1.0"
+version = "0.1.1"
 version_output = "redis_version"
 
 [[nuget]]
