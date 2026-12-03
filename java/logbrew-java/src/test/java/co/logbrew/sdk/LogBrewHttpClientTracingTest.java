@@ -41,6 +41,7 @@ public final class LogBrewHttpClientTracingTest {
         testSendAsyncRecordsCompletionSpan();
         testDispatchErrorsAreRethrownAndRecorded();
         testRealHttpCaptureFailurePreservesResults();
+        testRequestIssueCarriesRouteTemplateBreadcrumb();
         LogBrewHttpClientStreamingTest.run();
         System.out.println("java http client tracing tests ok (" + testsRun + " tests)");
     }
@@ -203,6 +204,38 @@ public final class LogBrewHttpClientTracingTest {
         assertContains(payload, "\"statusCode\": 503");
         assertContains(payload, "\"durationMs\": 11.0");
         assertNotContains(payload, "payload should not be captured");
+        testsRun++;
+    }
+
+    private void testRequestIssueCarriesRouteTemplateBreadcrumb() {
+        LogBrewClient client = sampleClient();
+        HttpRequest request = HttpRequest.newBuilder(URI.create(
+                "https://api.example.invalid/orders/order_123?debug=redacted"))
+            .GET()
+            .build();
+
+        LogBrewTrace.Scope scope = LogBrewTrace.activate(LogBrewTraceContext.generate());
+        try {
+            LogBrewHttpClientTracing.sendAsync(
+                client,
+                FakeHttpClient.responding(404),
+                request,
+                HttpResponse.BodyHandlers.ofString(),
+                LogBrewHttpClientTracing.ClientRequest.create().routeTemplate("/orders/{id}")
+            ).join();
+            client.issue("evt_issue_orders", "2026-06-03T10:00:03Z", IssueAttributes.create("Order load failed", "error"));
+        } finally {
+            scope.close();
+        }
+
+        String payload = client.previewJson();
+        assertContains(payload, "\"category\": \"http.client\"");
+        assertContains(payload, "\"level\": \"warning\"");
+        assertContains(payload, "\"url\": \"/orders/{id}\"");
+        assertContains(payload, "\"status_code\": 404");
+        assertNotContains(payload, "order_123");
+        assertNotContains(payload, "api.example.invalid");
+        assertNotContains(payload, "debug=redacted");
         testsRun++;
     }
 

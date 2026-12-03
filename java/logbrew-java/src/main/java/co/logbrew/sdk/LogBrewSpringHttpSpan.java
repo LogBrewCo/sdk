@@ -14,6 +14,8 @@ final class LogBrewSpringHttpSpan {
     private final String framework;
     private final String host;
     private final String method;
+    private final String origin;
+    private final RequestScope scope;
     private final String source;
     private final Instant startedAt;
     private final LogBrewTraceContext trace;
@@ -28,11 +30,13 @@ final class LogBrewSpringHttpSpan {
     ) {
         this.method = Objects.requireNonNull(method, "method").toUpperCase(Locale.ROOT);
         this.host = normalizedHost(Objects.requireNonNull(uri, "uri"));
+        this.origin = origin(uri, host);
         this.source = Objects.requireNonNull(source, "source");
         this.framework = Objects.requireNonNull(framework, "framework");
         this.eventIdPrefix = Objects.requireNonNull(eventIdPrefix, "eventIdPrefix");
         this.startedAt = Objects.requireNonNull(startedAt, "startedAt");
         this.trace = childTrace();
+        this.scope = RequestScope.current();
     }
 
     static LogBrewSpringHttpSpan start(
@@ -87,8 +91,10 @@ final class LogBrewSpringHttpSpan {
         }
         metadata = LogBrewTrace.metadataWithTrace(trace, metadata);
 
-        boolean successful = !cancelled && !empty && requestError == null && statusCode < 400;
+        boolean failed = cancelled || empty || requestError != null;
+        boolean successful = !failed && statusCode < 400;
         Instant safeFinishedAt = Objects.requireNonNull(finishedAt, "finishedAt");
+        RequestScope.recordHttp(scope, safeFinishedAt.toString(), method, origin, statusCode, failed);
         double durationMs = Duration.between(startedAt, safeFinishedAt).toNanos() / 1_000_000.0;
         SpanAttributes attributes = SpanAttributes.create(
             "HTTP " + method,
@@ -120,6 +126,20 @@ final class LogBrewSpringHttpSpan {
                 parent.traceFlags()
             ))
             .orElse(generated);
+    }
+
+    /** Returns {@code scheme://host[:port]}, so breadcrumbs never keep a path, query, or user info. */
+    private static String origin(URI uri, String host) {
+        String scheme = uri.getScheme();
+        if (scheme == null || host == null) {
+            return null;
+        }
+        String lowerScheme = scheme.toLowerCase(Locale.ROOT);
+        String value = lowerScheme + "://" + (host.indexOf(':') >= 0 ? "[" + host + "]" : host);
+        int port = uri.getPort();
+        boolean defaultPort = (port == 80 && "http".equals(lowerScheme))
+            || (port == 443 && "https".equals(lowerScheme));
+        return port < 0 || defaultPort ? value : value + ":" + port;
     }
 
     private static String normalizedHost(URI uri) {

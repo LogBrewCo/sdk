@@ -14,6 +14,7 @@ import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 import reactor.core.Disposable;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 public final class LogBrewSpringWebClientTracingTest {
     private static final String TRACE_ID = "11111111111111111111111111111111";
@@ -31,6 +32,7 @@ public final class LogBrewSpringWebClientTracingTest {
         testEmptyCompletionFinishesOnce();
         testCancellationFinishesOnce();
         testCaptureFailureIsAdvisory();
+        testBreadcrumbReachesTheSubscribingRequestFromAnotherThread();
         System.out.println("java Spring WebClient tracing tests ok (" + testsRun + " tests)");
     }
 
@@ -194,6 +196,37 @@ public final class LogBrewSpringWebClientTracingTest {
         assertEquals(200, response.statusCode().value(), "response survives capture failure");
         assertEquals(1, errors.size(), "capture error count");
         assertEquals("shutdown_error", errors.get(0).code(), "capture error code");
+        testsRun++;
+    }
+
+    private void testBreadcrumbReachesTheSubscribingRequestFromAnotherThread() {
+        LogBrewClient client = sampleClient("breadcrumb");
+        ExchangeFilterFunction filter = LogBrewSpringWebClientTracing.filter(client);
+        ClientRequest request = ClientRequest.create(
+            HttpMethod.GET,
+            URI.create("http://inventory.example:8080/items/item_9?" + sampleQuery())
+        ).build();
+        AtomicReference<String> completionThread = new AtomicReference<>();
+
+        LogBrewTrace.Scope scope = LogBrewTrace.activate(parentTrace());
+        try {
+            filter.filter(request, actualRequest -> Mono.just(ClientResponse.create(HttpStatus.NOT_FOUND).build())
+                    .publishOn(Schedulers.single())
+                    .doOnNext(response -> completionThread.set(Thread.currentThread().getName())))
+                .block();
+            client.issue("evt_issue_inventory", "2026-07-20T09:00:01Z", IssueAttributes.create("Inventory failed", "error"));
+        } finally {
+            scope.close();
+        }
+
+        assertTrue(!completionThread.get().equals(Thread.currentThread().getName()), "response completes on another thread");
+        String payload = client.previewJson();
+        assertContains(payload, "\"category\": \"http.client\"");
+        assertContains(payload, "\"level\": \"warning\"");
+        assertContains(payload, "\"url\": \"http://inventory.example:8080\"");
+        assertContains(payload, "\"status_code\": 404");
+        assertNotContains(payload, "item_9");
+        assertNotContains(payload, sampleQuery());
         testsRun++;
     }
 
