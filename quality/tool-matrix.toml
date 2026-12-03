@@ -230,19 +230,20 @@ checked = 2026-11-23
 
 [[tool]]
 id = "java-maven-fetch"
-risk = "a Java or Kotlin check that fails when Maven Central rate-limits parallel jar downloads with 429 answers"
-tool = "scripts/java_logback_deps.sh and its seeded test"
+risk = "a Java or Kotlin check that fails when Maven Central answers 429 to the jar downloads of a CI run"
+tool = "scripts/java_logback_deps.sh, its seeded test, and the Maven jar cache that actions/cache v6.1.0 keeps between CI runs"
 version = "repository"
 unpinned = "repository script, versioned by commit"
 commands = ["scripts/test-java-maven-fetch.sh"]
-runs_in = "CI Contract checks: Test Maven jar downloads under rate limiting"
-config = "none"
+uses = ["actions/cache/restore", "actions/cache/save"]
+runs_in = "CI Contract checks: Test Maven jar downloads under rate limiting; Restore the Maven jar cache and Save the Maven jar cache around Run Java static analysis. CI Capture matrix after dependency changes: Restore the Maven jar cache"
+config = "the cache key hashes scripts/java_logback_deps.sh, which lists every jar version"
 conflicts = "none known"
 exceptions = "none"
-runtime = "new; local n=2, max 6 s; record from CI runs at the next check"
-findings = "seeded: a stub repository answers 429 twice for a jar and twice for its .sha1 file; the download succeeds after the retries and passes its checksum, a missing .sha256 file is asked for once, and a missing jar is asked for once"
+runtime = "local 2026-12-03, n=1, 13 s with the 429 retries; record from CI runs at the next check"
+findings = "seeded: a stub repository answers 429 twice for a jar and twice for its .sha1 file; the download succeeds after the retries, passes its checksum, and fills the cache; a missing .sha256 file is asked for once; with that cache the jar comes back with 0 requests while the repository answers 429 to every request; a missing jar is asked for once"
 replaces = "none"
-checked = 2026-12-02
+checked = 2026-12-03
 
 [[tool]]
 id = "pin-check"
