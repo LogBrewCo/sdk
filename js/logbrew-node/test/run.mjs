@@ -2,13 +2,16 @@ import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   rmdirSync,
   symlinkSync
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const testDirectory = dirname(fileURLToPath(import.meta.url));
@@ -16,6 +19,8 @@ const packageDirectory = dirname(testDirectory);
 const scopeDirectory = join(packageDirectory, "node_modules", "@logbrew");
 const sdkLink = join(scopeDirectory, "sdk");
 const createdLink = !existsSync(sdkLink) && !existsSync(join(packageDirectory, "..", "sdk"));
+const reportDirectory = mkdtempSync(join(tmpdir(), "logbrew-node-tests-"));
+const report = join(reportDirectory, "junit.xml");
 
 try {
   if (createdLink) {
@@ -38,6 +43,8 @@ try {
     [
       "test",
       ...process.argv.slice(2),
+      "--reporter=junit",
+      `--reporter-outfile=${report}`,
       "persistent-delivery.test.js",
       "persistent-event-store.test.cjs",
       "pino-instrumentation.test.js",
@@ -63,8 +70,17 @@ try {
     stdio: "inherit"
     }
   );
+  const ranFiles = new Set(Array.from(
+    readFileSync(report, "utf8").matchAll(/<testsuite [^>]*?file="([^"]*)"/gu),
+    ([, file]) => basename(file)
+  ));
+  const skippedFiles = readdirSync(testDirectory).filter((name) => /\.test\.[cm]?js$/u.test(name) && !ranFiles.has(name));
+  if (skippedFiles.length > 0) {
+    throw new Error(`bun test did not run ${skippedFiles.join(", ")}`);
+  }
   process.exitCode = result.status ?? 1;
 } finally {
+  rmSync(reportDirectory, { force: true, recursive: true });
   if (createdLink) {
     rmSync(sdkLink, { force: true });
     try {
