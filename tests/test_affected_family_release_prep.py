@@ -33,7 +33,7 @@ class AffectedFamilyReleasePrepTests(unittest.TestCase):
             "js/logbrew-browser/package.json": "0.1.27",
             "js/logbrew-express/package.json": "0.1.17",
             "js/logbrew-fastify/package.json": "0.1.15",
-            "js/logbrew-node/package.json": "0.1.35",
+            "js/logbrew-node/package.json": "0.1.36",
             "js/logbrew-nestjs/package.json": "0.1.14",
             "js/logbrew-next/package.json": "0.1.21",
             "js/logbrew-react/package.json": "0.1.8",
