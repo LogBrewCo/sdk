@@ -461,6 +461,10 @@ scripts/advisory-issue.sh	*	line	printf 'Authorization: Bearer %s\n' "$GH_TOKEN"
 # Browser attribution reads the referring page URL's host name to tag where a visit came from.
 js/logbrew-browser/attribution.{js,cjs}	hostname	has	referrer.hostname
 
+# The Node.js disk queue lease hashes the host name with the boot and PID namespace, so a restart on the same host can take over from a crashed owner. Only the hash is stored.
+js/logbrew-node/persistent-lease.cjs	hostname	line	const { hostname, uptime } = require("node:os");
+js/logbrew-node/persistent-lease.cjs	hostname	line	const parts = [process.platform, hostname()];
+
 # The React Native metadata factory filter drops keys that name these sensitive values.
 js/logbrew-react-native/metadata.cjs	token	item	token
 js/logbrew-react-native/metadata.cjs	secret	item	secret
