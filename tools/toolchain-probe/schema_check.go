@@ -14,7 +14,6 @@ import (
 const (
 	schemaCheckURL       = "https://example.invalid/selected.schema.json"
 	schemaCheckArguments = 2
-	schemaRegexpTimeout  = 50 * time.Millisecond
 	schemaPatternLimit   = 4096
 	schemaCheckMode      = "schema-check"
 	eventBatchCheckMode  = "event-batch-check"
@@ -22,6 +21,10 @@ const (
 	validationUsage      = "validation requires schema and input paths; " +
 		"only event-batch-check accepts --expect-invalid\n"
 )
+
+// regexp2 checks this wall-clock limit against a clock it updates about every
+// 100 ms, so a process pause longer than the limit fails a match in progress.
+const schemaRegexpTimeout = time.Second
 
 var (
 	errCheckSchema = errors.New("schema invalid or unavailable")
