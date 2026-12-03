@@ -469,7 +469,7 @@
       },
       "method": "amqplib publish and consume through the documented amqplibSendToQueueWithLogBrewSpan and withLogBrewAmqplibConsumer, the publisher inside an active Node trace with a request user, and Pino capture from @logbrew/node; no RabbitMQ broker is installed, so the channel is an in-memory stand-in with the amqplib sendToQueue and consume shapes, as in the package's own examples; one message that succeeds and one whose consumer throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-amqplib",
-      "inputs": "0edadecc19a924bad10b17f9831c53309a2f4b7b794f7d4224493c1911f66af8"
+      "inputs": "2479baa9a2abd2b4dff2755427b560e3c5aeec60aa3a66dff911f21c00685cc4"
     },
     "js/logbrew-angular": {
       "share": 100.0,
@@ -527,7 +527,7 @@
       },
       "method": "Real @aws-sdk/client-sqs SQSClient instrumented with the documented instrumentLogBrewSqsClient and withLogBrewSqsMessageProcessor, the sender inside an active Node trace with a request user, and Pino capture from @logbrew/node; no SQS service is installed, so the client talks to a local HTTP stand-in for the SQS JSON protocol; one message that succeeds and one whose processor throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-aws-sqs",
-      "inputs": "e7e058c565871c217ae4310c9c49052679783367bd4126ab9c127f655c78d8fc"
+      "inputs": "5b3b88a117caf98e47295dab4be99af911d84370efa6c0a3aed67996035b1a6e"
     },
     "js/logbrew-browser": {
       "share": 100.0,
@@ -585,7 +585,7 @@
       },
       "method": "BullMQ 6 queue and worker on a local redis-server, with the documented queue instrumentation and wrapped processor, the producer inside an active Node trace with a request user, and BullMQ's job.log; one job that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-bullmq",
-      "inputs": "8e961e5bff88982d2b65d4e0b6d5cce522c309ee4957f0ee516c0a6c69c22e20"
+      "inputs": "799d9195504c8b8504e6556892483ad403f20e0e1184d44d2698c8044fff35d5"
     },
     "js/logbrew-express": {
       "share": 100.0,
@@ -615,7 +615,7 @@
       },
       "method": "Express 5 app with the documented middleware, error handler, request user, and Pino capture; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-express",
-      "inputs": "46ba445b4fff4c779f0013b36d9a9e7198aa3b412c8967f2f750b18ab49ec008"
+      "inputs": "b5e6edd52d799e0294e41851437ab4ddc3201cff211a88c2a5c1eb09ecfa509a"
     },
     "js/logbrew-fastify": {
       "share": 90.9,
@@ -647,7 +647,7 @@
       },
       "method": "Fastify 5 app with the documented plugin, application-log capture through Fastify's Pino logger, request metrics, and the Node request user; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-fastify",
-      "inputs": "b56ede060493fcb5cde590994e132aab05d6362c5b697ab6e21e317a1c3e5976"
+      "inputs": "39fece0fded494d81a3f4414fe5a4e90b7cdf9ba354cbe754d2ac9e416cb593c"
     },
     "js/logbrew-js": {
       "share": 91.7,
@@ -707,7 +707,7 @@
       },
       "method": "KafkaJS producer and consumer instrumented with the documented instrumentLogBrewKafkaJsProducer and instrumentLogBrewKafkaJsConsumer, the producer inside an active Node trace with a request user, and the KafkaJS logger through createLogBrewKafkaJsLogCreator; no broker is installed, so the producer and consumer are in-memory stand-ins with the KafkaJS send and run shapes, as in the package's own examples; one message that succeeds and one whose handler throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-kafkajs",
-      "inputs": "3e8fba6ef640a251515204eacf1ce4b4afb933d0d4710592b1ca621f7912e40e"
+      "inputs": "3e90ea62e1d5c7f998da54b47734f544eaddc5238373b314d7d23b2f906c4936"
     },
     "js/logbrew-nestjs": {
       "share": 81.8,
@@ -740,7 +740,7 @@
       },
       "method": "NestJS 12 Express app with the documented global interceptor, Nest logger, request metrics, and request user set in a guard; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-nestjs",
-      "inputs": "c047da9c20c8c255f20a23a3c97655494fd32db6a52beaaa0440b821018ed323"
+      "inputs": "41d3ba1b733e6907449ac527a41417dd38ba9f05b36039d1cf2fb9e0dfe65942"
     },
     "js/logbrew-next": {
       "share": 100.0,
@@ -770,7 +770,7 @@
       },
       "method": "Next.js 16 App Router production build (next build, next start) with the documented instrumentation onRequestError hook with its user hook, wrapped Route Handlers with request metrics and the request user, and Pino capture from @logbrew/node; one route that succeeds, one that throws, and one server component that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-next",
-      "inputs": "a1fd095c1cae308bb3499245de534ac7ea496c5a3e9e69ab947d001c4d4e48fa"
+      "inputs": "a85e55b289bd3f848eef32a88f17b059e179c70298d97d4c930e46095ec64559"
     },
     "js/logbrew-node": {
       "share": 100.0,
@@ -800,7 +800,7 @@
       },
       "method": "node:http server wrapped with withLogBrewHttpHandler, with request metrics, request user, Pino capture, and console breadcrumbs; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-node",
-      "inputs": "3818947199707d34aaa7ff16df845d05d54379bf7424bc0bb8157e09f2591f3c"
+      "inputs": "d1daf44daa5a5d314e01265f393618d34778e1d45b840adf6907249fabcf2fa6"
     },
     "js/logbrew-prisma": {
       "share": 100.0,
@@ -830,7 +830,7 @@
       },
       "method": "Prisma 7 client on a local SQLite file through the better-sqlite3 driver adapter, instrumented with instrumentLogBrewPrismaClient inside an active Node trace with a request user and Prisma's info, warn, and error log events; two queries that succeed and one unique-constraint failure",
       "probe": "tools/capture-matrix/probes/js/logbrew-prisma",
-      "inputs": "08c9570afcb95f8a8cf0b27057b4fd531de4e4cc6143f6d3b72dba6baecb4488"
+      "inputs": "191d7e23a3a3b30393db25340f9fa01542e816de740a88e08700dab609e126a5"
     },
     "js/logbrew-react": {
       "share": 100.0,
