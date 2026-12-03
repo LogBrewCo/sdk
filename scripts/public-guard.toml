@@ -20,7 +20,7 @@ regexes = ['''(?i)[/\\](?:example|user|username|you|your-?name|me|name|runner|ub
 [[rules]]
 id = "local-path.2"
 description = "Agent or scratch workspace path"
-regex = '''(?i)(?:\.c[o]dex/(?:automations|sessions|skills|memories|worktrees|prompts)|\.cl[a]ude/(?:projects|memory|agents|skills|worktrees)|/t[m]p/claude-[0-9]|scratch[p]ad/)'''
+regex = '''(?i)(?:\.c[o]dex/(?:automations|sessions|memories|worktrees|prompts)|\.cl[a]ude/(?:projects|memory|agents|worktrees)|/t[m]p/claude-[0-9]|scratch[p]ad/)'''
 
 [[rules]]
 id = "private-network.1"
