@@ -21,6 +21,7 @@ const DEFAULT_METHOD = "GET";
 const FALLBACK_PATH = "/";
 const URL_BASE = "http://localhost";
 const FIRST_ITEM = 0;
+const NO_DURATION = 0;
 const NO_STATUS_CODE = 0;
 const STATUS_CLASS_SIZE = 100;
 const SERVER_ERROR_STATUS = 500;
@@ -168,6 +169,19 @@ function traceMetadata(trace) {
 }
 
 /**
+ * @param {string} endTimestamp
+ * @param {number} durationMs
+ * @returns {string}
+ */
+function spanStartTimestamp(endTimestamp, durationMs) {
+  if (!(durationMs > NO_DURATION)) {
+    return endTimestamp;
+  }
+  const start = new Date(Date.parse(endTimestamp) - durationMs);
+  return Number.isNaN(start.getTime()) ? endTimestamp : start.toISOString();
+}
+
+/**
  * @param {Readonly<LogBrewTraceContext>} traceContext
  * @param {RequestSpanFields} fields
  * @returns {LogBrewRequestSpanEvent}
@@ -176,7 +190,7 @@ function createTraceparentRequestSpan(traceContext, fields) {
   const { durationMs, id, method, now, path, statusCode } = fields;
   return {
     id,
-    timestamp: now(),
+    timestamp: spanStartTimestamp(now(), durationMs),
     type: "span",
 
     attributes: {

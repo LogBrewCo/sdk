@@ -10,6 +10,7 @@ const {
   readField,
   responseCompleted,
   slugify,
+  spanStartTimestamp,
   spanStatus,
   statusCodeClass
 } = require("./internal.cjs");
@@ -130,7 +131,7 @@ function createRequestEvent(req, res, options = {}) {
   const completed = responseCompleted(req, res);
   return {
     id,
-    timestamp: now(),
+    timestamp: spanStartTimestamp(now(), durationMs),
     type: "span",
 
     attributes: {

@@ -11,6 +11,7 @@ const { runWithLogBrewTrace } = require("@logbrew/node");
 
 const DEFAULT_METHOD = "GET";
 const FIRST_ITEM = 0;
+const NO_DURATION = 0;
 const NO_STATUS_CODE = 0;
 const STATUS_CLASS_SIZE = 100;
 const MIN_CLIENT_ERROR = 400;
@@ -227,6 +228,19 @@ function readEnvServerApiKey() {
   return process.env["LOGBREW_SERVER_API_KEY"];
 }
 
+/**
+ * @param {string} endTimestamp
+ * @param {number} durationMs
+ * @returns {string}
+ */
+function spanStartTimestamp(endTimestamp, durationMs) {
+  if (!(durationMs > NO_DURATION)) {
+    return endTimestamp;
+  }
+  const start = new Date(Date.parse(endTimestamp) - durationMs);
+  return Number.isNaN(start.getTime()) ? endTimestamp : start.toISOString();
+}
+
 module.exports = {
   createCell,
   getRequestMethod,
@@ -246,6 +260,7 @@ module.exports = {
   responseCompleted,
   runWithTrace,
   slugify,
+  spanStartTimestamp,
   spanStatus,
   statusCodeClass
 };
