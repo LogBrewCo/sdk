@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -189,21 +190,40 @@ func TestSchemaRegexErrorsFailClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, schema := range []string{
-		`{"pattern":"^(a+)+$"}`, `{"not":{"pattern":"^(a+)+$"}}`,
-		`{"if":{"pattern":"^(a+)+$"},"then":false,"else":true}`,
+	for _, item := range []struct {
+		name, schema string
+		shortValid   bool
+	}{
+		{"pattern", `{"pattern":"^(a+)+$"}`, true},
+		{"not", `{"not":{"pattern":"^(a+)+$"}}`, false},
+		{"if", `{"if":{"pattern":"^(a+)+$"},"then":false,"else":true}`, false},
 	} {
-		checker, compileError := compileCheckSchema([]byte(schema))
-		if compileError != nil {
-			t.Fatal(compileError)
-		}
-		if valid, validationError := checker.validate(input); valid || !errors.Is(validationError, errCheckRegex) {
-			t.Fatal("regex timeout was not reported as an evaluation failure")
-		}
-		valid, validationError := checker.validate([]byte(`"a"`))
-		if valid || !errors.Is(validationError, errCheckRegex) {
-			t.Fatal("checker resumed after an incomplete evaluation")
-		}
+		t.Run(item.name, func(t *testing.T) {
+			t.Parallel()
+			checker, compileError := compileCheckSchema([]byte(item.schema))
+			if compileError != nil {
+				t.Fatal(compileError)
+			}
+			timedOut := make(chan struct{})
+			t.Cleanup(func() { <-timedOut })
+			go func() {
+				defer close(timedOut)
+				if valid, validationError := checker.validate(input); valid || !errors.Is(validationError, errCheckRegex) {
+					t.Error("regex timeout was not reported as an evaluation failure")
+				}
+			}()
+			// Evaluations on the same checker, during and after the timeout, keep their own results.
+			for running := true; running; {
+				select {
+				case <-timedOut:
+					running = false
+				case <-time.After(time.Millisecond):
+				}
+				if valid, validationError := checker.validate([]byte(`"a"`)); valid != item.shortValid || validationError != nil {
+					t.Fatalf("evaluation beside a regex timeout: valid=%v, error=%v", valid, validationError)
+				}
+			}
+		})
 	}
 }
 
