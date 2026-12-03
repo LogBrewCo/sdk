@@ -38,7 +38,7 @@ var (
 			"real_user_django_",
 		},
 		"c":     {"real_user_native_release_public_"},
-		"java":  {"real_user_spring_"},
+		"java":  {"real_user_spring_", "java_"},
 		"maven": {"real_user_maven_", "build_maven_", "check_maven_"},
 	}
 	// Each smoke installs its third-party packages from one of these lockfile

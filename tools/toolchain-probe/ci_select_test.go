@@ -55,6 +55,7 @@ func TestCISelectAreas(t *testing.T) {
 		"scripts/real_user_aws_sqs_smoke.sh":                         {"javascript"},
 		"scripts/check_django_payload.py":                            {"python"},
 		"scripts/real_user_spring_boot_smoke.sh":                     {"java"},
+		"scripts/java_logback_deps.sh":                               {"java"},
 		"scripts/real_user_maven_central_public_smoke.sh":            {"maven"},
 		".github/workflows/publish-packages.yml":                     {"maven"},
 		"scripts/real_user_next_release_artifact_smoke.sh":           {"release_artifacts"},
