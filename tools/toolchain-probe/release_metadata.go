@@ -660,12 +660,12 @@ func (check *metadataCheck) goModules() {
 	check.require(regexp.MustCompile(`(?m)^module github\.com/LogBrewCo/sdk/go/logbrew$`).MatchString(content),
 		"go/logbrew/go.mod: unexpected module path")
 	check.require(regexp.MustCompile(goVersion).MatchString(content), "go/logbrew/go.mod: expected go 1.26.0")
-	for _, module := range [][3]string{
+	for _, module := range []struct{ name, parentVersion, framework string }{
 		{"otel", "v0.2.4", "go.opentelemetry.io/otel/sdk v1.47.0"},
 		{"gin", "v0.2.4", "github.com/gin-gonic/gin v1.12.0"},
 		{"asynq", "v0.2.4", "github.com/hibiken/asynq v0.26.0"},
 	} {
-		location := "go/logbrew/" + module[0]
+		location := "go/logbrew/" + module.name
 		moduleFound := check.requirePaths(location + "/go.mod")
 		check.requirePaths(location + "/README.md")
 		if !moduleFound {
@@ -673,13 +673,13 @@ func (check *metadataCheck) goModules() {
 		}
 		text := check.read(location + "/go.mod")
 		for _, rule := range [][2]string{
-			{"unexpected module path", `(?m)^module ` + regexp.QuoteMeta("github.com/LogBrewCo/sdk/go/logbrew/"+module[0]) + `$`},
+			{"unexpected module path", `(?m)^module ` + regexp.QuoteMeta("github.com/LogBrewCo/sdk/go/logbrew/"+module.name) + `$`},
 			{"expected go 1.26.0", goVersion},
-			{"expected parent LogBrew module requirement", `github\.com/LogBrewCo/sdk/go/logbrew ` + module[1]},
+			{"expected parent LogBrew module requirement", `github\.com/LogBrewCo/sdk/go/logbrew ` + regexp.QuoteMeta(module.parentVersion)},
 		} {
 			check.require(regexp.MustCompile(rule[1]).MatchString(text), location+"/go.mod: "+rule[0])
 		}
-		check.require(strings.Contains(text, module[2]), location+"/go.mod: expected framework requirement")
+		check.require(strings.Contains(text, module.framework), location+"/go.mod: expected framework requirement")
 	}
 }
 

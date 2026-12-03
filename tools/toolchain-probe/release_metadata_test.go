@@ -205,6 +205,8 @@ func TestReleaseMetadataFindings(t *testing.T) {
 			[]string{"go/logbrew/go.mod: unexpected module path"}},
 		{replaceOnce("github.com/gin-gonic/gin v1.12.0", "github.com/gin-gonic/gin v1.11.0"), "go/logbrew/gin/go.mod",
 			[]string{"go/logbrew/gin/go.mod: expected framework requirement"}},
+		{replaceOnce("github.com/LogBrewCo/sdk/go/logbrew v0.2.4", "github.com/LogBrewCo/sdk/go/logbrew v0x2x4"),
+			"go/logbrew/asynq/go.mod", []string{"go/logbrew/asynq/go.mod: expected parent LogBrew module requirement"}},
 		{nil, "go/logbrew/otel/go.mod", []string{"missing required path: go/logbrew/otel/go.mod"}},
 		{nil, "go/logbrew/go.mod", []string{"missing required path: go/logbrew/go.mod"}},
 		{replaceOnce("logbrew_client_flush", "flush"), "c/logbrew-c/include/logbrew.h",
