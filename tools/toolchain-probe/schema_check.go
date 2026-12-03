@@ -22,8 +22,8 @@ const (
 		"only event-batch-check accepts --expect-invalid\n"
 )
 
-// regexp2 checks this wall-clock limit against a clock it updates about every
-// 100 ms, so a process pause longer than the limit fails a match in progress.
+// regexp2 measures this limit in wall-clock time, on a clock it updates about
+// every 100 ms. Time a match spends paused or waiting for a CPU counts as well.
 const schemaRegexpTimeout = time.Second
 
 var (
