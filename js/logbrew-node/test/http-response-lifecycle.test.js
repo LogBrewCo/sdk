@@ -16,12 +16,17 @@ const TRACE_ID = "11111111111111111111111111111111";
 const SPAN_ID = "2222222222222222";
 const TIMESTAMP = "2026-08-29T12:00:00Z";
 
+function lifecycleListeners(req, res) {
+  return { finish: res.listeners("finish"), close: res.listeners("close"), aborted: req.listeners("aborted") };
+}
+
 async function requestStream(t, { abort = true, failure = false, commonjs = false, manual = false } = {}) {
   const wrapper = commonjs ? createRequire(import.meta.url)("@logbrew/node").withLogBrewHttpHandler : withLogBrewHttpHandler;
   const transport = failure ? new RecordingTransport([{ statusCode: 400 }]) : RecordingTransport.alwaysAccept();
   const client = createLogBrewNodeClient({ serverApiKey: "LOGBREW_SERVER_API_KEY", automaticDelivery: false });
   let response;
   let incomingRequest;
+  let serverListeners;
   let sdkListeners;
   let flushCount = 0;
   let failures = 0;
@@ -29,10 +34,12 @@ async function requestStream(t, { abort = true, failure = false, commonjs = fals
   const delivery = new Promise((resolve) => { resolveDelivery = resolve; });
   let resolveTerminal;
   const terminal = new Promise((resolve) => { resolveTerminal = resolve; });
-  const server = createServer(wrapper((req, res) => {
+  const handler = wrapper((req, res) => {
     response = res;
     incomingRequest = req;
-    sdkListeners = { finish: res.listeners("finish"), close: res.listeners("close"), aborted: req.listeners("aborted") };
+    sdkListeners = Object.fromEntries(Object.entries(lifecycleListeners(req, res)).map(([name, listeners]) => (
+      [name, listeners.filter((listener) => !serverListeners[name].includes(listener))]
+    )));
     assert.equal(getActiveLogBrewTrace().spanId, SPAN_ID);
     client.log("request-log", TIMESTAMP, { level: "info", message: "stream started" });
     req.once("aborted", resolveTerminal);
@@ -56,7 +63,11 @@ async function requestStream(t, { abort = true, failure = false, commonjs = fals
     },
     onFlush() { flushCount += 1; resolveDelivery(); },
     onCaptureError() { failures += 1; resolveDelivery(); }
-  }));
+  });
+  const server = createServer((req, res) => {
+    serverListeners = lifecycleListeners(req, res);
+    return handler(req, res);
+  });
   t.after(() => { server.closeAllConnections(); server.close(); });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -86,6 +97,9 @@ async function requestStream(t, { abort = true, failure = false, commonjs = fals
   assert.equal(flushCount, manual || failure ? 0 : 1);
   assert.equal(failures, failure ? 1 : 0);
   assert.equal(client.pendingEvents(), failure ? 3 : 0);
+  for (const name of ["finish", "close", "aborted"]) {
+    assert.equal(sdkListeners[name].length > 0, !manual, `the wrapper watches ${name} only while it captures requests`);
+  }
   for (const name of ["finish", "close"]) {
     const remaining = response.listeners(name);
     for (const listener of sdkListeners[name]) {
