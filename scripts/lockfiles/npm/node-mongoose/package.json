@@ -2,7 +2,7 @@
   "name": "node-mongoose",
   "private": true,
   "dependencies": {
-    "@types/node": "26.6.10",
+    "@types/node": "26.6.11",
     "mongoose": "9.13.1",
     "typescript": "7.0.2"
   }

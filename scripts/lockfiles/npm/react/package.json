@@ -2,7 +2,7 @@
   "name": "react",
   "private": true,
   "dependencies": {
-    "@types/react": "19.3.2",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "jsdom": "31.0.1",
     "react": "19.3.1",

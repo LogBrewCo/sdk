@@ -3,7 +3,7 @@
   "private": true,
   "dependencies": {
     "@types/express": "5.0.6",
-    "@types/node": "26.6.10",
+    "@types/node": "26.6.11",
     "express": "5.3.0",
     "typescript": "7.0.2"
   }
