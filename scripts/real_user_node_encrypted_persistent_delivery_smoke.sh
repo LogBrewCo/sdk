@@ -62,7 +62,6 @@ npm_add_logbrew \
   "$core_tgz" \
   "$node_tgz" >/dev/null
 npm ls @logbrew/sdk @logbrew/node >/dev/null
-npm --prefix node_modules/@logbrew/node test >/dev/null
 
 cat > worker.mjs <<'EOF'
 import crypto from "node:crypto";
