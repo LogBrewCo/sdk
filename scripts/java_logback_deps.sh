@@ -102,48 +102,47 @@ fetch_maven_jars() {
 fetch_maven_jar() {
   local artifact_path="$1"
   local deps_dir="$2"
-  local base_url="${LOGBREW_MAVEN_REMOTE_URL:-https://repo.maven.apache.org/maven2}/$artifact_path"
-  local artifact_name
-  artifact_name="$(basename "$artifact_path")"
-  local jar_path="$deps_dir/$artifact_name.jar"
-  local checksum_path="$jar_path.sha256"
-  local cached_path="${LOGBREW_MAVEN_REPO:-$HOME/.m2/repository}/$artifact_path.jar"
-  # Maven Central answers 429 when many downloads start at once. curl retries a
-  # timeout or an HTTP 408, 429, 500, 502, 503, or 504 after the Retry-After
-  # time or a doubling delay (1 s, 2 s, 4 s ... 128 s), for up to 5 minutes. It
-  # does not retry a 404, so a missing jar fails at once and a missing .sha256
-  # file falls back to .sha1 at once.
+  local url="${LOGBREW_MAVEN_REMOTE_URL:-https://repo.maven.apache.org/maven2}/$artifact_path.jar"
+  # Maven Central answers 429 while the traffic from an address is over its
+  # limit, and asks clients to cache jars instead of retrying
+  # (https://central.sonatype.org/faq/429-error/). CI keeps this folder between
+  # runs (.github/workflows/ci.yml), so it downloads each jar once per version.
+  local cached_jar="${LOGBREW_MAVEN_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/logbrew-maven}/$artifact_path.jar"
+  local jar_name staging algorithm
+  jar_name="$(basename "$cached_jar")"
+  # On a cache miss, curl retries a timeout or an HTTP 408, 429, 500, 502, 503,
+  # or 504 after the Retry-After time or a doubling delay (1 s, 2 s, 4 s ...
+  # 128 s), for up to 5 minutes. It does not retry a 404, so a missing jar fails
+  # at once and a missing .sha256 file falls back to .sha1 at once.
   local -a retry_args=(--retry 8 --retry-max-time 300 --retry-connrefused)
   local -a curl_args=(
     --fail --silent --show-error --location "${retry_args[@]}" --connect-timeout 2 --max-time 120
   )
   local -a checksum_args=(--fail --silent --location "${retry_args[@]}" --connect-timeout 2 --max-time 30)
 
-  if [[ -f "$cached_path" && -f "$cached_path.sha256" ]]; then
-    cp "$cached_path" "$jar_path"
-    cp "$cached_path.sha256" "$checksum_path"
-    verify_java_checksum 256 "$jar_path" "$checksum_path"
-    return
-  fi
-  if [[ -f "$cached_path" && -f "$cached_path.sha1" ]]; then
-    cp "$cached_path" "$jar_path"
-    checksum_path="$jar_path.sha1"
-    cp "$cached_path.sha1" "$checksum_path"
-    verify_java_checksum 1 "$jar_path" "$checksum_path"
-    return
-  fi
-  if ! curl "${curl_args[@]}" --output "$jar_path" "$base_url.jar"; then
-    return 1
-  fi
-  if curl "${checksum_args[@]}" --output "$checksum_path" "$base_url.jar.sha256"; then
-    verify_java_checksum 256 "$jar_path" "$checksum_path"
-  else
-    checksum_path="$jar_path.sha1"
-    if ! curl "${checksum_args[@]}" --output "$checksum_path" "$base_url.jar.sha1"; then
-      return 1
+  if [[ ! -f "$cached_jar" ]]; then
+    mkdir -p "$(dirname "$cached_jar")"
+    staging="$(mktemp -d "$cached_jar.XXXXXX")"
+    if curl "${curl_args[@]}" --output "$staging/$jar_name" "$url"; then
+      for algorithm in 256 1; do
+        if curl "${checksum_args[@]}" --output "$staging/$jar_name.sha$algorithm" "$url.sha$algorithm"; then
+          # The checksum moves first, so a jar in the cache always has one.
+          verify_java_checksum "$algorithm" "$staging/$jar_name" "$staging/$jar_name.sha$algorithm" &&
+            mv "$staging/$jar_name.sha$algorithm" "$staging/$jar_name" "$(dirname "$cached_jar")/"
+          break
+        fi
+      done
     fi
-    verify_java_checksum 1 "$jar_path" "$checksum_path"
+    rm -rf "$staging"
   fi
+  for algorithm in 256 1; do
+    if [[ -f "$cached_jar" && -f "$cached_jar.sha$algorithm" ]]; then
+      verify_java_checksum "$algorithm" "$cached_jar" "$cached_jar.sha$algorithm" &&
+        cp "$cached_jar" "$deps_dir/$jar_name"
+      return
+    fi
+  done
+  return 1
 }
 
 verify_java_checksum() {

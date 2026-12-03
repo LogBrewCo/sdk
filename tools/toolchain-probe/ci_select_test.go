@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -231,7 +232,8 @@ func TestCIWorkflowUsesTheSelection(t *testing.T) {
 		strings.Count(focused, "${{") != 2 || !strings.Contains(focused, `"$UNIT_TEST_MODULES"`) {
 		t.Fatalf("focused unit tests must pass modules through the environment:\n%s", focused)
 	}
-	if !strings.Contains(contract, "timeout-minutes: 90") || strings.Contains(workflow, "hashFiles(") {
+	presenceGate := regexp.MustCompile(`(?m)^\s*if:.*hashFiles\(`)
+	if !strings.Contains(contract, "timeout-minutes: 90") || presenceGate.MatchString(workflow) {
 		t.Fatal("contract checks budget or repository-presence gate changed")
 	}
 }
