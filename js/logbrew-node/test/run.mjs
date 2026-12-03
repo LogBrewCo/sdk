@@ -21,6 +21,7 @@ const sdkLink = join(scopeDirectory, "sdk");
 const createdLink = !existsSync(sdkLink) && !existsSync(join(packageDirectory, "..", "sdk"));
 const reportDirectory = mkdtempSync(join(tmpdir(), "logbrew-node-tests-"));
 const report = join(reportDirectory, "junit.xml");
+const testFiles = readdirSync(testDirectory).filter((name) => /\.test\.[cm]?js$/u.test(name)).sort();
 
 try {
   if (createdLink) {
@@ -45,25 +46,7 @@ try {
       ...process.argv.slice(2),
       "--reporter=junit",
       `--reporter-outfile=${report}`,
-      "persistent-delivery.test.js",
-      "persistent-event-store.test.cjs",
-      "pino-instrumentation.test.js",
-      "breadcrumbs.test.js",
-      "exit-flush.test.js",
-      "fetch-transport.test.js",
-      "http-client-errors.test.js",
-      "http-server-delivery.test.js",
-      "http-route-names.test.js",
-      "http-express-routes.test.js",
-      "http-error-privacy.test.js",
-      "http-shared-client.test.js",
-      "operation-capture.test.js",
-      "process-errors.test.js",
-      "request-tracing.test.js",
-      "runtime-context.test.js",
-      "slow-input.test.js",
-      "span-start-time.test.js",
-      "user-context.test.js"
+      ...testFiles.map((name) => `./${name}`)
     ],
     {
     cwd: testDirectory,
@@ -74,7 +57,7 @@ try {
     readFileSync(report, "utf8").matchAll(/<testsuite [^>]*?file="([^"]*)"/gu),
     ([, file]) => basename(file)
   ));
-  const skippedFiles = readdirSync(testDirectory).filter((name) => /\.test\.[cm]?js$/u.test(name) && !ranFiles.has(name));
+  const skippedFiles = testFiles.filter((name) => !ranFiles.has(name));
   if (skippedFiles.length > 0) {
     throw new Error(`bun test did not run ${skippedFiles.join(", ")}`);
   }
