@@ -5,7 +5,7 @@
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
     "@types/better-sqlite3": "9.6.0",
-    "@types/node": "26.6.10",
+    "@types/node": "26.6.11",
     "prisma": "7.10.1",
     "typescript": "7.0.2"
   },

@@ -2,10 +2,10 @@
   "name": "npm-public-registry",
   "private": true,
   "dependencies": {
-    "@aws-sdk/client-eventbridge": "3.1177.0",
-    "@aws-sdk/client-sns": "3.1177.0",
-    "@aws-sdk/client-sqs": "3.1177.0",
-    "amqplib": "2.4.1",
+    "@aws-sdk/client-eventbridge": "3.1178.0",
+    "@aws-sdk/client-sns": "3.1178.0",
+    "@aws-sdk/client-sqs": "3.1178.0",
+    "amqplib": "2.4.2",
     "bullmq": "6.7.10",
     "kafkajs": "2.2.4"
   }

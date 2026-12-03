@@ -2,7 +2,7 @@
   "name": "node-queue-trace",
   "private": true,
   "dependencies": {
-    "@types/node": "26.6.10",
+    "@types/node": "26.6.11",
     "typescript": "7.0.2"
   }
 }
