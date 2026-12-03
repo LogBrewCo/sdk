@@ -439,7 +439,7 @@
       },
       "method": "Spring Boot 4 web app (embedded Tomcat) with the auto-registered LogBrewServletFilter and LogBrewSpringExceptionResolver, the LogBrewLogbackAppender on an SLF4J logger, LogBrewTrace.setUser in each controller, an automatic HttpTransport client with the documented service and deployment context, and a W3C traceparent; one request that succeeds and one whose controller throws",
       "probe": "tools/capture-matrix/probes/java/logbrew-java",
-      "inputs": "fea28947bd3f63a058f6e7501b6c9f4258bfa5627008b8a6795bf172d02d7a79"
+      "inputs": "dac97bbd317376e4606cc80292cafa1e7e8f582ded87225dddd0d33b3d7e2d93"
     },
     "js/logbrew-amqplib": {
       "share": 100.0,
