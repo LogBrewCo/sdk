@@ -176,6 +176,11 @@ updates:
         patterns: ["*"]
   # The smoke scripts install third-party packages with npm ci from these
   # lockfiles, the way a user installs them with npm.
+  # Each directory's .npmrc sets min-release-age=7, the same wait as the
+  # cooldown. Dependabot picks the version of an indirect dependency with a
+  # plain npm update, which would take a release inside the cooldown, and then
+  # writes the lockfile with --min-release-age, which refuses that release, so
+  # the whole run failed (dependabot/dependabot-core#16826).
   - package-ecosystem: npm
     directories:
       - /scripts/lockfiles/npm/amqplib
