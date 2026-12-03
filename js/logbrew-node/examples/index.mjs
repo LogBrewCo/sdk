@@ -1,16 +1,11 @@
 #!/usr/bin/env node
-import { spawn } from "node:child_process";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
 const commands = {
-  "first-useful-telemetry": "first-useful-telemetry.mjs",
-  "persistent-delivery": "persistent-delivery.mjs",
-  "readme-example": "readme-example.mjs",
-  "real-user-smoke": "real-user-smoke.mjs"
+  "first-useful-telemetry": () => import("./first-useful-telemetry.mjs"),
+  "persistent-delivery": () => import("./persistent-delivery.mjs"),
+  "readme-example": () => import("./readme-example.mjs"),
+  "real-user-smoke": () => import("./real-user-smoke.mjs")
 };
 
-const examplesDir = dirname(fileURLToPath(import.meta.url));
 const command = process.argv[2] ?? "real-user-smoke";
 
 if (command === "--help" || command === "-h") {
@@ -34,26 +29,16 @@ if (command === "--help" || command === "-h") {
 }
 
 if (command === "--list") {
-  for (const [name, file] of Object.entries(commands)) {
-    console.log(`${name} -> node node_modules/@logbrew/node/examples/index.mjs ${name} (${file})`);
+  for (const name of Object.keys(commands)) {
+    console.log(`${name} -> node node_modules/@logbrew/node/examples/index.mjs ${name} (${name}.mjs)`);
   }
   process.exit(0);
 }
 
-const file = commands[command];
-if (!file) {
+const runExample = commands[command];
+if (!runExample) {
   console.error(`Unknown command: ${command}`);
   process.exit(1);
 }
 
-const child = spawn(process.execPath, [join(examplesDir, file)], {
-  stdio: "inherit"
-});
-
-child.on("exit", (code, signal) => {
-  if (signal) {
-    process.kill(process.pid, signal);
-    return;
-  }
-  process.exit(code ?? 1);
-});
+await runExample();
