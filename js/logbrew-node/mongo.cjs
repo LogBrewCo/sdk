@@ -2,6 +2,7 @@
 
 const { SdkError } = require("@logbrew/sdk");
 const { createAutomaticEventId } = require("./automatic-event-id.cjs");
+const { spanStartTimestamp, spanTimestamp } = require("./span-support.cjs");
 const { normalizeSpanId, normalizeTraceId } = require("./trace-context.cjs");
 
 const INSTRUMENTED_MONGO_COLLECTION = Symbol.for("@logbrew/node.instrumentedMongoCollection");
@@ -302,7 +303,7 @@ async function captureMongoSpan(options, {
   };
 
   try {
-    options.client.span(id, typeof options.now === "function" ? options.now() : new Date().toISOString(), {
+    options.client.span(id, spanStartTimestamp(spanTimestamp(options), durationMs), {
       name: `${DEFAULT_SYSTEM} ${operationKind} ${operationName}${cursorMethod ? `.${cursorMethod}` : ""}`,
       traceId: trace.traceId,
       spanId: trace.spanId,

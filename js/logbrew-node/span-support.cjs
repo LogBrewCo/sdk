@@ -207,6 +207,20 @@ function spanTimestamp(options) {
   return typeof options.now === "function" ? Reflect.apply(options.now, options, []) : new Date().toISOString();
 }
 
+// Instrumentation reads the clock when a span ends, so its start is that reading minus its duration.
+/**
+ * @param {unknown} endTimestamp
+ * @param {unknown} durationMs
+ * @returns {unknown}
+ */
+function spanStartTimestamp(endTimestamp, durationMs) {
+  if (typeof endTimestamp !== "string" || typeof durationMs !== "number" || durationMs <= NO_DURATION) {
+    return endTimestamp;
+  }
+  const start = new Date(Date.parse(endTimestamp) - durationMs);
+  return Number.isNaN(start.getTime()) ? endTimestamp : start.toISOString();
+}
+
 /**
  * @param {ClientSpanOptions} options
  * @param {SpanRecord} span
@@ -216,7 +230,7 @@ function spanTimestamp(options) {
 async function emitSpan(options, span, failureContext) {
   const { trace } = span;
   try {
-    options.client.span(span.id, spanTimestamp(options), {
+    options.client.span(span.id, spanStartTimestamp(spanTimestamp(options), span.durationMs), {
       name: span.name,
 
       traceId: trace.traceId,
@@ -299,5 +313,6 @@ module.exports = {
   primitiveMetadata,
   slugify,
   spanEvents,
+  spanStartTimestamp,
   spanTimestamp
 };

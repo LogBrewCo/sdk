@@ -3,6 +3,7 @@
 const { createTraceparentHeaders, SdkError } = require("@logbrew/sdk");
 const diagnosticsChannel = require("node:diagnostics_channel");
 const { createAutomaticEventId } = require("./automatic-event-id.cjs");
+const { spanStartTimestamp, spanTimestamp } = require("./span-support.cjs");
 const { normalizeSpanId, normalizeTraceId } = require("./trace-context.cjs");
 
 const LOGBREW_UNDICI_INSTRUMENTATION = Symbol.for("@logbrew/node.undiciInstrumentation");
@@ -185,7 +186,7 @@ function captureUndiciSpan(options, state, endedAt, error) {
   }];
 
   try {
-    options.client.span(state.id, typeof options.now === "function" ? options.now() : new Date().toISOString(), {
+    options.client.span(state.id, spanStartTimestamp(spanTimestamp(options), durationMs), {
       name: `${state.method} ${state.path}`,
       traceId: state.trace.traceId,
       spanId: state.trace.spanId,

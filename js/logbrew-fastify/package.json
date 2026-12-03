@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/fastify",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "description": "Fastify plugin helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",

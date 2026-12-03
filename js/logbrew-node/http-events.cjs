@@ -10,7 +10,7 @@ const {
   getActiveLogBrewTrace
 } = require("./active-trace.cjs");
 const { requestRoute } = require("./route-template.cjs");
-const { slugify } = require("./span-support.cjs");
+const { slugify, spanStartTimestamp } = require("./span-support.cjs");
 
 /**
  * @import { LogBrewTraceContext } from "./index.cjs"
@@ -146,7 +146,7 @@ function defaultErrorEventId(_error, req) {
 function createTraceparentRequestSpan(traceContext, { durationMs, id, method, now, path, route, statusCode, responseCompleted, template }) {
   return {
     id,
-    timestamp: callHook(now, "now", []),
+    timestamp: spanStartTimestamp(callHook(now, "now", []), durationMs),
     type: "span",
 
     attributes: {

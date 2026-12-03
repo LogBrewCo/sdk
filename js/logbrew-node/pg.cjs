@@ -3,6 +3,7 @@
 const { SdkError } = require("@logbrew/sdk");
 const { createAutomaticEventId } = require("./automatic-event-id.cjs");
 const { trimUnderscores } = require("./internal.cjs");
+const { spanStartTimestamp, spanTimestamp } = require("./span-support.cjs");
 const { normalizeSpanId, normalizeTraceId } = require("./trace-context.cjs");
 
 const INSTRUMENTED_PG_QUERY = Symbol.for("@logbrew/node.instrumentedPgQuery");
@@ -165,7 +166,7 @@ async function capturePgQuerySpan(options, {
   };
 
   try {
-    options.client.span(id, typeof options.now === "function" ? options.now() : new Date().toISOString(), {
+    options.client.span(id, spanStartTimestamp(spanTimestamp(options), durationMs), {
       name: `${DEFAULT_SYSTEM} ${operationKind} ${operationName}`,
       traceId: trace.traceId,
       spanId: trace.spanId,

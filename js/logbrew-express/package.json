@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/express",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "Express middleware helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
