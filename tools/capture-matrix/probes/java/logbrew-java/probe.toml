@@ -1,5 +1,5 @@
 family = "java"
-method = "Spring Boot 4 web app (embedded Tomcat) with the auto-registered LogBrewServletFilter and LogBrewSpringExceptionResolver, the LogBrewLogbackAppender on an SLF4J logger, LogBrewTrace.setUser in each controller, an automatic HttpTransport client with the documented service and deployment context, and a W3C traceparent; one request that succeeds and one whose controller throws"
+method = "Spring Boot 4 web app (embedded Tomcat) with Spring Security signing in the user from an X-Forwarded-User header, the auto-registered LogBrewServletFilter with logbrew.servlet.user-from-principal=true and LogBrewSpringExceptionResolver, the LogBrewLogbackAppender on an SLF4J logger, an auto-instrumented RestTemplate, an automatic HttpTransport client with the documented service and deployment context, and a W3C traceparent; one request that succeeds and one whose RestTemplate payment call gets a 503 and throws"
 run = ["bash", "-c", "cp=\"$(cat {work}/classpath.txt)\" && javac --release 17 -parameters -cp \"$cp\" -d classes Probe.java && java -cp \"classes:$cp\" probe.Probe"]
 
 [not_applicable]

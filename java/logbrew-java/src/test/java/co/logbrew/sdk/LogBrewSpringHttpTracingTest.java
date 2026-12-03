@@ -26,6 +26,7 @@ public final class LogBrewSpringHttpTracingTest {
         testFailurePreservesOriginalExceptionAndCapturesTypeOnly();
         testIpv6HostIsNormalizedWithoutRequestTarget();
         testCaptureFailureIsAdvisory();
+        testRequestIssueCarriesOriginOnlyHttpBreadcrumb();
         System.out.println("java Spring HTTP tracing tests ok (" + testsRun + " tests)");
     }
 
@@ -142,6 +143,34 @@ public final class LogBrewSpringHttpTracingTest {
         assertNotContains(payload, "upstream fixture failure");
         assertNotContains(payload, sampleQuery());
         assertNotContains(payload, "order_123");
+        testsRun++;
+    }
+
+    private void testRequestIssueCarriesOriginOnlyHttpBreadcrumb() throws Exception {
+        LogBrewClient client = sampleClient("breadcrumb");
+        ClientHttpRequestInterceptor interceptor = LogBrewSpringHttpTracing.restClientInterceptor(client);
+
+        LogBrewTrace.Scope scope = LogBrewTrace.activate(LogBrewTraceContext.generate());
+        try {
+            interceptor.intercept(
+                request("https://user_7@PAYMENTS.example:8443/orders/order_123?" + sampleQuery()),
+                new byte[0],
+                (actualRequest, body) -> new MockClientHttpResponse(new byte[0], HttpStatus.SERVICE_UNAVAILABLE)
+            );
+            client.issue("evt_issue_checkout", "2026-07-20T08:00:01Z", IssueAttributes.create("Checkout failed", "error"));
+        } finally {
+            scope.close();
+        }
+
+        String payload = client.previewJson();
+        assertContains(payload, "\"category\": \"http.client\"");
+        assertContains(payload, "\"type\": \"http\"");
+        assertContains(payload, "\"level\": \"error\"");
+        assertContains(payload, "\"url\": \"https://payments.example:8443\"");
+        assertContains(payload, "\"status_code\": 503");
+        assertNotContains(payload, "order_123");
+        assertNotContains(payload, sampleQuery());
+        assertNotContains(payload, "user_7");
         testsRun++;
     }
 

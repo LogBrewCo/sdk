@@ -15,9 +15,11 @@ import reactor.core.publisher.Mono;
 /**
  * Explicit app-owned tracing for Spring {@code WebClient}.
  *
- * <p>The filter creates one W3C child span per subscription. It does not register Reactor hooks,
- * mutate other clients, or capture paths, URLs, query strings, headers, bodies, exception
- * messages, baggage, or tracestate.</p>
+ * <p>The filter creates one W3C child span per subscription. When a request subscribes, it also
+ * adds an {@code http.client} breadcrumb to that request with the method,
+ * {@code scheme://host[:port]}, and status code. It does not register Reactor hooks, mutate other
+ * clients, or capture paths, full URLs, query strings, headers, bodies, exception messages,
+ * baggage, or tracestate.</p>
  */
 public final class LogBrewSpringWebClientTracing {
     private LogBrewSpringWebClientTracing() {

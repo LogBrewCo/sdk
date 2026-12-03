@@ -426,7 +426,7 @@ HttpResponse<String> response = LogBrewHttpClientTracing.send(
 );
 ```
 
-`send(...)` and `sendAsync(...)` copy the request, replace only one normalized W3C `traceparent` header, create a child span under the active `LogBrewTrace` when present, and record method, route template, status code, duration, sampled state, and type-only exception summaries. They preserve app-owned headers on the actual request but never put arbitrary headers, payloads, full URLs, query strings, baggage, tracestate, exception messages, or stack traces into LogBrew payloads. Pass a low-cardinality `routeTemplate(...)` when paths contain user IDs or order IDs; otherwise the helper falls back to the request path with query and fragment removed.
+`send(...)` and `sendAsync(...)` copy the request, replace only one normalized W3C `traceparent` header, create a child span under the active `LogBrewTrace` when present, and record method, route template, status code, duration, sampled state, and type-only exception summaries. They preserve app-owned headers on the actual request but never put arbitrary headers, payloads, full URLs, query strings, baggage, tracestate, exception messages, or stack traces into LogBrew payloads. Pass a low-cardinality `routeTemplate(...)` when paths contain user IDs or order IDs; otherwise the helper falls back to the request path with query and fragment removed. Inside a request, each call also adds an `http.client` breadcrumb with the method, route template, and status code.
 
 ## Spring HTTP Client Spans
 
@@ -454,7 +454,8 @@ completion, or cancellation signal, and record method, normalized host, status, 
 state, and type-only failures. They never record paths, full URLs, query strings, arbitrary headers,
 bodies, exception messages, baggage, or tracestate. A request predicate can skip health checks or
 other app-selected traffic without modifying it; capture diagnostics stay advisory through
-`onError(...)`.
+`onError(...)`. Inside a request, each call also adds an `http.client` breadcrumb with the method,
+`scheme://host[:port]`, and status code, so the request's issues show the calls that led to them.
 
 Spring Boot 4 apps only need their existing `LogBrewClient` bean. When the matching Spring client
 classes are present, `LogBrewSpringBootHttpClientAutoConfiguration` instruments `RestClient.Builder`
@@ -482,7 +483,7 @@ LogBrewClient logBrewClient() {
 }
 ```
 
-The auto-configuration does not create clients from properties, load ingest config, patch servlet containers, or capture request bodies, arbitrary headers, cookies, query strings, full URLs, baggage, or tracestate. Set `logbrew.servlet.enabled=false` to disable both request integrations, `logbrew.servlet.capture-exceptions=false` to keep request spans/metrics but disable controller exception issues, `logbrew.servlet.event-id-prefix` to change event IDs, and `logbrew.servlet.order` to tune filter order.
+The auto-configuration does not create clients from properties, load ingest config, patch servlet containers, or capture request bodies, arbitrary headers, cookies, query strings, full URLs, baggage, or tracestate. Set `logbrew.servlet.enabled=false` to disable both request integrations, `logbrew.servlet.capture-exceptions=false` to keep request spans/metrics but disable controller exception issues, `logbrew.servlet.event-id-prefix` to change event IDs, `logbrew.servlet.order` to tune filter order, and `logbrew.servlet.user-from-principal=true` to send the signed-in user (see [Request User and Breadcrumbs](#request-user-and-breadcrumbs)).
 
 For non-Boot Jakarta Servlet apps, register `LogBrewServletFilter` yourself. For Boot apps that want a fully custom registration, set `logbrew.servlet.enabled=false` before registering your own filter:
 
@@ -520,11 +521,14 @@ import co.logbrew.sdk.LogBrewTrace;
 LogBrewTrace.setUser(account.publicId()); // an opaque app-owned ID, not an email address or name
 ```
 
-The ID stays with its own request, so it never reaches another request's events. Outside an active trace the call does nothing and returns `false`. Use `setUser(id, "anonymous")` for visitors who have not signed in. LogBrew stores only the ID and kind; it never collects email addresses, names, or IP addresses for you.
+The ID stays with its own request, so it never reaches another request's events. Outside an active trace the call does nothing and returns `false`. Use `setUser(id, "anonymous")` for visitors who have not signed in. By default LogBrew stores only the ID you pass and its kind; it never collects email addresses, names, or IP addresses for you.
+
+Apps that sign users in with Spring Security or with servlet container sign-in can let the servlet filter set the user. Set `logbrew.servlet.user-from-principal=true` in a Spring Boot app, or call `userFromPrincipal(true)` on a `LogBrewServletFilter` that you register yourself. The filter then sends the name of the request's signed-in principal (`HttpServletRequest#getUserPrincipal()`) as the user ID. Requests without a signed-in user get no user. The automatic filter runs after Spring Security, so it sees the user that Spring Security signed in. This option is off by default because a principal name is often an email address or a login name. Turn it on only when that name is an ID you can send. A `LogBrewTrace.setUser(...)` call later in the request replaces it.
 
 Each request also keeps the breadcrumbs that led up to an error, and its issues carry them in order:
 
 - Every record that `LogBrewLogbackAppender` or `LogBrewJulHandler` receives inside the request, as level, logger name, and message template. Arguments are never interpolated, so values passed to a logger stay out of breadcrumbs.
+- Every call that an instrumented `RestClient`, `RestTemplate`, `WebClient`, or `LogBrewHttpClientTracing` makes inside the request, as an `http.client` breadcrumb with the method, URL, and status code. The Spring clients keep only `scheme://host[:port]` as the URL, and `LogBrewHttpClientTracing` keeps the route template. Paths, query strings, and user info stay out of the URL.
 - Your own steps, added with `LogBrewTrace.addBreadcrumb(IssueBreadcrumb.create(timestamp, "checkout").message("payment submitted"))`.
 
 A request keeps its newest 64 breadcrumbs and marks the issue `breadcrumbsTruncated` when older ones were dropped. Work handed to another thread with `LogBrewTrace.wrapCurrent(...)` shares the request's user and breadcrumbs. An issue that sets its own breadcrumbs keeps only those.

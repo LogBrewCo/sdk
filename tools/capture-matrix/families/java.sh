@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the Java SDK jar the way scripts/check_java_package.sh compiles it, publish it to a local Maven
-# repository in $1, and resolve a Spring Boot web app's runtime classpath against it into $1/classpath.txt.
+# repository in $1, and resolve a Spring Boot web and security app's runtime classpath against it into $1/classpath.txt.
 set -euo pipefail
 
 work="$1"
@@ -40,6 +40,7 @@ repositories {
 dependencies {
     implementation 'co.logbrew:logbrew-sdk:$version'
     implementation 'org.springframework.boot:spring-boot-starter-web:$spring_boot_version'
+    implementation 'org.springframework.boot:spring-boot-starter-security:$spring_boot_version'
 }
 tasks.register('writeClasspath') {
     def classpath = configurations.runtimeClasspath

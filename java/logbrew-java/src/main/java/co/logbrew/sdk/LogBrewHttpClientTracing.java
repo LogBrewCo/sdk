@@ -23,7 +23,8 @@ import java.util.regex.Pattern;
  *
  * <p>The helpers copy the request, replace only one W3C {@code traceparent}
  * header, run the app-owned client call, and queue one sanitized
- * {@code http.client} span. They do not install a Java agent, set global
+ * {@code http.client} span. Inside a request they also add an {@code http.client} breadcrumb
+ * with the method, route template, and status code. They do not install a Java agent, set global
  * OpenTelemetry state, patch clients, or capture payloads, arbitrary headers,
  * full URLs, query strings, baggage, or tracestate.</p>
  *
@@ -107,7 +108,7 @@ public final class LogBrewHttpClientTracing {
         LogBrewTraceContext trace = childTrace(config.spanId);
         Instant startedAt = config.currentInstant();
         HttpRequest tracedRequest = requestWithTraceparent(request, trace.traceparent());
-        return new PreparedRequest(tracedRequest, method, routeTemplate, trace, startedAt);
+        return new PreparedRequest(tracedRequest, method, routeTemplate, trace, startedAt, RequestScope.current());
     }
 
     private static LogBrewTraceContext childTrace(String configuredSpanId) {
@@ -165,6 +166,8 @@ public final class LogBrewHttpClientTracing {
             Instant finishedAt = config.currentInstant();
             double durationMs = Duration.between(prepared.startedAt, finishedAt).toNanos() / 1_000_000.0;
             int statusCode = response == null ? responseStatusCode : response.statusCode();
+            RequestScope.recordHttp(prepared.scope, finishedAt.toString(), prepared.method, prepared.routeTemplate,
+                statusCode, requestError != null);
             Map<String, Object> metadata = httpMetadata(prepared, statusCode, requestError, bodyCancelled, config);
             SpanAttributes attributes = SpanAttributes
                 .create(
@@ -292,19 +295,22 @@ public final class LogBrewHttpClientTracing {
         private final String routeTemplate;
         private final LogBrewTraceContext trace;
         private final Instant startedAt;
+        private final RequestScope scope;
 
         private PreparedRequest(
             HttpRequest request,
             String method,
             String routeTemplate,
             LogBrewTraceContext trace,
-            Instant startedAt
+            Instant startedAt,
+            RequestScope scope
         ) {
             this.request = request;
             this.method = method;
             this.routeTemplate = routeTemplate;
             this.trace = trace;
             this.startedAt = startedAt;
+            this.scope = scope;
         }
     }
 

@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.List;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockAsyncContext;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -41,6 +42,7 @@ public final class LogBrewServletFilterTest {
         testServletFilterCorrelatesLogsSpanAndMetric();
         testServletFilterRethrowsAndRecordsUnhandledIssue();
         testRequestUserAndBreadcrumbsStayWithTheirRequest();
+        testPrincipalUserIsOptInAndSetUserReplacesIt();
         testServletFilterDoesNotInventIssueForStatusOnlyServerError();
         testAsyncCompletionCapturesFinalStatus();
         testAsyncErrorWaitsForCompletionAndKeepsPrivacy(false);
@@ -174,6 +176,41 @@ public final class LogBrewServletFilterTest {
         assertOccurrences(payload, "\"id\": \"user_123\"", 4, "only the first request's log, issue, span, and metric carry the user");
         assertTrue(LogBrewTrace.current().isEmpty(), "servlet filter closes trace after both requests");
         testsRun++;
+    }
+
+    private void testPrincipalUserIsOptInAndSetUserReplacesIt() throws Exception {
+        LogBrewClient defaultClient = sampleClient();
+        failPrincipalRequest(new LogBrewServletFilter(defaultClient), (servletRequest, servletResponse) -> { });
+        assertNotContains(defaultClient.previewJson(), "user_42");
+
+        LogBrewClient client = sampleClient();
+        LogBrewServletFilter filter = new LogBrewSpringBootAutoConfiguration()
+            .logBrewServletFilterRegistration(
+                client,
+                new MockEnvironment().withProperty("logbrew.servlet.user-from-principal", "true")
+            )
+            .getFilter();
+        failPrincipalRequest(filter, (servletRequest, servletResponse) -> { });
+        failPrincipalRequest(filter, (servletRequest, servletResponse) -> LogBrewTrace.setUser("acct_9"));
+
+        String payload = client.previewJson();
+        assertOccurrences(payload, "\"id\": \"user_42\"", 3, "the first request's issue, span, and metric carry the principal");
+        assertOccurrences(payload, "\"id\": \"acct_9\"", 3, "setUser replaces the principal for the second request");
+        testsRun++;
+    }
+
+    private static void failPrincipalRequest(LogBrewServletFilter filter, ThrowingChain handler) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/account");
+        request.setUserPrincipal(() -> "user_42");
+        try {
+            filter.doFilter(request, new MockHttpServletResponse(), chain((servletRequest, servletResponse) -> {
+                handler.run(servletRequest, servletResponse);
+                throw new IllegalStateException("account load failed");
+            }));
+            throw new AssertionError("expected servlet filter to rethrow request failure");
+        } catch (IllegalStateException expected) {
+            // The filter reports the escaped failure as an issue.
+        }
     }
 
     private static void failRequest(LogBrewServletFilter filter, ThrowingChain handler) throws Exception {
