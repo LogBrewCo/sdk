@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"strconv"
-	"sync/atomic"
 	"time"
 
 	"github.com/dlclark/regexp2"
@@ -32,12 +31,10 @@ var (
 
 type checkedSchema struct {
 	schema *jsonschema.Schema
-	failed atomic.Bool
 }
 
 type schemaRegexp struct {
 	expression *regexp2.Regexp
-	failed     *atomic.Bool
 }
 
 func (expression schemaRegexp) String() string {
@@ -45,20 +42,19 @@ func (expression schemaRegexp) String() string {
 }
 
 func (expression schemaRegexp) MatchString(value string) bool {
-	if expression.failed.Load() {
-		return false
-	}
 	matched, err := expression.expression.MatchString(value)
 	if err != nil {
-		expression.failed.Store(true)
+		// jsonschema.Regexp cannot return an error, and a false result can make `not` or
+		// an `if` branch succeed. Unwind to validateDocument, which fails this evaluation.
+		panic(errCheckRegex)
 	}
-	return err == nil && matched
+	return matched
 }
 
 // Reviewed 2026-09-05: RegexpEngine requires this interface-returning signature.
 //
 // Canonical-schema, offline-reference, and timeout tests cover the returned adapter.
-func (checker *checkedSchema) compileRegexp(pattern string) (jsonschema.Regexp, error) {
+func compileSchemaRegexp(pattern string) (jsonschema.Regexp, error) {
 	if len(pattern) > schemaPatternLimit {
 		return nil, errCheckRegex
 	}
@@ -67,7 +63,7 @@ func (checker *checkedSchema) compileRegexp(pattern string) (jsonschema.Regexp, 
 		return nil, errCheckSchema
 	}
 	expression.MatchTimeout = schemaRegexpTimeout
-	return schemaRegexp{expression: expression, failed: &checker.failed}, nil
+	return schemaRegexp{expression: expression}, nil
 }
 
 func compileCheckSchema(data []byte) (*checkedSchema, error) {
@@ -75,11 +71,10 @@ func compileCheckSchema(data []byte) (*checkedSchema, error) {
 	if !valid {
 		return nil, errCheckSchema
 	}
-	checker := new(checkedSchema)
 	compiler := jsonschema.NewCompiler()
 	compiler.DefaultDraft(jsonschema.Draft2020)
 	compiler.UseLoader(nil) // Only this resource and embedded standard metaschemas are available.
-	compiler.UseRegexpEngine(checker.compileRegexp)
+	compiler.UseRegexpEngine(compileSchemaRegexp)
 	compiler.AssertFormat()
 	compiler.AssertContent()
 	compiler.AssertVocabs()
@@ -87,11 +82,10 @@ func compileCheckSchema(data []byte) (*checkedSchema, error) {
 		return nil, errCheckSchema
 	}
 	compiled, err := compiler.Compile(schemaCheckURL)
-	if err != nil || checker.failed.Load() {
+	if err != nil {
 		return nil, errCheckSchema
 	}
-	checker.schema = compiled
-	return checker, nil
+	return &checkedSchema{schema: compiled}, nil
 }
 
 func (checker *checkedSchema) validate(data []byte) (bool, error) {
@@ -102,13 +96,18 @@ func (checker *checkedSchema) validate(data []byte) (bool, error) {
 	return checker.validateDocument(document)
 }
 
-func (checker *checkedSchema) validateDocument(document any) (bool, error) {
-	err := checker.schema.Validate(document)
-	// A failed match can make `not` or an `if` branch succeed. Its sticky flag
-	// therefore invalidates the entire evaluation, even when Validate returns nil.
-	if checker.failed.Load() {
-		return false, errCheckRegex
-	}
+func (checker *checkedSchema) validateDocument(document any) (valid bool, err error) {
+	// A failed match panics on this evaluation's goroutine, so it ends only this
+	// evaluation; others on the same checker, concurrent or later, are unaffected.
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if recovered != errCheckRegex {
+				panic(recovered)
+			}
+			valid, err = false, errCheckRegex
+		}
+	}()
+	err = checker.schema.Validate(document)
 	var rejected *jsonschema.ValidationError
 	if err != nil && !errors.As(err, &rejected) {
 		return false, errCheckSchema
