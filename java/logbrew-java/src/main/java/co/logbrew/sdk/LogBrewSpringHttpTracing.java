@@ -16,8 +16,10 @@ import org.springframework.http.client.ClientHttpResponse;
  * Explicit app-owned tracing for Spring {@code RestClient} and {@code RestTemplate}.
  *
  * <p>The interceptors create one W3C child span per request and record only bounded dependency
- * fields. They do not install global instrumentation or capture paths, URLs, query strings,
- * headers, bodies, exception messages, baggage, or tracestate.</p>
+ * fields. Inside a request they also add an {@code http.client} breadcrumb with the method,
+ * {@code scheme://host[:port]}, and status code. They do not install global instrumentation or
+ * capture paths, full URLs, query strings, headers, bodies, exception messages, baggage, or
+ * tracestate.</p>
  */
 public final class LogBrewSpringHttpTracing {
     private LogBrewSpringHttpTracing() {

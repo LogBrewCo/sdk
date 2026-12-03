@@ -44,6 +44,8 @@ public class LogBrewSpringBootAutoConfiguration {
             client,
             eventIdPrefix(environment),
             springMetadata(environment)
+        ).userFromPrincipal(
+            "true".equalsIgnoreCase(environment.getProperty("logbrew.servlet.user-from-principal", "").trim())
         );
         FilterRegistrationBean<LogBrewServletFilter> registration = new FilterRegistrationBean<>(filter);
         registration.setOrder(filterOrder(environment));
