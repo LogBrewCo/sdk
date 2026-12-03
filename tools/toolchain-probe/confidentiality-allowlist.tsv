@@ -89,6 +89,10 @@ quality/tool-matrix.toml	credential,token	has	broad token permissions, persisted
 quality/tool-matrix.toml	credential	has	persist-credentials: false on every checkout
 quality/tool-matrix.toml	secret	has	1 secrets-inherit);
 
+# The Maven jar cache steps restore a CI cache with actions/cache/restore.
+.github/workflows/ci.yml	restore	re	^\s*(?:- name: Restore the Maven jar cache|uses: actions/cache/restore@[0-9a-f]{40} # v[0-9.]+|restore-keys: maven-jars-)$
+quality/tool-matrix.toml	restore	line	uses = ["actions/cache/restore", "actions/cache/save"]
+
 .github/workflows/ci.yml	strategy	line	strategy:
 {.github/workflows/publish-nuget.yml,tests/test_release_metadata.py}	restore	has	dotnet pack dotnet/logbrew-dotnet/src/LogBrew.HttpClient/LogBrew.HttpClient.csproj --no-restore
 {.github/workflows/publish-nuget.yml,tests/test_release_metadata.py}	restore	has	dotnet restore dotnet/logbrew-dotnet/src/LogBrew.HttpClient/LogBrew.HttpClient.csproj
