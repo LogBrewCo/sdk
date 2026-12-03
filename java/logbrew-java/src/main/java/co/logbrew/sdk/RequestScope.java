@@ -13,6 +13,7 @@ import java.util.Map;
 final class RequestScope {
     private static final int MAX_LOG_MESSAGE = 512;
     private static final int MAX_LOGGER_NAME = 256;
+    private static final int MAX_URL = 256;
 
     private final Deque<Map<String, Object>> breadcrumbs = new ArrayDeque<>();
     private boolean breadcrumbsTruncated;
@@ -50,9 +51,9 @@ final class RequestScope {
      * name, and message template are kept, so logger arguments never reach breadcrumbs.
      */
     static void recordLog(String timestamp, String level, String logger, String template) {
-        LogBrewTrace.Active active = LogBrewTrace.active();
+        RequestScope scope = current();
         String message = bounded(template, MAX_LOG_MESSAGE);
-        if (active == null || message.isEmpty()) {
+        if (scope == null || message.isEmpty()) {
             return;
         }
         try {
@@ -66,9 +67,44 @@ final class RequestScope {
                 data.put("logger", loggerName);
                 breadcrumb.data(data);
             }
-            active.scope.addBreadcrumb(breadcrumb.toMap());
+            scope.addBreadcrumb(breadcrumb.toMap());
         } catch (RuntimeException ignored) {
             // Breadcrumbs are advisory and never change logging behavior.
+        }
+    }
+
+    /** Returns the scope of the trace active on this thread, or {@code null} outside one. */
+    static RequestScope current() {
+        LogBrewTrace.Active active = LogBrewTrace.active();
+        return active == null ? null : active.scope;
+    }
+
+    /**
+     * Records one outgoing HTTP call as a breadcrumb of the scope that started it. Callers pass
+     * only the URL part their span already records.
+     */
+    static void recordHttp(RequestScope scope, String timestamp, String method, String url, int statusCode, boolean failed) {
+        if (scope == null) {
+            return;
+        }
+        try {
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("method", method);
+            String boundedUrl = bounded(url, MAX_URL);
+            if (!boundedUrl.isEmpty()) {
+                data.put("url", boundedUrl);
+            }
+            if (statusCode > 0) {
+                data.put("status_code", Integer.valueOf(statusCode));
+            }
+            String level = failed || statusCode >= 500 ? "error" : statusCode >= 400 ? "warning" : "info";
+            scope.addBreadcrumb(IssueBreadcrumb.create(timestamp, "http.client")
+                .type("http")
+                .level(level)
+                .data(data)
+                .toMap());
+        } catch (RuntimeException ignored) {
+            // Breadcrumbs are advisory and never change the app's HTTP result.
         }
     }
 

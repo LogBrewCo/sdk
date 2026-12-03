@@ -11,6 +11,7 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.security.Principal;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -55,6 +56,7 @@ public final class LogBrewServletFilter implements Filter {
     private final Map<String, Object> baseMetadata;
     private final AtomicLong nextEventNumber = new AtomicLong();
     private final String requestStateAttribute = REQUEST_STATE_ATTRIBUTE + "_" + nextFilterNumber.incrementAndGet();
+    private volatile boolean userFromPrincipal;
 
     /**
      * Creates a filter that queues request spans and duration metrics on the provided client.
@@ -81,6 +83,17 @@ public final class LogBrewServletFilter implements Filter {
         this.baseMetadata = copiedMetadata == null ? Collections.emptyMap() : Collections.unmodifiableMap(copiedMetadata);
     }
 
+    /**
+     * Records the name of the request's signed-in principal, such as the Spring Security user, as
+     * the request's user ID. It is off by default because that name is often an email address.
+     * Turn it on when the name is an ID you can send. {@link LogBrewTrace#setUser(String)} in the
+     * request replaces it.
+     */
+    public LogBrewServletFilter userFromPrincipal(boolean enabled) {
+        userFromPrincipal = enabled;
+        return this;
+    }
+
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
         throws IOException, ServletException {
@@ -98,6 +111,9 @@ public final class LogBrewServletFilter implements Filter {
         } else {
             state = new RequestState(httpRequest, httpResponse);
             httpRequest.setAttribute(requestStateAttribute, state);
+            if (userFromPrincipal) {
+                state.recordPrincipalUser(httpRequest);
+            }
         }
         state.request = httpRequest;
         state.response = httpResponse;
@@ -128,6 +144,17 @@ public final class LogBrewServletFilter implements Filter {
             this.request = request;
             this.response = response;
             traceContext = traceContextFromIncomingHeader(request.getHeader(TRACEPARENT_HEADER));
+        }
+
+        private void recordPrincipalUser(HttpServletRequest httpRequest) {
+            try {
+                Principal principal = httpRequest.getUserPrincipal();
+                if (principal != null) {
+                    scope.user(TelemetryContext.builder().subject(principal.getName(), "user").build());
+                }
+            } catch (RuntimeException ignored) {
+                // A name that is not a valid user ID leaves the request without a user.
+            }
         }
 
         private void afterDispatch() {
