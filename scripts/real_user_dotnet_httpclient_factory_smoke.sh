@@ -209,7 +209,7 @@ using (selectedResponse)
 Require(
     selectedRequest.Headers.GetValues("traceparent").Single() == CallerTraceparent,
     "caller traceparent reset");
-Require(telemetry.PendingEvents() == 2, "one span per retry execution");
+Require(telemetry.PendingEvents() == 4, "one span and one duration metric per retry execution");
 
 using var noParentRequest = new HttpRequestMessage(HttpMethod.Get, new Uri(server.BaseUri, "/no-parent"));
 noParentRequest.Headers.TryAddWithoutValidation("traceparent", CallerTraceparent);
@@ -218,16 +218,17 @@ using (var noParentResponse = await selected.SendAsync(noParentRequest).Configur
     Require(noParentResponse.StatusCode == HttpStatusCode.OK, "no-parent response");
 }
 
-Require(telemetry.PendingEvents() == 2, "no-parent pass-through");
+Require(telemetry.PendingEvents() == 4, "no-parent pass-through");
 using (LogBrewTrace.Activate(root))
 using (var plainResponse = await plain.GetAsync(new Uri(server.BaseUri, "/plain")).ConfigureAwait(false))
 {
     Require(plainResponse.StatusCode == HttpStatusCode.OK, "plain response");
 }
 
-Require(telemetry.PendingEvents() == 2, "unselected pass-through");
+Require(telemetry.PendingEvents() == 4, "unselected pass-through");
 var preview = telemetry.PreviewJson();
 Require(Count(preview, "\"type\": \"span\"") == 2, "captured spans");
+Require(Count(preview, "\"type\": \"metric\"") == 2, "captured duration metrics");
 Require(preview.Contains("\"host\": \"localhost\"", StringComparison.Ordinal), "normalized host");
 Require(preview.Contains("\"statusCode\": 503", StringComparison.Ordinal), "retry failure status");
 Require(preview.Contains("\"statusCode\": 200", StringComparison.Ordinal), "retry success status");
@@ -271,6 +272,7 @@ var intake = requests.Single(request => request.Path == "/v1/events");
 Require(intake.Traceparent.Length == 0, "SDK delivery traceparent");
 Require(intake.Authorization == "Bearer " + IngestKey, "SDK delivery authentication");
 Require(Count(intake.Body, "\"type\": \"span\"") == 2, "intake span count");
+Require(Count(intake.Body, "\"type\": \"metric\"") == 2, "intake duration metric count");
 Require(!intake.Body.Contains(IngestKey, StringComparison.Ordinal), "ingest key body privacy");
 
 Console.WriteLine("{\"ok\":true,\"requests\":5,\"sdkDeliveryRequests\":1}");
