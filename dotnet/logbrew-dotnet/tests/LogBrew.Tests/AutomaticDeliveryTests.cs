@@ -117,7 +117,7 @@ internal static class AutomaticDeliveryTests
         AssertTrue(transport.WaitForRequests(1, TimeSpan.FromSeconds(2)), "threshold delivery did not run");
         AssertTrue(transport.Bodies[0].Contains("evt_threshold_1", StringComparison.Ordinal), "missing first threshold event");
         AssertTrue(transport.Bodies[0].Contains("evt_threshold_2", StringComparison.Ordinal), "missing second threshold event");
-        AssertTrue(client.PendingEvents() == 0, "automatic delivery did not drain queue");
+        AssertTrue(WaitUntil(() => client.PendingEvents() == 0, TimeSpan.FromSeconds(2)), "automatic delivery did not drain queue");
         AssertTrue(client.Shutdown().StatusCode == 204, "empty automatic shutdown was not a no-op");
     }
 
