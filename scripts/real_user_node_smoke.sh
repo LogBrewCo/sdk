@@ -59,6 +59,17 @@ grep -q '^package/examples/index.mjs$' "$tmp_dir/node-tarball.txt"
 grep -q '^package/examples/package.json$' "$tmp_dir/node-tarball.txt"
 grep -q '^package/examples/readme-example.mjs$' "$tmp_dir/node-tarball.txt"
 grep -q '^package/examples/real-user-smoke.mjs$' "$tmp_dir/node-tarball.txt"
+if grep -q '^package/test/' "$tmp_dir/node-tarball.txt"; then
+  echo "@logbrew/node must not ship its tests" >&2
+  exit 1
+fi
+node_unpacked="$tmp_dir/node-unpacked"
+mkdir -p "$node_unpacked"
+tar -xzf "$node_tgz" -C "$node_unpacked"
+if grep -rl 'child_process' "$node_unpacked/package" >&2; then
+  echo "@logbrew/node must not use node:child_process" >&2
+  exit 1
+fi
 tar -xOf "$node_tgz" package/README.md > "$tmp_dir/node-readme.md"
 grep -q 'npm install @logbrew/sdk @logbrew/node' "$tmp_dir/node-readme.md"
 grep -q 'pnpm add @logbrew/sdk @logbrew/node' "$tmp_dir/node-readme.md"

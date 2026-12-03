@@ -80,10 +80,6 @@
     "outbound-types.d.ts",
     "queue-types.d.ts",
     "span-types.d.ts",
-    "test/persistent-delivery.test.js",
-    "test/pino-instrumentation.test.js",
-    "test/runtime-context.test.js",
-    "test/run.mjs",
     "README.md",
     "examples"
   ],
