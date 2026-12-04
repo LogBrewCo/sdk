@@ -266,7 +266,7 @@ function persistentPayloadJson(batches) {
 function shouldClearPersistedBatch(statusCode) {
   return typeof statusCode === "number" && (
     (statusCode >= 200 && statusCode < 300) ||
-    (statusCode >= 400 && statusCode < 500 && statusCode !== 429)
+    (statusCode >= 400 && statusCode < 500 && statusCode !== 408 && statusCode !== 429)
   );
 }
 

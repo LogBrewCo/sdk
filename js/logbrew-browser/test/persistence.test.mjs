@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cp, mkdtemp, mkdir, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -9,7 +10,7 @@ const CLIENT_KEY = "LOGBREW_BROWSER_KEY";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "../../..");
 
-async function importBrowserPackage() {
+async function importBrowserPackage(entry = "index.js") {
   const tempDir = await mkdtemp(join(tmpdir(), "logbrew-browser-test-"));
   await mkdir(join(tempDir, "node_modules", "@logbrew"), { recursive: true });
   await cp(resolve(repoRoot, "js/logbrew-js"), join(tempDir, "node_modules", "@logbrew", "sdk"), {
@@ -18,7 +19,10 @@ async function importBrowserPackage() {
   await cp(resolve(repoRoot, "js/logbrew-browser"), join(tempDir, "node_modules", "@logbrew", "browser"), {
     recursive: true
   });
-  const imported = await import(pathToFileURL(join(tempDir, "node_modules", "@logbrew", "browser", "index.js")));
+  const entryPath = join(tempDir, "node_modules", "@logbrew", "browser", entry);
+  const imported = entry === "index.cjs"
+    ? createRequire(import.meta.url)(entryPath)
+    : await import(pathToFileURL(entryPath));
   return {
     imported,
     async removeTempDir() {
@@ -66,6 +70,36 @@ test("persistent browser transport stores retryable batches without auth and rep
     await removeTempDir();
   }
 });
+
+for (const entry of ["index.js", "index.cjs"]) {
+  test(`${entry} persistent transport keeps a timed-out batch for replay and drops a rejected one`, async () => {
+    const { imported, removeTempDir } = await importBrowserPackage(entry);
+    const { createPersistentBrowserTransport } = imported;
+    try {
+      for (const [statusCode, kept] of [[408, true], [400, false]]) {
+        const storage = createMemoryStorage();
+        const transport = createPersistentBrowserTransport({
+          storage,
+          transport: {
+            async send() {
+              return { statusCode };
+            }
+          }
+        });
+        const body = JSON.stringify({
+          events: [{ id: `evt_status_${statusCode}`, type: "log" }],
+          sdk: { name: "logbrew-browser", version: "0.1.0" }
+        });
+
+        await transport.send(CLIENT_KEY, body);
+
+        assert.equal(transport.pendingStoredBatches(), kept ? 1 : 0, `status ${statusCode}`);
+      }
+    } finally {
+      await removeTempDir();
+    }
+  });
+}
 
 test("persistent browser transport coordinates replay across tabs", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();
