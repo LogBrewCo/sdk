@@ -10,9 +10,9 @@
   "dependencies": {
     "@logbrew/browser": "0.1.26",
     "@logbrew/node": "0.1.30",
-    "@logbrew/sdk": "0.1.48",
-    "@sentry/browser": "11.18.0",
-    "@sentry/node": "11.18.0",
+    "@logbrew/sdk": "0.1.49",
+    "@sentry/browser": "11.19.0",
+    "@sentry/node": "11.19.0",
     "esbuild": "0.28.2",
     "web-vitals": "6.2.3"
   },
