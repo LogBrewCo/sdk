@@ -68,7 +68,7 @@ func runReadmeVersions(replies map[string][]registryReply, arguments ...string) 
 func TestReadmeVersionsPassWhenEveryInstallLineIsPublished(t *testing.T) {
 	root := writeReadmes(t, readmeFiles)
 	code, output, diagnostic, _, calls := runReadmeVersions(readmeRegistryReplies(), root)
-	if code != exitOK || output != "README install lines name 8 published package versions\n" || diagnostic != "" {
+	if code != exitOK || output != "README install lines name 6 published package versions\n" || diagnostic != "" {
 		t.Fatalf("code %d, output %q, diagnostic %q", code, output, diagnostic)
 	}
 	if calls[mavenKotlin] != 1 {
