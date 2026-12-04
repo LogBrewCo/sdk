@@ -104,7 +104,7 @@ func TestUnpublishedVersionsFailWhenAManifestOrRegistryIsUnreadable(t *testing.T
 	}
 	replies[nugetHangfire] = []registryReply{{0, ""}, {http.StatusServiceUnavailable, ""}}
 	code, output, diagnostic, slept := runUnpublishedVersions(replies, root)
-	if code != exitFailure || output != "" || slept != 2*registryRetrySeconds ||
+	if code != exitFailure || output != "" || slept != 5+10+20+40 ||
 		!strings.HasPrefix(diagnostic, "rust/logbrew/Cargo.toml: ") ||
 		!strings.HasSuffix(diagnostic, "\ncannot read NuGet LogBrew.Hangfire versions: HTTP 503 from "+nugetHangfire+"\n") {
 		t.Fatalf("code %d, output %q, diagnostic %q, slept %v", code, output, diagnostic, slept)

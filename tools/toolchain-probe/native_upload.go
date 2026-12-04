@@ -337,8 +337,14 @@ func uploadResult(status int) string {
 		return "auth_failed"
 	case status == 400 || status == 413:
 		return "validation_failed"
-	case status == 408 || status == 429 || status >= 500:
+	case retryableStatus(status):
 		return "retryable_error"
 	}
 	return "upload_failed"
+}
+
+// retryableStatus reports whether a request that got this HTTP status may
+// succeed when sent again: a request timeout, a rate limit, or a server error.
+func retryableStatus(status int) bool {
+	return status == http.StatusRequestTimeout || status == http.StatusTooManyRequests || status >= 500
 }

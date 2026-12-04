@@ -388,7 +388,7 @@ func (run *registryRun) present(check registryCheck, expected []string) []string
 }
 
 func (run *registryRun) attempt(check registryCheck, expected []string) []string {
-	payload, status, err := run.fetch(check)
+	payload, status, _, err := run.fetch(check)
 	switch {
 	case status != 0:
 		return []string{fmt.Sprintf("%s: registry returned HTTP %d for %s", check.label, status, check.url)}
@@ -405,7 +405,7 @@ func (run *registryRun) attempt(check registryCheck, expected []string) []string
 
 // absent passes when a registry lists none of the forbidden versions.
 func (run *registryRun) absent(check registryCheck, forbidden []string) []string {
-	payload, status, err := run.fetch(check)
+	payload, status, _, err := run.fetch(check)
 	if status == http.StatusNotFound {
 		return nil
 	}
@@ -423,13 +423,14 @@ func (run *registryRun) absent(check registryCheck, forbidden []string) []string
 }
 
 // fetch reads one registry page the way Python's urllib does: redirects
-// followed, no content decoding, and any other status than 2xx reported.
-func (run *registryRun) fetch(check registryCheck) (any, int, error) {
+// followed, no content decoding, and any other status than 2xx reported with
+// its Retry-After header.
+func (run *registryRun) fetch(check registryCheck) (any, int, string, error) {
 	if !(run.timeout >= 0 && run.timeout <= pyMaxSeconds) {
 		panic(nativeStop{exitFailure, "invalid timeout: " + pyG(run.timeout)})
 	}
 	if run.timeout == 0 {
-		return nil, 0, errors.New("timed out")
+		return nil, 0, "", errors.New("timed out")
 	}
 	client := &http.Client{Transport: run.transport, Timeout: time.Duration(run.timeout * float64(time.Second))}
 	request, _ := http.NewRequest(http.MethodGet, check.url, nil)
@@ -440,7 +441,7 @@ func (run *registryRun) fetch(check registryCheck) (any, int, error) {
 	if err == nil {
 		defer response.Body.Close()
 		if response.StatusCode < 200 || response.StatusCode > 299 {
-			return nil, response.StatusCode, nil
+			return nil, response.StatusCode, response.Header.Get("Retry-After"), nil
 		}
 		body, err = io.ReadAll(response.Body)
 	}
@@ -450,14 +451,14 @@ func (run *registryRun) fetch(check registryCheck) (any, int, error) {
 	}
 	switch {
 	case err != nil:
-		return nil, 0, err
+		return nil, 0, "", err
 	case !utf8.Valid(body):
-		return nil, 0, errUnicodeDecode
+		return nil, 0, "", errUnicodeDecode
 	case check.text:
-		return string(body), 0, nil
+		return string(body), 0, "", nil
 	}
 	payload, err := decodePlanJSON(body)
-	return payload, 0, err
+	return payload, 0, "", err
 }
 
 // pause sleeps, and stops on a length Python's time.sleep rejects.

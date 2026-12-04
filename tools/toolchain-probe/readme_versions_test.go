@@ -3,8 +3,11 @@ package main
 import (
 	"bytes"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -106,13 +109,86 @@ func TestReadmeVersionsRetryAnUnreadableRegistry(t *testing.T) {
 	code, _, diagnostic, slept, calls := runReadmeVersions(replies, root)
 	want := "README.md:1: cannot read RubyGems logbrew-sdk versions: HTTP 502 from " + rubyGemsVersions + "\n"
 	if code != exitFailure || diagnostic != want || calls[rubyGemsVersions] != registryAttempts ||
-		slept != 3*registryRetrySeconds {
+		slept != 5+10+20+40+5 {
 		t.Fatalf("code %d, diagnostic %q, calls %v, slept %v", code, diagnostic, calls, slept)
 	}
 	replies[rubyGemsVersions] = []registryReply{{0, ""}}
 	_, _, diagnostic, _, _ = runReadmeVersions(replies, root)
 	if want = "README.md:1: cannot read RubyGems logbrew-sdk versions: connection refused\n"; diagnostic != want {
 		t.Fatalf("diagnostic %q, want %q", diagnostic, want)
+	}
+}
+
+// registryServer answers each request with the next scripted status and
+// Retry-After value, then with 200 and the Kotlin Maven metadata.
+type registryServer struct {
+	server   *httptest.Server
+	requests int
+}
+
+func newRegistryServer(t *testing.T, replies ...[2]string) *registryServer {
+	t.Helper()
+	registry := &registryServer{}
+	registry.server = httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		registry.requests++
+		if registry.requests > len(replies) {
+			_, _ = writer.Write([]byte(readmeRegistryReplies()[mavenKotlin][0].body))
+			return
+		}
+		reply := replies[registry.requests-1]
+		if reply[1] != "" {
+			writer.Header().Set("Retry-After", reply[1])
+		}
+		status, _ := strconv.Atoi(reply[0])
+		writer.WriteHeader(status)
+	}))
+	t.Cleanup(registry.server.Close)
+	return registry
+}
+
+// RoundTrip sends every registry request to the test server.
+func (registry *registryServer) RoundTrip(request *http.Request) (*http.Response, error) {
+	target, _ := url.Parse(registry.server.URL)
+	request = request.Clone(request.Context())
+	request.URL.Scheme, request.URL.Host, request.Host = target.Scheme, target.Host, ""
+	return registry.server.Client().Transport.RoundTrip(request)
+}
+
+func runReadmeVersionsAgainst(t *testing.T, registry *registryServer) (int, string, float64) {
+	t.Helper()
+	root := writeTree(t, map[string]string{"README.md": "implementation(\"co.logbrew:logbrew-kotlin:0.2.3\")\n" +
+		"Then add `co.logbrew:logbrew-kotlin:0.2.3`.\n"})
+	slept := 0.0
+	var output, diagnostic bytes.Buffer
+	code := checkReadmeVersions([]string{root}, registry, func(seconds float64) { slept += seconds }, &output,
+		&diagnostic)
+	return code, diagnostic.String(), slept
+}
+
+func TestReadmeVersionsWaitOutARateLimit(t *testing.T) {
+	registry := newRegistryServer(t, [2]string{"429", "2"})
+	code, diagnostic, slept := runReadmeVersionsAgainst(t, registry)
+	if code != exitOK || diagnostic != "" || registry.requests != 2 || slept != 2 {
+		t.Fatalf("code %d, diagnostic %q, requests %d, slept %v; want a pass after 2 requests and the "+
+			"2 seconds Retry-After asks for", code, diagnostic, registry.requests, slept)
+	}
+}
+
+func TestReadmeVersionsReadAnUnreadableRegistryOncePerRun(t *testing.T) {
+	registry := newRegistryServer(t, [2]string{"429", "3600"}, [2]string{"429", "Thu, 01 Jan 2026 00:00:00 GMT"},
+		[2]string{"503", ""}, [2]string{"503", ""}, [2]string{"503", ""})
+	code, diagnostic, slept := runReadmeVersionsAgainst(t, registry)
+	problem := " cannot read Maven Central logbrew-kotlin versions: HTTP 503 from " + mavenKotlin + "\n"
+	if code != exitFailure || diagnostic != "README.md:1:"+problem+"README.md:2:"+problem ||
+		registry.requests != registryAttempts || slept != registryMaxRetrySeconds+0+20+40 {
+		t.Fatalf("code %d, diagnostic %q, requests %d, slept %v", code, diagnostic, registry.requests, slept)
+	}
+	registry = newRegistryServer(t, [2]string{"403", "1"})
+	code, diagnostic, slept = runReadmeVersionsAgainst(t, registry)
+	if code != exitFailure || !strings.HasSuffix(diagnostic, "HTTP 403 from "+mavenKotlin+"\n") ||
+		registry.requests != 1 || slept != 0 {
+		t.Fatalf("code %d, diagnostic %q, requests %d, slept %v; want 1 request for a status that "+
+			"does not clear on retry", code, diagnostic, registry.requests, slept)
 	}
 }
 
