@@ -30,3 +30,4 @@ rules:
       - publish-release.yml
       - reconcile-public-packages.yml
       - release-readiness.yml
+      - release-registries.yml

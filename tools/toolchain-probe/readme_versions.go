@@ -12,14 +12,14 @@ import (
 )
 
 const (
-	readmeVersionsMode  = "readme-versions"
-	readmeVersionsUsage = "usage: readme-versions [ROOT]\n"
-	readmeAttempts      = 3
-	readmeRetrySeconds  = 5
+	readmeVersionsMode   = "readme-versions"
+	readmeVersionsUsage  = "usage: readme-versions [ROOT]\n"
+	registryAttempts     = 3
+	registryRetrySeconds = 5
 )
 
-// readmeRegistry is where an install line gets the package version it names.
-type readmeRegistry struct {
+// packageRegistry is where a package lists the versions it has published.
+type packageRegistry struct {
 	label    string
 	url      func(name string) string
 	versions func(any) []string
@@ -27,31 +27,31 @@ type readmeRegistry struct {
 }
 
 var (
-	readmeRubyGems = readmeRegistry{"RubyGems", func(name string) string {
+	rubyGemsIndex = packageRegistry{"RubyGems", func(name string) string {
 		return "https://rubygems.org/api/v1/versions/" + name + ".json"
 	}, rubygemsVersions, false}
-	readmeMaven = readmeRegistry{"Maven Central", func(name string) string {
+	mavenIndex = packageRegistry{"Maven Central", func(name string) string {
 		return "https://repo1.maven.org/maven2/co/logbrew/" + name + "/maven-metadata.xml"
 	}, mavenVersions, true}
-	readmePyPI = readmeRegistry{"PyPI", func(name string) string {
+	pypiIndex = packageRegistry{"PyPI", func(name string) string {
 		return "https://pypi.org/pypi/" + name + "/json"
 	}, pypiVersions, false}
-	readmeSwiftPM = readmeRegistry{"the GitHub repository", func(name string) string {
+	swiftPMIndex = packageRegistry{"the GitHub repository", func(name string) string {
 		return "https://github.com/" + name + ".git/info/refs?service=git-upload-pack"
 	}, gitTagVersions, true}
 	// readmeInstalls lists every install line form that names a LogBrew
 	// package version. Each pattern captures the package, then the version.
 	readmeInstalls = []struct {
 		pattern  *regexp.Regexp
-		registry readmeRegistry
+		registry packageRegistry
 	}{
-		{regexp.MustCompile(`gem\s+"(logbrew[\w-]*)"\s*,\s*"(?:~>|>=|=)?\s*(\d[^"]*)"`), readmeRubyGems},
+		{regexp.MustCompile(`gem\s+"(logbrew[\w-]*)"\s*,\s*"(?:~>|>=|=)?\s*(\d[^"]*)"`), rubyGemsIndex},
 		{regexp.MustCompile(`<groupId>co\.logbrew</groupId>\s*<artifactId>([\w-]+)</artifactId>\s*` +
-			`<version>([^<]+)</version>`), readmeMaven},
-		{regexp.MustCompile(`co\.logbrew:([\w-]+):(\d(?:[\w.-]*\w)?)`), readmeMaven},
-		{regexp.MustCompile(`\b(logbrew-[a-z]+)(?:\[[\w,]+\])?\s*(?:==|>=|~=)\s*(\d(?:[\w.]*\w)?)`), readmePyPI},
+			`<version>([^<]+)</version>`), mavenIndex},
+		{regexp.MustCompile(`co\.logbrew:([\w-]+):(\d(?:[\w.-]*\w)?)`), mavenIndex},
+		{regexp.MustCompile(`\b(logbrew-[a-z]+)(?:\[[\w,]+\])?\s*(?:==|>=|~=)\s*(\d(?:[\w.]*\w)?)`), pypiIndex},
 		{regexp.MustCompile(`\.package\(url:\s*"https://github\.com/(LogBrewCo/\w+)(?:\.git)?",\s*from:\s*"([^"]+)"`),
-			readmeSwiftPM},
+			swiftPMIndex},
 	}
 	gitTagVersion = regexp.MustCompile(`refs/tags/v?(\d+\.\d+\.\d+[\w.+-]*)`)
 )
@@ -59,7 +59,7 @@ var (
 // readmePin is one install line: the README place, package, and version.
 type readmePin struct {
 	place, name, version string
-	registry             readmeRegistry
+	registry             packageRegistry
 }
 
 // checkReadmeVersions fails when a README install line names a LogBrew
@@ -83,7 +83,7 @@ func checkReadmeVersions(arguments []string, transport http.RoundTripper, sleep 
 		versions, read := published[url]
 		if !read {
 			var problem string
-			if versions, problem = readmeVersionsAt(run, registryCheck{label: pin.name, url: url,
+			if versions, problem = registryVersionsAt(run, registryCheck{label: pin.name, url: url,
 				versions: pin.registry.versions, text: pin.registry.text}); problem != "" {
 				failures = append(failures, fmt.Sprintf("%s: cannot read %s %s versions: %s", pin.place,
 					pin.registry.label, pin.name, problem))
@@ -132,13 +132,13 @@ func readmePins(root string) ([]readmePin, []string) {
 	return pins, failures
 }
 
-// readmeVersionsAt reads the versions a registry lists. A missing package
+// registryVersionsAt reads the versions a registry lists. A missing package
 // lists none; other failures retry, then return the last problem.
-func readmeVersionsAt(run *registryRun, check registryCheck) ([]string, string) {
+func registryVersionsAt(run *registryRun, check registryCheck) ([]string, string) {
 	problem := ""
-	for attempt := range readmeAttempts {
+	for attempt := range registryAttempts {
 		if attempt > 0 {
-			run.pause(readmeRetrySeconds)
+			run.pause(registryRetrySeconds)
 		}
 		payload, status, err := run.fetch(check)
 		switch {
