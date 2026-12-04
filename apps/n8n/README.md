@@ -4,7 +4,9 @@ Connect [LogBrew](https://logbrew.co) error tracking and logs to your n8n workfl
 
 ## Installation
 
-In n8n, open **Settings**, then **Community Nodes**, choose **Install**, and enter `n8n-nodes-logbrew`. The n8n docs explain [community node installation](https://docs.n8n.io/integrations/community-nodes/installation/) for self-hosted instances.
+You need a self-hosted n8n and the owner or admin role. n8n Cloud does not install community nodes that n8n has not verified.
+
+In n8n, open **Settings**, then **Community Nodes**, choose **Install**, and enter `n8n-nodes-logbrew`. The n8n docs explain [community node installation](https://docs.n8n.io/integrations/community-nodes/installation/).
 
 ## Nodes
 
@@ -12,24 +14,26 @@ In n8n, open **Settings**, then **Community Nodes**, choose **Install**, and ent
 | --- | --- | --- |
 | LogBrew Trigger | New Issue | Starts the workflow for each issue LogBrew sees for the first time in the project. Each item has the title, severity, occurrence count, and a link to the issue in LogBrew. |
 | LogBrew Trigger | Alert Fired | Starts the workflow when one of the project's alert rules fires. |
-| LogBrew | Send a Log | Sends one log line with a level, a message, and your own attributes. |
-| LogBrew | Resolve an Issue | Marks an issue resolved. LogBrew opens it again if the error comes back. |
+| LogBrew | Send a log | Sends one log line with a level, a message, and your own attributes. |
+| LogBrew | Resolve an issue | Marks an issue resolved. LogBrew opens it again if the error comes back. |
 
 The LogBrew node also works as a tool for the n8n AI Agent node.
 
 ## Credentials
 
-1. On the [API page](https://logbrew.co/account/api) of your LogBrew account, create a token. Under **Access**, choose **Read** for **Projects**, **Read & Write** for **Issues, logs & traces**, and **Read** for **Alert rules**. The **Scopes** list then shows `projects:read`, `telemetry:read`, `issues:write`, and `alerts:read`. Resolve an Issue needs `issues:write`; if you do not resolve issues, choose **Read** for **Issues, logs & traces**.
+1. In LogBrew, go to **Settings** and then [API Tokens](https://logbrew.co/account/api). Under **Purpose**, choose **Automation**. Under **Project access**, keep **All projects** or choose the projects your workflows use. Select **Create Token**. Copy the token now, because LogBrew shows it only once.
 2. To send logs, open **API Keys** in your LogBrew project and create an ingest key.
-3. In n8n, create a **LogBrew API** credential. Paste the API token, and the ingest key if you send logs.
+3. In n8n, create a **LogBrew API** credential. Paste the token into **API Token**, and the ingest key into **Ingest Key** if you send logs. Save it. n8n shows **Connection tested successfully**.
 
-Keep the API URL `https://api.logbrew.co`. Change it only when your team runs LogBrew at another address.
+An Automation token reads projects, issues, logs, traces, and alert rules, and it can update issues. Resolve an issue needs the update access. If your workflows never resolve issues, choose **Custom** after **Automation** and set **Issues, logs & traces** to **Read**.
+
+Keep the API URL `https://api.logbrew.co`. Change it only when your team runs LogBrew at another address. The [LogBrew n8n guide](https://docs.logbrew.co/guides/n8n) has each step in detail.
 
 ## Example workflows
 
 - **New issue to Slack.** LogBrew Trigger (New Issue) followed by a Slack node that posts the title, severity, and link.
 - **Alert to a ticket.** LogBrew Trigger (Alert Fired) followed by a Linear or Jira node that opens a ticket.
-- **Log each run.** Add LogBrew (Send a Log) at the end of a workflow, with the order ID or account ID as attributes.
+- **Log each run.** Add LogBrew (Send a log) at the end of a workflow, with the order ID or account ID as attributes.
 
 ## Errors
 
