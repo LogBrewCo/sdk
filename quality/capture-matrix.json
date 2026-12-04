@@ -487,7 +487,7 @@
       },
       "method": "Angular 22 standalone app bootstrapped with JIT and zoneless change detection under happy-dom, with provideLogBrew, which installs @logbrew/browser with its fetch transport, breadcrumbs, and request spans, its ErrorHandler, injectLogBrew, and console capture; one HttpClient call under tracePropagationTargets and a click handler that throws twice",
       "probe": "tools/capture-matrix/probes/js/logbrew-angular",
-      "inputs": "2bb659a748f8a32022bb408e270653bf655fa7187eeea0d3cc956c548f3d2590"
+      "inputs": "1fedf9792929d73bec8eb6692b9696a478eae3bb4be62fbc903a5f4f36c9965d"
     },
     "js/logbrew-aws-sqs": {
       "share": 100.0,
@@ -545,7 +545,7 @@
       },
       "method": "Browser page under happy-dom with installLogBrewBrowser and its fetch transport, the documented service, deployment, and subject context, fetch and SPA navigation instrumentation, and console capture; one API call that succeeds, one that fails, and a click handler that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-browser",
-      "inputs": "6411489779e839b330461f4d089044d06c2280ebb9b320e28927dff8b38f02b3"
+      "inputs": "47a5e8f8220a966adbf93b423e1fed9226d1d6e51dae607096d5543d3e77d6ad"
     },
     "js/logbrew-bullmq": {
       "share": 100.0,
@@ -848,7 +848,7 @@
       },
       "method": "React 19 app rendered with react-dom under happy-dom, with LogBrewProvider, the React 19 root error options, LogBrewErrorBoundary, the React Router route observer, the @logbrew/react/browser hook with fetch timing, console capture, and the @logbrew/browser fetch transport; one API call through window.fetch, one route that renders and one whose component throws during render",
       "probe": "tools/capture-matrix/probes/js/logbrew-react",
-      "inputs": "8700981dcbf0d41b9a564bdd061d82429e8c4e2080d58dac4aef9957864eb75e"
+      "inputs": "e1d6b9589332dc89c0bbd1404622712008c6d3fee03e080dcd792911c09ec7d6"
     },
     "js/logbrew-react-native": {
       "share": 100.0,
@@ -904,7 +904,7 @@
       },
       "method": "Svelte 5 component compiled with svelte/compiler and mounted under happy-dom, with installLogBrewBrowser and its fetch transport, setLogBrewContext, console capture, and captureSvelteError in a svelte:boundary handler around a render that throws; plus the SvelteKit handle and handleError hooks called with web Request events the way SvelteKit calls them, since a real SvelteKit server needs a Vite build",
       "probe": "tools/capture-matrix/probes/js/logbrew-svelte",
-      "inputs": "874d3dbea67c58ee2454bb078c13ccd63d95298de07da4e27f2a5013a2e349c5"
+      "inputs": "7ea1c90c1e99d89d1687c1527a3b1e0fd796d2d7bdbf63940a09813e774b9169"
     },
     "js/logbrew-vue": {
       "share": 100.0,
@@ -932,7 +932,7 @@
       },
       "method": "Vue 3 app mounted under happy-dom with createLogBrewVuePlugin, which installs @logbrew/browser with its fetch transport, breadcrumbs, and request spans, plus $logbrew and console capture; one API call through window.fetch under tracePropagationTargets and a click handler that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-vue",
-      "inputs": "26b615087d9451d47a7ad9235fe3ab6646086a2afa320aefa8d0157c1f2fa037"
+      "inputs": "e89c7b59ed33faf73588df3447c0873ed023b7ee7161526a17ccafa0bda61285"
     },
     "kotlin/logbrew-kotlin": {
       "share": 100.0,
