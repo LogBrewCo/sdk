@@ -3,9 +3,14 @@ set -Eeuo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$repo_root/scripts/native_verifier.sh"
+uv_lockfile="scripts/lockfiles/python/requirements-release-tools.txt"
+uv_version="$(sed -n 's/^uv==\([^ ]*\) .*$/\1/p' "$repo_root/$uv_lockfile")"
+if [[ ! "$uv_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    printf 'uv pin is missing from %s\n' "$uv_lockfile" >&2
+    exit 1
+fi
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/logbrew-python-public-pypi.XXXXXX")"
 receipt_mode="${LOGBREW_RELEASE_RECEIPT_MODE:-0}"
-uv_version="0.12.9"
 uv_bin="${LOGBREW_UV_BIN:-$(command -v uv || true)}"
 if [[ -z "$uv_bin" ]]; then
     uv_bin="${XDG_DATA_HOME:-$HOME/.local/share}/logbrew-tools/uv/$uv_version/bin/uv"

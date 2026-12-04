@@ -13,6 +13,11 @@ on:
         required: false
         type: string
         default: ""
+    # NUGET_USER is a release environment secret. The job below reads it from
+    # that environment, but only when the caller passes it by name.
+    secrets:
+      NUGET_USER:
+        required: true
 
 permissions:
   contents: read

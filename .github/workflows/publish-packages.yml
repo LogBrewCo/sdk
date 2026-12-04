@@ -733,6 +733,8 @@ jobs:
       ref: ${{ inputs.ref }}
       dry_run: ${{ inputs.dry_run }}
       nuget_packages: ${{ inputs.nuget_packages }}
+    secrets:
+      NUGET_USER: ${{ secrets.NUGET_USER }}
 
   vscode:
     name: VS Code extension
