@@ -83,6 +83,11 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         run: bash scripts/npm_release.sh check HEAD^1 && bash scripts/test-npm-release.sh
 
+      - name: Check the RubyGems release path
+        env:
+          BASH_ENV: ""
+        run: bash scripts/test-rubygems-release.sh
+
       - name: Check the tool matrix
         run: bash scripts/check-tool-matrix.sh && bash scripts/test-check-tool-matrix.sh
 
@@ -132,6 +137,10 @@ jobs:
 
       - name: Test native SDK verifier
         run: GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go -C tools/toolchain-probe test -race ./...
+
+      - name: Check that README install lines name published versions
+        run: |
+          "${LOGBREW_TOOLCHAIN_PROBE_BIN:?}" readme-versions
 
       - name: Check Markdown links
         run: |
