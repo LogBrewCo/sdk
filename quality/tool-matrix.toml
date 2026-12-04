@@ -346,7 +346,7 @@ checked = 2026-11-25
 
 [[tool]]
 id = "native-verifier"
-risk = "README install lines that name a package version its registry does not have; invalid event batches and package JSON; broken local Markdown links; build output left in the working tree; CI skipping a language job or Python unit test a change needs; publishing without branch protection or a protected release environment; non-public context, access values, or local paths in public files; package metadata, release workflows, or release docs that drift from the release catalog; packages released with peer ranges, Maven coordinates, or NuGet provenance that do not match the release"
+risk = "README install lines that name a package version its registry does not have; merged package versions that their registries do not have; invalid event batches and package JSON; broken local Markdown links; build output left in the working tree; CI skipping a language job or Python unit test a change needs; publishing without branch protection or a protected release environment; non-public context, access values, or local paths in public files; package metadata, release workflows, or release docs that drift from the release catalog; packages released with peer ranges, Maven coordinates, or NuGet provenance that do not match the release"
 tool = "native SDK verifier (tools/toolchain-probe, Go); it replaces the Python repository checks one family at a time"
 version = "repository"
 unpinned = "built from this repository with the Go version in tools/toolchain-probe/.go-version"
@@ -457,19 +457,19 @@ replaces = "none"
 checked = 2026-11-25
 
 [[tool]]
-id = "rubygems-release"
-risk = "a prepared logbrew-sdk gem version that never reaches RubyGems"
-tool = "scripts/rubygems_release.sh, scripts/publish_packages_run.sh, and their seeded tests"
+id = "registry-release"
+risk = "a merged PyPI, crates.io, RubyGems, Maven Central, NuGet, or VS Code extension version that never reaches its registry"
+tool = "scripts/registry_release.sh, scripts/publish_packages_run.sh, the native SDK verifier unpublished-versions check, and their seeded tests"
 version = "repository"
 unpinned = "repository script, versioned by commit"
-commands = ["scripts/rubygems_release.sh", "scripts/test-rubygems-release.sh"]
-runs_in = "CI Contract checks: Check the RubyGems release path; Release RubyGems Package workflow on main"
-config = "ruby/logbrew-ruby/lib/logbrew/version.rb"
+commands = ["scripts/registry_release.sh", "scripts/test-registry-release.sh"]
+runs_in = "CI Contract checks: Check the registry release path and Test native SDK verifier; Release Registry Packages workflow on every push to main"
+config = "tools/toolchain-probe/release-catalog.toml"
 conflicts = "none known"
 exceptions = "none"
-runtime = "new; record from CI runs at the next check"
-findings = "seeded: a version RubyGems has starts no run; a new version starts one Publish Packages run for RubyGems and waits for it; a failed run and a RubyGems error each fail; 2026-12-04: RubyGems had 0.1.18 while the repository prepared 0.1.19 on 2026-11-08 and 0.1.20 on 2026-11-19, because no Publish Packages run targeted RubyGems after 2026-10-29"
-replaces = "none"
+runtime = "unpublished-versions, local 2026-12-04: 3.7 s for 17 packages, nearly all of it registry requests; Publish Packages runs dominate a release"
+findings = "seeded: no unpublished version starts no run; each listed target starts one Publish Packages run, the NuGet core pair before each other NuGet package one at a time; a failed run, a version still unpublished after its run, and an unreadable registry each fail; 2026-12-04: on main the check lists 9 merged versions that their registries do not have: PyPI logbrew-sdk 0.1.30, crates.io logbrew 0.2.2, Maven Central logbrew-sdk 0.1.16, and NuGet LogBrew 0.1.14, LogBrew.AspNetCore 0.1.5, LogBrew.EntityFrameworkCore 0.1.1, LogBrew.Hangfire 0.1.1, LogBrew.HttpClient 0.1.9, and LogBrew.StackExchangeRedis 0.1.1; the last Publish Packages run for each of these targets (2026-10-29 to 2026-11-03) succeeded, and no run started after their versions merged"
+replaces = "scripts/rubygems_release.sh and scripts/test-rubygems-release.sh on 2026-12-04, which covered RubyGems only"
 checked = 2026-12-04
 
 

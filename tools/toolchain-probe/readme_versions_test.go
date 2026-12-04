@@ -40,7 +40,7 @@ func readmeRegistryReplies() map[string][]registryReply {
 	}
 }
 
-func writeReadmes(t *testing.T, files map[string]string) string {
+func writeTree(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()
 	for name, text := range files {
@@ -66,7 +66,7 @@ func runReadmeVersions(replies map[string][]registryReply, arguments ...string) 
 }
 
 func TestReadmeVersionsPassWhenEveryInstallLineIsPublished(t *testing.T) {
-	root := writeReadmes(t, readmeFiles)
+	root := writeTree(t, readmeFiles)
 	code, output, diagnostic, _, calls := runReadmeVersions(readmeRegistryReplies(), root)
 	if code != exitOK || output != "README install lines name 6 published package versions\n" || diagnostic != "" {
 		t.Fatalf("code %d, output %q, diagnostic %q", code, output, diagnostic)
@@ -82,7 +82,7 @@ func TestReadmeVersionsFailWhenARegistryLacksTheVersion(t *testing.T) {
 		"python/README.md": "pip install logbrew-django==0.1.1\n",
 		"swift/README.md":  ".package(url: \"https://github.com/LogBrewCo/sdk\", from: \"0.1.16\")\n",
 	}
-	code, output, diagnostic, _, _ := runReadmeVersions(readmeRegistryReplies(), writeReadmes(t, files))
+	code, output, diagnostic, _, _ := runReadmeVersions(readmeRegistryReplies(), writeTree(t, files))
 	want := []string{
 		"python/README.md:1 names logbrew-django 0.1.1, which PyPI does not have. " +
 			"Name a version it has, or publish this one first.",
@@ -97,7 +97,7 @@ func TestReadmeVersionsFailWhenARegistryLacksTheVersion(t *testing.T) {
 }
 
 func TestReadmeVersionsRetryAnUnreadableRegistry(t *testing.T) {
-	root := writeReadmes(t, map[string]string{"README.md": "gem \"logbrew-sdk\", \"0.1.18\"\n" +
+	root := writeTree(t, map[string]string{"README.md": "gem \"logbrew-sdk\", \"0.1.18\"\n" +
 		"implementation(\"co.logbrew:logbrew-sdk:0.1.15\")\n"})
 	replies := map[string][]registryReply{
 		rubyGemsVersions: {{0, ""}, {http.StatusOK, "not json"}, {http.StatusBadGateway, ""}},
@@ -105,8 +105,8 @@ func TestReadmeVersionsRetryAnUnreadableRegistry(t *testing.T) {
 	}
 	code, _, diagnostic, slept, calls := runReadmeVersions(replies, root)
 	want := "README.md:1: cannot read RubyGems logbrew-sdk versions: HTTP 502 from " + rubyGemsVersions + "\n"
-	if code != exitFailure || diagnostic != want || calls[rubyGemsVersions] != readmeAttempts ||
-		slept != 3*readmeRetrySeconds {
+	if code != exitFailure || diagnostic != want || calls[rubyGemsVersions] != registryAttempts ||
+		slept != 3*registryRetrySeconds {
 		t.Fatalf("code %d, diagnostic %q, calls %v, slept %v", code, diagnostic, calls, slept)
 	}
 	replies[rubyGemsVersions] = []registryReply{{0, ""}}
@@ -117,7 +117,7 @@ func TestReadmeVersionsRetryAnUnreadableRegistry(t *testing.T) {
 }
 
 func TestReadmeVersionsReportAnUnreadableReadme(t *testing.T) {
-	root := writeReadmes(t, map[string]string{"README.md": "gem \"logbrew-sdk\", \"0.1.18\"\n"})
+	root := writeTree(t, map[string]string{"README.md": "gem \"logbrew-sdk\", \"0.1.18\"\n"})
 	if err := os.Chmod(filepath.Join(root, "README.md"), 0); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestReadmeVersionsUsage(t *testing.T) {
 	if code != exitUsage || diagnostic != readmeVersionsUsage {
 		t.Fatalf("code %d, diagnostic %q", code, diagnostic)
 	}
-	t.Chdir(writeReadmes(t, map[string]string{"README.md": "no install lines\n"}))
+	t.Chdir(writeTree(t, map[string]string{"README.md": "no install lines\n"}))
 	code, output, _, _, _ := runReadmeVersions(nil)
 	if code != exitOK || output != "README install lines name 0 published package versions\n" {
 		t.Fatalf("code %d, output %q", code, output)

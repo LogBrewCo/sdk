@@ -15,10 +15,10 @@ import (
 )
 
 const (
-	npmSDK      = "https://registry.npmjs.org/%40logbrew%2Fsdk"
-	nugetCore   = "https://api.nuget.org/v3-flatcontainer/logbrew/index.json"
-	mavenSDK    = "https://repo1.maven.org/maven2/co/logbrew/logbrew-sdk/maven-metadata.xml"
-	cratesIndex = "https://index.crates.io/lo/gb/logbrew"
+	npmSDK        = "https://registry.npmjs.org/%40logbrew%2Fsdk"
+	nugetCore     = "https://api.nuget.org/v3-flatcontainer/logbrew/index.json"
+	mavenSDK      = "https://repo1.maven.org/maven2/co/logbrew/logbrew-sdk/maven-metadata.xml"
+	cratesLogBrew = "https://index.crates.io/lo/gb/logbrew"
 )
 
 // fakeRegistry serves each URL's responses in order, repeating the last; a
@@ -169,7 +169,7 @@ func TestRegistryPublicationChecks(t *testing.T) {
 		"https://rubygems.org/api/v1/gems/logbrew-sdk.json": ok(`{"version": "` + catalog.RubyGems + `"}`),
 		"https://repo.packagist.org/p2/logbrew/sdk.json": ok(`{"packages": {"logbrew/sdk": [1, {"version": 2},
 			{"version": "` + catalog.Packagist + `"}]}}`),
-		cratesIndex: ok("{\"vers\": \"" + catalog.Rust + "\"}\r\n{\"vers\": \"9\", \"yanked\": true}\x1cjunk"),
+		cratesLogBrew: ok("{\"vers\": \"" + catalog.Rust + "\"}\r\n{\"vers\": \"9\", \"yanked\": true}\x1cjunk"),
 		"https://package.openupm.com/co.logbrew.unity": ok(`{"dist-tags": {"latest": "0.1.0"}}`),
 		"https://registry.npmjs.org/co.logbrew.unity":  ok(`{"versions": {"0.1.0": {}}}`),
 	}

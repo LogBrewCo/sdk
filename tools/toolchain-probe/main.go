@@ -291,9 +291,13 @@ func run() int {
 		return checkReadmeVersions(os.Args[2:], http.DefaultTransport,
 			func(seconds float64) { time.Sleep(time.Duration(seconds * float64(time.Second))) }, os.Stdout, os.Stderr)
 	}
+	if os.Args[1] == unpublishedVersionsMode {
+		return checkUnpublishedVersions(os.Args[2:], http.DefaultTransport,
+			func(seconds float64) { time.Sleep(time.Duration(seconds * float64(time.Second))) }, os.Stdout, os.Stderr)
+	}
 	return writeText(os.Stderr,
 		"toolchain-probe accepts inventory, clock, summary, deadline, package-json, "+
-			"schema-check, event-batch-check, markdown-links, generated-artifacts, ci-select, github-release-safety, confidentiality-scan, release-metadata, release-versions, release-plan, release-artifacts, release-checks, registry-publication, or readme-versions mode\n", exitUsage)
+			"schema-check, event-batch-check, markdown-links, generated-artifacts, ci-select, github-release-safety, confidentiality-scan, release-metadata, release-versions, release-plan, release-artifacts, release-checks, registry-publication, readme-versions, or unpublished-versions mode\n", exitUsage)
 }
 
 func runDeadline(arguments []string) int {

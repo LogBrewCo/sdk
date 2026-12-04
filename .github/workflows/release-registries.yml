@@ -1,0 +1,42 @@
+name: Release Registry Packages
+
+# Every push to main checks the registries, so a version that an earlier run
+# failed to publish gets another run and keeps this workflow red until it
+# reaches its registry.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-registries
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish the versions registries do not have
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build native SDK verifier
+        uses: ./tools/toolchain-probe
+        with:
+          cache: "false"
+
+      - name: Publish every merged version its registry does not have
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash scripts/registry_release.sh
