@@ -166,12 +166,13 @@ STUB
 chmod +x "$work/bin/gh"
 github_case() {
   local name="$1" want_status="$2" want_text="$3" want_state="$4" body="$5" event_sha="${6:-}"
+  local login="${7:-octocat}" content="${8:-public}"
   git -C "$repo" checkout -q -B "case" "$base"
-  printf 'public\n' >"$repo/src.txt"
+  printf '%s\n' "$content" >"$repo/src.txt"
   git -C "$repo" add -A && git -C "$repo" commit -q -m "feat: change"
   git -C "$repo" push -q -f origin "HEAD:refs/pull/7/head"
-  jq -n --arg sha "${event_sha:-$(git -C "$repo" rev-parse HEAD)}" --arg body "$body" \
-    '{pull_request: {number: 7, title: "feat: change", body: $body, head: {sha: $sha, ref: "feature/change"}, base: {ref: "main"}}}' \
+  jq -n --arg sha "${event_sha:-$(git -C "$repo" rev-parse HEAD)}" --arg body "$body" --arg login "$login" \
+    '{pull_request: {number: 7, title: "feat: change", body: $body, user: {login: $login}, head: {sha: $sha, ref: "feature/change"}, base: {ref: "main"}}}' \
     >"$work/event.json"
   : >"$work/gh.log"
   PATH="$work/bin:$PATH" GITHUB_EVENT_NAME=pull_request_target GITHUB_EVENT_PATH="$work/event.json" \
@@ -185,6 +186,10 @@ github_case() {
 github_case "pull request body blocks with a failure status" 1 "pr-body line 1" failure "Adds $term support"
 github_case "clean pull request gets a success status" 0 "clean" success "Adds support"
 github_case "moved pull request head is left to the newer event" 0 "head moved" "" "Adds support" "$base"
+# Dependabot copies upstream release notes into its pull request body.
+github_case "Dependabot pull request body is not scanned" 0 "clean" success "Adds $term support" "" "dependabot[bot]"
+github_case "Dependabot pull request commits are scanned" 1 "infrastructure: src.txt:1" failure "Adds support" "" \
+  "dependabot[bot]" "host $term"
 
 # Issue, pull request, and comment events: EVENT_NAME, payload as JSON, the
 # expected status and output, and text the gh calls must contain.
@@ -222,8 +227,11 @@ text_case "new issue title with a finding becomes a notice" issues \
   "{\"action\": \"opened\", \"issue\": {\"number\": 9, \"html_url\": \"$url\", \"title\": \"Crash in $term\", \"body\": \"steps\"}}" \
   1 "replaced the text with a removal notice." '{"title":"Title removed by the public content check"}'
 text_case "edited pull request body goes back through the pulls API" pull_request_target \
-  "{\"action\": \"edited\", \"changes\": {\"body\": {\"from\": \"\"}}, \"pull_request\": {\"number\": 7, \"html_url\": \"$url\", \"title\": \"feat: x\", \"body\": \"$term\"}}" \
+  "{\"action\": \"edited\", \"changes\": {\"body\": {\"from\": \"\"}}, \"pull_request\": {\"number\": 7, \"user\": {\"login\": \"octocat\"}, \"html_url\": \"$url\", \"title\": \"feat: x\", \"body\": \"$term\"}}" \
   1 "put back the earlier text." "repos/org/sample/pulls/7"
+text_case "edited Dependabot pull request body is left alone" pull_request_target \
+  "{\"action\": \"edited\", \"changes\": {\"body\": {\"from\": \"\"}}, \"pull_request\": {\"number\": 7, \"user\": {\"login\": \"dependabot[bot]\"}, \"html_url\": \"$url\", \"title\": \"feat: x\", \"body\": \"$term\"}}" \
+  0 "not scanned" ""
 text_case "only the edited field is scanned" pull_request_target \
   "{\"action\": \"edited\", \"changes\": {\"title\": {\"from\": \"feat: y\"}}, \"pull_request\": {\"number\": 7, \"html_url\": \"$url\", \"title\": \"feat: x\", \"body\": \"$term\"}}" \
   0 "clean" ""
