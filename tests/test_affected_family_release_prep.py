@@ -30,7 +30,7 @@ class AffectedFamilyReleasePrepTests(unittest.TestCase):
     def test_exact_affected_package_versions_advance(self) -> None:
         npm_versions = {
             "js/logbrew-js/package.json": "0.1.50",
-            "js/logbrew-browser/package.json": "0.1.27",
+            "js/logbrew-browser/package.json": "0.1.28",
             "js/logbrew-express/package.json": "0.1.17",
             "js/logbrew-fastify/package.json": "0.1.15",
             "js/logbrew-node/package.json": "0.1.36",
