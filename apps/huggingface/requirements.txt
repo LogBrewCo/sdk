@@ -1,8 +1,8 @@
 # ZeroGPU installs the spaces package itself; a second pin here fails the build.
 gradio[mcp]==6.32.0
 # Floors keep the Space builder's preinstalled packages from staying on versions with known advisories.
-certifi>=2026.10.18
-httpcore2>=2.10.0
-httpx2>=2.12.0
-orjson>=3.11.6
+certifi>=2026.11.20
+httpcore2>=2.16.2
+httpx2>=2.16.2
+orjson>=3.13.0
 pillow>=13.0.0
