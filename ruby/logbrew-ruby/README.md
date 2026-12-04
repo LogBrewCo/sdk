@@ -23,7 +23,7 @@ needed:
 
 ```ruby
 # Gemfile
-gem "logbrew-sdk", "~> 0.1.20"
+gem "logbrew-sdk", "~> 0.1.18"
 ```
 
 ```bash

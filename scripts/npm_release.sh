@@ -79,23 +79,6 @@ waves() {
     done
 }
 
-publish_run() { # $1: package name; prints the Publish Packages run it dispatches
-    local title="Publish $1 from $GITHUB_SHA" since id
-    since="$(date -u +%s)"
-    gh workflow run publish-packages.yml --ref main -f ref="$GITHUB_SHA" -f target=npm -f dry_run=false \
-        -f npm_packages="$1" >/dev/null
-    for _ in $(seq 30); do
-        id="$(gh run list --workflow publish-packages.yml --event workflow_dispatch --limit 30 \
-            --json databaseId,displayTitle,createdAt |
-            jq -r --arg t "$title" --argjson s "$((since - 5))" \
-                'map(select(.displayTitle == $t and (.createdAt | fromdateiso8601) >= $s)) | .[0].databaseId // empty')"
-        [[ -z "$id" ]] || { echo "$id"; return; }
-        sleep 4
-    done
-    echo "no Publish Packages run started for $1" >&2
-    return 1
-}
-
 publish() {
     local dir name version pending=() wave runs id failed=0
     while read -r dir; do
@@ -111,7 +94,11 @@ publish() {
         runs=()
         for dir in $wave; do
             name="$(jq -r .name "$dir/package.json")"
-            if id="$(publish_run "$name")"; then runs+=("$name=$id"); else failed=1; fi
+            if id="$(bash scripts/publish_packages_run.sh "$name" -f target=npm -f npm_packages="$name")"; then
+                runs+=("$name=$id")
+            else
+                failed=1
+            fi
         done
         for id in ${runs[@]+"${runs[@]}"}; do
             if gh run watch "${id#*=}" --exit-status --interval 20 >/dev/null; then
