@@ -171,7 +171,7 @@ func registryVersionsAt(run *registryRun, check registryCheck) ([]string, string
 // seconds or date the last Retry-After header names, else a delay that doubles
 // from registryRetrySeconds. Both stop at registryMaxRetrySeconds.
 func registryRetryPause(attempt int, retryAfter string) float64 {
-	seconds := float64(registryRetrySeconds << (attempt - 1))
+	seconds := float64(int(registryRetrySeconds) << (attempt - 1))
 	if delay, err := strconv.Atoi(retryAfter); err == nil && delay >= 0 {
 		seconds = float64(delay)
 	} else if when, err := http.ParseTime(retryAfter); err == nil {
