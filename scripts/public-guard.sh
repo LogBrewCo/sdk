@@ -251,6 +251,13 @@ github_status() {
   }
 }
 
+# Dependabot fills its pull request title and body from upstream release notes,
+# which are already public. GitHub reserves logins that end in [bot], so no
+# other account can open a pull request as this author.
+opened_by_dependabot() {
+  jq -e '.pull_request.user.login == "dependabot[bot]"' "$1" >/dev/null
+}
+
 # Never check out or execute pull request content. The base branch provides
 # this script; the pull request is fetched only as Git objects to read.
 github_main() {
@@ -268,8 +275,12 @@ github_main() {
       fi
       git fetch --quiet --no-tags origin "+refs/heads/$(jq -r .pull_request.base.ref "$event"):refs/public-guard/base"
       base="$(git merge-base refs/public-guard/base "$fetched")"
-      jq -j '.pull_request.title // ""' "$event" >"$work/pr-title"
-      jq -j '.pull_request.body // ""' "$event" >"$work/pr-body"
+      : >"$work/pr-title"
+      : >"$work/pr-body"
+      if ! opened_by_dependabot "$event"; then
+        jq -j '.pull_request.title // ""' "$event" >"$work/pr-title"
+        jq -j '.pull_request.body // ""' "$event" >"$work/pr-body"
+      fi
       jq -j '.pull_request.head.ref // ""' "$event" >"$work/branch-name"
       scan_range "$base" "$fetched" pr-title="$work/pr-title" pr-body="$work/pr-body" \
         branch-name="$work/branch-name"
@@ -298,6 +309,7 @@ github_main() {
 # text from before the edit back, or a removal notice when that text is
 # missing or also has a finding. The run then fails with one error line that
 # names the link and the finding categories, never the matched text.
+# A Dependabot pull request title and body are not scanned.
 github_text() {
   local event="${GITHUB_EVENT_PATH:?}" subject field scanned=0 categories action
   case "${GITHUB_EVENT_NAME:?}" in
@@ -306,6 +318,10 @@ github_text() {
     issue_comment | pull_request_review_comment) subject=comment ;;
     *) fail "unsupported event" ;;
   esac
+  if [[ "$subject" == pull_request ]] && opened_by_dependabot "$event"; then
+    printf 'public-guard: Dependabot pull request text is not scanned\n'
+    return 0
+  fi
   for field in title body; do
     [[ "$subject" == comment && "$field" == title ]] && continue
     if [[ "$(jq -r .action "$event")" == edited ]] &&
