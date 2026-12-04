@@ -8,14 +8,17 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 )
 
 const (
-	readmeVersionsMode   = "readme-versions"
-	readmeVersionsUsage  = "usage: readme-versions [ROOT]\n"
-	registryAttempts     = 3
-	registryRetrySeconds = 5
+	readmeVersionsMode      = "readme-versions"
+	readmeVersionsUsage     = "usage: readme-versions [ROOT]\n"
+	registryAttempts        = 5
+	registryRetrySeconds    = 5
+	registryMaxRetrySeconds = 60
 )
 
 // packageRegistry is where a package lists the versions it has published.
@@ -77,21 +80,24 @@ func checkReadmeVersions(arguments []string, transport http.RoundTripper, sleep 
 	}
 	pins, failures := readmePins(root)
 	run := &registryRun{transport: transport, sleep: sleep, timeout: 20}
-	published := map[string][]string{}
+	type registryRead struct {
+		versions []string
+		problem  string
+	}
+	reads := map[string]registryRead{}
 	for _, pin := range pins {
 		url := pin.registry.url(pin.name)
-		versions, read := published[url]
-		if !read {
-			var problem string
-			if versions, problem = registryVersionsAt(run, registryCheck{label: pin.name, url: url,
-				versions: pin.registry.versions, text: pin.registry.text}); problem != "" {
-				failures = append(failures, fmt.Sprintf("%s: cannot read %s %s versions: %s", pin.place,
-					pin.registry.label, pin.name, problem))
-				continue
-			}
-			published[url] = versions
+		read, done := reads[url]
+		if !done {
+			read.versions, read.problem = registryVersionsAt(run, registryCheck{label: pin.name, url: url,
+				versions: pin.registry.versions, text: pin.registry.text})
+			reads[url] = read
 		}
-		if !slices.Contains(versions, pin.version) {
+		switch {
+		case read.problem != "":
+			failures = append(failures, fmt.Sprintf("%s: cannot read %s %s versions: %s", pin.place,
+				pin.registry.label, pin.name, read.problem))
+		case !slices.Contains(read.versions, pin.version):
 			failures = append(failures, fmt.Sprintf("%s names %s %s, which %s does not have. "+
 				"Name a version it has, or publish this one first.", pin.place, pin.name, pin.version,
 				pin.registry.label))
@@ -133,19 +139,25 @@ func readmePins(root string) ([]readmePin, []string) {
 }
 
 // registryVersionsAt reads the versions a registry lists. A missing package
-// lists none; other failures retry, then return the last problem.
+// lists none. A read that fails with a status that may clear (see
+// retryableStatus) or without a response retries, then returns the last
+// problem.
 func registryVersionsAt(run *registryRun, check registryCheck) ([]string, string) {
-	problem := ""
+	problem, retryAfter := "", ""
 	for attempt := range registryAttempts {
 		if attempt > 0 {
-			run.pause(registryRetrySeconds)
+			run.pause(registryRetryPause(attempt, retryAfter))
 		}
-		payload, status, err := run.fetch(check)
+		payload, status, wait, err := run.fetch(check)
+		retryAfter = wait
 		switch {
 		case status == http.StatusNotFound:
 			return nil, ""
 		case status != 0:
 			problem = fmt.Sprintf("HTTP %d from %s", status, check.url)
+			if !retryableStatus(status) {
+				return nil, problem
+			}
 		case err != nil:
 			problem = err.Error()
 		default:
@@ -153,6 +165,19 @@ func registryVersionsAt(run *registryRun, check registryCheck) ([]string, string
 		}
 	}
 	return nil, problem
+}
+
+// registryRetryPause is the wait before a registry read's next attempt: the
+// seconds or date the last Retry-After header names, else a delay that doubles
+// from registryRetrySeconds. Both stop at registryMaxRetrySeconds.
+func registryRetryPause(attempt int, retryAfter string) float64 {
+	seconds := float64(registryRetrySeconds << (attempt - 1))
+	if delay, err := strconv.Atoi(retryAfter); err == nil && delay >= 0 {
+		seconds = float64(delay)
+	} else if when, err := http.ParseTime(retryAfter); err == nil {
+		seconds = max(time.Until(when).Seconds(), 0)
+	}
+	return min(seconds, registryMaxRetrySeconds)
 }
 
 // rubygemsVersions reads the version numbers of a RubyGems versions list.
