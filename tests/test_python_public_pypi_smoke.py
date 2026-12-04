@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+import os
+import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "real_user_python_public_pypi_smoke.sh"
+RELEASE_TOOLS_LOCKFILE = ROOT / "scripts" / "lockfiles" / "python" / "requirements-release-tools.txt"
 
 
 class PythonPublicPyPISmokeTests(unittest.TestCase):
@@ -23,6 +28,28 @@ class PythonPublicPyPISmokeTests(unittest.TestCase):
                 body,
             )
         self.assertNotIn('cp "$bound/', body)
+
+    def test_script_requires_the_uv_that_the_release_tools_lockfile_installs(self) -> None:
+        pinned = re.search(
+            r"^uv==(\S+) ", RELEASE_TOOLS_LOCKFILE.read_text(encoding="utf-8"), re.MULTILINE
+        )
+        if pinned is None:
+            self.fail("release tools lockfile pins no uv version")
+        with tempfile.TemporaryDirectory() as temp:
+            stub = Path(temp) / "uv"
+            stub.write_text("#!/bin/sh\necho 'uv 0.0.1'\n", encoding="utf-8")
+            stub.chmod(0o755)
+            result = subprocess.run(
+                ["bash", str(SCRIPT)],
+                env={**os.environ, "LOGBREW_UV_BIN": str(stub)},
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn(f"uv {pinned.group(1)} is required, got uv 0.0.1", result.stderr)
 
     def test_script_proves_current_public_pypi_package_installs(self) -> None:
         body = SCRIPT.read_text(encoding="utf-8")
@@ -58,7 +85,6 @@ class PythonPublicPyPISmokeTests(unittest.TestCase):
             "https://pypi.org/simple",
             "python3 -m venv",
             "toolchain-probe\" deadline 30000",
-            "uv_version=\"0.12.9\"",
             "UV_CONCURRENT_DOWNLOADS=4 UV_HTTP_TIMEOUT=5 UV_HTTP_RETRIES=0",
             "--strict --no-cache --no-config --no-python-downloads",
             "replay_local_wheels_with_pip",
