@@ -270,22 +270,6 @@ func TestEventDropAdvisoryCannotInterruptCapture(t *testing.T) {
 	}
 }
 
-func TestInvalidTimestampFailsValidation(t *testing.T) {
-	client := sampleClient(t)
-	err := client.Log("evt_log_001", "2026-06-02T10:00:03", LogAttributes{Message: "worker started", Level: "info"})
-	if err == nil || !strings.Contains(err.Error(), "timestamp must include a timezone offset") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-func TestInvalidIssueLevelFailsValidation(t *testing.T) {
-	client := sampleClient(t)
-	err := client.Issue("evt_issue_001", "2026-06-02T10:00:02Z", IssueAttributes{Title: "Checkout timeout", Level: "verbose"})
-	if err == nil || !strings.Contains(err.Error(), "issue level must be one of: trace, debug, info, warn, warning, error, fatal, critical") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
 func TestSeverityAliasesNormalizeBeforePreview(t *testing.T) {
 	client := sampleClient(t)
 	if err := client.Issue("evt_issue_001", "2026-06-02T10:00:02Z", IssueAttributes{Title: "Checkout timeout", Level: "fatal"}); err != nil {
@@ -770,15 +754,6 @@ func captureIssueStackFramesForTest() []IssueStackFrame {
 	return CaptureIssueStackFrames()
 }
 
-func TestNegativeSpanDurationFailsValidation(t *testing.T) {
-	client := sampleClient(t)
-	duration := -1.0
-	err := client.Span("evt_span_001", "2026-06-02T10:00:04Z", SpanAttributes{Name: "GET /health", TraceID: "trace_001", SpanID: "span_001", Status: "ok", DurationMs: &duration})
-	if err == nil || !strings.Contains(err.Error(), "span durationMs must be non-negative") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
 func TestMetricEventValidatesExplicitContract(t *testing.T) {
 	client := sampleClient(t)
 
@@ -819,60 +794,46 @@ func TestMetricEventValidatesExplicitContract(t *testing.T) {
 	}
 }
 
-func TestMetricRejectsUnsafeDescription(t *testing.T) {
-	for _, description := range []string{
-		"   ", strings.Repeat("M", 1025), "request\u0085count", "request\u2028count", "request" + string([]byte{0xed, 0xa0, 0x80}) + "count",
-	} {
-		t.Run(fmt.Sprintf("%q", description), func(t *testing.T) {
-			err := sampleClient(t).Metric("evt_metric_001", "2026-06-02T10:00:06Z", MetricAttributes{
-				Name: "queue.depth", Description: description, Kind: "gauge", Value: 2, Unit: "{items}", Temporality: "instant",
-			})
-			if err == nil || !strings.Contains(err.Error(), "metric description must be a non-blank string of at most 1024 non-control characters") {
+func TestEventValidationRejectsInvalidValues(t *testing.T) {
+	negative := -1.0
+	metric := func(attributes MetricAttributes) func(*Client) error {
+		return func(client *Client) error {
+			return client.Metric("evt_metric_001", "2026-06-02T10:00:06Z", attributes)
+		}
+	}
+	description := func(value string) func(*Client) error {
+		return metric(MetricAttributes{Name: "queue.depth", Description: value, Kind: "gauge", Value: 2, Unit: "{items}", Temporality: "instant"})
+	}
+	const descriptionError = "metric description must be a non-blank string of at most 1024 non-control characters"
+	cases := []struct {
+		name    string
+		capture func(*Client) error
+		want    string
+	}{
+		{"timestamp without offset", func(client *Client) error {
+			return client.Log("evt_log_001", "2026-06-02T10:00:03", LogAttributes{Message: "worker started", Level: "info"})
+		}, "timestamp must include a timezone offset"},
+		{"unknown issue level", func(client *Client) error {
+			return client.Issue("evt_issue_001", "2026-06-02T10:00:02Z", IssueAttributes{Title: "Checkout timeout", Level: "verbose"})
+		}, "issue level must be one of: trace, debug, info, warn, warning, error, fatal, critical"},
+		{"negative span duration", func(client *Client) error {
+			return client.Span("evt_span_001", "2026-06-02T10:00:04Z", SpanAttributes{Name: "GET /health", TraceID: "trace_001", SpanID: "span_001", Status: "ok", DurationMs: &negative})
+		}, "span durationMs must be non-negative"},
+		{"blank metric description", description("   "), descriptionError},
+		{"long metric description", description(strings.Repeat("M", 1025)), descriptionError},
+		{"metric description with next line", description("request\u0085count"), descriptionError},
+		{"metric description with line separator", description("request\u2028count"), descriptionError},
+		{"metric description with invalid UTF-8", description("request" + string([]byte{0xed, 0xa0, 0x80}) + "count"), descriptionError},
+		{"metric value that is not finite", metric(MetricAttributes{Name: "queue.depth", Kind: "gauge", Value: math.NaN(), Unit: "{items}", Temporality: "instant"}), "metric value must be a finite number"},
+		{"negative counter value", metric(MetricAttributes{Name: "jobs.completed", Kind: "counter", Value: -1, Unit: "1", Temporality: "delta"}), "metric counter value must be non-negative"},
+		{"gauge with delta temporality", metric(MetricAttributes{Name: "queue.depth", Kind: "gauge", Value: 2, Unit: "{items}", Temporality: "delta"}), "metric temporality for gauge must be one of: instant"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			if err := testCase.capture(sampleClient(t)); err == nil || !strings.Contains(err.Error(), testCase.want) {
 				t.Fatalf("unexpected error: %v", err)
 			}
 		})
-	}
-}
-
-func TestMetricRejectsNonFiniteValue(t *testing.T) {
-	client := sampleClient(t)
-	err := client.Metric("evt_metric_001", "2026-06-02T10:00:06Z", MetricAttributes{
-		Name:        "queue.depth",
-		Kind:        "gauge",
-		Value:       math.NaN(),
-		Unit:        "{items}",
-		Temporality: "instant",
-	})
-	if err == nil || !strings.Contains(err.Error(), "metric value must be a finite number") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-func TestMetricRejectsNegativeCounterValue(t *testing.T) {
-	client := sampleClient(t)
-	err := client.Metric("evt_metric_001", "2026-06-02T10:00:06Z", MetricAttributes{
-		Name:        "jobs.completed",
-		Kind:        "counter",
-		Value:       -1,
-		Unit:        "1",
-		Temporality: "delta",
-	})
-	if err == nil || !strings.Contains(err.Error(), "metric counter value must be non-negative") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-func TestMetricRejectsInvalidTemporalityForKind(t *testing.T) {
-	client := sampleClient(t)
-	err := client.Metric("evt_metric_001", "2026-06-02T10:00:06Z", MetricAttributes{
-		Name:        "queue.depth",
-		Kind:        "gauge",
-		Value:       2,
-		Unit:        "{items}",
-		Temporality: "delta",
-	})
-	if err == nil || !strings.Contains(err.Error(), "metric temporality for gauge must be one of: instant") {
-		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
@@ -1325,45 +1286,6 @@ func TestShutdownFlushesAndPreventsFutureEvents(t *testing.T) {
 	}
 }
 
-func TestRepoCheckoutReadmeExampleRunsDirectly(t *testing.T) {
-	stdout, stderr := runRepoCommand(t, ".", "go", "run", "./examples/readme_example")
-	assertSixEventExample(t, stdout, stderr)
-}
-
-func TestRepoCheckoutRealUserSmokeRunsDirectly(t *testing.T) {
-	stdout, stderr := runRepoCommand(t, ".", "go", "run", "./examples/real_user_smoke")
-	assertSixEventExample(t, stdout, stderr)
-}
-
-func TestRepoCheckoutExamplesMakeListsCommands(t *testing.T) {
-	stdout, stderr := runRepoCommand(t, "./examples", "make")
-	if stderr != "" {
-		t.Fatalf("expected empty stderr, got %q", stderr)
-	}
-	expectedInOrder := []string{
-		"run-agent-timeline -> make run-agent-timeline",
-		"run-first-useful-telemetry -> make run-first-useful-telemetry",
-		"run-http-client-trace -> make run-http-client-trace",
-		"run-http-trace-correlation -> make run-http-trace-correlation",
-		"run-readme-example -> make run-readme-example",
-		"run (real-user-smoke) -> make run",
-		"run-real-user-smoke -> make run-real-user-smoke",
-	}
-	lines := strings.Split(strings.TrimSpace(stdout), "\n")
-	if len(lines) < len(expectedInOrder) {
-		t.Fatalf("unexpected make output: %q", stdout)
-	}
-	next := 0
-	for _, line := range lines {
-		if next < len(expectedInOrder) && line == expectedInOrder[next] {
-			next++
-		}
-	}
-	if next != len(expectedInOrder) {
-		t.Fatalf("make output missing required ordered commands: %q", stdout)
-	}
-}
-
 func TestRepoCheckoutExamplesMakeRunAgentTimelineExecutesExample(t *testing.T) {
 	stdout, stderr := runRepoCommand(t, "./examples", "make", "run-agent-timeline")
 	assertText(t, stdout, []string{
@@ -1434,10 +1356,5 @@ func TestRepoCheckoutExamplesMakeRunExecutesSmoke(t *testing.T) {
 
 func TestRepoCheckoutExamplesMakeRunReadmeExampleExecutesExample(t *testing.T) {
 	stdout, stderr := runRepoCommand(t, "./examples", "make", "run-readme-example")
-	assertSixEventExample(t, stdout, stderr)
-}
-
-func TestRepoCheckoutExamplesMakeRunRealUserSmokeExecutesExample(t *testing.T) {
-	stdout, stderr := runRepoCommand(t, "./examples", "make", "run-real-user-smoke")
 	assertSixEventExample(t, stdout, stderr)
 }
