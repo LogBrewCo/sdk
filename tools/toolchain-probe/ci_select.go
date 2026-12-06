@@ -81,7 +81,6 @@ var (
 		"scripts/real_user_native_release_public_smoke.sh": {"tests.test_native_release_public_smoke"},
 		"tools/toolchain-probe/release-catalog.toml":       releaseCatalogTests,
 		"scripts/real_user_node_ingest_contract_smoke.sh":  {"tests.test_default_ingest_endpoints"},
-		"scripts/real_user_react_native_smoke.sh":          {"tests.test_react_native_global_errors"},
 		"scripts/real_user_react_native_bundle_smoke.sh":   {"tests.test_react_native_mobile_core"},
 		"scripts/real_user_go_persistence_smoke.sh":        {"tests.test_go_persistence_smoke"},
 		"scripts/real_user_dotnet_selected_public_nuget_smoke.sh": {

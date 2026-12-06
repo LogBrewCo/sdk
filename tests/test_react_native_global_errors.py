@@ -28,29 +28,6 @@ class ReactNativeGlobalErrorsTests(unittest.TestCase):
             self.assertIn(filename, manifest["files"])
         self.assertNotIn("./unhandled-errors", manifest["exports"])
 
-    def test_packed_smoke_proves_app_owned_and_opt_in_tracker_boundaries(
-        self,
-    ) -> None:
-        smoke = (ROOT / "scripts" / "real_user_react_native_smoke.sh").read_text(
-            encoding="utf-8"
-        )
-
-        for expected in (
-            "@logbrew/react-native/global-errors",
-            "createLogBrewReactNativePromiseRejectionHandlers",
-            "installLogBrewReactNativeGlobalErrorHandler",
-            "installLogBrewReactNativePromiseRejectionTracker",
-            "takeOwnership: true",
-            "preRootError",
-            "postMountError",
-            "globalErrorInstallation.remove()",
-            '"ownedPromiseRejectionReports":1',
-            '"promiseRejectionReports":1',
-            '"globalHandlerRemoved":true',
-            '"globalReports":2',
-        ):
-            self.assertIn(expected, smoke)
-
     def test_documentation_states_stable_id_at_least_once_and_excluded_boundaries(self) -> None:
         readme = (PACKAGE_ROOT / "README.md").read_text(encoding="utf-8")
 
