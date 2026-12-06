@@ -417,7 +417,6 @@ dotnet/logbrew-dotnet/src/LogBrew.HttpClient/LogBrewHttpClientFactoryCorrelation
 {dotnet/logbrew-dotnet/src/LogBrew.HttpClient/README.md,dotnet/logbrew-dotnet/src/LogBrew.HttpClient/examples/HttpClientFactoryCorrelation.cs,dotnet/logbrew-dotnet/tests/LogBrew.HttpClient.Tests/Program.cs}	dns	any	-
 scripts/real_user_dotnet_httpclient_package_compatibility_smoke.sh	token	has	PublicKeyToken
 scripts/real_user_dotnet_httpclient_package_compatibility_smoke.sh	token	line	return token == null || token.Length == 0 ? "unsigned" : Convert.ToHexString(token).ToLowerInvariant();
-tests/test_dotnet_httpclient_package_compatibility_smoke.py	token	has	"GetPublicKeyToken"
 {**/*.cs,scripts/real_user_**}	*	has	.Token
 {**/*.cs,scripts/real_user_**}	*	has	CancellationToken
 {**/*.cs,scripts/real_user_**}	*	has	cancellationToken
