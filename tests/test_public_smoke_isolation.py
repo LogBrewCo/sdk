@@ -17,8 +17,7 @@ LOCAL_INTAKE_SMOKES = (
     "real_user_packagist_public_smoke.sh",
     "real_user_rubygems_public_smoke.sh",
 )
-# Built from character codes so that the leak scan does not flag this file.
-CREDENTIAL_VARIABLES = ("LOGBREW_" + "".join(map(chr, (84, 79, 75, 69, 78))), "LOGBREW_API_URL")
+CREDENTIAL_VARIABLES = ("LOGBREW_TOKEN", "LOGBREW_API_URL")
 
 
 class PublicSmokeIsolationTests(unittest.TestCase):
