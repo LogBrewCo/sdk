@@ -44,7 +44,7 @@ class LogBrewDeliveryAdmissionTests(unittest.TestCase):
                     get_type_hints(public, include_extras=True)
 
     def test_delivery_limits_must_be_positive_non_boolean_integers(self) -> None:
-        for option in ("max_queue_bytes", "max_batch_events", "max_batch_bytes"):
+        for option in ("max_queue_size", "max_queue_bytes", "max_batch_events", "max_batch_bytes"):
             for invalid in (0, -1, True, 1.5, "100"):
                 with self.subTest(option=option, invalid=invalid), self.assertRaisesRegex(
                     SdkError,
