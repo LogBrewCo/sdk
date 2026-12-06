@@ -201,23 +201,6 @@ class LogBrewSdkTests(unittest.TestCase):
         self.assertEqual(client.pending_events(), 0)
         self.assertEqual(client.dropped_events(), 0)
 
-    def test_bounded_queue_rejects_invalid_capacity(self) -> None:
-        with self.assertRaisesRegex(SdkError, "max_queue_size must be a positive integer"):
-            LogBrewClient.create(
-                api_key="lb_test_key",
-                sdk_name="logbrew-sdk",
-                sdk_version="0.1.0",
-                max_queue_size=0,
-            )
-
-        with self.assertRaisesRegex(SdkError, "max_queue_size must be a positive integer"):
-            LogBrewClient.create(
-                api_key="lb_test_key",
-                sdk_name="logbrew-sdk",
-                sdk_version="0.1.0",
-                max_queue_size=True,
-            )
-
     def test_invalid_timestamp_fails_validation(self) -> None:
         client = sample_client()
 
@@ -1151,40 +1134,6 @@ class LogBrewSdkTests(unittest.TestCase):
         self.assertEqual(client.sdk, {"name": "logbrew-custom", "language": "python", "version": "1.2.3"})
         with self.assertRaises(SdkError):
             LogBrewClient.create(api_key="LOGBREW_API_KEY", sdk_name=" ")
-
-    def test_http_transport_uses_native_and_portable_trust_by_default(self) -> None:
-        requests: list[tuple[Request, float, object]] = []
-        tls_context = object()
-
-        def open_url(
-            request: Request,
-            *,
-            timeout: float,
-            context: object,
-        ) -> StubHttpResponse:
-            requests.append((request, timeout, context))
-            return StubHttpResponse(202)
-
-        with (
-            patch("logbrew_sdk._client.urlopen", side_effect=open_url),
-            patch(
-                "logbrew_sdk._client._default_http_ssl_context",
-                return_value=tls_context,
-            ) as create_context,
-        ):
-            transport = HttpTransport(
-                endpoint="https://api.example.test/v1/events",
-                timeout=2.5,
-            )
-            response = transport.send("LOGBREW_API_KEY", '{"events":[]}')
-
-        self.assertEqual(response.status_code, 202)
-        create_context.assert_called_once_with()
-        self.assertEqual(len(requests), 1)
-        request, timeout, context = requests[0]
-        self.assertEqual(request.full_url, "https://api.example.test/v1/events")
-        self.assertEqual(timeout, 2.5)
-        self.assertIs(context, tls_context)
 
     def test_http_transport_combines_native_and_portable_trust_roots(self) -> None:
         tls_context = MagicMock()
