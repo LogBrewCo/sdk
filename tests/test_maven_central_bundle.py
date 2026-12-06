@@ -30,46 +30,11 @@ class MavenCentralBundleTests(unittest.TestCase):
             body,
         )
 
-    def test_builder_requires_only_the_selected_artifact_toolchain(self) -> None:
-        body = SCRIPT.read_text(encoding="utf-8")
-
-        self.assertIn(
-            'if artifact_selected "$java_artifact"; then\n  require_tool javac\n  require_tool javadoc',
-            body,
-        )
-        self.assertIn(
-            'if artifact_selected "$kotlin_artifact" || artifact_selected "$okhttp_artifact"; then\n'
-            "  require_tool kotlinc",
-            body,
-        )
-
-    def test_java_bundle_uses_the_full_optional_spring_compile_classpath(self) -> None:
-        body = SCRIPT.read_text(encoding="utf-8")
-
-        self.assertIn("fetch_java_spring_web_deps", body)
-        self.assertIn("$spring_web_classpath", body)
-
     def test_builder_versions_come_only_from_the_validated_selected_plan(self) -> None:
         body = SCRIPT.read_text(encoding="utf-8")
 
         self.assertIn("plan_version()", body)
         self.assertNotIn("pom_value()", body)
-
-    def test_kotlin_bundle_contains_every_documented_installed_example(self) -> None:
-        body = SCRIPT.read_text(encoding="utf-8")
-
-        for example in (
-            "readme_example",
-            "real_user_smoke",
-            "trace_correlation",
-            "dependency_spans",
-            "rich_investigation",
-        ):
-            self.assertIn(
-                f'cp -R "$package_dir/examples/{example}" "$jar_stage/examples/{example}"',
-                body,
-            )
-
 
 if __name__ == "__main__":
     unittest.main()

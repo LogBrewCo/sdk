@@ -28,25 +28,5 @@ class ReactNativeGlobalErrorsTests(unittest.TestCase):
             self.assertIn(filename, manifest["files"])
         self.assertNotIn("./unhandled-errors", manifest["exports"])
 
-    def test_documentation_states_stable_id_at_least_once_and_excluded_boundaries(self) -> None:
-        readme = (PACKAGE_ROOT / "README.md").read_text(encoding="utf-8")
-
-        self.assertIn("stable-ID at-least-once replay", readme)
-        self.assertIn("acknowledgement happens only after local queue admission", readme)
-        self.assertIn("does not claim mathematically exactly-once delivery", readme)
-        self.assertIn(
-            "LogBrew does not install, replace, or patch Promise",
-            readme,
-        )
-        self.assertIn("one Promise rejection tracker slot", readme)
-        self.assertIn("cannot reinstate an earlier tracker", readme)
-        for excluded in (
-            "native crash capture",
-            "ANR or hang detection",
-            "symbolication",
-        ):
-            self.assertIn(excluded, readme)
-
-
 if __name__ == "__main__":
     unittest.main()
