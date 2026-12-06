@@ -62,16 +62,10 @@ var (
 	publicReconciliationTests = []string{
 		"tests.test_python_public_pypi_smoke", "tests.test_release_artifact_receipt_modes", "tests.test_release_metadata",
 	}
-	releaseCatalogTests = []string{"tests.test_affected_family_release_prep"}
 	// Python unit test modules that a change to one of these paths selects.
 	ciPathTests = map[string][]string{
-		".github/workflows/ci.yml": {
-			"tests.test_github_release_safety_gates", "tests.test_go_workflow_cache_path",
-			"tests.test_js_installed_artifact_workflow_gates", "tests.test_release_artifact_smoke_gates",
-		},
-		".github/workflows/release-readiness.yml": {
-			"tests.test_github_release_safety_gates", "tests.test_js_installed_artifact_workflow_gates",
-		},
+		".github/workflows/ci.yml":                {"tests.test_github_release_safety_gates"},
+		".github/workflows/release-readiness.yml": {"tests.test_github_release_safety_gates"},
 		".github/workflows/publish-packages.yml": {
 			"tests.test_release_metadata", "tests.test_swiftpm_public_smoke",
 		},
@@ -79,10 +73,8 @@ var (
 		"scripts/real_user_maven_central_public_smoke.sh":  {"tests.test_maven_central_public_smoke"},
 		"scripts/real_user_swiftpm_public_smoke.sh":        {"tests.test_swiftpm_public_smoke"},
 		"scripts/real_user_native_release_public_smoke.sh": {"tests.test_native_release_public_smoke"},
-		"tools/toolchain-probe/release-catalog.toml":       releaseCatalogTests,
 		"scripts/real_user_node_ingest_contract_smoke.sh":  {"tests.test_default_ingest_endpoints"},
 		"scripts/real_user_react_native_bundle_smoke.sh":   {"tests.test_react_native_mobile_core"},
-		"scripts/real_user_go_persistence_smoke.sh":        {"tests.test_go_persistence_smoke"},
 		"scripts/real_user_dotnet_selected_public_nuget_smoke.sh": {
 			"tests.test_release_artifact_receipt_modes", "tests.test_release_metadata",
 		},

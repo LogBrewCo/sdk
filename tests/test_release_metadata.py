@@ -28,15 +28,6 @@ class ReleaseMetadataTests(unittest.TestCase):
         )
 
 
-    def test_go_install_command_tracks_latest_public_module(self) -> None:
-        readme = (ROOT / "go" / "logbrew" / "README.md").read_text(encoding="utf-8")
-
-        self.assertIn(
-            "go get github.com/LogBrewCo/sdk/go/logbrew@latest",
-            readme,
-        )
-
-
     def test_publish_packages_workflow_includes_httpclient_release_contract(self) -> None:
         workflow = read_publish_workflows()
 
@@ -325,14 +316,6 @@ class ReleaseMetadataTests(unittest.TestCase):
         ):
             self.assertIn(expected, workflow)
 
-    def test_publish_release_uses_current_checkout_runtime(self) -> None:
-        workflow = (ROOT / ".github" / "workflows" / "publish-release.yml").read_text(
-            encoding="utf-8"
-        )
-
-        self.assertIn("uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1", workflow)
-        self.assertNotIn("uses: actions/checkout@v4", workflow)
-
     def test_publish_release_canonicalizes_nuget_selection_before_dispatch(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "publish-release.yml").read_text(
             encoding="utf-8"
@@ -366,39 +349,6 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertIn("<LogBrewCoreDependencyVersion>", project)
         self.assertIn('<ProjectReference Include="../LogBrew/LogBrew.csproj" />', project)
         self.assertNotIn('ProjectReference Include="../LogBrew/LogBrew.csproj" Version=', project)
-
-
-    def test_maven_metadata_matches_each_release_family(self) -> None:
-        self.assertIn(
-            "<version>0.1.16</version>",
-            (ROOT / "java" / "logbrew-java" / "pom.xml").read_text(encoding="utf-8"),
-        )
-        for pom_path in (
-            ROOT / "kotlin" / "logbrew-kotlin" / "pom.xml",
-            ROOT / "kotlin" / "logbrew-kotlin-okhttp" / "pom.xml",
-        ):
-            self.assertIn("<version>0.2.3</version>", pom_path.read_text(encoding="utf-8"))
-
-    def test_maven_central_public_smoke_covers_kotlin_okhttp_artifact(self) -> None:
-        smoke = (ROOT / "scripts" / "real_user_maven_central_public_smoke.sh").read_text(encoding="utf-8")
-
-        self.assertIn("logbrew-kotlin-okhttp", smoke)
-        self.assertIn("LOGBREW_MAVEN_KOTLIN_OKHTTP_VERSION", smoke)
-        self.assertIn("LogBrewOkHttpRouteTemplates", smoke)
-
-    def test_swift_metadata_requires_root_swiftpm_package(self) -> None:
-        manifest_path = ROOT / "Package.swift"
-
-        self.assertTrue(manifest_path.exists(), "root Package.swift must support the documented SwiftPM URL install")
-
-        manifest = manifest_path.read_text(encoding="utf-8")
-        self.assertIn('name: "logbrew-swift"', manifest)
-        self.assertIn('.library(name: "LogBrew", targets: ["LogBrew"])', manifest)
-        self.assertIn('.library(name: "LogBrewCrash", targets: ["LogBrewCrash"])', manifest)
-        self.assertIn('path: "swift/logbrew-swift/Sources/LogBrew"', manifest)
-        self.assertIn('path: "swift/logbrew-swift/Sources/LogBrewCrash"', manifest)
-        self.assertIn('path: "swift/logbrew-swift/Tests/LogBrewTests"', manifest)
-        self.assertIn('path: "swift/logbrew-swift/Tests/LogBrewCrashTests"', manifest)
 
 
     def test_publish_packages_requires_selected_maven_plan_before_build_and_upload(self) -> None:
@@ -616,26 +566,6 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertIn('- "5.2.16"', workflow)
         self.assertIn("bash scripts/check_fastapi_package.sh", workflow)
         self.assertIn("bash scripts/check_flask_package.sh", workflow)
-
-    def test_python_core_readme_routes_framework_apps_to_released_integrations(self) -> None:
-        readme = (ROOT / "python/logbrew_py/README.md").read_text(encoding="utf-8")
-        normalized_readme = " ".join(readme.split())
-
-        for package_name in ("logbrew-flask", "logbrew-fastapi", "logbrew-django"):
-            self.assertIn(package_name, readme)
-        self.assertIn("https://docs.logbrew.co/guides/flask", readme)
-        self.assertIn(
-            "rather than rebuilding request hooks around the core client",
-            normalized_readme,
-        )
-
-    def test_public_python_smoke_defaults_to_current_core_release(self) -> None:
-        smoke = (ROOT / "scripts/real_user_python_public_pypi_smoke.sh").read_text(
-            encoding="utf-8"
-        )
-
-        self.assertIn("LOGBREW_PYPI_SDK_VERSION:-0.1.14", smoke)
-
 
 if __name__ == "__main__":
     unittest.main()

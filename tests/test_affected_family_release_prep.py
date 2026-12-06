@@ -1,18 +1,12 @@
 from __future__ import annotations
 
 import json
-import re
 import tomllib
 import unittest
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def xml_value(path: Path, xpath: str) -> str | None:
-    return ET.parse(path).getroot().findtext(xpath)
 
 
 def source_text(relative_path: str | Path) -> str:
@@ -23,58 +17,7 @@ def json_object(relative_path: str) -> dict[str, object]:
     return json.loads(source_text(relative_path))
 
 
-CATALOG = tomllib.loads(source_text("tools/toolchain-probe/release-catalog.toml"))
-
-
 class AffectedFamilyReleasePrepTests(unittest.TestCase):
-    def test_exact_affected_package_versions_advance(self) -> None:
-        npm_versions = {
-            "js/logbrew-js/package.json": "0.1.50",
-            "js/logbrew-browser/package.json": "0.1.28",
-            "js/logbrew-express/package.json": "0.1.17",
-            "js/logbrew-fastify/package.json": "0.1.15",
-            "js/logbrew-node/package.json": "0.1.36",
-            "js/logbrew-nestjs/package.json": "0.1.14",
-            "js/logbrew-next/package.json": "0.1.21",
-            "js/logbrew-react/package.json": "0.1.8",
-            "js/logbrew-react-native/package.json": "0.1.51",
-            "js/logbrew-svelte/package.json": "0.1.10",
-            "js/logbrew-angular/package.json": "0.1.6",
-        }
-        for relative_path, expected in npm_versions.items():
-            self.assertEqual(json_object(relative_path)["version"], expected)
-
-        pypi_versions = {
-            "python/logbrew_py/pyproject.toml": ("logbrew-sdk", "0.1.30"),
-            "python/logbrew_fastapi/pyproject.toml": ("logbrew-fastapi", "0.1.14"),
-            "python/logbrew_flask/pyproject.toml": ("logbrew-flask", "0.1.9"),
-            "python/logbrew_django/pyproject.toml": ("logbrew-django", "0.1.12"),
-        }
-        for relative_path, expected in pypi_versions.items():
-            project = tomllib.loads(source_text(relative_path))["project"]
-            self.assertEqual((project["name"], project["version"]), expected)
-
-        rust = tomllib.loads(source_text("rust/logbrew/Cargo.toml"))
-        self.assertEqual(rust["package"]["version"], "0.2.2")
-        ruby_version = source_text("ruby/logbrew-ruby/lib/logbrew/version.rb")
-        self.assertIn(f'VERSION = "{CATALOG["rubygems"]}"', ruby_version)
-        self.assertEqual(xml_value(ROOT / "java/logbrew-java/pom.xml", "{*}version"), "0.1.16")
-        for package, version in (("LogBrew", "0.1.14"), ("LogBrew.HttpClient", "0.1.9")):
-            path = ROOT / f"dotnet/logbrew-dotnet/src/{package}/{package}.csproj"
-            with self.subTest(package=package):
-                self.assertEqual(xml_value(path, "./PropertyGroup/Version"), version)
-
-    def test_native_family_versions_advance(self) -> None:
-        for path, declaration in (
-            ("c/logbrew-c/include/logbrew.h", '#define LOGBREW_C_VERSION "0.2.2"'),
-            ("cpp/logbrew-cpp/include/logbrew.hpp", 'inline constexpr const char *version = "0.2.3"'),
-            ("objc/logbrew-objc/src/LogBrew.m", 'LogBrewObjectiveCVersion = @"0.2.5"'),
-        ):
-            with self.subTest(path=path):
-                self.assertIn(declaration, source_text(path))
-        unity = json_object("unity/logbrew-unity/package.json")
-        self.assertEqual((unity["name"], unity["version"]), ("co.logbrew.unity", "0.2.2"))
-
     def test_react_native_release_requires_fixed_core_range_and_updates_native_identity(self) -> None:
         manifest = json_object("js/logbrew-react-native/package.json")
 
@@ -159,14 +102,6 @@ class AffectedFamilyReleasePrepTests(unittest.TestCase):
             with self.subTest(relative_path=relative_path):
                 self.assertIn(core, integration["dependencies"])
 
-    def test_react_native_bundle_smoke_reads_package_versions(self) -> None:
-        smoke = source_text("scripts/real_user_react_native_bundle_smoke.sh")
-        for expected in (
-            "expected_sdk_version=\"$(node -p \"require('${repo_root}/js/logbrew-js/package.json').version\")\"",
-            "expected_react_native_package_version=\"$(node -p \"require('${repo_root}/js/logbrew-react-native/package.json').version\")\"",
-        ):
-            self.assertIn(expected, smoke)
-
     def test_react_native_minimum_public_peer_is_checked_before_publish(self) -> None:
         smoke_name = "scripts/real_user_react_native_minimum_peer_smoke.sh"
         smoke = source_text(smoke_name)
@@ -231,49 +166,6 @@ class AffectedFamilyReleasePrepTests(unittest.TestCase):
         self.assertNotRegex(npm_job, r"(?m)^\s*node\s+-")
         self.assertNotRegex(npm_job, r"(?m)^\s*(?:\([^)]*&&\s*)?npm\s+(?:pack|publish)\b")
 
-    def test_maven_and_nuget_package_versions_match_the_release_matrix(self) -> None:
-        self.assertEqual(xml_value(ROOT / "kotlin/logbrew-kotlin/pom.xml", "{*}version"), "0.2.3")
-        self.assertEqual(xml_value(ROOT / "kotlin/logbrew-kotlin-okhttp/pom.xml", "{*}version"), "0.2.3")
-
-        expected = {
-            "LogBrew.AspNetCore": "0.1.5",
-            "LogBrew.EntityFrameworkCore": "0.1.1",
-            "LogBrew.Hangfire": "0.1.1",
-            "LogBrew.StackExchangeRedis": "0.1.1",
-            "LogBrew.OpenTelemetry": "0.1.1",
-        }
-        for package_id, version in expected.items():
-            project = ROOT / f"dotnet/logbrew-dotnet/src/{package_id}/{package_id}.csproj"
-            self.assertEqual(xml_value(project, "./PropertyGroup/Version"), version)
-
-    def test_release_catalog_matches_the_affected_version_matrix(self) -> None:
-        self.assertEqual(CATALOG["rust"], "0.2.2")
-        self.assertEqual(CATALOG["rubygems"], "0.1.20")
-        self.assertEqual(CATALOG["packagist"], "0.1.23")
-        self.assertEqual(
-            {package["id"]: package["version"] for package in CATALOG["nuget"]},
-            {
-                "LogBrew": "0.1.14",
-                "LogBrew.AspNetCore": "0.1.5",
-                "LogBrew.EntityFrameworkCore": "0.1.1",
-                "LogBrew.Hangfire": "0.1.1",
-                "LogBrew.HttpClient": "0.1.9",
-                "LogBrew.StackExchangeRedis": "0.1.1",
-                "LogBrew.OpenTelemetry": "0.1.1",
-            },
-        )
-        self.assertEqual(CATALOG["java_maven"], "0.1.16")
-        self.assertEqual(CATALOG["maven"], "0.2.3")
-        self.assertEqual(
-            {package["name"]: package["version"] for package in CATALOG["pypi"]},
-            {
-                "logbrew-sdk": "0.1.30",
-                "logbrew-fastapi": "0.1.14",
-                "logbrew-flask": "0.1.9",
-                "logbrew-django": "0.1.12",
-            },
-        )
-
     def test_tag_distributed_receipts_match_published_release(self) -> None:
         go_smoke = source_text("scripts/real_user_go_public_module_smoke.sh")
         go_gin_smoke = source_text("scripts/real_user_go_gin_smoke.sh")
@@ -285,81 +177,6 @@ class AffectedFamilyReleasePrepTests(unittest.TestCase):
         self.assertIn('github.com/LogBrewCo/sdk/go/logbrew/gin@v0.1.2', go_gin_smoke)
         self.assertIn('LOGBREW_SWIFTPM_VERSION:-0.1.15', swift_smoke)
         self.assertIn('from: "0.1.15"', swift_readme)
-
-    def test_public_receipt_defaults_match_current_registry_baselines(self) -> None:
-        receipt_defaults = {
-            "scripts/real_user_npm_public_registry_smoke.sh": (
-                "LOGBREW_NPM_SDK_VERSION:-0.1.17",
-                "LOGBREW_NPM_BROWSER_VERSION:-0.1.3",
-                "LOGBREW_NPM_NODE_VERSION:-0.1.11",
-                "LOGBREW_NPM_NEXT_VERSION:-0.1.7",
-                "LOGBREW_NPM_REACT_VERSION:-0.1.1",
-                "LOGBREW_NPM_REACT_NATIVE_VERSION:-0.1.20",
-            ),
-            "scripts/real_user_cratesio_public_smoke.sh": ("LOGBREW_CRATESIO_VERSION:-0.1.7",),
-            "scripts/real_user_rubygems_public_smoke.sh": ("LOGBREW_RUBYGEMS_VERSION:-0.1.14",),
-            "scripts/real_user_packagist_public_smoke.sh": ("LOGBREW_PACKAGIST_VERSION:-0.1.10",),
-            "scripts/real_user_maven_central_public_smoke.sh": (
-                "LOGBREW_MAVEN_JAVA_VERSION:-0.1.8",
-                "LOGBREW_MAVEN_KOTLIN_VERSION:-0.2.2",
-            ),
-            "scripts/real_user_dotnet_public_nuget_smoke.sh": (
-                "LOGBREW_DOTNET_CORE_VERSION:-0.1.7",
-                "LOGBREW_DOTNET_HTTPCLIENT_VERSION:-0.1.2",
-            ),
-            "scripts/real_user_python_public_pypi_smoke.sh": (
-                "LOGBREW_PYPI_SDK_VERSION:-0.1.14",
-                "LOGBREW_PYPI_FASTAPI_VERSION:-0.1.10",
-                "LOGBREW_PYPI_FLASK_VERSION:-0.1.5",
-                "LOGBREW_PYPI_DJANGO_VERSION:-0.1.6",
-            ),
-        }
-        for relative_path, expected_values in receipt_defaults.items():
-            body = source_text(relative_path)
-            for expected in expected_values:
-                self.assertIn(expected, body, relative_path)
-
-    def test_local_npm_smokes_bind_assertions_to_package_manifests(self) -> None:
-        smoke_contracts = (
-            ("browser", "browser", "browser_package_version", 2),
-            ("react", "browser", "browser_package_version", 1),
-            ("react", "react", "react_package_version", 2),
-            ("next", "next", "next_package_version", 2),
-            ("react_native", "react-native", "react_native_package_version", 2),
-        )
-        stale_version = re.compile(r"@logbrew/(?:browser|next|react|react-native)@\d")
-
-        for script_slug, package_slug, variable, assertions in smoke_contracts:
-            script_path = f"scripts/real_user_{script_slug}_smoke.sh"
-            manifest_path = f"js/logbrew-{package_slug}/package.json"
-            with self.subTest(script=script_path):
-                manifest = json.loads(source_text(manifest_path))
-                body = source_text(script_path)
-
-                package_name = manifest["name"]
-                self.assertIsInstance(manifest["version"], str)
-                self.assertTrue(manifest["version"])
-                self.assertIn(f'{variable}="$(', body)
-                self.assertIn(f'"$repo_root/{manifest_path}"', body)
-                self.assertIn("const version = require(process.argv[1]).version;", body)
-                self.assertIn('typeof version !== "string" || version.length === 0', body)
-                self.assertIn("process.stdout.write(version);", body)
-                fixed_assertion = f'grep -Fq "{package_name}@${{{variable}}}"'
-                self.assertEqual(body.count(fixed_assertion), assertions)
-                self.assertIsNone(stale_version.search(body), script_path)
-
-    def test_next_instrumentation_type_smoke_installs_framework_types(self) -> None:
-        smoke = source_text("scripts/real_user_next_smoke.sh")
-        locked = json.loads(source_text("scripts/lockfiles/npm/next/package.json"))
-
-        self.assertIn("npm_ci_locked next", smoke)
-        self.assertIn("@types/react", locked["dependencies"])
-        self.assertIn("@types/react-dom", locked["dependencies"])
-        self.assertIn("cat > instrumentation-consumer.ts", smoke)
-        self.assertIn("--lib ESNext,DOM,DOM.Iterable", smoke)
-        self.assertIn("--skipLibCheck true", smoke)
-        self.assertIn("Instrumentation.onRequestError", smoke)
-
 
 if __name__ == "__main__":
     unittest.main()

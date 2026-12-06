@@ -86,7 +86,7 @@ for module in tests/test_*.py; do
     "$python" -c 'import json, sys; print(json.load(sys.stdin)["totals"]["covered_lines"])' 2>/dev/null)" || lines=0
   printf '%s\t%s\n' "$name" "$lines" >>"$output_dir/module-lines.tsv"
 done
-"$python" -m coverage combine --quiet --data-file="$tmp_dir/all.coverage" "$tmp_dir"/data/
+"$python" -m coverage combine --quiet --data-file="$tmp_dir/all.coverage" "$tmp_dir"/data/.coverage.*
 "$python" -m coverage json --quiet --show-contexts --data-file="$tmp_dir/all.coverage" -o "$tmp_dir/all.json"
 
 "$python" - "$tmp_dir/all.json" "$output_dir" <<'EOF'
