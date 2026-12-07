@@ -43,6 +43,11 @@ effectiveUntil = 2027-02-26T00:00:00Z
 reason = "glob 11.1.0 comes only through rimraf, which only the n8n-node build command loads. This package builds with tsc and runs only n8n-node lint."
 
 [[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+effectiveUntil = 2027-02-26T00:00:00Z
+reason = "glob 11.1.0 comes only through rimraf 6.0.1, which @n8n/node-cli pins and only the n8n-node build command loads. This package builds with tsc and runs only n8n-node lint. The advisory needs an absolute ignore pattern under a root path with braces."
+
+[[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
 effectiveUntil = 2027-02-26T00:00:00Z
 reason = "minimatch 10.2.6 has no fixed 10.x release, and @oclif/core, typescript-eslint, and ts-morph require ^10. Lint passes it only glob patterns from this repository's own configuration, never untrusted patterns."
@@ -51,13 +56,3 @@ reason = "minimatch 10.2.6 has no fixed 10.x release, and @oclif/core, typescrip
 id = "GHSA-c859-jr93-m5j4"
 effectiveUntil = 2027-02-26T00:00:00Z
 reason = "minimatch 10.2.6 has no fixed 10.x release (the fix is in 11.0.8), and @oclif/core, typescript-eslint, ts-morph, and glob require ^10. The advisory is in minimatch.escape(); lint matches only glob patterns from this repository's own configuration."
-
-[[IgnoredVulns]]
-id = "GHSA-ghv9-86vm-4v8m"
-effectiveUntil = 2027-02-26T00:00:00Z
-reason = "cross-spawn 7.0.6 escapes batch-file arguments wrongly on Windows only. eslint and foreground-child run it in n8n-node lint and build on Linux and macOS. Moving it in bun.lock would change the published package's build inputs and need a release with no change for users."
-
-[[IgnoredVulns]]
-id = "GHSA-m6qr-m48x-3xhh"
-effectiveUntil = 2027-02-26T00:00:00Z
-reason = "cross-spawn 7.0.6 passes backslashes before a double quote wrongly on Windows only. eslint and foreground-child run it in n8n-node lint and build on Linux and macOS. Moving it in bun.lock would change the published package's build inputs and need a release with no change for users."
