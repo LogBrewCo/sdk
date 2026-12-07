@@ -12,7 +12,7 @@
 # covers every command that starts with it.
 
 gates = ["scripts/check_go_static.sh", "scripts/check_java_static.sh", "scripts/check_js_lint.sh", "scripts/check_kotlin_style.sh", "scripts/check_php_static.sh", "scripts/check_public_sdks.sh", "scripts/check_python_static.sh", "scripts/check_rust_static.sh", "scripts/check_shell_static.sh", "scripts/check_swift_style.sh"]
-utilities = ["[", "[[", "awk", "basename", "bash", "break", "cat", "cd", "chmod", "command", "continue", "curl", "date", "dirname", "echo", "exit", "export", "find", "git", "grep", "jq", "kill", "local", "mapfile", "mkdir", "mktemp", "mv", "printf", "read", "rm", "rmdir", "set", "sha256sum", "shasum", "shift", "sleep", "sort", "sudo", "tail", "tar", "tr", "trap", "true", "umask", "uname", "unzip", "wait", "xargs", "redis-cli", "brew", "fetch_java_*", "python_package_version", "run_native_verifier", "sed"]
+utilities = ["[", "[[", "awk", "basename", "bash", "break", "cat", "cd", "chmod", "command", "continue", "curl", "date", "dirname", "echo", "exit", "export", "find", "gh", "git", "grep", "jq", "kill", "local", "mapfile", "mkdir", "mktemp", "mv", "printf", "read", "rm", "rmdir", "set", "sha256sum", "shasum", "shift", "sleep", "sort", "sudo", "tail", "tar", "tr", "trap", "true", "umask", "uname", "unzip", "wait", "xargs", "redis-cli", "brew", "fetch_java_*", "python_package_version", "run_native_verifier", "sed"]
 
 [[tool]]
 id = "ruff"
@@ -546,9 +546,9 @@ uses = ["zizmorcore/zizmor-action"]
 runs_in = "zizmor workflow: every pull request and push to main"
 config = ".github/zizmor.yml; regular persona with online audits; every finding fails the run"
 conflicts = "none known"
-exceptions = "dangerous-triggers in public-guard.yml and public-text-guard.yml: the guard needs the term list on fork pull requests and never runs their content; github-env in tools/toolchain-probe/action.yml: it writes only the checked Go toolchain and the probe it builds; self-repository in 6 workflows: actionlint and the toolchain probe tests read only the ./ form; .github/zizmor.yml gives each reason"
+exceptions = "dangerous-triggers in public-guard.yml and public-text-guard.yml: the guard needs the term list on fork pull requests and never runs their content; dangerous-triggers in rerun-unstarted.yml: it reruns CI jobs on main that never started and checks out nothing; github-env in tools/toolchain-probe/action.yml: it writes only the checked Go toolchain and the probe it builds; self-repository in 6 workflows: actionlint and the toolchain probe tests read only the ./ form; .github/zizmor.yml gives each reason"
 runtime = "not yet recorded; the workflow is new"
-findings = "2026-11-21 before: 115 (37 self-repository, 28 template-injection, 27 artipacked, 13 dependabot-cooldown, 4 cache-poisoning, 3 dangerous-triggers, 2 github-env, 1 secrets-inherit); after: 0, with 42 ignored (37 self-repository, 3 dangerous-triggers, 2 github-env); a seeded workflow with template injection and an unpinned action fails the run"
+findings = "2026-11-21 before: 115 (37 self-repository, 28 template-injection, 27 artipacked, 13 dependabot-cooldown, 4 cache-poisoning, 3 dangerous-triggers, 2 github-env, 1 secrets-inherit); after: 0, with 42 ignored (37 self-repository, 3 dangerous-triggers, 2 github-env); a seeded workflow with template injection and an unpinned action fails the run. 2026-12-07: 1 more dangerous-triggers ignore, for the workflow_run trigger of rerun-unstarted.yml"
 replaces = "none"
 checked = 2026-11-21
 

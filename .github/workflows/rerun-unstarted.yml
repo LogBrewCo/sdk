@@ -1,0 +1,45 @@
+name: Rerun unstarted jobs
+
+# GitHub cancels a job when no hosted machine of its type becomes free, and the
+# run then fails although none of its code ran. When only such jobs stopped a CI
+# run on main, this workflow reruns them once, so main shows a real result.
+# workflow_run gives this job a token that can rerun jobs. The job checks out
+# nothing and reads only the job list of the run it reruns.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  rerun:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure'
+      && github.event.workflow_run.run_attempt == 1
+      && github.event.workflow_run.event != 'pull_request'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Rerun the jobs that never started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          # Each job that stopped the run: "unstarted" when GitHub cancelled it
+          # before it started (no runner, no steps), else "failed".
+          STOPPED: >-
+            .jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled")
+            | if .conclusion == "cancelled" and (.runner_name // "") == "" and .steps == []
+            then "unstarted" else "failed" end
+        run: |
+          set -euo pipefail
+          stopped="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/1/jobs?per_page=100" --jq "$STOPPED" | sort -u)"
+          if [[ "$stopped" != unstarted ]]; then
+            printf 'Run %s has a job that ran and failed, or no stopped job. Skipping the rerun.\n' "$RUN_ID"
+            exit 0
+          fi
+          gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"
