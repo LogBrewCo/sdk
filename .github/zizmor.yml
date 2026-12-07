@@ -12,8 +12,8 @@ rules:
       # default branch copy of the guard and reads only the event payload.
       - public-text-guard.yml:16
       - public-text-guard.yml:18
-      # workflow_run gives the rerun job a token that can rerun jobs of a CI
-      # run on main. The job checks out nothing and reads only the job list.
+      # workflow_run lets the rerun job rerun the jobs of a CI run on main.
+      # The job checks out nothing and reads only the job list.
       - rerun-unstarted.yml:9
   github-env:
     ignore:

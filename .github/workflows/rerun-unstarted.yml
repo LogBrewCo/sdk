@@ -3,7 +3,7 @@ name: Rerun unstarted jobs
 # GitHub cancels a job when no hosted machine of its type becomes free, and the
 # run then fails although none of its code ran. When only such jobs stopped a CI
 # run on main, this workflow reruns them once, so main shows a real result.
-# workflow_run gives this job a token that can rerun jobs. The job checks out
+# workflow_run lets this job rerun jobs of another run. The job checks out
 # nothing and reads only the job list of the run it reruns.
 on:
   workflow_run:
