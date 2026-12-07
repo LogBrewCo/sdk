@@ -17,15 +17,15 @@ const (
 var (
 	cratesIndex = packageRegistry{"crates.io", func(name string) string {
 		return "https://index.crates.io/" + name[:2] + "/" + name[2:4] + "/" + name
-	}, cratesVersions, true}
+	}, cratesVersions, true, nil}
 	nugetIndex = packageRegistry{"NuGet", func(name string) string {
 		return "https://api.nuget.org/v3-flatcontainer/" + strings.ToLower(name) + "/index.json"
-	}, nugetVersions, false}
+	}, nugetVersions, false, nil}
 	// The Publish Packages vscode job publishes to Open VSX only after the
 	// VS Code Marketplace takes the version, so Open VSX speaks for both.
 	openVSXIndex = packageRegistry{"Open VSX", func(name string) string {
 		return "https://open-vsx.org/api/" + strings.Replace(name, ".", "/", 1)
-	}, openVSXVersions, false}
+	}, openVSXVersions, false, nil}
 	mergedIndexes = map[string]packageRegistry{"pypi": pypiIndex, "crates": cratesIndex, "rubygems": rubyGemsIndex,
 		"maven": mavenIndex}
 )

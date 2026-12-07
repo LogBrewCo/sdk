@@ -16,7 +16,9 @@ const (
 	rubyGemsVersions = "https://rubygems.org/api/v1/versions/logbrew-sdk.json"
 	pypiFlask        = "https://pypi.org/pypi/logbrew-flask/json"
 	mavenKotlin      = "https://repo1.maven.org/maven2/co/logbrew/logbrew-kotlin/maven-metadata.xml"
-	sdkTags          = "https://github.com/LogBrewCo/sdk.git/info/refs?service=git-upload-pack"
+	mavenKotlinCopy  = "https://maven-central.storage-download.googleapis.com/maven2/co/logbrew/logbrew-kotlin/" +
+		"maven-metadata.xml"
+	sdkTags = "https://github.com/LogBrewCo/sdk.git/info/refs?service=git-upload-pack"
 )
 
 var readmeFiles = map[string]string{
@@ -70,12 +72,30 @@ func runReadmeVersions(replies map[string][]registryReply, arguments ...string) 
 
 func TestReadmeVersionsPassWhenEveryInstallLineIsPublished(t *testing.T) {
 	root := writeTree(t, readmeFiles)
-	code, output, diagnostic, _, calls := runReadmeVersions(readmeRegistryReplies(), root)
+	replies := readmeRegistryReplies()
+	replies[mavenKotlinCopy], replies[mavenKotlin] = replies[mavenKotlin], nil
+	code, output, diagnostic, _, calls := runReadmeVersions(replies, root)
 	if code != exitOK || output != "README install lines name 6 published package versions\n" || diagnostic != "" {
 		t.Fatalf("code %d, output %q, diagnostic %q", code, output, diagnostic)
 	}
-	if calls[mavenKotlin] != 1 {
-		t.Fatalf("read the Kotlin Maven metadata %d times, want once for its 3 install lines", calls[mavenKotlin])
+	if calls[mavenKotlinCopy] != 1 || calls[mavenKotlin] != 0 || calls[mavenSDK] != 1 {
+		t.Fatalf("Maven reads %v; want the Kotlin mirror copy once for its 3 install lines, and Maven Central "+
+			"only for logbrew-sdk, which the mirror lacks", calls)
+	}
+}
+
+func TestReadmeVersionsReadMavenCentralForAVersionTheMirrorLacks(t *testing.T) {
+	root := writeTree(t, map[string]string{"README.md": "implementation(\"co.logbrew:logbrew-kotlin:0.2.3\")\n" +
+		"implementation(\"co.logbrew:logbrew-kotlin:0.2.4\")\n"})
+	replies := readmeRegistryReplies()
+	replies[mavenKotlinCopy] = []registryReply{{http.StatusOK, "<metadata><versioning><versions>" +
+		"<version>0.2.2</version></versions></versioning></metadata>"}}
+	code, _, diagnostic, _, calls := runReadmeVersions(replies, root)
+	if code != exitFailure || calls[mavenKotlinCopy] != 1 || calls[mavenKotlin] != 1 || diagnostic !=
+		"README.md:2 names logbrew-kotlin 0.2.4, which Maven Central does not have. "+
+			"Name a version it has, or publish this one first.\n" {
+		t.Fatalf("code %d, diagnostic %q, calls %v; want 0.2.3 found on Maven Central after the mirror lacked "+
+			"it, and 0.2.4 missing from both", code, diagnostic, calls)
 	}
 }
 
@@ -175,20 +195,21 @@ func TestReadmeVersionsWaitOutARateLimit(t *testing.T) {
 }
 
 func TestReadmeVersionsReadAnUnreadableRegistryOncePerRun(t *testing.T) {
+	unavailable := [2]string{"503", ""}
 	registry := newRegistryServer(t, [2]string{"429", "3600"}, [2]string{"429", "Thu, 01 Jan 2026 00:00:00 GMT"},
-		[2]string{"503", ""}, [2]string{"503", ""}, [2]string{"503", ""})
+		unavailable, unavailable, unavailable, unavailable, unavailable, unavailable, unavailable, unavailable)
 	code, diagnostic, slept := runReadmeVersionsAgainst(t, registry)
 	problem := " cannot read Maven Central logbrew-kotlin versions: HTTP 503 from " + mavenKotlin + "\n"
 	if code != exitFailure || diagnostic != "README.md:1:"+problem+"README.md:2:"+problem ||
-		registry.requests != registryAttempts || slept != registryMaxRetrySeconds+0+20+40 {
+		registry.requests != 2*registryAttempts || slept != registryMaxRetrySeconds+0+20+40+5+10+20+40 {
 		t.Fatalf("code %d, diagnostic %q, requests %d, slept %v", code, diagnostic, registry.requests, slept)
 	}
-	registry = newRegistryServer(t, [2]string{"403", "1"})
+	registry = newRegistryServer(t, [2]string{"403", "1"}, [2]string{"403", "1"})
 	code, diagnostic, slept = runReadmeVersionsAgainst(t, registry)
 	if code != exitFailure || !strings.HasSuffix(diagnostic, "HTTP 403 from "+mavenKotlin+"\n") ||
-		registry.requests != 1 || slept != 0 {
-		t.Fatalf("code %d, diagnostic %q, requests %d, slept %v; want 1 request for a status that "+
-			"does not clear on retry", code, diagnostic, registry.requests, slept)
+		registry.requests != 2 || slept != 0 {
+		t.Fatalf("code %d, diagnostic %q, requests %d, slept %v; want 1 request to the mirror and 1 to "+
+			"Maven Central for a status that does not clear on retry", code, diagnostic, registry.requests, slept)
 	}
 }
 

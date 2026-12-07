@@ -22,26 +22,35 @@ const (
 )
 
 // packageRegistry is where a package lists the versions it has published.
+// mirror, when set, is a copy of that list that can lag behind a new release:
+// readme-versions reads it first and reads url only for a version the mirror
+// lacks or cannot list.
 type packageRegistry struct {
 	label    string
 	url      func(name string) string
 	versions func(any) []string
 	text     bool
+	mirror   func(name string) string
 }
 
 var (
 	rubyGemsIndex = packageRegistry{"RubyGems", func(name string) string {
 		return "https://rubygems.org/api/v1/versions/" + name + ".json"
-	}, rubygemsVersions, false}
+	}, rubygemsVersions, false, nil}
+	// Maven Central answers 429 to CI reads, so readme-versions reads Google's
+	// mirror of it first.
 	mavenIndex = packageRegistry{"Maven Central", func(name string) string {
 		return "https://repo1.maven.org/maven2/co/logbrew/" + name + "/maven-metadata.xml"
-	}, mavenVersions, true}
+	}, mavenVersions, true, func(name string) string {
+		return "https://maven-central.storage-download.googleapis.com/maven2/co/logbrew/" + name +
+			"/maven-metadata.xml"
+	}}
 	pypiIndex = packageRegistry{"PyPI", func(name string) string {
 		return "https://pypi.org/pypi/" + name + "/json"
-	}, pypiVersions, false}
+	}, pypiVersions, false, nil}
 	swiftPMIndex = packageRegistry{"the GitHub repository", func(name string) string {
 		return "https://github.com/" + name + ".git/info/refs?service=git-upload-pack"
-	}, gitTagVersions, true}
+	}, gitTagVersions, true, nil}
 	// readmeInstalls lists every install line form that names a LogBrew
 	// package version. Each pattern captures the package, then the version.
 	readmeInstalls = []struct {
@@ -85,13 +94,22 @@ func checkReadmeVersions(arguments []string, transport http.RoundTripper, sleep 
 		problem  string
 	}
 	reads := map[string]registryRead{}
-	for _, pin := range pins {
-		url := pin.registry.url(pin.name)
+	readAt := func(pin readmePin, url string) registryRead {
 		read, done := reads[url]
 		if !done {
 			read.versions, read.problem = registryVersionsAt(run, registryCheck{label: pin.name, url: url,
 				versions: pin.registry.versions, text: pin.registry.text})
 			reads[url] = read
+		}
+		return read
+	}
+	for _, pin := range pins {
+		var read registryRead
+		if pin.registry.mirror != nil {
+			read = readAt(pin, pin.registry.mirror(pin.name))
+		}
+		if pin.registry.mirror == nil || read.problem != "" || !slices.Contains(read.versions, pin.version) {
+			read = readAt(pin, pin.registry.url(pin.name))
 		}
 		switch {
 		case read.problem != "":
