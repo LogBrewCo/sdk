@@ -1,6 +1,6 @@
 module github.com/LogBrewCo/sdk/tools/pin-check
 
-go 1.27.4
+go 1.27.5
 
 require github.com/ossf/scorecard/v5 v5.7.0
 

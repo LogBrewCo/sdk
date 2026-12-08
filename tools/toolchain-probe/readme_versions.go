@@ -23,7 +23,7 @@ const (
 
 // packageRegistry is where a package lists the versions it has published.
 // mirror, when set, is a copy of that list that can lag behind a new release:
-// readme-versions reads it first and reads url only for a version the mirror
+// listedVersions reads it first and reads url only for a version the mirror
 // lacks or cannot list.
 type packageRegistry struct {
 	label    string
@@ -37,7 +37,7 @@ var (
 	rubyGemsIndex = packageRegistry{"RubyGems", func(name string) string {
 		return "https://rubygems.org/api/v1/versions/" + name + ".json"
 	}, rubygemsVersions, false, nil}
-	// Maven Central answers 429 to CI reads, so readme-versions reads Google's
+	// Maven Central answers 429 to CI reads, so both checks read Google's
 	// mirror of it first.
 	mavenIndex = packageRegistry{"Maven Central", func(name string) string {
 		return "https://repo1.maven.org/maven2/co/logbrew/" + name + "/maven-metadata.xml"
@@ -94,28 +94,21 @@ func checkReadmeVersions(arguments []string, transport http.RoundTripper, sleep 
 		problem  string
 	}
 	reads := map[string]registryRead{}
-	readAt := func(pin readmePin, url string) registryRead {
-		read, done := reads[url]
-		if !done {
-			read.versions, read.problem = registryVersionsAt(run, registryCheck{label: pin.name, url: url,
-				versions: pin.registry.versions, text: pin.registry.text})
-			reads[url] = read
-		}
-		return read
-	}
 	for _, pin := range pins {
-		var read registryRead
-		if pin.registry.mirror != nil {
-			read = readAt(pin, pin.registry.mirror(pin.name))
-		}
-		if pin.registry.mirror == nil || read.problem != "" || !slices.Contains(read.versions, pin.version) {
-			read = readAt(pin, pin.registry.url(pin.name))
-		}
+		versions, problem := listedVersions(pin.registry, pin.name, pin.version, func(url string) ([]string, string) {
+			read, done := reads[url]
+			if !done {
+				read.versions, read.problem = registryVersionsAt(run, registryCheck{label: pin.name, url: url,
+					versions: pin.registry.versions, text: pin.registry.text})
+				reads[url] = read
+			}
+			return read.versions, read.problem
+		})
 		switch {
-		case read.problem != "":
+		case problem != "":
 			failures = append(failures, fmt.Sprintf("%s: cannot read %s %s versions: %s", pin.place,
-				pin.registry.label, pin.name, read.problem))
-		case !slices.Contains(read.versions, pin.version):
+				pin.registry.label, pin.name, problem))
+		case !slices.Contains(versions, pin.version):
 			failures = append(failures, fmt.Sprintf("%s names %s %s, which %s does not have. "+
 				"Name a version it has, or publish this one first.", pin.place, pin.name, pin.version,
 				pin.registry.label))
@@ -154,6 +147,21 @@ func readmePins(root string) ([]readmePin, []string) {
 		}
 	}
 	return pins, failures
+}
+
+// listedVersions reads the versions registry lists for name with read. It
+// reads the mirror first and returns its list when that list has version, so
+// a busy registry is not read at all. Otherwise it reads the registry itself,
+// because a mirror can lag behind a new release.
+func listedVersions(registry packageRegistry, name, version string, read func(url string) ([]string, string)) (
+	[]string, string,
+) {
+	if registry.mirror != nil {
+		if versions, problem := read(registry.mirror(name)); problem == "" && slices.Contains(versions, version) {
+			return versions, ""
+		}
+	}
+	return read(registry.url(name))
 }
 
 // registryVersionsAt reads the versions a registry lists. A missing package

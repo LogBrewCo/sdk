@@ -78,8 +78,10 @@ func checkUnpublishedVersions(arguments []string, transport http.RoundTripper, s
 			failures = append(failures, err.Error())
 			continue
 		}
-		versions, problem := registryVersionsAt(run, registryCheck{label: merged.name, url: merged.registry.url(merged.name),
-			versions: merged.registry.versions, text: merged.registry.text})
+		versions, problem := listedVersions(merged.registry, merged.name, version, func(url string) ([]string, string) {
+			return registryVersionsAt(run, registryCheck{label: merged.name, url: url,
+				versions: merged.registry.versions, text: merged.registry.text})
+		})
 		switch {
 		case problem != "":
 			failures = append(failures, fmt.Sprintf("cannot read %s %s versions: %s", merged.registry.label,
