@@ -257,6 +257,31 @@ class DjangoIntegrationTests(unittest.TestCase):
             self.assertEqual(event["attributes"]["context"]["subject"], {"id": "user-42", "kind": "user"})
         self.assertNotIn("subject", json.dumps(untagged))
 
+    def test_request_span_carries_the_visit_source_only(self) -> None:
+        sdk_client = make_client()
+        transport = RecordingTransport.always_accept()
+        configure_logbrew(client=sdk_client, transport=transport)
+
+        Client().get(
+            "/health/?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value",
+            HTTP_REFERER="https://forum.example.org/thread/42",
+        )
+        Client().get("/health/?utm_source=newsletter", HTTP_REFERER="http://testserver/pricing")
+
+        tagged, own_site = (json.loads(body) for body in transport.sent_bodies)
+        self.assertEqual(
+            tagged["events"][0]["attributes"]["context"]["tags"],
+            {
+                "utm_source": "newsletter",
+                "utm_medium": "email",
+                "utm_campaign": "spring",
+                "referrer_domain": "forum.example.org",
+            },
+        )
+        self.assertNotIn("private-value", json.dumps(tagged))
+        self.assertNotIn("thread", json.dumps(tagged))
+        self.assertEqual(own_site["events"][0]["attributes"]["context"]["tags"], {"utm_source": "newsletter"})
+
     def test_exception_captures_issue_and_error_span(self) -> None:
         sdk_client = make_client()
         transport = RecordingTransport.always_accept()

@@ -5,3 +5,4 @@ inputs = ["js/logbrew-prisma", "js/logbrew-node", "js/logbrew-js"]
 
 [not_applicable]
 session = "a database query has no client session"
+source = "a database query has no inbound HTTP request"

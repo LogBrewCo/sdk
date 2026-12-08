@@ -355,6 +355,7 @@ from logbrew_sdk._trace_context import (
     use_logbrew_trace,
 )
 from logbrew_sdk._user_context import (
+    set_logbrew_request_source,
     set_logbrew_user,
 )
 
@@ -489,6 +490,7 @@ __all__ = [
     "queue_operation_with_logbrew_span",
     "requests_request_with_logbrew_span",
     "rq_operation_with_logbrew_span",
+    "set_logbrew_request_source",
     "set_logbrew_user",
     "span_attributes_from_open_telemetry_readable_span",
     "span_attributes_from_trace_context",

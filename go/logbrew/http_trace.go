@@ -153,6 +153,7 @@ func (h *httpTraceHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	wrappedWriter := wrapStatusRecordingResponseWriter(w, recorder)
 	requestContext := ContextWithLogBrewScope(context.WithValue(r.Context(), httpTraceOwnerContextKey{}, struct{}{}))
 	requestWithTrace := r.WithContext(ContextWithLogBrewTrace(requestContext, trace))
+	SetLogBrewRequestSource(requestContext, r)
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			panicType := httpServerPanicType(recovered)

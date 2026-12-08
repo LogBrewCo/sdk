@@ -925,3 +925,37 @@ test("The request-error user hook tags issues outside wrapped routes and never b
 
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
+
+test("Route Handler spans and request-error issues carry the campaign values and the outside referring host only", () => {
+  const result = runInstalledConsumer(`
+    import assert from "node:assert/strict";
+    import { RecordingTransport } from "@logbrew/sdk";
+    import { withLogBrewRouteHandler } from "@logbrew/next";
+    import { createLogBrewNextRequestErrorHandler } from "@logbrew/next/instrumentation";
+
+    const source = { utm_source: "newsletter", utm_medium: "email", utm_campaign: "spring", referrer_domain: "forum.example.org" };
+    const path = "/api/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value";
+    const referer = "https://forum.example.org/thread/42";
+    const routeTransport = RecordingTransport.alwaysAccept();
+    const route = withLogBrewRouteHandler(async () => new Response("ok"), {
+      serverApiKey: "LOGBREW_SERVER_API_KEY",
+      routeTemplate: "/api/signup",
+      transport: routeTransport
+    });
+    await route(new Request("https://example.com" + path, { headers: { referer } }), {});
+    const span = JSON.parse(routeTransport.lastBody()).events.find((event) => event.type === "span");
+    assert.deepEqual(span.attributes.context.tags, source);
+
+    const issueTransport = RecordingTransport.alwaysAccept();
+    const onRequestError = createLogBrewNextRequestErrorHandler({ serverApiKey: "LOGBREW_SERVER_API_KEY", transport: issueTransport });
+    await onRequestError(new Error("signup failed"), { method: "GET", path, headers: { host: "example.com", referer } }, {
+      routerKind: "App Router", routePath: "/api/signup", routeType: "route"
+    });
+    const issue = JSON.parse(issueTransport.lastBody()).events.find((event) => event.type === "issue");
+    assert.deepEqual(issue.attributes.context.tags, source);
+    for (const body of [routeTransport.lastBody(), issueTransport.lastBody()]) {
+      assert.equal(body.includes("private-value") || body.includes("thread"), false);
+    }
+  `);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});

@@ -4,7 +4,9 @@
 # Publishes every merged package version that its registry does not have:
 # the verifier's unpublished-versions check lists them, this script starts a
 # real Publish Packages run for each target and waits for it, and then the
-# check runs again and fails while a registry still lacks a merged version.
+# check runs again and fails while a registry still lacks a merged version
+# after LOGBREW_REGISTRY_SETTLE_TRIES checks (6), LOGBREW_REGISTRY_SETTLE_SECONDS
+# (60) apart.
 # npm packages release through scripts/npm_release.sh.
 set -euo pipefail
 
@@ -65,5 +67,13 @@ for package in ${nuget//,/ }; do
     finish
 done
 
+# A registry can serve a new version some time after it accepts the upload: on
+# 2026-12-08 this check ran 1.5 s after PyPI accepted logbrew-django 0.1.13 and
+# did not see it yet. So the check asks again, a minute apart, before it fails.
+tries="${LOGBREW_REGISTRY_SETTLE_TRIES:-6}"
+for ((try = 1; try < tries; try++)); do
+    "$probe" unpublished-versions >/dev/null 2>&1 && exit "$failed"
+    sleep "${LOGBREW_REGISTRY_SETTLE_SECONDS:-60}"
+done
 "$probe" unpublished-versions >/dev/null
 exit "$failed"

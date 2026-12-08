@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/node",
-  "version": "0.1.36",
+  "version": "0.1.37",
   "description": "Node.js runtime helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
@@ -57,6 +57,7 @@
     "undici.cjs",
     "undici.js",
     "active-trace.cjs",
+    "request-source.cjs",
     "axios-instrumentation.cjs",
     "axios-span.cjs",
     "exit-flush.cjs",

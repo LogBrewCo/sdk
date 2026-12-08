@@ -15,6 +15,7 @@ import type {
   createLogBrewNodeContext,
   createNodeFetchTransport,
   purgeLogBrewNodePersistentQueue,
+  setLogBrewRequestSource,
   setLogBrewUser,
   withLogBrewHttpHandler
 } from "./http-types.js";
@@ -181,6 +182,7 @@ declare const defaultExport: {
   queueOperationWithLogBrewSpan: typeof queueOperationWithLogBrewSpan;
   purgeLogBrewNodePersistentQueue: typeof purgeLogBrewNodePersistentQueue;
   runWithLogBrewTrace: typeof runWithLogBrewTrace;
+  setLogBrewRequestSource: typeof setLogBrewRequestSource;
   setLogBrewUser: typeof setLogBrewUser;
   withLogBrewHttpHandler: typeof withLogBrewHttpHandler;
 };
@@ -224,6 +226,7 @@ export {
   createLogBrewNodeContext,
   createNodeFetchTransport,
   purgeLogBrewNodePersistentQueue,
+  setLogBrewRequestSource,
   setLogBrewUser,
   withLogBrewHttpHandler
 } from "./http-types.js";

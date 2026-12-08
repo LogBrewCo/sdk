@@ -81,7 +81,7 @@ from logbrew_sdk._trace_context import (
     _create_logbrew_context_from_open_telemetry_span_context,
     trace_metadata,
 )
-from logbrew_sdk._user_context import active_user_subject
+from logbrew_sdk._user_context import active_request_source, active_user_subject
 
 MetadataValue: TypeAlias = str | int | float | bool | None
 Metadata: TypeAlias = dict[str, MetadataValue]
@@ -888,7 +888,10 @@ class LogBrewClient:
             event_context = merge_telemetry_contexts({"schemaVersion": 1, "trace": active_trace}, event_context)
         if (user_subject := active_user_subject()) is not None:
             event_context = merge_telemetry_contexts({"schemaVersion": 1, "subject": user_subject}, event_context)
-        merged_context = merge_telemetry_contexts(self._context, event_context)
+        client_context = self._context
+        if (source_tags := active_request_source()) is not None:
+            client_context = merge_telemetry_contexts({"schemaVersion": 1, "tags": source_tags}, client_context)
+        merged_context = merge_telemetry_contexts(client_context, event_context)
         if merged_context is not None:
             attributes["context"] = merged_context
         event = {

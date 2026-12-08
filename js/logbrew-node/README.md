@@ -264,6 +264,12 @@ covers key kinds, empty results, and how to revoke the key.
 
 Call `setLogBrewUser(id)` inside a request (`withLogBrewHttpHandler`, framework middleware, or `runWithLogBrewTrace`) once you know who made it. Every later event of that request carries `context.subject`. The ID stays with its own request trace, so it never reaches another request's events; outside a request the call does nothing and returns `false`. Use an opaque app-owned ID, not an email address or name, and pass `{ kind: "anonymous" }` for visitors who have not signed in. IDs are 1 to 200 characters without control characters. Request contexts also expose `context.setUser(id)`.
 
+## Campaign Attribution
+
+`withLogBrewHttpHandler`, like the Express, Fastify, NestJS, and Next.js packages, records where each visit came from. It reads `utm_source`, `utm_medium`, and `utm_campaign` from the request URL and the host name of the `Referer` header, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the request span and on every issue and log of that request. It reads no other query value and no referrer path, and it skips values longer than 100 characters. Tags you set on an event win over these.
+
+LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` properties, so you can compare sign-ups by campaign or referring site.
+
 ## Process Crashes
 
 Request middleware sees only errors that reach a request. Install process error capture once at startup to also report uncaught exceptions, unhandled promise rejections, and worker thread errors, including failures in timers, queue consumers, and startup code:

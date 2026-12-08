@@ -37,13 +37,14 @@ from logbrew_sdk import (
     create_logbrew_trace_context,
     get_active_logbrew_trace,
     parse_traceparent,
+    set_logbrew_request_source,
     span_attributes_from_trace_context,
     trace_metadata,
     use_logbrew_trace,
 )
 
 LOGBREW_FLASK_EXTENSION_KEY = "logbrew"
-LOGBREW_FLASK_SDK_VERSION = "0.1.9"
+LOGBREW_FLASK_SDK_VERSION = "0.1.10"
 _CONFIGURATION_ERROR = "configuration_error"
 _REQUEST_STATE_KEY = "logbrew.request_state"
 _MAX_HTTP_STATUS = 599
@@ -572,6 +573,7 @@ def add_logbrew_middleware(
             trace_context, perf_counter(), utc_timestamp(), ExitStack(), request_name(), request_metadata()
         )
         state.activation.enter_context(use_logbrew_trace(trace_context))
+        set_logbrew_request_source(request.url, request.referrer)
         request.environ[_REQUEST_STATE_KEY] = state
 
     def logbrew_request_finished(_sender: Flask, response: Response, **_: object) -> None:

@@ -174,6 +174,16 @@ declare function setLogBrewUser(
   options?: LogBrewUserOptions
 ): boolean;
 
+/**
+ * Tag every event of a request's trace with where the visit came from: `utm_source`, `utm_medium`, and
+ * `utm_campaign` from the query and `referrer_domain` from an outside Referer, each at most 100 characters.
+ * The Node.js handler and the framework packages call it for each request. Returns false when the request has none.
+ */
+declare function setLogBrewRequestSource(
+  trace: LogBrewTraceContext,
+  request: unknown
+): boolean;
+
 declare function createHttpRequestEvent(
   req: IncomingMessage,
   res: ServerResponse,
@@ -221,6 +231,7 @@ export {
   createLogBrewNodeContext,
   createNodeFetchTransport,
   purgeLogBrewNodePersistentQueue,
+  setLogBrewRequestSource,
   setLogBrewUser,
   withLogBrewHttpHandler
 };

@@ -3,6 +3,7 @@
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { SdkError, createTraceparentHeaders, parseTraceparent } = require("@logbrew/sdk");
 const { processShared, readOptionalMember } = require("./internal.cjs");
+const { requestSourceTags } = require("./request-source.cjs");
 const { normalizeSpanId, normalizeTraceId } = require("./trace-context.cjs");
 
 /**
@@ -21,7 +22,12 @@ const { normalizeSpanId, normalizeTraceId } = require("./trace-context.cjs");
  *   spanId: string,
  *   traceId: string
  * }>} TraceMetadata
- * @typedef {Readonly<{ schemaVersion: number, subject?: TraceSubject, trace: TraceMetadata }>} TraceTelemetryContext
+ * @typedef {Readonly<{
+ *   schemaVersion: number,
+ *   subject?: TraceSubject,
+ *   tags?: Readonly<Record<string, string>>,
+ *   trace: TraceMetadata
+ * }>} TraceTelemetryContext
  */
 
 const SPAN_ID_BYTES = 8;
@@ -42,6 +48,8 @@ const NON_ZERO_PATTERN = /[^0]/u;
 const activeTraceContext = processShared("activeTraceContext", () => new AsyncLocalStorage());
 /** @type {WeakMap<object, TraceSubject>} */
 const traceSubjects = processShared("traceSubjects", () => new WeakMap());
+/** @type {WeakMap<object, Readonly<Record<string, string>>>} */
+const traceSources = processShared("traceSources", () => new WeakMap());
 
 /**
  * @returns {LogBrewTraceContext | undefined}
@@ -99,14 +107,37 @@ function setLogBrewUser(id, { kind = "user", trace = getActiveLogBrewTrace() } =
 }
 
 /**
+ * Records where the request came from on its trace, so every later event of the request carries the
+ * `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags it has.
+ * @param {LogBrewTraceContext} trace
+ * @param {unknown} request
+ * @returns {boolean}
+ */
+function setLogBrewRequestSource(trace, request) {
+  const tags = requestSourceTags(request);
+  if (typeof trace !== "object" || trace === null || Object.keys(tags).length === EMPTY) {
+    return false;
+  }
+  traceSources.set(trace, tags);
+  return true;
+}
+
+/**
  * @param {LogBrewTraceContext} child
  * @param {LogBrewTraceContext | undefined} parent
  * @returns {void}
  */
-function inheritLogBrewUser(child, parent) {
-  const subject = typeof parent === "object" && parent !== null ? traceSubjects.get(parent) : undefined;
+function inheritLogBrewTraceScope(child, parent) {
+  if (typeof parent !== "object" || parent === null) {
+    return;
+  }
+  const subject = traceSubjects.get(parent);
   if (subject !== undefined) {
     traceSubjects.set(child, subject);
+  }
+  const source = traceSources.get(parent);
+  if (source !== undefined) {
+    traceSources.set(child, source);
   }
 }
 
@@ -132,7 +163,13 @@ function activeTraceTelemetryContext() {
     return undefined;
   }
   const subject = traceSubjects.get(trace);
-  return { schemaVersion: SCHEMA_VERSION, trace: traceMetadata(trace), ...(subject === undefined ? {} : { subject }) };
+  const tags = traceSources.get(trace);
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    trace: traceMetadata(trace),
+    ...(subject === undefined ? {} : { subject }),
+    ...(tags === undefined ? {} : { tags })
+  };
 }
 
 /**
@@ -311,8 +348,9 @@ module.exports = {
   defaultTraceIdFactory,
   enterWithLogBrewTrace,
   getActiveLogBrewTrace,
-  inheritLogBrewUser,
+  inheritLogBrewTraceScope,
   runWithLogBrewTrace,
+  setLogBrewRequestSource,
   setLogBrewUser,
   traceMetadata,
   traceparentFor

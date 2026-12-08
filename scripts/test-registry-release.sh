@@ -3,8 +3,8 @@
 # test-registry-release.sh
 # Proves that scripts/registry_release.sh starts one real Publish Packages run
 # for each target that the unpublished-versions check lists, in the order
-# Publish Packages accepts, and fails when a run fails or the check still
-# lists a version afterwards.
+# Publish Packages accepts, waits out a registry that serves a version late,
+# and fails when a run fails or the check still lists a version afterwards.
 
 set -euo pipefail
 
@@ -21,6 +21,7 @@ echo "probe $*" >>"$LOG"
 count="$(cat "$STATE/checks" 2>/dev/null || echo 0)"
 echo "$((count + 1))" >"$STATE/checks"
 if ((count == 0)); then printf '%s' "$FIRST_LIST"; exit "$FIRST_STATUS"; fi
+if ((count <= LAG)); then printf 'pypi logbrew-django 0.1.13\n'; exit 1; fi
 printf '%s' "$LAST_LIST"
 [[ -z "$LAST_LIST" ]] || exit 1
 FAKE
@@ -47,11 +48,11 @@ dispatch() { # $1...: workflow inputs after dry_run
     printf -- '--json databaseId,displayTitle,createdAt\n'
 }
 
-release() { # $1: case, $2: first list, $3: first status, $4: failed runs, $5: last list, $6: exit, $7: commands
+release() { # $1: case, $2: first list, $3: first status, $4: failed runs, $5: last list, $6: exit, $7: commands, $8: late checks
     local output status=0
     rm -rf "$work/state" && mkdir "$work/state" && : >"$work/log"
     output="$(LOG="$work/log" STATE="$work/state" FIRST_LIST="$2" FIRST_STATUS="$3" FAILED_RUNS="$4" \
-        LAST_LIST="$5" GITHUB_SHA=abc123 LOGBREW_TOOLCHAIN_PROBE_BIN="$work/probe" PATH="$work/bin:$PATH" \
+        LAST_LIST="$5" LAG="${8:-0}" LOGBREW_REGISTRY_SETTLE_TRIES=3 LOGBREW_REGISTRY_SETTLE_SECONDS=0 GITHUB_SHA=abc123 LOGBREW_TOOLCHAIN_PROBE_BIN="$work/probe" PATH="$work/bin:$PATH" \
         bash "$repo/scripts/registry_release.sh" 2>&1)" || status=$?
     if [[ "$status" != "$6" || "$(cat "$work/log")" != "$7" ]]; then
         printf 'FAIL: %s exited %s, printed %s, and ran\n%s\n' "$1" "$status" "$output" "$(cat "$work/log")" >&2
@@ -94,7 +95,11 @@ $check"
 release "every version published" "registries have the merged versions of 17 packages" 0 "" "" 0 "$check"
 release "unpublished versions" "$every" 1 "" "" 0 "$runs"
 release "a failed run" "$every" 1 "44" "" 1 "$runs"
-release "a version still unpublished" "$every" 1 "" "maven logbrew-kotlin 0.2.4" 1 "$runs"
+release "a version still unpublished" "$every" 1 "" "maven logbrew-kotlin 0.2.4" 1 "$runs
+$check
+$check"
+release "a version a registry serves late" "$every" 1 "" "" 0 "$runs
+$check" 1
 release "an unreadable registry" "" 1 "" "" 1 "$check"
 release "one of the NuGet core pair" "nuget LogBrew.HttpClient 0.1.9" 1 "" "" 0 "$check
 $(dispatch target=nuget nuget_packages=LogBrew,LogBrew.HttpClient)

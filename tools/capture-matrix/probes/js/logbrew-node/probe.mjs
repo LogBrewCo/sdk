@@ -33,7 +33,7 @@ server.listen(0, "127.0.0.1");
 await new Promise((resolve) => server.once("listening", resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 const traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
-await (await fetch(`${base}/checkout`, { headers: { traceparent } })).text();
+await (await fetch(`${base}/checkout?utm_source=newsletter&utm_medium=email&utm_campaign=spring`, { headers: { traceparent, referer: "https://news.example.org/issue/12" } })).text();
 await (await fetch(`${base}/fail`, { headers: { traceparent } })).text();
 await new Promise((resolve) => setTimeout(resolve, 500));
 server.close();

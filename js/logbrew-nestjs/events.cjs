@@ -13,7 +13,7 @@ const {
   statusCodeClass,
   traceMetadata
 } = require("./internal.cjs");
-const { createLogBrewTraceContext } = require("@logbrew/node");
+const { createLogBrewTraceContext, setLogBrewRequestSource } = require("@logbrew/node");
 
 /**
  * @import { Request, Response } from "express"
@@ -46,10 +46,12 @@ const NO_DURATION = 0;
  */
 function createRequestTraceContext(request, response, factories = {}) {
   const { spanIdFactory, traceIdFactory } = factories;
-  return createLogBrewTraceContext(getTraceparentHeader(request), {
+  const trace = createLogBrewTraceContext(getTraceparentHeader(request), {
     ...(spanIdFactory === undefined ? {} : { spanIdFactory: () => spanIdFactory(request, response) }),
     ...(traceIdFactory === undefined ? {} : { traceIdFactory: () => traceIdFactory(request, response) })
   });
+  setLogBrewRequestSource(trace, request);
+  return trace;
 }
 
 /**

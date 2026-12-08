@@ -5,3 +5,4 @@ inputs = ["js/logbrew-kafkajs", "js/logbrew-node", "js/logbrew-js"]
 
 [not_applicable]
 session = "a queue message has no client session"
+source = "a Kafka message has no inbound HTTP request"
