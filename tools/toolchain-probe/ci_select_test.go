@@ -75,6 +75,7 @@ func TestCISelectAreas(t *testing.T) {
 		"swift/logbrew-swift/Sources/LogBrewCrash/CrashEngine.swift": {"swift", "javascript", "react_native_native"},
 		"scripts/lockfiles/npm/react/package-lock.json":              {"javascript", "release_artifacts"},
 		"scripts/lockfiles/python/requirements-ci-tests.txt":         {"python"},
+		"scripts/lockfiles/python-3.10/requirements-ci-tests.txt":    {"python"},
 		"scripts/lockfiles/cargo/Cargo.lock":                         nil,
 		"go":                                                         nil,
 		"gopher/main.go":                                             nil,

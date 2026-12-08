@@ -84,6 +84,23 @@ class AffectedFamilyReleasePrepTests(unittest.TestCase):
         self.assertIn(source_tests, readiness)
         self.assertLess(readiness.index(metadata_install), readiness.index(source_tests))
 
+    def test_python_310_ci_tests_install_the_same_packages(self) -> None:
+        def packages(relative_path: str) -> set[str]:
+            return {
+                line.split("==", 1)[0]
+                for line in source_text(relative_path).splitlines()
+                if line and not line.startswith("#")
+            }
+
+        self.assertEqual(
+            packages("scripts/lockfiles/python/requirements-ci-tests.in"),
+            packages("scripts/lockfiles/python-3.10/requirements-ci-tests.in"),
+        )
+        self.assertIn(
+            "--requirement scripts/lockfiles/python-3.10/requirements-ci-tests.txt",
+            source_text(".github/workflows/ci.yml"),
+        )
+
     def test_python_integrations_require_the_description_core_without_bloating_fastapi(self) -> None:
         project = tomllib.loads(source_text("python/logbrew_fastapi/pyproject.toml"))["project"]
 

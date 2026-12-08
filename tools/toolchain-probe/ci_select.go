@@ -44,8 +44,9 @@ var (
 	// Each smoke installs its third-party packages from one of these lockfile
 	// directories, so a dependency update there runs the smokes of these areas.
 	ciLockfileAreas = map[string][]string{
-		"scripts/lockfiles/npm/":    {"javascript", "release_artifacts"},
-		"scripts/lockfiles/python/": {"python"},
+		"scripts/lockfiles/npm/":         {"javascript", "release_artifacts"},
+		"scripts/lockfiles/python/":      {"python"},
+		"scripts/lockfiles/python-3.10/": {"python"},
 	}
 	// A scheduled or manual run checks every area, so a dependency or registry
 	// change that no commit touched still fails within a day.
