@@ -726,7 +726,7 @@ class FastAPIIntegrationTests(unittest.TestCase):
 
         with TestClient(app) as http:
             http.get(
-                "/health?utm_source=newsletter&utm_medium=email&utm_campaign=spring&token=private-value",
+                "/health?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value",
                 headers={"Referer": "https://forum.example.org/thread/42"},
             )
             http.get("/health", headers={"Referer": "http://testserver/pricing"})

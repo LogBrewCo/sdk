@@ -22,7 +22,7 @@ func TestHTTPHandlerTagsRequestEventsWithTheVisitSourceOnly(t *testing.T) {
 	}
 	long := strings.Repeat("a", 101)
 	for _, visit := range [][2]string{
-		{"/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&token=private-value", "https://Forum.example.org/thread/42"},
+		{"/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value", "https://Forum.example.org/thread/42"},
 		{"/signup?utm_source=" + long, "http://example.com/pricing"},
 		{"/signup", "https://" + long + ".example.org/"},
 	} {

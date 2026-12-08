@@ -77,7 +77,7 @@ void test("a request span carries the campaign values and the outside referring 
   await app.inject({
     headers: { referer: "https://forum.example.org/thread/42" },
     method: "GET",
-    url: "/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&token=private-value"
+    url: "/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value"
   });
   await flushed;
   await app.close();

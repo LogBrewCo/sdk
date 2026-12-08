@@ -934,7 +934,7 @@ test("Route Handler spans and request-error issues carry the campaign values and
     import { createLogBrewNextRequestErrorHandler } from "@logbrew/next/instrumentation";
 
     const source = { utm_source: "newsletter", utm_medium: "email", utm_campaign: "spring", referrer_domain: "forum.example.org" };
-    const path = "/api/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&token=private-value";
+    const path = "/api/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value";
     const referer = "https://forum.example.org/thread/42";
     const routeTransport = RecordingTransport.alwaysAccept();
     const route = withLogBrewRouteHandler(async () => new Response("ok"), {

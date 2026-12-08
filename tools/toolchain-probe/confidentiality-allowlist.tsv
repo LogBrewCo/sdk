@@ -525,3 +525,13 @@ quality/unpinned-installs.tsv	restore	re	^[a-z0-9_./-]+\tdotnet restore
 # Dependabot names its job credentials in a config comment, never values.
 .github/dependabot.yml	credential	ihas	fetches lockfile hashes once for each job credential
 .github/dependabot.yml	credential	ihas	the github.com git credential becomes an empty index url
+
+# The visit source compares the referrer's hostname with the page's own hostname, never a stored host.
+go/logbrew/request_source.go	hostname	line	domain, ok := requestSourceValue(strings.ToLower(referrer.Hostname()))
+go/logbrew/request_source.go	hostname	line	if ok && domain != strings.ToLower(requestHostname(request)) {
+go/logbrew/request_source.go	hostname	line	func requestHostname(request *http.Request) string {
+go/logbrew/request_source.go	hostname	line	return (&url.URL{Host: host}).Hostname()
+js/logbrew-node/request-source.cjs	hostname	line	const domain = cleanValue(referrer?.hostname);
+js/logbrew-node/request-source.cjs	hostname	line	if ((referrer?.protocol === "https:" || referrer?.protocol === "http:") && domain !== undefined && domain !== page?.hostname) {
+python/logbrew_py/src/logbrew_sdk/_user_context.py	hostname	line	domain = _clean_source_value(referrer.hostname)
+python/logbrew_py/src/logbrew_sdk/_user_context.py	hostname	line	if referrer.scheme in ("http", "https") and domain is not None and domain != page.hostname:

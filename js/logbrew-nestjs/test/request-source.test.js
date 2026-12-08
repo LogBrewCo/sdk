@@ -16,7 +16,7 @@ const HOST = "127.0.0.1";
 const ANY_PORT = 0;
 const ONE = 1;
 const ACCEPTED = 202;
-const CAMPAIGN = "/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&token=private-value";
+const CAMPAIGN = "/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value";
 const SOURCE_TAGS = { referrer_domain: "forum.example.org", utm_campaign: "spring", utm_medium: "email", utm_source: "newsletter" };
 
 class SignupController {
