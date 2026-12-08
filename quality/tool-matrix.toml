@@ -468,9 +468,9 @@ config = "tools/toolchain-probe/release-catalog.toml"
 conflicts = "none known"
 exceptions = "none"
 runtime = "unpublished-versions, local 2026-12-04: 3.7 s for 17 packages, nearly all of it registry requests; Publish Packages runs dominate a release"
-findings = "seeded: no unpublished version starts no run; each listed target starts one Publish Packages run, the NuGet core pair before each other NuGet package one at a time; a failed run, a version still unpublished after its run, and an unreadable registry each fail; 2026-12-04: on main the check lists 9 merged versions that their registries do not have: PyPI logbrew-sdk 0.1.30, crates.io logbrew 0.2.2, Maven Central logbrew-sdk 0.1.16, and NuGet LogBrew 0.1.14, LogBrew.AspNetCore 0.1.5, LogBrew.EntityFrameworkCore 0.1.1, LogBrew.Hangfire 0.1.1, LogBrew.HttpClient 0.1.9, and LogBrew.StackExchangeRedis 0.1.1; the last Publish Packages run for each of these targets (2026-10-29 to 2026-11-03) succeeded, and no run started after their versions merged"
+findings = "seeded: no unpublished version starts no run; each listed target starts one Publish Packages run, the NuGet core pair before each other NuGet package one at a time; a failed run, a version still unpublished after its run, and an unreadable registry each fail; 2026-12-04: on main the check lists 9 merged versions that their registries do not have: PyPI logbrew-sdk 0.1.30, crates.io logbrew 0.2.2, Maven Central logbrew-sdk 0.1.16, and NuGet LogBrew 0.1.14, LogBrew.AspNetCore 0.1.5, LogBrew.EntityFrameworkCore 0.1.1, LogBrew.Hangfire 0.1.1, LogBrew.HttpClient 0.1.9, and LogBrew.StackExchangeRedis 0.1.1; the last Publish Packages run for each of these targets (2026-10-29 to 2026-11-03) succeeded, and no run started after their versions merged; 2026-12-08: Maven Central answered 429 to all 5 tries for its 3 packages and failed the run on main (run 48150637895), so unpublished-versions now reads Google's Maven Central mirror first and reads Maven Central only for a version the mirror lacks"
 replaces = "scripts/rubygems_release.sh and scripts/test-rubygems-release.sh on 2026-12-04, which covered RubyGems only"
-checked = 2026-12-04
+checked = 2026-12-08
 
 
 [[tool]]

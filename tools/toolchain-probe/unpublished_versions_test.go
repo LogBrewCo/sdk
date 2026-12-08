@@ -97,6 +97,21 @@ func TestUnpublishedVersionsListEachVersionARegistryLacks(t *testing.T) {
 	}
 }
 
+func TestUnpublishedVersionsReadMavenCentralOnlyForAVersionItsMirrorLacks(t *testing.T) {
+	root, replies := mergedRoot(t)
+	replies[mavenSDK] = []registryReply{{http.StatusTooManyRequests, ""}}
+	replies[mavenIndex.mirror("logbrew-sdk")] = []registryReply{publishedReply(mavenIndex, "1.2.3")}
+	replies[mavenIndex.mirror("logbrew-kotlin")] = []registryReply{publishedReply(mavenIndex, "1.2.2")}
+	registry := &fakeRegistry{replies, map[string]int{}}
+	var output, diagnostic bytes.Buffer
+	code := checkUnpublishedVersions([]string{root}, registry, func(float64) { t.Fatal("slept") }, &output,
+		&diagnostic)
+	if code != exitOK || diagnostic.String() != "" || registry.calls[mavenSDK] != 0 ||
+		registry.calls[mavenKotlin] != 1 || registry.calls[mavenIndex.mirror("logbrew-kotlin-okhttp")] != 1 {
+		t.Fatalf("code %d, diagnostic %q, calls %v", code, diagnostic.String(), registry.calls)
+	}
+}
+
 func TestUnpublishedVersionsFailWhenAManifestOrRegistryIsUnreadable(t *testing.T) {
 	root, replies := mergedRoot(t)
 	if err := os.Remove(filepath.Join(root, "rust/logbrew/Cargo.toml")); err != nil {
