@@ -263,7 +263,7 @@ class DjangoIntegrationTests(unittest.TestCase):
         configure_logbrew(client=sdk_client, transport=transport)
 
         Client().get(
-            "/health/?utm_source=newsletter&utm_medium=email&utm_campaign=spring&token=private-value",
+            "/health/?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value",
             HTTP_REFERER="https://forum.example.org/thread/42",
         )
         Client().get("/health/?utm_source=newsletter", HTTP_REFERER="http://testserver/pricing")

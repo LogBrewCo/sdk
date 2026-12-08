@@ -725,7 +725,7 @@ class FlaskVisitSourceTests(_FlaskTestCase):
         add_logbrew_middleware(self.app, client=self.sdk_client, transport=self.transport)
 
         self.app.test_client().get(
-            "/health?utm_source=newsletter&utm_medium=email&utm_campaign=spring&token=private-value",
+            "/health?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value",
             headers={"Referer": "https://forum.example.org/thread/42"},
             buffered=True,
         )

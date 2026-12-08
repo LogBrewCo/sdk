@@ -22,7 +22,7 @@ import test from "node:test";
 const SERVER_API_KEY = "LOGBREW_SERVER_API_KEY";
 const ONE_REQUEST = 1;
 const NO_BODY = "";
-const CAMPAIGN = "/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&token=private-value";
+const CAMPAIGN = "/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value";
 const REFERER = "https://forum.example.org/thread/42";
 const SOURCE_TAGS = { referrer_domain: "forum.example.org", utm_campaign: "spring", utm_medium: "email", utm_source: "newsletter" };
 

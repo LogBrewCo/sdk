@@ -5,7 +5,7 @@ import test from "node:test";
 import { RecordingTransport } from "@logbrew/sdk";
 import { createLogBrewNodeClient, withLogBrewHttpHandler } from "@logbrew/node";
 
-const CAMPAIGN = "/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&token=private-value";
+const CAMPAIGN = "/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value";
 const SOURCE_TAGS = { referrer_domain: "forum.example.org", utm_campaign: "spring", utm_medium: "email", utm_source: "newsletter" };
 
 async function requestSpans(t, requests) {

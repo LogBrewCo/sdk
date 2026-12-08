@@ -7,7 +7,7 @@ from typing import Any, cast
 from logbrew_sdk import LogBrewClient, create_logbrew_trace_context, set_logbrew_request_source, use_logbrew_trace
 
 TIMESTAMP = "2026-06-02T10:00:00Z"
-CAMPAIGN = "https://shop.example.com/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&token=private"
+CAMPAIGN = "https://shop.example.com/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private"
 SOURCE_TAGS = {
     "utm_source": "newsletter",
     "utm_medium": "email",
