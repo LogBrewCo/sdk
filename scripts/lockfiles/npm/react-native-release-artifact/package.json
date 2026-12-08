@@ -6,7 +6,7 @@
     "react-native": "0.88.1"
   },
   "devDependencies": {
-    "@react-native-community/cli": "21.0.0",
+    "@react-native-community/cli": "21.1.0",
     "@react-native/metro-config": "0.88.1",
     "typescript": "7.0.2"
   }
