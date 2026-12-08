@@ -1016,9 +1016,9 @@ redis==5.3.1 \
     #   arq
     #   fakeredis
     #   rq
-rq==3.0.0 \
-    --hash=sha256:71b92cb7b2880e0d0ac2a462945e3f09243122f61465cec4238689d8ddf2abf4 \
-    --hash=sha256:b41e39b3c36ec3faf9e2402c638a0b25fe18ebb93a1cb15193bc69694f054618
+rq==3.0.1 \
+    --hash=sha256:2a030c133ccbe71908d04f1df10e97ac2a3d482d5e0f382a0c12deb30e5ba3ec \
+    --hash=sha256:e56109f4354ab4ae035d20fe1c2c5769c60bf39873f426de509e82c01f64ef44
     # via -r requirements-ci-tests.in
 six==1.17.0 ; python_full_version < '3.11' \
     --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274 \
