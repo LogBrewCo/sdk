@@ -293,9 +293,14 @@ updates:
         patterns: ["*"]
   # uv pip compile wrote these lockfiles. The uv updater runs it again with the
   # header's options; the pip updater drops --universal, pip, and setuptools.
+  # The uv updater pins an updated package for every Python version that a
+  # universal lockfile covers, so it cannot update a package that dropped
+  # Python 3.10 there. The Python 3.10 lockfile resolves for Python 3.10 only
+  # and has its own directory.
   - package-ecosystem: uv
     directories:
       - /scripts/lockfiles/python
+      - /scripts/lockfiles/python-3.10
     registries:
       - pypi
     schedule:
