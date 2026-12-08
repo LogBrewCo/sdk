@@ -6,7 +6,7 @@
     "@angular/compiler": "22.3.0",
     "@angular/core": "22.3.0",
     "@angular/platform-browser": "22.3.0",
-    "@aws-sdk/client-sqs": "3.1181.0",
+    "@aws-sdk/client-sqs": "3.1182.0",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-express": "12.6.3",
