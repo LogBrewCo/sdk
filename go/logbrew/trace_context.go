@@ -189,7 +189,7 @@ func signalContextWithTrace(ctx context.Context, current *TelemetryContext, meta
 	if trace, ok := LogBrewTraceFromContext(ctx); ok {
 		current, metadata = telemetryContextWithTrace(current, trace), mergeMetadata(metadata, trace.Metadata())
 	}
-	return telemetryContextWithScopeUser(ctx, current), metadata
+	return telemetryContextWithScope(ctx, current), metadata
 }
 
 // SpanAttributesFromTraceContext returns LogBrew span attributes from

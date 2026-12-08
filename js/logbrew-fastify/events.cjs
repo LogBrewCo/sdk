@@ -13,7 +13,7 @@ const {
   statusCodeClass,
   traceMetadata
 } = require("./internal.cjs");
-const { createLogBrewTraceContext, getActiveLogBrewTrace } = require("@logbrew/node");
+const { createLogBrewTraceContext, getActiveLogBrewTrace, setLogBrewRequestSource } = require("@logbrew/node");
 
 /**
  * @import { FastifyReply, FastifyRequest } from "fastify"
@@ -46,10 +46,12 @@ const NO_DURATION = 0;
  */
 function createRequestTraceContext(request, reply, factories) {
   const { spanIdFactory, traceIdFactory } = factories;
-  return createLogBrewTraceContext(getTraceparentHeader(request), {
+  const trace = createLogBrewTraceContext(getTraceparentHeader(request), {
     ...(spanIdFactory === undefined ? {} : { spanIdFactory: () => spanIdFactory(request, reply) }),
     ...(traceIdFactory === undefined ? {} : { traceIdFactory: () => traceIdFactory(request, reply) })
   });
+  setLogBrewRequestSource(trace, request);
+  return trace;
 }
 
 /**

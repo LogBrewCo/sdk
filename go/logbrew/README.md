@@ -582,6 +582,12 @@ Use an opaque ID from your app, never an email address or a name. `Kind` is `use
 
 Each record that the slog handler writes inside a scope also becomes a breadcrumb. The breadcrumb keeps the level, the logger name, and the message, with control characters replaced and at most 512 characters. It does not keep the record attributes. An issue from the same request or job carries the newest 64 breadcrumbs and sets `breadcrumbsTruncated` when older ones were dropped. `IssueContext` and `IssueAttributesWithTrace` add the breadcrumbs when your issue has none.
 
+## Campaign Attribution
+
+The `net/http` handler records where each visit came from. It calls `SetLogBrewRequestSource`, which reads `utm_source`, `utm_medium`, and `utm_campaign` from the request URL and the host name of the `Referer` header, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the request span and on every issue, log, and metric of that request. It reads no other query value and no referrer path, and it skips values longer than 100 characters. Tags you set on an event win over these.
+
+LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` properties, so you can compare sign-ups by campaign or referring site.
+
 ## OpenTelemetry Bridge
 
 If your Go app already installs OpenTelemetry, add the optional bridge module instead of changing the base SDK install:

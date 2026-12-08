@@ -5,3 +5,4 @@ inputs = ["dotnet/logbrew-dotnet/src/LogBrew.Hangfire", "dotnet/logbrew-dotnet/s
 
 [not_applicable]
 session = "a background job has no client session"
+source = "a background job has no inbound HTTP request"

@@ -717,6 +717,32 @@ class FlaskIntegrationTests(_FlaskTestCase):
         self.assertIsNone(get_active_logbrew_trace())
 
 
+class FlaskVisitSourceTests(_FlaskTestCase):
+    """Record where a request came from."""
+
+    def test_request_span_carries_the_visit_source_only(self) -> None:
+        """A request span carries the campaign values and the outside referring host, nothing else."""
+        add_logbrew_middleware(self.app, client=self.sdk_client, transport=self.transport)
+
+        self.app.test_client().get(
+            "/health?utm_source=newsletter&utm_medium=email&utm_campaign=spring&token=private-value",
+            headers={"Referer": "https://forum.example.org/thread/42"},
+            buffered=True,
+        )
+        payload = self._recorded_batch("span")
+        self.assertEqual(
+            payload["events"][0]["attributes"]["context"]["tags"],
+            {
+                "utm_source": "newsletter",
+                "utm_medium": "email",
+                "utm_campaign": "spring",
+                "referrer_domain": "forum.example.org",
+            },
+        )
+        self.assertNotIn("private-value", json.dumps(payload))
+        self.assertNotIn("thread", json.dumps(payload))
+
+
 class FlaskStreamingTests(_FlaskTestCase):
     """Check capture while WSGI consumes or closes the response body."""
 

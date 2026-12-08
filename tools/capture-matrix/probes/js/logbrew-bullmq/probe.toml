@@ -5,3 +5,4 @@ inputs = ["js/logbrew-bullmq", "js/logbrew-node", "js/logbrew-js"]
 
 [not_applicable]
 session = "a queue job has no client session"
+source = "a queued job has no inbound HTTP request"

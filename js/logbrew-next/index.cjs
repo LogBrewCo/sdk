@@ -10,6 +10,7 @@ const {
   createNodeFetchTransport,
   getActiveLogBrewTrace,
   runWithLogBrewTrace,
+  setLogBrewRequestSource,
   setLogBrewUser
 } = require("@logbrew/node");
 const {
@@ -33,7 +34,7 @@ function createLogBrewNextClient({
   serverApiKey,
   context,
   sdkName = "logbrew-next",
-  sdkVersion = "0.1.21",
+  sdkVersion = "0.1.22",
   maxRetries = 2
 } = {}) {
   const authKey = serverApiKey ?? apiKey ?? readEnvServerApiKey() ?? readEnvApiKey();
@@ -67,6 +68,7 @@ function createLogBrewNextRequestErrorHandler(options = {}) {
       runtime = { ...runtime, client, transport };
       const route = routeErrorState(error);
       const trace = route?.trace ?? createLogBrewTraceContext(getTraceparentHeader(request));
+      setLogBrewRequestSource(trace, request);
       try {
         setRequestUser(route?.user ?? (typeof options.user === "function" ? options.user(request, context) : undefined), trace);
       } catch (userError) {
@@ -110,6 +112,7 @@ function withLogBrewRouteHandler(handler, options = {}) {
     const trace = createLogBrewTraceContext(getTraceparentHeader(request), {
       ...(typeof spanIdFactory === "function" ? { spanIdFactory: () => spanIdFactory(request) } : {})
     });
+    setLogBrewRequestSource(trace, request);
     const route = { trace, user: undefined };
     const helpers = createRouteHelpers(client, transport, route);
     const startedAt = nowMs(options);

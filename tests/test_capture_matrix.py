@@ -211,5 +211,22 @@ class CompareSignalsTest(unittest.TestCase):
         self.assertIn("new: errors was not recorded, now sent", stderr.getvalue())
 
 
+
+class SourceSignalTest(unittest.TestCase):
+    @staticmethod
+    def _source(event_type: str, tags: dict[str, str]) -> str:
+        probe = capture_matrix.Probe("js/logbrew-node", "js", (), (), {}, (), "")
+        event = {"type": event_type, "attributes": {"context": {"schemaVersion": 1, "tags": tags}}}
+        return capture_matrix.classify(probe, [event])["source"]
+
+    def test_a_request_span_or_issue_with_a_visit_source_tag_sends_it(self) -> None:
+        self.assertEqual(self._source("span", {"utm_source": "newsletter"}), "sent")
+        self.assertEqual(self._source("issue", {"referrer_domain": "forum.example.org"}), "sent")
+
+    def test_other_tags_or_a_tagged_log_do_not(self) -> None:
+        self.assertEqual(self._source("span", {"plan": "pro"}), "missing")
+        self.assertEqual(self._source("log", {"utm_source": "newsletter"}), "missing")
+
+
 if __name__ == "__main__":
     unittest.main()

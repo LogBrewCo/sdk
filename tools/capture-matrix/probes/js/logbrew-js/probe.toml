@@ -2,3 +2,6 @@ family = "js"
 method = "LogBrewClient with an app-owned fetch transport, the documented telemetry context, console capture, a W3C trace, and an issue built from a thrown Error; the core has no framework hooks, so its documented API is the capture path"
 run = ["node", "probe.mjs"]
 inputs = ["js/logbrew-js"]
+
+[not_applicable]
+source = "the core client handles no inbound HTTP request; the browser, Node.js, and framework packages record the visit source"

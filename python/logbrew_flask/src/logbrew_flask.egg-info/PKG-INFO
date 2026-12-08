@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: logbrew-flask
-Version: 0.1.9
+Version: 0.1.10
 Summary: Flask integration for capturing LogBrew request spans and exceptions.
 Author: LogBrew
 License-Expression: MIT
@@ -22,7 +22,7 @@ Classifier: Typing :: Typed
 Requires-Python: >=3.10
 Description-Content-Type: text/markdown
 Requires-Dist: Flask>=3.1
-Requires-Dist: logbrew-sdk<0.2.0,>=0.1.21
+Requires-Dist: logbrew-sdk<0.2.0,>=0.1.31
 
 # logbrew-flask
 

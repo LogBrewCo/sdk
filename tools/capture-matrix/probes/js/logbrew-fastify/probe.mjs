@@ -29,7 +29,7 @@ app.setErrorHandler((error, _request, reply) => {
 
 const base = await app.listen({ port: 0, host: "127.0.0.1" });
 const traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
-await (await fetch(`${base}/checkout/cart-1`, { headers: { traceparent } })).text();
+await (await fetch(`${base}/checkout/cart-1?utm_source=newsletter&utm_medium=email&utm_campaign=spring`, { headers: { traceparent, referer: "https://news.example.org/issue/12" } })).text();
 await (await fetch(`${base}/fail/cart-2`, { headers: { traceparent } })).text();
 await new Promise((resolve) => setTimeout(resolve, 500));
 await app.close();

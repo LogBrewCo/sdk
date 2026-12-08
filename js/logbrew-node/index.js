@@ -33,6 +33,7 @@ export const {
   queueOperationWithLogBrewSpan,
   purgeLogBrewNodePersistentQueue,
   runWithLogBrewTrace,
+  setLogBrewRequestSource,
   setLogBrewUser,
   withLogBrewHttpHandler
 } = nodeSdk;

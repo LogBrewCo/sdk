@@ -15,7 +15,7 @@ const {
   statusCodeClass
 } = require("./internal.cjs");
 const { getRouteTemplate } = require("./route-template.cjs");
-const { createLogBrewTraceContext, getActiveLogBrewTrace } = require("@logbrew/node");
+const { createLogBrewTraceContext, getActiveLogBrewTrace, setLogBrewRequestSource } = require("@logbrew/node");
 const { createIssueAttributesFromError } = require("@logbrew/sdk");
 
 /**
@@ -51,10 +51,12 @@ const EVENT_ID_BYTES = 8;
  */
 function createRequestTraceContext(req, res, factories = {}) {
   const { spanIdFactory, traceIdFactory } = factories;
-  return createLogBrewTraceContext(getTraceparentHeader(req), {
+  const trace = createLogBrewTraceContext(getTraceparentHeader(req), {
     ...(spanIdFactory === undefined ? {} : { spanIdFactory: () => spanIdFactory(req, res) }),
     ...(traceIdFactory === undefined ? {} : { traceIdFactory: () => traceIdFactory(req, res) })
   });
+  setLogBrewRequestSource(trace, req);
+  return trace;
 }
 
 /**

@@ -31,6 +31,7 @@ from logbrew_sdk import (
     create_logbrew_trace_context,
     get_active_logbrew_trace,
     parse_traceparent,
+    set_logbrew_request_source,
     span_attributes_from_trace_context,
     trace_metadata,
     use_logbrew_trace,
@@ -501,6 +502,7 @@ class LogBrewFastAPIMiddleware(BaseHTTPMiddleware):
         request.state.logbrew_trace = trace_context
         request.state._logbrew_dispatch_owner = self
         with use_logbrew_trace(trace_context):
+            set_logbrew_request_source(str(request.url), request.headers.get("referer"))
             await self._handle_request(request, receive, send, trace_context, start)
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
@@ -512,6 +514,7 @@ class LogBrewFastAPIMiddleware(BaseHTTPMiddleware):
         trace_context = create_request_trace_context(request, span_id_factory=self.config.span_id_factory)
         request.state.logbrew_trace = trace_context
         with use_logbrew_trace(trace_context):
+            set_logbrew_request_source(str(request.url), request.headers.get("referer"))
             try:
                 response = await call_next(request)
             except Exception as exc:

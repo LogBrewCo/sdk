@@ -5,3 +5,4 @@ inputs = ["go/logbrew/asynq", "go/logbrew"]
 
 [not_applicable]
 session = "a background job has no client session"
+source = "a queued task has no inbound HTTP request"

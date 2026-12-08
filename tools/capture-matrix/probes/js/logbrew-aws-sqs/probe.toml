@@ -5,3 +5,4 @@ inputs = ["js/logbrew-aws-sqs", "js/logbrew-node", "js/logbrew-js"]
 
 [not_applicable]
 session = "a queue message has no client session"
+source = "a queue message has no inbound HTTP request"

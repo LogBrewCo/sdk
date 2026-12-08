@@ -34,6 +34,7 @@ from logbrew_sdk import (
     create_logbrew_trace_context,
     get_active_logbrew_trace,
     parse_traceparent,
+    set_logbrew_request_source,
     span_attributes_from_trace_context,
     trace_metadata,
     use_logbrew_trace,
@@ -460,6 +461,8 @@ class LogBrewDjangoMiddleware:
         request.META["logbrew.config"] = config
         try:
             with use_logbrew_trace(trace_context):
+                host = request.META.get("HTTP_HOST") or request.META.get("SERVER_NAME", "")
+                set_logbrew_request_source(f"http://{host}{request.get_full_path()}", request.META.get("HTTP_REFERER"))
                 response = self.get_response(request)
         except Exception as exc:
             duration_ms = (time.perf_counter() - start) * 1000

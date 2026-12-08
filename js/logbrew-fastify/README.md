@@ -228,6 +228,12 @@ The plugin uses Fastify's `onRequest`, `preHandler`, `onResponse`, and `onError`
 
 Errors with a 4xx `status` or `statusCode`, such as a thrown 404 or a failed schema validation, are not issues: they describe the request, not a failure in your app. Fastify still sends its normal error response, and the request span keeps its 4xx status. Unknown routes never reach `onError`, so they stay request spans too. Set `captureClientErrors: true` to report 4xx errors as issues.
 
+## Campaign Attribution
+
+`logbrewFastifyPlugin` records where each visit came from. It reads `utm_source`, `utm_medium`, and `utm_campaign` from the request URL and the host name of the `Referer` header, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the request span and on every issue and log of that request. It reads no other query value and no referrer path, and it skips values longer than 100 characters. Tags you set on an event win over these.
+
+LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` properties, so you can compare sign-ups by campaign or referring site.
+
 ## Example Source
 
 The package includes example source for the request plugin, `onResponse` flushing, `onError` capture, and app-owned error responses. The packaged examples use an explicit `RecordingTransport` so they can run offline and print serialized event batches without sending them. Use the default network-delivery snippets above as the starting point for wiring LogBrew into your Fastify application.

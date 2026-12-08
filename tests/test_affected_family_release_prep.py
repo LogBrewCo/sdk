@@ -106,14 +106,14 @@ class AffectedFamilyReleasePrepTests(unittest.TestCase):
 
         self.assertEqual(
             project["optional-dependencies"]["celery"],
-            ["logbrew-sdk[celery]>=0.1.27,<0.2.0"],
+            ["logbrew-sdk[celery]>=0.1.31,<0.2.0"],
         )
         self.assertNotIn("celery>=5,<6", project["dependencies"])
-        self.assertIn("logbrew-sdk>=0.1.27,<0.2.0", project["dependencies"])
+        self.assertIn("logbrew-sdk>=0.1.31,<0.2.0", project["dependencies"])
 
         for relative_path, core in (
-            ("python/logbrew_flask/pyproject.toml", "logbrew-sdk>=0.1.21,<0.2.0"),
-            ("python/logbrew_django/pyproject.toml", "logbrew-sdk>=0.1.27,<0.2.0"),
+            ("python/logbrew_flask/pyproject.toml", "logbrew-sdk>=0.1.31,<0.2.0"),
+            ("python/logbrew_django/pyproject.toml", "logbrew-sdk>=0.1.31,<0.2.0"),
         ):
             integration = tomllib.loads(source_text(relative_path))["project"]
             with self.subTest(relative_path=relative_path):

@@ -252,6 +252,12 @@ The logger implements the Nest logger shape (`log`, `warn`, `error`, `debug`, `v
 
 When the logger shares a client with `LogBrewInterceptor`, request completion flushes captured logger events without shutting down the shared app-owned client. If you use the logger outside a request path, call `await logger.flush()` during graceful shutdown or set `flushOnCapture: true` for small standalone scripts. The logger also uses the Node fetch transport by default when `transport` is omitted.
 
+## Campaign Attribution
+
+`LogBrewInterceptor` records where each visit came from. It reads `utm_source`, `utm_medium`, and `utm_campaign` from the request URL and the host name of the `Referer` header, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the request span and on every issue and log of that request. It reads no other query value and no referrer path, and it skips values longer than 100 characters. Tags you set on an event win over these.
+
+LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` properties, so you can compare sign-ups by campaign or referring site.
+
 ## Packaged Examples
 
 The package includes example source for the interceptor, controller access, and app-owned response handling. The packaged examples use an explicit `RecordingTransport` so they can run locally and print serialized event batches without sending them. Use the network-delivery snippets above as the starting point for wiring LogBrew into your NestJS application.

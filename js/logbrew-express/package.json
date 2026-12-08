@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/express",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "description": "Express middleware helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
@@ -57,7 +57,7 @@
     "url": "git+https://github.com/LogBrewCo/sdk.git"
   },
   "peerDependencies": {
-    "@logbrew/node": "^0.1.15",
+    "@logbrew/node": "^0.1.37",
     "@logbrew/sdk": "^0.1.16",
     "express": ">=4"
   },

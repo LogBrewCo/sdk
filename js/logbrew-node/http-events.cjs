@@ -7,7 +7,8 @@ const {
   createLogBrewTraceContext,
   defaultSpanIdFactory,
   defaultTraceIdFactory,
-  getActiveLogBrewTrace
+  getActiveLogBrewTrace,
+  setLogBrewRequestSource
 } = require("./active-trace.cjs");
 const { requestRoute } = require("./route-template.cjs");
 const { slugify, spanStartTimestamp } = require("./span-support.cjs");
@@ -110,10 +111,12 @@ function createRequestTraceContext(req, res, {
   spanIdFactory = defaultSpanIdFactory,
   traceIdFactory = defaultTraceIdFactory
 } = {}) {
-  return createLogBrewTraceContext(getTraceparentHeader(req), {
+  const trace = createLogBrewTraceContext(getTraceparentHeader(req), {
     spanIdFactory: () => callHook(spanIdFactory, "spanIdFactory", [req, res]),
     traceIdFactory: () => callHook(traceIdFactory, "traceIdFactory", [req, res])
   });
+  setLogBrewRequestSource(trace, req);
+  return trace;
 }
 
 /**

@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { Window } from "happy-dom";
 import { compile } from "svelte/compiler";
 
-const browserWindow = new Window({ url: "https://shop.example.test/checkout/cart-1" });
+const browserWindow = new Window({ url: "https://shop.example.test/checkout/cart-1?utm_source=newsletter&utm_medium=email&utm_campaign=spring" });
 for (const name of ["window", "document", "navigator", "Element", "HTMLElement", "Node", "Text", "Comment", "Event", "MouseEvent"]) {
   Object.defineProperty(globalThis, name, { configurable: true, value: name === "window" ? browserWindow : browserWindow[name] });
 }
