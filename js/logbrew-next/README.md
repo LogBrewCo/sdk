@@ -264,6 +264,12 @@ export const onRequestError = createLogBrewNextRequestErrorHandler({
 
 A `setUser` call in a wrapped Route Handler wins over the hook. When the hook throws or returns an invalid ID, the issue is still sent without a user and `onCaptureError` receives the error. The hook runs in the Node.js runtime only.
 
+## Campaign Attribution
+
+`withLogBrewRouteHandler`, like the `onRequestError` handler, records where each visit came from. It reads `utm_source`, `utm_medium`, and `utm_campaign` from the request URL and the host name of the `Referer` header, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the route span and on every issue and log of that request. It reads no other query value and no referrer path, and it skips values longer than 100 characters. Tags you set on an event win over these.
+
+LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` properties, so you can compare sign-ups by campaign or referring site.
+
 ## Client Route Spans
 
 Use the browser-safe `@logbrew/next/client` subpath from client components. It has no `node:` imports and uses `clientKey` wording for browser setup:
@@ -280,7 +286,7 @@ import {
 const client = createLogBrewNextBrowserClient({
   clientKey: "LOGBREW_CLIENT_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.21"
+  sdkVersion: "0.1.22"
 });
 
 const routePatterns = [
@@ -385,7 +391,7 @@ import { createLogBrewNextClient } from "@logbrew/next";
 const client = createLogBrewNextClient({
   serverApiKey: "LOGBREW_SERVER_API_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.21"
+  sdkVersion: "0.1.22"
 });
 ```
 

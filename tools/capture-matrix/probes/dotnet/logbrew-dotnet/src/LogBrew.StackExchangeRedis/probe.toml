@@ -5,3 +5,4 @@ inputs = ["dotnet/logbrew-dotnet/src/LogBrew.StackExchangeRedis", "dotnet/logbre
 
 [not_applicable]
 session = "a server unit of work has no client session"
+source = "a Redis command has no inbound HTTP request"

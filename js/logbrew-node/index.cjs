@@ -16,6 +16,7 @@ const {
   enterWithLogBrewTrace,
   getActiveLogBrewTrace,
   runWithLogBrewTrace,
+  setLogBrewRequestSource,
   setLogBrewUser
 } = require("./active-trace.cjs");
 const { defaultFetch, fetchWithLogBrewSpan } = require("./fetch-span.cjs");
@@ -324,7 +325,7 @@ function createLogBrewNodeClient({
   fetchImpl,
   headers,
   sdkName = "logbrew-node",
-  sdkVersion = "0.1.36",
+  sdkVersion = "0.1.37",
   maxBatchBytes,
   maxBatchEvents,
   maxRetries = DEFAULT_MAX_RETRIES,
@@ -408,6 +409,7 @@ const exported = {
 
   purgeLogBrewNodePersistentQueue,
   runWithLogBrewTrace,
+  setLogBrewRequestSource,
   setLogBrewUser,
   withLogBrewHttpHandler
 };

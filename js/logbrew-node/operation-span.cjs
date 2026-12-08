@@ -4,7 +4,7 @@ const { SdkError, createIssueAttributesFromError } = require("@logbrew/sdk");
 const { createAutomaticEventId } = require("./automatic-event-id.cjs");
 const { addLogBrewBreadcrumb, inheritBreadcrumbs } = require("./breadcrumbs.cjs");
 const { applyFunction, trimUnderscores } = require("./internal.cjs");
-const { createChildTraceContext, getActiveLogBrewTrace, inheritLogBrewUser, runWithLogBrewTrace } = require("./active-trace.cjs");
+const { createChildTraceContext, getActiveLogBrewTrace, inheritLogBrewTraceScope, runWithLogBrewTrace } = require("./active-trace.cjs");
 const {
   durationSince,
   emitSpan,
@@ -435,7 +435,7 @@ async function settleInScope(options, base, startedAt) {
 async function runOperation(kind, operationName, options) {
   const { base, startedAt } = planOperation(kind, operationName, options);
   const scope = getActiveLogBrewTrace();
-  inheritLogBrewUser(base.trace, scope);
+  inheritLogBrewTraceScope(base.trace, scope);
   inheritBreadcrumbs(base.trace, scope);
   const settled = await runWithLogBrewTrace(base.trace, () => settleInScope(options, base, startedAt));
   addLogBrewBreadcrumb(

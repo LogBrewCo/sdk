@@ -42,5 +42,5 @@ def fail(cart_id: str) -> dict[str, bool]:
 
 traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
 with TestClient(app, raise_server_exceptions=False) as http:
-    assert http.get("/checkout/cart-1", headers={"traceparent": traceparent}).status_code == 200
+    assert http.get("/checkout/cart-1?utm_source=newsletter&utm_medium=email&utm_campaign=spring", headers={"traceparent": traceparent, "referer": "https://news.example.org/issue/12"}).status_code == 200
     assert http.get("/fail/cart-2", headers={"traceparent": traceparent}).status_code == 500

@@ -10,10 +10,12 @@ import (
 type logbrewScopeContextKey struct{}
 
 // requestScope holds what one request or job learns while it runs: the user the
-// app sets and the most recent breadcrumbs, which its issues carry.
+// app sets, where the request came from, and the most recent breadcrumbs, which
+// its issues carry.
 type requestScope struct {
 	mu                   sync.Mutex
 	subject              *TelemetrySubjectContext
+	source               map[string]string
 	breadcrumbs          []IssueBreadcrumb
 	breadcrumbsTruncated bool
 }
@@ -50,9 +52,10 @@ func SetLogBrewUser(ctx context.Context, user TelemetrySubjectContext) (bool, er
 }
 
 // SpanAttributesWithUser adds the user set on ctx's scope to span attributes
-// that do not name a user yet.
+// that do not name a user yet, and the request's visit source tags that the
+// attributes do not set.
 func SpanAttributesWithUser(ctx context.Context, attributes SpanAttributes) SpanAttributes {
-	attributes.Context = telemetryContextWithScopeUser(ctx, attributes.Context)
+	attributes.Context = telemetryContextWithScope(ctx, attributes.Context)
 	return attributes
 }
 
@@ -64,13 +67,13 @@ func scopeFromContext(ctx context.Context) *requestScope {
 	return scope
 }
 
-func (scope *requestScope) user() *TelemetrySubjectContext {
+func (scope *requestScope) userAndSource() (*TelemetrySubjectContext, map[string]string) {
 	if scope == nil {
-		return nil
+		return nil, nil
 	}
 	scope.mu.Lock()
 	defer scope.mu.Unlock()
-	return cloneTelemetrySubject(scope.subject)
+	return cloneTelemetrySubject(scope.subject), scope.source
 }
 
 // addBreadcrumb keeps the newest maxIssueBreadcrumbs valid breadcrumbs and
@@ -100,20 +103,38 @@ func (scope *requestScope) breadcrumbsSnapshot() ([]IssueBreadcrumb, bool) {
 	return append([]IssueBreadcrumb(nil), scope.breadcrumbs...), scope.breadcrumbsTruncated
 }
 
-func telemetryContextWithScopeUser(ctx context.Context, current *TelemetryContext) *TelemetryContext {
+func telemetryContextWithScope(ctx context.Context, current *TelemetryContext) *TelemetryContext {
+	subject, source := scopeFromContext(ctx).userAndSource()
 	if current != nil && current.Subject != nil {
-		return current
+		subject = nil
 	}
-	subject := scopeFromContext(ctx).user()
-	if subject == nil {
+	if subject == nil && len(source) == 0 {
 		return current
 	}
 	cloned := cloneTelemetryContextUnchecked(current)
 	if cloned == nil {
 		cloned = &TelemetryContext{SchemaVersion: telemetryContextSchemaVersion}
 	}
-	cloned.Subject = subject
+	if subject != nil {
+		cloned.Subject = subject
+	}
+	cloned.Tags = withSourceTags(cloned.Tags, source)
 	return cloned
+}
+
+// withSourceTags adds the visit source tags that tags do not set, while the
+// result stays within the tag limit.
+func withSourceTags(tags, source map[string]string) map[string]string {
+	merged := cloneTelemetryTags(tags)
+	if merged == nil && len(source) > 0 {
+		merged = map[string]string{}
+	}
+	for key, value := range source {
+		if _, set := merged[key]; !set && len(merged) < maxContextTags {
+			merged[key] = value
+		}
+	}
+	return merged
 }
 
 // breadcrumbText bounds free text for a breadcrumb message: control characters

@@ -5,3 +5,4 @@ inputs = ["dotnet/logbrew-dotnet/src/LogBrew.EntityFrameworkCore", "dotnet/logbr
 
 [not_applicable]
 session = "a server unit of work has no client session"
+source = "a database command has no inbound HTTP request"

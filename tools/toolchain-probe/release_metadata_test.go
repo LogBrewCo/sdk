@@ -184,19 +184,19 @@ func TestReleaseMetadataFindings(t *testing.T) {
 		{nil, "rust/logbrew/Cargo.toml", []string{"missing required path: rust/logbrew/Cargo.toml"}},
 		{nil, flask, []string{"missing required path: " + flask}},
 		{replaceOnce("Flask>=3.1", "Quart>=0.20"), flask, []string{
-			flask + ": expected project.dependencies {'Flask', 'logbrew-sdk>=0.1.21,<0.2.0'}, " +
-				"got {'Quart', 'logbrew-sdk>=0.1.21,<0.2.0'}",
+			flask + ": expected project.dependencies {'Flask', 'logbrew-sdk>=0.1.31,<0.2.0'}, " +
+				"got {'Quart', 'logbrew-sdk>=0.1.31,<0.2.0'}",
 		}},
-		{replaceOnce("logbrew-sdk>=0.1.21,<0.2.0", "logbrew-sdk>=0.1.20,<0.2.0"), flask, []string{
-			flask + ": expected project.dependencies {'Flask', 'logbrew-sdk>=0.1.21,<0.2.0'}, " +
-				"got {'Flask', 'logbrew-sdk>=0.1.20,<0.2.0'}",
+		{replaceOnce("logbrew-sdk>=0.1.31,<0.2.0", "logbrew-sdk>=0.1.30,<0.2.0"), flask, []string{
+			flask + ": expected project.dependencies {'Flask', 'logbrew-sdk>=0.1.31,<0.2.0'}, " +
+				"got {'Flask', 'logbrew-sdk>=0.1.30,<0.2.0'}",
 		}},
 		{replaceOnce(`Repository = "https://github.com/LogBrewCo/sdk"`, `Repository = "https://example.com"`), flask,
 			[]string{flask + ": expected project.urls.Repository 'https://github.com/LogBrewCo/sdk', got 'https://example.com'"}},
 		{replaceOnce(`"LogBrew"`, `"Someone"`), flask, []string{flask + ": authors must include LogBrew"}},
 		{replaceOnce("celery = [", "worker = ["), fastapi, []string{
-			fastapi + ": expected project.optional-dependencies {'celery': {'logbrew-sdk[celery]>=0.1.27,<0.2.0'}}, " +
-				"got {'worker': {'logbrew-sdk[celery]>=0.1.27,<0.2.0'}}",
+			fastapi + ": expected project.optional-dependencies {'celery': {'logbrew-sdk[celery]>=0.1.31,<0.2.0'}}, " +
+				"got {'worker': {'logbrew-sdk[celery]>=0.1.31,<0.2.0'}}",
 		}},
 		{nil, "python/logbrew_flask/src/logbrew_flask/py.typed",
 			[]string{"missing required path: python/logbrew_flask/src/logbrew_flask/py.typed"}},

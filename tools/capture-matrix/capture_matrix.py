@@ -24,6 +24,8 @@ A probe follows these rules, so every row means the same thing:
   the SDK documents when the framework has none). Never build an issue, log, span, or metric by
   hand, except in a core package whose documented API is the capture path; there an issue comes
   from the SDK's own helper for a thrown error.
+- Arrive from a campaign: the first request carries utm_source, utm_medium, and utm_campaign query
+  values and an outside Referer header, or the page opens on a URL with those query values.
 - Send through the package's own transport to LOGBREW_CAPTURE_ENDPOINT, and flush before exit.
 - Mark a signal not applicable only when the framework cannot produce it, with the reason.
 """
@@ -191,6 +193,13 @@ def _user(events: list[Event]) -> bool:
     return any(has_user(event) for event in _of(events, "issue", "span")) and all(map(has_user, _of(events, "issue")))
 
 
+def _source(events: list[Event]) -> bool:
+    return any(
+        _context(event, "tags", "utm_source") or _context(event, "tags", "referrer_domain")
+        for event in _of(events, "issue", "span")
+    )
+
+
 def _release(events: list[Event]) -> bool:
     signals = _of(events, "issue", "log", "span", "metric")
     return bool(signals) and all(
@@ -216,6 +225,7 @@ SIGNALS: dict[str, tuple[str, Callable[[list[Event]], bool]]] = {
         "an event that carries the session",
         lambda events: any(_context(event, "session", "id") for event in events),
     ),
+    "source": ("a request span or issue carries the visit source: a utm_source or referrer_domain tag", _source),
     "release": ("every issue, log, span, and metric carries the release", _release),
     "environment": (
         "every issue, log, span, and metric carries the environment",

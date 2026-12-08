@@ -5,3 +5,4 @@ inputs = ["dotnet/logbrew-dotnet/src/LogBrew.HttpClient", "dotnet/logbrew-dotnet
 
 [not_applicable]
 session = "a server unit of work has no client session"
+source = "the package traces outgoing requests only"
