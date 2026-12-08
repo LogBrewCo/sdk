@@ -40,11 +40,11 @@
     ]
   },
   "devDependencies": {
-    "@n8n/node-cli": "1.4.1",
+    "@n8n/node-cli": "1.5.0",
     "@types/bun": "1.4.5",
     "@types/node": "26.6.11",
     "eslint": "10.16.0",
-    "n8n-workflow": "3.4.1",
+    "n8n-workflow": "3.5.0",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "peerDependencies": {
