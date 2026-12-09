@@ -919,7 +919,7 @@
       },
       "method": "React Native client from the app entry Metro resolves (the react-native export condition, with a stand-in native module that reports the process start), the default app start metric, and the Platform, AppState, ErrorUtils, and navigation container shapes its own tests and examples use, createReactNativeFetchTransport, the reversible instrumentation (global fetch, navigation, and AppState spans) under an incoming W3C trace, the global error handler, and console capture; one API call that succeeds, one that fails, a handled error, and a global error",
       "probe": "tools/capture-matrix/probes/js/logbrew-react-native",
-      "inputs": "82b28f6515f7acc9dcc6f1e3e8dec0e78b959002888b49292db73827ba2dada2"
+      "inputs": "5a0dbaa81befa39350152f22687a1610f70de68d7ec3915479a9db7a2ea9d40b"
     },
     "js/logbrew-svelte": {
       "share": 100.0,
@@ -1043,7 +1043,7 @@
       "inputs": "2c2737c1e8e2f4ec4b4559e7934c02fcc512c0aeaa91876b56591683d1fa811b"
     },
     "objc/logbrew-objc": {
-      "share": 92.3,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
@@ -1054,24 +1054,22 @@
         "metrics": "sent",
         "user": "sent",
         "session": "sent",
-        "source": "missing",
+        "source": "sent",
         "release": "sent",
         "environment": "sent",
         "service": "sent"
       },
       "not_applicable": {},
-      "missing": [
-        "source"
-      ],
+      "missing": [],
       "events": {
         "issue": 1,
         "log": 2,
         "metric": 1,
         "span": 2
       },
-      "method": "Objective-C program compiled with the SDK sources the way Install From Source shows, with client resource context, an LBWTelemetry scope for session and user, a continued W3C trace, a breadcrumb, a log, an explicit metric, and NSURLSession requests through startURLSessionSpanForRequest and captureURLSessionSpanWithID: one succeeds against a local backend and one fails to connect, and its NSError becomes an issue through LBWIssueDiagnostics; the source package has no crash engine (LogBrewCrash ships with the Swift package), so its documented API is the capture path",
+      "method": "Objective-C program compiled with the SDK sources the way Install From Source shows, with client resource context, setVisitSourceFromURL with the campaign link that opened the app, an LBWTelemetry scope for session and user, a continued W3C trace, a breadcrumb, a log, an explicit metric, and NSURLSession requests through startURLSessionSpanForRequest and captureURLSessionSpanWithID: one succeeds against a local backend and one fails to connect, and its NSError becomes an issue through LBWIssueDiagnostics; the source package has no crash engine (LogBrewCrash ships with the Swift package), so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/objc/logbrew-objc",
-      "inputs": "b9076de7c3f0c589897527199a052a6e1dfb5fcc8abc69c4076d13c90d18b323"
+      "inputs": "8484fe0f57a5faa0e7a4627d3f3cddb0f14a5145ae6b550063f895783c81fba7"
     },
     "php/logbrew-php": {
       "share": 100.0,
@@ -1362,7 +1360,7 @@
       "inputs": "acf65b2c7c1e3f03424433a2132f0e35964114dfb1dbdd560f4908f1ffeae7e2"
     },
     "swift/logbrew-swift": {
-      "share": 92.3,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
@@ -1373,24 +1371,22 @@
         "metrics": "sent",
         "user": "sent",
         "session": "sent",
-        "source": "missing",
+        "source": "sent",
         "release": "sent",
         "environment": "sent",
         "service": "sent"
       },
       "not_applicable": {},
-      "missing": [
-        "source"
-      ],
+      "missing": [],
       "events": {
         "issue": 2,
         "log": 2,
         "metric": 1,
         "span": 2
       },
-      "method": "SwiftPM app with LogBrew and LogBrewCrash: one run crashes on an out-of-range index under KSCrash capture with a correlation snapshot and breadcrumbs, the next run replays it, then LogBrewLogger, task-local session and user, a continued W3C trace, LogBrewURLSessionTracer for one request that succeeds against a local backend and one that fails to connect (its onRequestError builds the issue with IssueAttributes.fromError), a breadcrumb, an explicit metric, and HTTPTransport to the collector",
+      "method": "SwiftPM app with LogBrew and LogBrewCrash: one run crashes on an out-of-range index under KSCrash capture with a correlation snapshot and breadcrumbs, the next run replays it, then setVisitSource with the campaign link that opened the app, LogBrewLogger, task-local session and user, a continued W3C trace, LogBrewURLSessionTracer for one request that succeeds against a local backend and one that fails to connect (its onRequestError builds the issue with IssueAttributes.fromError), a breadcrumb, an explicit metric, and HTTPTransport to the collector",
       "probe": "tools/capture-matrix/probes/swift/logbrew-swift",
-      "inputs": "fe25e75c7da361b28fef12eb25c763f9e6ad0a0fc9ec1312eec53a7d1cf08148"
+      "inputs": "cd9d07885b45c4b6003c367004974650d2b42cda6218639a73d0bc3d7766824d"
     },
     "unity/logbrew-unity": {
       "share": 92.3,
