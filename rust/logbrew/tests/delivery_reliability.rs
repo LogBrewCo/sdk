@@ -342,9 +342,10 @@ fn concurrent_flush_is_rejected_without_disturbing_the_active_snapshot() {
 
 #[test]
 fn terminal_responses_keep_work_and_expose_only_fixed_health_categories() {
-    for (status, expected_code) in [
-        (401, DeliveryCodeCategory::Authentication),
-        (429, DeliveryCodeCategory::Rejected),
+    for (status, expected_error_code, expected_code) in [
+        (400, "transport_error", DeliveryCodeCategory::Rejected),
+        (401, "unauthenticated", DeliveryCodeCategory::Authentication),
+        (429, "quota_exhausted", DeliveryCodeCategory::Rejected),
     ] {
         let mut client = LogBrewClient::builder("rust", "0.1.1")
             .api_key("key")
@@ -354,34 +355,20 @@ fn terminal_responses_keep_work_and_expose_only_fixed_health_categories() {
         queue_log(&mut client, "evt_retained", "retained").unwrap();
         let mut transport = RecordingTransport::scripted(vec![Ok(status)]);
 
+        let error = client.flush(&mut transport).unwrap_err();
+        assert_eq!(error.code, expected_error_code);
         assert!(
-            client.flush(&mut transport).is_err(),
-            "terminal response must fail the flush"
+            !error.message.contains(&status.to_string()),
+            "terminal error message must not expose status code {status}"
         );
-
+        if status == 400 {
+            assert_eq!(error.message, "transport did not accept delivery");
+        }
         assert_eq!(client.pending_events(), 1);
         assert_eq!(client.delivery_health().last_code, expected_code);
         let health = format!("{:?}", client.delivery_health());
         assert!(!health.contains(&status.to_string()));
     }
-}
-
-#[test]
-fn non_retryable_transport_status_uses_a_fixed_redacted_error() {
-    let mut client = LogBrewClient::builder("rust", "0.1.1")
-        .api_key("key")
-        .max_retries(0)
-        .build()
-        .unwrap();
-    queue_log(&mut client, "evt_retained", "retained").unwrap();
-    let mut transport = RecordingTransport::scripted(vec![Ok(400)]);
-
-    let error = client.flush(&mut transport).unwrap_err();
-
-    assert_eq!(error.code, "transport_error");
-    assert_eq!(error.message, "transport did not accept delivery");
-    assert!(!error.message.contains("400"));
-    assert_eq!(client.pending_events(), 1);
 }
 
 #[test]
@@ -400,6 +387,7 @@ fn failed_shutdown_reopens_and_successful_shutdown_closes_after_snapshot_ack() {
 
     let mut accepted = RecordingTransport::always_accept();
     let response = client.shutdown(&mut accepted).unwrap();
+    assert_eq!(response.status_code, 202);
     assert_eq!(response.accepted_events, 2);
     assert!(client.delivery_health().closed);
     let closed_error = queue_log(&mut client, "evt_after_close", "closed").unwrap_err();

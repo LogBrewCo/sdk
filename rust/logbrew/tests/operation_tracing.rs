@@ -133,9 +133,18 @@ fn dependency_operation_span_accepts_opentelemetry_parent_and_error_type() {
 }
 
 #[test]
-fn dependency_operation_capture_panic_records_success_span_and_returns_value() {
+fn dependency_operation_capture_panic_records_success_and_unwind_spans() {
     let context =
         Traceparent::parse("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01").unwrap();
+    let mut metadata = serde_json::Map::new();
+    drop(metadata.insert(
+        "pool".to_owned(),
+        MetadataValue::String("primary".to_owned()),
+    ));
+    drop(metadata.insert(
+        "sql.statement".to_owned(),
+        MetadataValue::String("select * from users".to_owned()),
+    ));
     let mut client = sample_client();
 
     let order_count = DependencyOperationSpan::database("checkout lookup", "abcdef1234567890")
@@ -149,32 +158,7 @@ fn dependency_operation_capture_panic_records_success_span_and_returns_value() {
             &context,
             || 3_i32,
         );
-
     assert_eq!(order_count, 3_i32);
-    let payload: Value = serde_json::from_str(&client.preview_json().unwrap()).unwrap();
-    let attributes = &payload["events"][0]["attributes"];
-    assert_eq!(attributes["name"], "database.operation:checkout lookup");
-    assert_eq!(attributes["status"], "ok");
-    assert_eq!(attributes["metadata"]["source"], "database.operation");
-    assert_eq!(attributes["metadata"]["db.system"], "postgres");
-    assert!(attributes["metadata"].get("panic").is_none());
-    assert!(attributes["metadata"].get("panicType").is_none());
-}
-
-#[test]
-fn dependency_operation_capture_panic_records_failed_span_and_resumes_unwind() {
-    let context =
-        Traceparent::parse("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01").unwrap();
-    let mut metadata = serde_json::Map::new();
-    drop(metadata.insert(
-        "pool".to_owned(),
-        MetadataValue::String("primary".to_owned()),
-    ));
-    drop(metadata.insert(
-        "sql.statement".to_owned(),
-        MetadataValue::String("select * from users".to_owned()),
-    ));
-    let mut client = sample_client();
 
     let result = panic::catch_unwind(AssertUnwindSafe(|| {
         DependencyOperationSpan::database("checkout lookup", "abcdef1234567890")
@@ -190,20 +174,37 @@ fn dependency_operation_capture_panic_records_failed_span_and_resumes_unwind() {
                 || panic::panic_any(String::from("do not capture this panic message")),
             );
     }));
-
     assert!(result.is_err());
-    let payload: Value = serde_json::from_str(&client.preview_json().unwrap()).unwrap();
-    let attributes = &payload["events"][0]["attributes"];
-    assert_eq!(attributes["name"], "database.operation:checkout lookup");
-    assert_eq!(attributes["status"], "error");
-    assert_eq!(attributes["metadata"]["source"], "database.operation");
-    assert_eq!(attributes["metadata"]["db.system"], "postgres");
-    assert_eq!(attributes["metadata"]["exception.type"], "panic");
-    assert_eq!(attributes["metadata"]["panic"], true);
-    assert_eq!(attributes["metadata"]["panicType"], "String");
-    assert_eq!(attributes["metadata"]["pool"], "primary");
 
     let preview = client.preview_json().unwrap();
+    let payload: Value = serde_json::from_str(&preview).unwrap();
+    let ok_span = &payload["events"][0]["attributes"];
+    assert_fields(
+        ok_span,
+        &[
+            ("/name", Value::from("database.operation:checkout lookup")),
+            ("/status", Value::from("ok")),
+            ("/metadata/source", Value::from("database.operation")),
+            ("/metadata/db.system", Value::from("postgres")),
+        ],
+    );
+    assert!(ok_span["metadata"].get("panic").is_none());
+    assert!(ok_span["metadata"].get("panicType").is_none());
+
+    let failed_span = &payload["events"][1]["attributes"];
+    assert_fields(
+        failed_span,
+        &[
+            ("/name", Value::from("database.operation:checkout lookup")),
+            ("/status", Value::from("error")),
+            ("/metadata/source", Value::from("database.operation")),
+            ("/metadata/db.system", Value::from("postgres")),
+            ("/metadata/exception.type", Value::from("panic")),
+            ("/metadata/panic", Value::Bool(true)),
+            ("/metadata/panicType", Value::from("String")),
+            ("/metadata/pool", Value::from("primary")),
+        ],
+    );
     assert!(!preview.contains("do not capture this panic message"));
     assert!(!preview.contains("sql.statement"));
     assert!(!preview.contains("select * from users"));
