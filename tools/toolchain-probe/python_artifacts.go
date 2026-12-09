@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -474,10 +475,28 @@ func replaceFile(path string, data []byte) error {
 	return err
 }
 
+// publicMismatch names the package, the file or metadata, and the field that
+// public verification rejected.
+func publicMismatch(id, file, field string) error {
+	return pythonFailure(errPythonPublic.Error() + ": " + id + " " + file + " " + field)
+}
+
 // resolvePublic downloads the public PyPI files of a verified build, requires
-// the same archive contents, and records which bytes were published.
+// the same archive contents, and records which bytes were published. On
+// failure the reconciliation receipt still records the packages that matched
+// and the failure.
 func (release pythonRelease) resolvePublic(manifestPath, built, outputDirectory, publicManifest, reconciliation string,
-) error {
+) (err error) {
+	commit, records := "", []any{}
+	defer func() {
+		if err != nil {
+			receipt := map[string]any{"schemaVersion": json.Number("1"), "packages": records, "failure": err.Error()}
+			if commit != "" {
+				receipt["sourceCommit"] = commit
+			}
+			_ = writePlanJSON(reconciliation, receipt, "")
+		}
+	}()
 	manifest, err := loadPythonManifest(manifestPath)
 	var versions map[string]string
 	if err == nil {
@@ -489,8 +508,9 @@ func (release pythonRelease) resolvePublic(manifestPath, built, outputDirectory,
 	if err != nil {
 		return err
 	}
+	commit = manifest["sourceCommit"].(string)
 	if _, err := os.Lstat(outputDirectory); err == nil {
-		return errPythonPublic
+		return pythonFailure(errPythonPublic.Error() + ": output directory exists")
 	}
 	parent := filepath.Dir(outputDirectory)
 	err = os.MkdirAll(parent, 0o777)
@@ -499,41 +519,46 @@ func (release pythonRelease) resolvePublic(manifestPath, built, outputDirectory,
 		temporary, err = os.MkdirTemp(parent, ".python-public.")
 	}
 	if err != nil {
-		return errPythonPublic
+		return pythonFailure(errPythonPublic.Error() + ": cannot create output directory")
 	}
 	defer os.RemoveAll(temporary)
-	commit := manifest["sourceCommit"].(string)
-	records := []any{}
 	for index, candidate := range release.catalog {
 		version := versions[candidate.id]
 		files, err := release.publicFiles(candidate, version)
-		if err == nil {
-			err = os.Mkdir(temporary+"/"+candidate.directory, 0o777)
-		}
 		if err != nil {
-			return errPythonPublic
+			return err
+		}
+		if err := os.Mkdir(temporary+"/"+candidate.directory, 0o777); err != nil {
+			return publicMismatch(candidate.id, candidate.directory, "cannot create directory")
 		}
 		record := map[string]any{"id": candidate.id, "version": version}
 		for _, kind := range pythonKinds {
 			name := candidate.artifact(version, kind)
 			registry := files[name]
 			body, err := fetchPython(release.transport, registry[1], maxPythonArtifactBytes, 60*time.Second)
-			if err == nil && sha256Hex(body) != registry[0] {
-				err = errPythonPublic
+			if err != nil {
+				return publicMismatch(candidate.id, name, "download: "+err.Error())
 			}
+			if sha256Hex(body) != registry[0] {
+				return publicMismatch(candidate.id, name, "sha256 differs from digests.sha256")
+			}
+			if os.WriteFile(temporary+"/"+candidate.directory+"/"+name, body, 0o666) != nil {
+				return publicMismatch(candidate.id, name, "cannot write")
+			}
+			builtData, err := readArtifact(built + "/" + candidate.directory + "/" + name)
+			builtContent := ""
 			if err == nil {
-				err = os.WriteFile(temporary+"/"+candidate.directory+"/"+name, body, 0o666)
-			}
-			builtData, builtErr := readArtifact(built + "/" + candidate.directory + "/" + name)
-			builtContent, publicContent := "", ""
-			if err == nil && builtErr == nil {
 				builtContent, err = archiveContentSHA256(builtData, kind)
 			}
-			if err == nil && builtErr == nil {
-				publicContent, err = archiveContentSHA256(body, kind)
+			if err != nil {
+				return publicMismatch(candidate.id, name, "source build unreadable")
 			}
-			if err != nil || builtErr != nil || builtContent != publicContent {
-				return errPythonPublic
+			publicContent, err := archiveContentSHA256(body, kind)
+			if err != nil {
+				return publicMismatch(candidate.id, name, "public archive unreadable")
+			}
+			if builtContent != publicContent {
+				return publicMismatch(candidate.id, name, "contentSha256 differs from the source build")
 			}
 			state := "existing"
 			if registry[0] == manifest["packages"].([]any)[index].(map[string]any)[kind].(map[string]any)["sha256"] {
@@ -564,15 +589,26 @@ func (release pythonRelease) publicFiles(candidate pythonPackage, version string
 	body, err := fetchPython(release.transport,
 		pypiAPIRoot+url.QueryEscape(candidate.id)+"/"+url.QueryEscape(version)+"/json", maxMetadataBytes,
 		30*time.Second)
-	var value any
-	if err == nil {
-		value, err = decodePlanJSON(bytes.TrimPrefix(body, []byte("\ufeff")))
+	if err != nil {
+		return nil, publicMismatch(candidate.id, version, "PyPI metadata: "+err.Error())
 	}
+	value, err := decodePlanJSON(bytes.TrimPrefix(body, []byte("\ufeff")))
 	payload, _ := value.(map[string]any)
 	info, _ := payload["info"].(map[string]any)
 	entries, ok := payload["urls"].([]any)
-	if err != nil || info == nil || info["name"] != candidate.id || info["version"] != version || !ok {
-		return nil, errPythonPublic
+	field := ""
+	switch {
+	case err != nil || info == nil:
+		field = "info"
+	case info["name"] != candidate.id:
+		field = "info.name"
+	case info["version"] != version:
+		field = "info.version"
+	case !ok:
+		field = "urls"
+	}
+	if field != "" {
+		return nil, publicMismatch(candidate.id, version, "PyPI metadata: "+field)
 	}
 	expected := map[string]string{
 		candidate.artifact(version, "wheel"): "bdist_wheel", candidate.artifact(version, "sdist"): "sdist",
@@ -586,13 +622,27 @@ func (release pythonRelease) publicFiles(candidate pythonPackage, version string
 		digests, _ := entry["digests"].(map[string]any)
 		digest, _ := digests["sha256"].(string)
 		address, valid := publicFileURL(entry["url"], filename)
-		if !known || duplicate || entry["packagetype"] != packageType || !pythonDigest.MatchString(digest) || !valid {
-			return nil, errPythonPublic
+		switch {
+		case !known:
+			field = "unexpected file"
+		case duplicate:
+			field = "listed twice"
+		case entry["packagetype"] != packageType:
+			field = "packagetype"
+		case !pythonDigest.MatchString(digest):
+			field = "digests.sha256"
+		case !valid:
+			field = "url"
+		}
+		if field != "" {
+			return nil, publicMismatch(candidate.id, filename, field)
 		}
 		files[filename] = [2]string{digest, address}
 	}
-	if len(files) != len(expected) {
-		return nil, errPythonPublic
+	for _, kind := range pythonKinds {
+		if filename := candidate.artifact(version, kind); files[filename] == [2]string{} {
+			return nil, publicMismatch(candidate.id, filename, "missing from PyPI metadata")
+		}
 	}
 	return files, nil
 }
@@ -634,15 +684,15 @@ func publicFileURL(raw any, filename string) (string, bool) {
 func fetchPython(transport http.RoundTripper, address string, limit int64, timeout time.Duration) ([]byte, error) {
 	response, err := getPublic(transport, address, timeout, "identity")
 	if err != nil {
-		return nil, errPythonPublic
+		return nil, pythonFailure("no response")
 	}
 	defer response.Body.Close()
-	var body []byte
-	if response.StatusCode == http.StatusOK {
-		body, err = readBounded(response.Body, limit)
+	if response.StatusCode != http.StatusOK {
+		return nil, pythonFailure("HTTP " + strconv.Itoa(response.StatusCode))
 	}
-	if response.StatusCode != http.StatusOK || err != nil {
-		return nil, errPythonPublic
+	body, err := readBounded(response.Body, limit)
+	if err != nil {
+		return nil, pythonFailure("unreadable or oversized response")
 	}
 	return body, nil
 }
