@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Install the four Python packages from copies of their source directories, with the frameworks the probes use, into one virtualenv in $1.
+# Install the Python packages from copies of their source directories, with the frameworks the probes use, into one virtualenv in $1.
 set -euo pipefail
 
 work="$1"
 sdk="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-packages=(logbrew_py logbrew_flask logbrew_fastapi logbrew_django)
-frameworks=("Flask==3.1.3" "fastapi==0.162.0" "httpx==0.28.1" "Django==5.2.16" "certifi==2026.7.22" "truststore==0.10.4")
+packages=(logbrew_py logbrew_flask logbrew_fastapi logbrew_django langchain_logbrew)
+frameworks=("Flask==3.1.3" "fastapi==0.162.0" "httpx==0.28.1" "Django==5.2.16" "certifi==2026.11.20" "truststore==0.10.4" "langchain==1.5.2")
 
 stamp="$(
   cd "$sdk/python"
