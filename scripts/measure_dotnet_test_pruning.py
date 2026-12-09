@@ -53,7 +53,6 @@ TEST_PROJECTS = (
     "LogBrew.StackExchangeRedis.Tests",
 )
 
-# Each operator swaps one token for another; one mutant per match.
 OPERATORS = (
     ("==", "!="),
     ("!=", "=="),
@@ -325,8 +324,8 @@ def main() -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     runs = int(os.environ.get("RUNS", "3"))
 
-    # Resolve the temporary folder: on macOS it sits behind a symbolic link, and NuGet then drops the
-    # project references' packages from the restore.
+    # Resolve the temporary folder: on macOS it sits behind a symbolic link, and NuGet then skips the
+    # packages of project references.
     work = Path(tempfile.mkdtemp(prefix="dotnet-test-pruning-")).resolve()
     build_dir = Path(os.environ["BUILD_DIR"]).resolve() if os.environ.get("BUILD_DIR") else work / "build"
     summary: list[str] = []
