@@ -388,7 +388,9 @@ var terminalClient = LogBrewClient.CreateAutomatic(
         FlushAtQueueSize = 1,
         FlushInterval = TimeSpan.FromSeconds(10),
         RetryBaseDelay = TimeSpan.FromMilliseconds(20),
-        MaxRetryDelay = TimeSpan.FromMilliseconds(100)
+        // A paused client resends the failed batch after half to all of MaxRetryDelay, so a
+        // 5 second ceiling keeps that probe after the pause and recovery checks below.
+        MaxRetryDelay = TimeSpan.FromSeconds(5)
     });
 terminalClient.Log("evt_dotnet_terminal_001", Timestamp(2300), LogAttributes.Create("terminal first", "info"));
 Require(
