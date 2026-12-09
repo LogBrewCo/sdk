@@ -20,7 +20,11 @@ function requestSourceTagsById(string $payloadJson): array
     $payload = testStringMap(json_decode($payloadJson, true, 512, JSON_THROW_ON_ERROR), 'request source payload');
     $tags = [];
     foreach (testEvents($payload, 'request source events') as $event) {
-        $tags[(string) ($event['id'] ?? '')] = testValueAt(testContext($event, 'request source context'), ['tags']);
+        $id = $event['id'] ?? null;
+        if (!is_string($id)) {
+            throw new RuntimeException('expected a string event id');
+        }
+        $tags[$id] = testValueAt(testContext($event, 'request source context'), ['tags']);
     }
     return $tags;
 }
