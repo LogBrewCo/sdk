@@ -38,7 +38,7 @@ $sourceLog = static function (string $id) use ($sourceClient): void {
 
 $campaign = LogBrewHttpRequestTelemetry::start($sourceClient, 'GET', '/checkout/:cart_id', $sourceTraceparent);
 assertTrue($campaign->setRequestSource(
-    'utm_source=newsletter&utm_medium=email&utm_campaign=spring&utm_source=second&utm_term=opaque-term&token=opaque-token',
+    'utm_source=newsletter&utm_medium=email&utm_campaign=spring&utm_source=second&utm_term=opaque-term&coupon=opaque-coupon',
     'https://News.Example.org/issue/12?ref=opaque-ref',
     'shop.example.com:443'
 ), 'expected a visit source from campaign values and an outside Referer');
@@ -80,7 +80,7 @@ assertTrue(requestSourceTagsById($sourceClient->previewJson()) === [
     'evt_span_other_scheme' => ['utm_campaign' => str_repeat('é', 100), 'utm_medium' => 'client-medium'],
     'evt_log_outside' => $clientTags,
 ], 'expected the visit source on every event of its request only, with app tags winning');
-foreach (['opaque-term', 'opaque-token', 'opaque-ref', 'issue/12', 'second'] as $forbidden) {
+foreach (['opaque-term', 'opaque-coupon', 'opaque-ref', 'issue/12', 'second'] as $forbidden) {
     assertTrue(!str_contains($sourceClient->previewJson(), $forbidden), "expected the visit source to omit {$forbidden}");
 }
 
