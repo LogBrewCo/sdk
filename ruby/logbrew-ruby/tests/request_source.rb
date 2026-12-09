@@ -33,7 +33,7 @@ begin
   middleware.call(
     "REQUEST_METHOD" => "POST",
     "PATH_INFO" => "/carts/campaign",
-    "QUERY_STRING" => "utm_source=newsletter&utm_medium=email&utm_campaign=spring&utm_source=second&utm_term=opaque-term&token=opaque-token",
+    "QUERY_STRING" => "utm_source=newsletter&utm_medium=email&utm_campaign=spring&utm_source=second&utm_term=opaque-term&coupon=opaque-coupon",
     "HTTP_HOST" => "shop.example.com:443",
     "HTTP_REFERER" => "https://News.Example.org/issue/12?ref=opaque-ref"
   )
@@ -67,7 +67,7 @@ assert_values("expected the visit source on every event of its request only, wit
   [["log", false, { "utm_medium" => "a" * 100 }], ["log", true, { "utm_campaign" => "app-campaign", "utm_medium" => "a" * 100 }], ["span", false, { "utm_medium" => "a" * 100 }]],
   [["log", false, nil]]
 ])
-%w[opaque-term opaque-token opaque-ref issue/12 second].each do |forbidden|
+%w[opaque-term opaque-coupon opaque-ref issue/12 second].each do |forbidden|
   assert(!client.preview_json.include?(forbidden), "expected the visit source to omit #{forbidden}")
 end
 

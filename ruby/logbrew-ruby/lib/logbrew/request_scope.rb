@@ -87,7 +87,7 @@ module LogBrew
 
     def referrer_domain(referer)
       uri = URI.parse(referer.to_s)
-      %w[http https].include?(uri.scheme.to_s.downcase) ? source_value(uri.hostname.to_s.downcase) : nil
+      %w[http https].include?(uri.scheme.to_s.downcase) ? source_value(uri.host.to_s.delete("[]").downcase) : nil
     rescue URI::Error
       nil
     end
@@ -95,9 +95,8 @@ module LogBrew
     def request_host(env)
       host = env["HTTP_HOST"].to_s
       host = env["SERVER_NAME"].to_s if host.empty?
-      URI.parse("http://#{host}").hostname.to_s.downcase
-    rescue URI::Error
-      nil
+      host = host.start_with?("[") ? host[/\A\[[^\]]*\]/].to_s : host.split(":", 2).first.to_s
+      host.delete("[]").downcase
     end
 
     def source_value(value)
