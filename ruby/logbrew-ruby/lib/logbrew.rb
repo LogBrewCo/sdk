@@ -480,6 +480,7 @@ module LogBrew
 
     def call(env)
       RequestScope.open do
+        RequestScope.set_source(env)
         started_at = monotonic_time
         started_timestamp, timestamp_error = request_timestamp
         response = begin
@@ -1194,10 +1195,10 @@ module LogBrew
       ambient_context = TelemetryContext.merge(user_context, ambient_context) unless user_context.nil?
       active_trace = defined?(LogBrew::Trace) ? LogBrew::Trace.current : nil
       ambient_context = TelemetryContext.with_trace(ambient_context, active_trace) unless active_trace.nil?
-      merged_context = TelemetryContext.merge(
+      merged_context = RequestScope.with_source(TelemetryContext.merge(
         TelemetryContext.merge(@context, ambient_context),
         event_context
-      )
+      ))
       attributes["context"] = merged_context.to_h unless merged_context.nil?
       event = {
         "type" => type,

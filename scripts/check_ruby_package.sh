@@ -16,6 +16,7 @@ done
 (cd "$package_dir" && ruby tests/issue_diagnostics.rb)
 (cd "$package_dir" && ruby tests/telemetry_context.rb)
 (cd "$package_dir" && ruby tests/rails_integration.rb)
+(cd "$package_dir" && ruby tests/request_source.rb)
 test -f "$package_dir/tests/http_client_tracing_support.rb"
 rdoc --quiet --op "$tmp_dir/rdoc" "$package_dir/lib/logbrew.rb" "$package_dir/lib/logbrew/automatic_delivery.rb" "$package_dir/lib/logbrew/http_client_tracing.rb" "$package_dir/lib/logbrew/issue_diagnostics.rb" "$package_dir/lib/logbrew/queue_carrier.rb" "$package_dir/lib/logbrew/rails.rb" "$package_dir/lib/logbrew/rails_integration.rb" "$package_dir/lib/logbrew/sidekiq.rb" "$package_dir/lib/logbrew/support_ticket.rb" "$package_dir/lib/logbrew/telemetry.rb" "$package_dir/lib/logbrew/telemetry_context.rb" "$package_dir/lib/logbrew/telemetry_resource.rb" "$package_dir/lib/logbrew/worker_lifecycle.rb"
 for page in Client Logger RackMiddleware RailsErrorSubscriber RailsRailtie HttpTransport RecordingTransport \

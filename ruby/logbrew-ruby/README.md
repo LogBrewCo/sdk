@@ -50,9 +50,10 @@ present. It never contains SQL, cache keys or values, or absolute paths.
 Escaped request failures include exception identity,
 `rails.middleware` with `handled: false`, and up to 32 newest-first sanitized
 frames. Handled Rails reports use `rails.error_reporter` with `handled: true`.
-It does not record concrete request paths, query strings, request or response
-bodies, arbitrary headers, authorization values, cookies, exception messages,
-raw backtrace text, source snippets, locals, arguments, or absolute paths.
+It does not record concrete request paths, query strings other than the
+campaign values below, request or response bodies, arbitrary headers,
+authorization values, cookies, exception messages, raw backtrace text, source
+snippets, locals, arguments, or absolute paths.
 Exception messages and raw backtrace text are separate opt-ins.
 
 To see which user hit an error, call `LogBrew.set_user` with your app's opaque
@@ -65,6 +66,16 @@ class ApplicationController < ActionController::Base
   before_action { LogBrew.set_user(current_user.id.to_s) if current_user }
 end
 ```
+
+The middleware also records where each visit came from. It reads `utm_source`,
+`utm_medium`, and `utm_campaign` from the request URL and the host name of the
+`Referer` header, if that site is not your own. These values become the
+`utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on
+every issue, log, span, and metric of that request. It reads no other
+query value and no referrer path, and it skips values longer than 100
+characters. Tags you set in the client context or on an event win over these.
+LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain`
+properties, so you can compare sign-ups by campaign or referring site.
 
 ActiveJob needs no extra initializer. Each enqueue and execution emits a
 producer or worker span, including bounded adapter identity, retry count, and
@@ -957,6 +968,7 @@ unhandled request exceptions are not captured twice.
 - `LogBrew::HttpTransport` sends queued batches through Ruby's standard `Net::HTTP` with configurable endpoint, headers, timeout, and app-owned HTTP client support.
 - `LogBrew::RackMiddleware` captures Rack request spans and unhandled app exceptions without requiring Rails or Rack at runtime.
 - `LogBrew.set_user` and `LogBrew.add_breadcrumb` add the user and breadcrumbs to the events of the current request.
+- `LogBrew::RackMiddleware` and the Rails middleware add the request's `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags to the events of that request.
 - `LogBrew::RailsErrorSubscriber` captures handled/manual Rails error reports without requiring Rails at runtime.
 - `LogBrew::Rails` automatically installs privacy-bounded Rails request spans, handled-error issues, per-process delivery, health access, and idempotent shutdown when the canonical server key is configured.
 - `shutdown(transport)` flushes queued events and rejects later writes.
