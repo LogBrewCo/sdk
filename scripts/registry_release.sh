@@ -31,7 +31,7 @@ finish() {
         if gh run watch "${run##*=}" --exit-status --interval 20 >/dev/null; then
             echo "${run%=*} published (run ${run##*=})"
         else
-            echo "${run%=*} did not publish (run ${run##*=})" >&2
+            echo "${run%=*}: publish run ${run##*=} failed" >&2
             failed=1
         fi
     done

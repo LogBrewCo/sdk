@@ -586,7 +586,8 @@ func TestPythonResolvePublic(t *testing.T) {
 	}
 	runPython(t, nil, exitOK, "", "verify", "--directory", filepath.Join(output, "public"), "--manifest",
 		filepath.Join(output, "receipts", "public.json"))
-	runPython(t, registry, exitFailure, "public artifact verification failed", resolveArguments(root, manifest)...)
+	runPython(t, registry, exitFailure, "public artifact verification failed: output directory exists",
+		resolveArguments(root, manifest)...)
 }
 
 func TestPythonResolvePublicFailures(t *testing.T) {
@@ -594,22 +595,38 @@ func TestPythonResolvePublicFailures(t *testing.T) {
 	manifest := createManifest(t, root, versions)
 	output := filepath.Dir(root)
 	sdkWheel := "https://" + pypiFileOrigin + "/packages/wheel/logbrew_sdk-1.2.3-py3-none-any.whl"
-	for name, change := range map[string]func(publicRegistry){
-		"offline":  func(registry publicRegistry) { delete(registry, pypiAPIRoot+"logbrew-django/1.2.3/json") },
-		"download": func(registry publicRegistry) { delete(registry, sdkWheel) },
-		"digest":   func(registry publicRegistry) { registry[sdkWheel].body = append(registry[sdkWheel].body, 0) },
-		"content": func(registry publicRegistry) {
+	wheelFailure := "public artifact verification failed: logbrew-sdk logbrew_sdk-1.2.3-py3-none-any.whl "
+	for name, test := range map[string]struct {
+		change   func(publicRegistry)
+		message  string
+		packages int
+	}{
+		"offline": {func(registry publicRegistry) { delete(registry, pypiAPIRoot+"logbrew-django/1.2.3/json") },
+			"public artifact verification failed: logbrew-django 1.2.3 PyPI metadata: no response", 3},
+		"download": {func(registry publicRegistry) { delete(registry, sdkWheel) }, wheelFailure + "download: no response", 0},
+		"digest": {func(registry publicRegistry) { registry[sdkWheel].body = append(registry[sdkWheel].body, 0) },
+			wheelFailure + "sha256 differs from digests.sha256", 0},
+		"content": {func(registry publicRegistry) {
 			candidate := testPythonCatalog(t)[0]
 			body := wheelBytes(t, candidate, pythonVersion, pythonMetadata(candidate.id, pythonVersion)+"x")
 			setPythonFile(t, registry, candidate, "wheel", body)
-		},
-		"archive": func(registry publicRegistry) {
+		}, wheelFailure + "contentSha256 differs from the source build", 0},
+		"archive": {func(registry publicRegistry) {
 			setPythonFile(t, registry, testPythonCatalog(t)[0], "wheel", []byte("x"))
-		},
+		}, wheelFailure + "public archive unreadable", 0},
 	} {
 		registry := pypiRegistry(t, root)
-		change(registry)
-		runPython(t, registry, exitFailure, "public artifact verification failed", resolveArguments(root, manifest)...)
+		test.change(registry)
+		runPython(t, registry, exitFailure, test.message, resolveArguments(root, manifest)...)
+		data, _ := os.ReadFile(filepath.Join(output, "receipts", "reconciliation.json"))
+		var receipt map[string]any
+		if err := json.Unmarshal(data, &receipt); err != nil || receipt["failure"] != test.message ||
+			receipt["sourceCommit"] != artifactCommit || len(receipt["packages"].([]any)) != test.packages {
+			t.Fatalf("%s receipt %s %v", name, data, err)
+		}
+		if err := os.RemoveAll(filepath.Join(output, "receipts")); err != nil {
+			t.Fatal(err)
+		}
 		if entries, _ := os.ReadDir(output); len(entries) != 2 {
 			t.Errorf("%s left %v", name, entries)
 		}
@@ -627,16 +644,18 @@ func TestPythonResolvePublicFailures(t *testing.T) {
 
 	arguments := resolveArguments(root, manifest)
 	arguments[6] = filepath.Join(output, "schema.json", "public")
-	runPython(t, registry, exitFailure, "public artifact verification failed", arguments...)
+	runPython(t, registry, exitFailure, "public artifact verification failed: cannot create output directory",
+		arguments...)
 	arguments[6] = filepath.Join(output, "schema.json")
-	runPython(t, registry, exitFailure, "public artifact verification failed", arguments...)
+	runPython(t, registry, exitFailure, "public artifact verification failed: output directory exists", arguments...)
 	locked := filepath.Join(output, "locked")
 	if err := os.Mkdir(locked, 0o500); err != nil {
 		t.Fatal(err)
 	}
 	defer os.Chmod(locked, 0o700)
 	arguments[6] = filepath.Join(locked, "public")
-	runPython(t, registry, exitFailure, "public artifact verification failed", arguments...)
+	runPython(t, registry, exitFailure, "public artifact verification failed: cannot create output directory",
+		arguments...)
 	arguments = resolveArguments(root, manifest)
 	arguments[10] = filepath.Join(output, "schema.json", "public.json")
 	runPython(t, registry, exitFailure, "mkdir "+filepath.Dir(arguments[10])+": not a directory", arguments...)

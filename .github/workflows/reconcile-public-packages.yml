@@ -249,6 +249,7 @@ jobs:
             --manifest "$RUNNER_TEMP/python-source-build.json"
 
       - name: Reconcile public Python artifacts
+        id: resolve-pypi
         run: |
           set -Eeuo pipefail
           "${LOGBREW_TOOLCHAIN_PROBE_BIN:?}" release-artifacts python \
@@ -273,6 +274,7 @@ jobs:
           echo "Python public artifact execution ok"
 
       - name: Upload Python reconciliation receipt
+        if: ${{ !cancelled() && steps.resolve-pypi.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-public-reconciliation

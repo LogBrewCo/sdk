@@ -104,7 +104,7 @@ publish() {
             if gh run watch "${id#*=}" --exit-status --interval 20 >/dev/null; then
                 echo "${id%%=*} published (run ${id#*=})"
             else
-                echo "${id%%=*} did not publish (run ${id#*=})" >&2
+                echo "${id%%=*}: publish run ${id#*=} failed" >&2
                 failed=1
             fi
         done
