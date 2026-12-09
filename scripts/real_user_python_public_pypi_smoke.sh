@@ -472,7 +472,8 @@ if llama_index_version:
     llama_index_spans = [
         event["attributes"]["name"] for event in llama_index_client.events if event["type"] == "span"
     ]
-    if not any(name.startswith("text_completion ") for name in llama_index_spans):
+    # MockLLM names no model, so its span name has no model suffix.
+    if "text_completion" not in llama_index_spans:
         raise AssertionError(f"expected a LlamaIndex completion span, got {llama_index_spans}")
 sdk_requirements = metadata.requires("logbrew-sdk") or []
 if os.environ["EXPECTED_LOGBREW_SDK_ARQ_EXTRA"] == "1":
