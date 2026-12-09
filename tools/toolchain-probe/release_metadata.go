@@ -57,6 +57,7 @@ type releaseCatalog struct {
 	NPM            [][]string     `toml:"npm"`
 	MavenArtifacts [][]string     `toml:"maven_artifacts"`
 	RepoWide       [][]string     `toml:"repo_wide"`
+	UnreleasedPyPI []string       `toml:"unreleased_pypi"`
 	NuGet          []nugetRelease `toml:"nuget"`
 	PyPI           []pypiRelease  `toml:"pypi"`
 }
@@ -598,7 +599,7 @@ func (check *metadataCheck) rust() {
 
 func (check *metadataCheck) python() {
 	matches, _ := filepath.Glob(filepath.Join(check.root, "python", "*", "pyproject.toml"))
-	actual, expected := []string{}, []string{}
+	actual, expected := []string{}, slices.Clone(check.catalog.UnreleasedPyPI)
 	for _, match := range matches {
 		relative, _ := filepath.Rel(check.root, filepath.Dir(match))
 		actual = append(actual, filepath.ToSlash(relative))
