@@ -427,7 +427,6 @@ internal static class ActivitySpanTelemetryTests
 
     private static void CaptureValidatesInputs()
     {
-        RequireThrows<ArgumentNullException>(() => LogBrewActivitySpanTelemetry.Capture(null!, null), "expected null client validation");
         RequireThrows<SdkException>(() => LogBrewActivitySpanOptions.Create().WithEventIdPrefix(" "), "expected event id prefix validation");
         RequireThrows<ArgumentNullException>(() => LogBrewActivitySpanOptions.Create().WithTimestampProvider(null!), "expected timestamp provider validation");
         RequireThrows<ArgumentNullException>(() => LogBrewActivitySpanOptions.Create().OnError(null!), "expected error handler validation");

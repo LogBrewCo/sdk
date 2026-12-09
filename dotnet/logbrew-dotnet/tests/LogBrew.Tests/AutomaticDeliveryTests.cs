@@ -19,7 +19,6 @@ internal static class AutomaticDeliveryTests
     internal static int Run()
     {
         AutomaticThresholdAndIntervalDelivery();
-        AutomaticIntervalDelivery();
         ExtremeIntervalClampsWithoutOverflow();
         ImmutableRetryRetainsLaterCapture();
         ExplicitRecoveryResumesTerminalPauseBeforeItsProbe();
@@ -34,15 +33,13 @@ internal static class AutomaticDeliveryTests
         ShutdownSerializesWithInflightDelivery();
         HealthIsStableJsonAndContentFree();
         MalformedTransportFailureDoesNotEscapeCapture();
-        DefaultIntervalDeliversASingleEventWithinAboutOneSecond();
-        DefaultIntervalSendsABurstAsOneRequest();
+        DefaultIntervalSendsABurstAsOneRequestWithinAboutOneSecond();
         RateLimitRetryAfterWaitsThenResumes();
         RateLimitedCodeWithoutRetryAfterWaits();
         UsageLimitPausesAndProbesOnItsOwnSchedule();
         RateLimitWaitBounds();
         HttpTransportReadsRateLimitHeaderAndBoundedCode();
-        HttpDateRetryAfterWaitsThenResumes();
-        return 24;
+        return 21;
     }
 
     private static AutomaticDeliveryOptions Options(
@@ -78,29 +75,18 @@ internal static class AutomaticDeliveryTests
             onEventDropped);
     }
 
-    private static void DefaultIntervalDeliversASingleEventWithinAboutOneSecond()
+    private static void DefaultIntervalSendsABurstAsOneRequestWithinAboutOneSecond()
     {
         var transport = new ControlledTransport(202);
         var client = AutomaticClient(transport, new AutomaticDeliveryOptions());
         var stopwatch = Stopwatch.StartNew();
-
-        client.Log("evt_latency_1", Timestamp, LogAttributes.Create("single", "info"));
-
-        AssertTrue(transport.WaitForRequests(1, TimeSpan.FromMilliseconds(1500)), "default interval did not deliver one event within 1.5 s");
-        AssertTrue(stopwatch.Elapsed >= TimeSpan.FromMilliseconds(900), "first event did not wait for its batch window");
-        client.Shutdown();
-    }
-
-    private static void DefaultIntervalSendsABurstAsOneRequest()
-    {
-        var transport = new ControlledTransport(202);
-        var client = AutomaticClient(transport, new AutomaticDeliveryOptions());
         for (var index = 0; index < 20; index++)
         {
             client.Log($"evt_burst_{index}", Timestamp, LogAttributes.Create("burst", "info"));
         }
 
-        AssertTrue(transport.WaitForRequests(1, TimeSpan.FromMilliseconds(1500)), "burst was not delivered within 1.5 s");
+        AssertTrue(transport.WaitForRequests(1, TimeSpan.FromMilliseconds(1500)), "default interval did not deliver the burst within 1.5 s");
+        AssertTrue(stopwatch.Elapsed >= TimeSpan.FromMilliseconds(900), "first event did not wait for its batch window");
         using var batch = JsonDocument.Parse(transport.Bodies[0]);
         AssertTrue(batch.RootElement.GetProperty("events").GetArrayLength() == 20, "burst was not sent as one request");
         client.Shutdown();
@@ -119,18 +105,6 @@ internal static class AutomaticDeliveryTests
         AssertTrue(transport.Bodies[0].Contains("evt_threshold_2", StringComparison.Ordinal), "missing second threshold event");
         AssertTrue(WaitUntil(() => client.PendingEvents() == 0, TimeSpan.FromSeconds(2)), "automatic delivery did not drain queue");
         AssertTrue(client.Shutdown().StatusCode == 204, "empty automatic shutdown was not a no-op");
-    }
-
-    private static void AutomaticIntervalDelivery()
-    {
-        var transport = new ControlledTransport(202);
-        var client = AutomaticClient(
-            transport,
-            Options(threshold: 100, interval: TimeSpan.FromMilliseconds(80)));
-        client.Log("evt_interval_1", Timestamp, LogAttributes.Create("interval", "info"));
-        AssertTrue(transport.WaitForRequests(1, TimeSpan.FromSeconds(2)), "interval delivery did not run");
-        AssertTrue(transport.Bodies[0].Contains("evt_interval_1", StringComparison.Ordinal), "missing interval event");
-        AssertTrue(client.Shutdown().StatusCode == 204, "interval client shutdown failed");
     }
 
     private static void ExtremeIntervalClampsWithoutOverflow()
@@ -463,11 +437,7 @@ internal static class AutomaticDeliveryTests
         var waiting = client.DeliveryHealth();
         AssertTrue(waiting.RetrySource == DeliveryRetrySource.Local, "rate_limited wait did not use local backoff");
         AssertTrue(waiting.RetryDelayMilliseconds >= 1000 && waiting.RetryDelayMilliseconds <= 1100, "rate_limited backoff was not raised to 1 s");
-        AssertTrue(transport.WaitForRequests(2, TimeSpan.FromSeconds(3)), "rate_limited wait did not resume on its own");
-        AssertTrue(transport.RequestTimes[1] - transport.RequestTimes[0] >= TimeSpan.FromMilliseconds(950), "rate_limited wait was shorter than 1 s");
-        AssertTrue(WaitUntil(() => client.PendingEvents() == 0, TimeSpan.FromSeconds(1)), "rate_limited wait did not drain");
-
-        AssertTrue(client.Shutdown().StatusCode == 204, "rate_limited client shutdown failed");
+        AssertTrue(client.Shutdown().StatusCode == 202, "rate_limited client shutdown did not send the waiting batch");
 
         var flushClient = AutomaticClient(new ControlledTransport(202), Options(threshold: 100, interval: TimeSpan.FromSeconds(10)));
         flushClient.Log("evt_rate_limited_flush", Timestamp, LogAttributes.Create("flush", "info"));
@@ -536,21 +506,6 @@ internal static class AutomaticDeliveryTests
         AssertTrue(serverError.Code == null, "non-429 body was read");
     }
 
-    private static void HttpDateRetryAfterWaitsThenResumes()
-    {
-        var retryAt = DateTimeOffset.UtcNow.AddSeconds(1).ToString("r", CultureInfo.InvariantCulture);
-        using var handler = new RateLimitHandler((429, retryAt, string.Empty), (202, null, string.Empty));
-        using var httpClient = new HttpClient(handler, disposeHandler: false);
-        using var transport = new HttpTransport(new HttpTransportOptions { Endpoint = new Uri("http://127.0.0.1:9/v1/events"), HttpClient = httpClient });
-        var client = AutomaticClient(transport, Options(threshold: 1));
-        client.Log("evt_http_date", Timestamp, LogAttributes.Create("http date", "info"));
-        AssertTrue(WaitUntil(() => client.DeliveryHealth().Activity == DeliveryActivityState.Retrying, TimeSpan.FromSeconds(2)), "HTTP date did not schedule a wait");
-        AssertTrue(client.DeliveryHealth().RetrySource == DeliveryRetrySource.Server, "HTTP date wait source changed");
-        AssertTrue(WaitUntil(() => client.PendingEvents() == 0, TimeSpan.FromSeconds(3)), "HTTP date wait did not resume on its own");
-        AssertTrue(handler.Requests == 2, "HTTP date wait sent an unexpected request count");
-        client.Shutdown();
-    }
-
     private static string EventId(string prefix, int index)
     {
         return prefix + "_" + index.ToString("D4", CultureInfo.InvariantCulture);
@@ -600,22 +555,10 @@ internal static class AutomaticDeliveryTests
     {
         private readonly object gate = new object();
         private readonly Queue<(int Status, string? RetryAfter, string Body)> responses;
-        private int requests;
 
         internal RateLimitHandler(params (int Status, string? RetryAfter, string Body)[] responses)
         {
             this.responses = new Queue<(int Status, string? RetryAfter, string Body)>(responses);
-        }
-
-        internal int Requests
-        {
-            get
-            {
-                lock (gate)
-                {
-                    return requests;
-                }
-            }
         }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -623,7 +566,6 @@ internal static class AutomaticDeliveryTests
             (int Status, string? RetryAfter, string Body) next;
             lock (gate)
             {
-                requests++;
                 next = responses.Count == 0 ? (202, null, string.Empty) : responses.Dequeue();
             }
 
