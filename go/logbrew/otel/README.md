@@ -75,6 +75,18 @@ if err := charge(ctx); err != nil {
 }
 ```
 
+## Campaign Attribution
+
+A server span can show where the visit came from. When a span of kind server has the `url.query` attribute or the `http.request.header.referer` attribute, the span exporter reads `utm_source`, `utm_medium`, and `utm_campaign` from `url.query` and the host name of the referrer, if it is not the `server.address` host. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the span and its issue, with the same rules as the core SDK's `SetLogBrewRequestSource`: no other query value, no referrer path, and no value over 100 characters.
+
+```go
+ctx, span := tracer.Start(ctx, "GET /signup", trace.WithSpanKind(trace.SpanKindServer), trace.WithAttributes(
+  attribute.String("server.address", r.Host),
+  attribute.String("url.query", r.URL.RawQuery),
+  attribute.StringSlice("http.request.header.referer", r.Header.Values("Referer")),
+))
+```
+
 ## Metric Exporter
 
 ```go
@@ -110,4 +122,4 @@ The bridge copies only valid OTel trace ID, span ID, and sampled flags into LogB
 
 ## Privacy Boundary
 
-The exporters keep method, route, status, database system/operation, messaging system/operation, RPC system/service/method, exception type, semantic operation, span kind, instrumentation scope, span-link summaries, code function and namespace, source line, and only the source filename. Issue stack frames keep the function, package, line, and only the file name. The exporters drop full source paths, full URLs, query strings, headers, cookies, payloads, SQL statements, exception messages, raw stack text, span event attributes, baggage, tracestate, and raw propagation values. The exporter reads the database, RPC, and messaging system names from the current keys (`db.system.name`, `rpc.system.name`, `messaging.system.name`) and from the older keys (`db.system`, `rpc.system`, `messaging.system`).
+The exporters keep method, route, status, database system/operation, messaging system/operation, RPC system/service/method, exception type, semantic operation, span kind, instrumentation scope, span-link summaries, code function and namespace, source line, and only the source filename. Issue stack frames keep the function, package, line, and only the file name. The exporters drop full source paths, full URLs, query strings other than the 3 campaign values, headers other than the referrer host, cookies, payloads, SQL statements, exception messages, raw stack text, span event attributes, baggage, tracestate, and raw propagation values. The exporter reads the database, RPC, and messaging system names from the current keys (`db.system.name`, `rpc.system.name`, `messaging.system.name`) and from the older keys (`db.system`, `rpc.system`, `messaging.system`).

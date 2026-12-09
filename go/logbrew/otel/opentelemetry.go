@@ -260,6 +260,7 @@ func (exporter *SpanExporter) spanAttributes(span sdktrace.ReadOnlySpan) logbrew
 	if subject := spanUser(span.Attributes()); subject != nil {
 		telemetryContext = &logbrew.TelemetryContext{SchemaVersion: 1, Subject: subject}
 	}
+	telemetryContext = withVisitSource(span, telemetryContext)
 	return logbrew.SpanAttributes{
 		Name:         span.Name(),
 		TraceID:      context.TraceID().String(),

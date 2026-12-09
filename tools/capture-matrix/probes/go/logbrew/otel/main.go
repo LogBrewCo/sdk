@@ -64,7 +64,8 @@ func main() {
 			ctx := otel.GetTextMapPropagator().Extract(r.Context(), propagation.HeaderCarrier(r.Header))
 			ctx, span := tracer.Start(ctx, r.Method+" "+route, trace.WithSpanKind(trace.SpanKindServer),
 				trace.WithAttributes(attribute.String("http.request.method", r.Method), attribute.String("http.route", route),
-					attribute.String("user.id", "user_123")))
+					attribute.String("user.id", "user_123"), attribute.String("server.address", r.Host),
+					attribute.String("url.query", r.URL.RawQuery), attribute.StringSlice("http.request.header.referer", r.Header.Values("Referer"))))
 			defer span.End()
 			if copied, ok, err := logbrewotel.TraceContextFromContext(ctx, spanID()); err == nil && ok {
 				ctx = logbrew.ContextWithLogBrewTrace(ctx, copied)
@@ -98,10 +99,11 @@ func main() {
 	server := &http.Server{Handler: mux}
 	go func() { _ = server.Serve(listener) }()
 	base := "http://" + listener.Addr().String()
-	for _, path := range []string{"/checkout/cart-1", "/fail/cart-2"} {
+	for _, path := range []string{"/checkout/cart-1?utm_source=newsletter&utm_medium=email&utm_campaign=spring", "/fail/cart-2"} {
 		request, err := http.NewRequest(http.MethodGet, base+path, nil)
 		must(err)
 		request.Header.Set("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+		request.Header.Set("Referer", "https://news.example.org/issue/12")
 		response, err := http.DefaultClient.Do(request)
 		must(err)
 		_ = response.Body.Close()

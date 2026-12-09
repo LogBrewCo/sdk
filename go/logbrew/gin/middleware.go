@@ -132,6 +132,7 @@ func (m *middleware) handle(c *gin.Context) {
 		return
 	}
 	c.Request = c.Request.WithContext(logbrew.ContextWithLogBrewTrace(logbrew.ContextWithLogBrewScope(c.Request.Context()), trace))
+	logbrew.SetLogBrewRequestSource(c.Request.Context(), c.Request)
 
 	defer func() {
 		if recovered := recover(); recovered != nil {

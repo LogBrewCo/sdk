@@ -621,3 +621,36 @@ func TestMiddlewareIssueCarriesTheRequestUserAndBreadcrumbs(t *testing.T) {
 		t.Fatalf("issue lost the request breadcrumbs: %s", payload)
 	}
 }
+
+func TestMiddlewareTagsTheRequestSpanAndIssueWithTheVisitSource(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	client := testClient(t)
+	middleware, err := NewMiddleware(Config{Client: client})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := gin.New()
+	router.Use(gin.RecoveryWithWriter(io.Discard), middleware)
+	router.GET("/signup", func(*gin.Context) { panic("private panic value") })
+	request := httptest.NewRequest(http.MethodGet, "/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value", nil)
+	request.Header.Set("Referer", "https://Forum.example.org/thread/42")
+	router.ServeHTTP(httptest.NewRecorder(), request)
+
+	events, payload := previewEvents(t, client)
+	want := map[string]any{"utm_source": "newsletter", "utm_medium": "email", "utm_campaign": "spring", "referrer_domain": "forum.example.org"}
+	tagged := 0
+	for _, event := range events {
+		context, _ := event.Attributes["context"].(map[string]any)
+		tags, _ := context["tags"].(map[string]any)
+		if event.Type == "span" || event.Type == "issue" {
+			assertMetadata(t, tags, want)
+			if len(tags) != len(want) {
+				t.Fatalf("%s carries tags %v, want %v", event.Type, tags, want)
+			}
+			tagged++
+		}
+	}
+	if tagged != 2 || strings.Contains(payload, "private-value") || strings.Contains(payload, "thread") {
+		t.Fatalf("want the span and issue tagged with the visit source only: %s", payload)
+	}
+}

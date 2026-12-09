@@ -183,3 +183,60 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+func TestSpanExporterTagsServerSpansWithTheVisitSource(t *testing.T) {
+	client := bridgeClient(t)
+	exporter, err := logbrewotel.NewSpanExporter(client, logbrewotel.SpanExporterConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(sdktrace.NewSimpleSpanProcessor(exporter)))
+	tracer := provider.Tracer("checkout-api")
+	visit := func(referrer string) []attribute.KeyValue {
+		return []attribute.KeyValue{
+			attribute.String("server.address", "shop.example.com"),
+			attribute.String("url.query", "utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value"),
+			attribute.StringSlice("http.request.header.referer", []string{referrer}),
+		}
+	}
+	for _, request := range []struct {
+		kind     oteltrace.SpanKind
+		referrer string
+	}{
+		{oteltrace.SpanKindServer, "https://Forum.example.org/thread/42"},
+		{oteltrace.SpanKindServer, "https://shop.example.com/pricing"},
+		{oteltrace.SpanKindClient, "https://forum.example.org/"},
+	} {
+		_, span := tracer.Start(context.Background(), "GET /signup", oteltrace.WithSpanKind(request.kind),
+			oteltrace.WithAttributes(visit(request.referrer)...))
+		if request.referrer == "https://Forum.example.org/thread/42" {
+			span.RecordError(errors.New("signup failed"))
+		}
+		span.End()
+	}
+	if err := provider.Shutdown(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	events, payload := bridgeEvents(t, client)
+	campaign := map[string]any{"utm_source": "newsletter", "utm_medium": "email", "utm_campaign": "spring"}
+	outside := map[string]any{"utm_source": "newsletter", "utm_medium": "email", "utm_campaign": "spring", "referrer_domain": "forum.example.org"}
+	wants := []map[string]any{outside, outside, campaign, nil}
+	if len(events) != len(wants) {
+		t.Fatalf("want span, issue, span, span: %s", payload)
+	}
+	for index, event := range events {
+		tags, _ := contextField(event, "tags").(map[string]any)
+		if len(tags) != len(wants[index]) {
+			t.Fatalf("%s %d carries tags %v, want %v", event.Type, index, tags, wants[index])
+		}
+		for key, value := range wants[index] {
+			if tags[key] != value {
+				t.Fatalf("%s %d carries tags %v, want %v", event.Type, index, tags, wants[index])
+			}
+		}
+	}
+	if strings.Contains(payload, "private-value") || strings.Contains(payload, "thread") {
+		t.Fatalf("payload leaked a query value or referrer path: %s", payload)
+	}
+}

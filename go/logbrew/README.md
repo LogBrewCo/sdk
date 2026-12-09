@@ -584,7 +584,7 @@ Each record that the slog handler writes inside a scope also becomes a breadcrum
 
 ## Campaign Attribution
 
-The `net/http` handler records where each visit came from. It calls `SetLogBrewRequestSource`, which reads `utm_source`, `utm_medium`, and `utm_campaign` from the request URL and the host name of the `Referer` header, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the request span and on every issue, log, and metric of that request. It reads no other query value and no referrer path, and it skips values longer than 100 characters. Tags you set on an event win over these.
+The `net/http` handler and the Gin middleware record where each visit came from. They call `SetLogBrewRequestSource`, which reads `utm_source`, `utm_medium`, and `utm_campaign` from the request URL and the host name of the `Referer` header, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the request span and on every issue, log, and metric of that request. It reads no other query value and no referrer path, and it skips values longer than 100 characters. Tags you set on an event win over these.
 
 LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` properties, so you can compare sign-ups by campaign or referring site.
 

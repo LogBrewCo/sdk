@@ -29,7 +29,6 @@ import zipfile
 
 repo_root = Path(os.environ["LOGBREW_REPO_ROOT"])
 proxy = Path(os.environ["LOGBREW_GO_PROXY_DIR"])
-version = "v0.1.0"
 
 
 def escape_path(path: str) -> str:
@@ -39,7 +38,7 @@ def escape_path(path: str) -> str:
     return "".join(escaped)
 
 
-def write_module(module_path: str, module_root: Path, *, exclude_nested: bool = False) -> None:
+def write_module(module_path: str, module_root: Path, version: str, *, exclude_nested: bool = False) -> None:
     version_dir = proxy / escape_path(module_path) / "@v"
     version_dir.mkdir(parents=True, exist_ok=True)
     (version_dir / "list").write_text(version + "\n")
@@ -61,15 +60,17 @@ def write_module(module_path: str, module_root: Path, *, exclude_nested: bool = 
 write_module(
     "github.com/LogBrewCo/sdk/go/logbrew",
     repo_root / "go/logbrew",
+    "v0.2.5",
     exclude_nested=True,
 )
 write_module(
     "github.com/LogBrewCo/sdk/go/logbrew/otel",
     repo_root / "go/logbrew/otel",
+    "v0.1.0",
 )
 PY
 
-parent_zip="$proxy_dir/github.com/!log!brew!co/sdk/go/logbrew/@v/v0.1.0.zip"
+parent_zip="$proxy_dir/github.com/!log!brew!co/sdk/go/logbrew/@v/v0.2.5.zip"
 otel_zip="$proxy_dir/github.com/!log!brew!co/sdk/go/logbrew/otel/@v/v0.1.0.zip"
 test -f "$parent_zip"
 test -f "$otel_zip"
@@ -83,9 +84,9 @@ otel_zip = Path(sys.argv[2])
 with zipfile.ZipFile(parent_zip) as archive:
     names = set(archive.namelist())
     for nested in ("asynq", "gin", "otel"):
-        if f"github.com/LogBrewCo/sdk/go/logbrew@v0.1.0/{nested}/go.mod" in names:
+        if f"github.com/LogBrewCo/sdk/go/logbrew@v0.2.5/{nested}/go.mod" in names:
             raise SystemExit(f"root Go module zip should not include nested {nested} module")
-    readme = archive.read("github.com/LogBrewCo/sdk/go/logbrew@v0.1.0/README.md").decode("utf-8")
+    readme = archive.read("github.com/LogBrewCo/sdk/go/logbrew@v0.2.5/README.md").decode("utf-8")
     if "github.com/LogBrewCo/sdk/go/logbrew/otel" not in readme:
         raise SystemExit("root README missing OTel bridge guidance")
 with zipfile.ZipFile(otel_zip) as archive:
@@ -110,7 +111,7 @@ go mod edit -go=1.26.0
 go get github.com/LogBrewCo/sdk/go/logbrew/otel@v0.1.0 >/dev/null
 grep -q 'github.com/LogBrewCo/sdk/go/logbrew/otel v0.1.0' go.mod
 go list -m all > "$tmp_dir/go-otel-modules-before-remove.txt"
-grep -q '^github.com/LogBrewCo/sdk/go/logbrew v0.2.4$' "$tmp_dir/go-otel-modules-before-remove.txt"
+grep -q '^github.com/LogBrewCo/sdk/go/logbrew v0.2.5$' "$tmp_dir/go-otel-modules-before-remove.txt"
 grep -q '^github.com/LogBrewCo/sdk/go/logbrew/otel v0.1.0$' "$tmp_dir/go-otel-modules-before-remove.txt"
 grep -q '^go.opentelemetry.io/otel v1.47.0$' "$tmp_dir/go-otel-modules-before-remove.txt"
 grep -q '^go.opentelemetry.io/otel/sdk v1.47.0$' "$tmp_dir/go-otel-modules-before-remove.txt"

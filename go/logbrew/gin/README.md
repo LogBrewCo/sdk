@@ -137,6 +137,14 @@ after your app knows the user, and the request span, issue, and metric carry
 that opaque ID. Records that the core slog handler writes with
 `c.Request.Context()` become breadcrumbs on the request's issue.
 
+The middleware also records where each visit came from. It calls
+`logbrew.SetLogBrewRequestSource`, which reads `utm_source`, `utm_medium`, and
+`utm_campaign` from the request URL and the host name of the `Referer` header,
+if that site is not your own. These values become the `utm_source`,
+`utm_medium`, `utm_campaign`, and `referrer_domain` tags on the request span
+and on every issue, log, and metric of that request. It reads no other query
+value and no referrer path, and it skips values longer than 100 characters.
+
 ## Delivery and Hosted Readback
 
 The middleware only queues events. It never creates a transport, sends on the
@@ -172,8 +180,8 @@ matched route template, status code/class, duration, W3C trace IDs, sampled
 flag, bounded Gin error count, and type-only panic metadata. Unmatched routes
 use the fixed `<unmatched>` label instead of the concrete request path.
 
-It does not capture request or response bodies, concrete URLs, query strings,
-fragments, hosts, client IPs, user identity, cookies, authorization values,
+It does not capture request or response bodies, concrete URLs, query strings
+other than the 3 campaign values, referrer paths, fragments, hosts, client IPs, user identity, cookies, authorization values,
 arbitrary headers, raw `traceparent`, baggage, tracestate, error messages,
 panic values, raw stack text, source lines, locals, or absolute frame paths.
 Generated frames contain only basename, coordinates, bounded code identity, and an in-app flag that marks your main module's frames.
