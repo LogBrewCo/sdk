@@ -77,7 +77,6 @@ sent once, through the newest client.
 | Option | Default | What it does |
 | --- | --- | --- |
 | `capture_errors` | `True` | Sends exceptions as LogBrew issues. Spans still get the `error` status when it is off. |
-| `span_id_factory` | random | Makes span IDs. Use it for fixed IDs in tests. |
 
 ## How errors work
 
