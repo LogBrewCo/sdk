@@ -2,8 +2,8 @@
   "name": "angular",
   "private": true,
   "dependencies": {
-    "@angular/compiler": "22.3.0",
-    "@angular/core": "22.3.0",
+    "@angular/compiler": "22.3.2",
+    "@angular/core": "22.3.2",
     "@types/node": "26.6.11",
     "rxjs": "7.8.2",
     "typescript": "7.0.2",
