@@ -32,6 +32,8 @@ OpenTelemetryProcessorSendsFailedRequestOutcome();
 tests++;
 OpenTelemetryProcessorKeepsCurrentSemconvSystemNames();
 tests++;
+OpenTelemetryProcessorTagsServerRequestsWithTheVisitSource();
+tests++;
 
 await Console.Error.WriteLineAsync("{\"tests\":" + tests.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}").ConfigureAwait(false);
 
@@ -261,6 +263,64 @@ static void OpenTelemetryProcessorHandlesHighVolumeQueuePressure()
     Require(payload.Contains("\"id\": \"dotnet_otel_burst_span_", StringComparison.Ordinal), "expected high-volume span id prefix");
     Require(payload.Contains("\"messagingSystem\": \"in-memory\"", StringComparison.Ordinal), "expected safe high-volume metadata");
     Require(!payload.Contains("omitted payload", StringComparison.Ordinal), "expected high-volume payload text to be omitted");
+}
+
+static void OpenTelemetryProcessorTagsServerRequestsWithTheVisitSource()
+{
+    var client = LogBrewClient.Create("LOGBREW_API_KEY", "dotnet-opentelemetry-tests", "0.1.0");
+    const string sourceName = "LogBrew.Tests.OpenTelemetry.Source";
+    using var source = new ActivitySource(sourceName);
+    using (Sdk.CreateTracerProviderBuilder()
+        .AddSource(sourceName)
+        .AddLogBrew(client, options => options.WithEventIdPrefix("dotnet_otel_source"))
+        .Build())
+    {
+        foreach (var (kind, query, referer) in new[]
+        {
+            (ActivityKind.Server, "utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value", "https://Forum.example.org/thread/42"),
+            (ActivityKind.Server, "utm_source=Redacted&utm_medium=Redacted", "https://shop.example.com/pricing"),
+            (ActivityKind.Client, "utm_source=newsletter", "https://forum.example.org/"),
+        })
+        {
+            using var request = source.StartActivity("GET /signup", kind);
+            Require(request != null, "expected sampled request activity");
+            request!.SetTag("server.address", "shop.example.com");
+            request.SetTag("url.query", query);
+            request.SetTag("http.request.header.referer", new[] { referer });
+            if (kind == ActivityKind.Server && query.Contains("spring", StringComparison.Ordinal))
+            {
+                request.AddException(new InvalidOperationException("signup failed"));
+                request.SetStatus(ActivityStatusCode.Error);
+            }
+        }
+    }
+
+    var payload = client.PreviewJson();
+    Require(!payload.Contains("private-value", StringComparison.Ordinal) && !payload.Contains("thread", StringComparison.Ordinal), "expected only the visit source to leave the activity: " + payload);
+    using var document = JsonDocument.Parse(payload);
+    var tagged = new List<string>();
+    foreach (var item in document.RootElement.GetProperty("events").EnumerateArray())
+    {
+        var type = item.GetProperty("type").GetString()!;
+        if (!item.GetProperty("attributes").GetProperty("context").TryGetProperty("tags", out var tagValues))
+        {
+            continue;
+        }
+
+        var tags = new Dictionary<string, string?>();
+        foreach (var tag in tagValues.EnumerateObject())
+        {
+            tags[tag.Name] = tag.Value.GetString();
+        }
+
+        Require(
+            tags.Count == 4 && tags["utm_source"] == "newsletter" && tags["utm_medium"] == "email"
+                && tags["utm_campaign"] == "spring" && tags["referrer_domain"] == "forum.example.org",
+            "expected only the campaign server request tagged with its visit source on " + type + ": " + payload);
+        tagged.Add(type);
+    }
+
+    Require(tagged.Count == 3 && tagged.Contains("span") && tagged.Contains("issue") && tagged.Contains("metric"), "expected the campaign request span, metric, and issue tagged: " + payload);
 }
 
 static void OpenTelemetryProcessorSendsFailedRequestOutcome()

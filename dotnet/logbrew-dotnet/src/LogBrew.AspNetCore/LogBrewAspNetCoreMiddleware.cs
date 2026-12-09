@@ -285,7 +285,13 @@ namespace LogBrew
                 serverOptions.WithMetadata(metadata);
             }
 
-            var telemetryContext = BuildContext(context);
+            var referer = context.Request.Headers.Referer;
+            var telemetryContext = TelemetryContext.Merge(
+                LogBrewRequestSource.Context(
+                    context.Request.QueryString.Value,
+                    referer.Count > 0 ? referer[0] : null,
+                    context.Request.Host.Host),
+                BuildContext(context));
             using (telemetryContext == null ? null : LogBrewTelemetry.ActivateContext(telemetryContext))
             {
                 await LogBrewServerRequestTelemetry.CaptureAsync(

@@ -155,7 +155,7 @@ namespace LogBrew
             var attributes = SpanAttributes.Create(activityName, context.TraceId, context.SpanId, StatusFromActivity(capturedActivity, metadata))
                 .WithDurationMs(Math.Max(0, capturedActivity.Duration.TotalMilliseconds))
                 .WithMetadata(metadata)
-                .WithContext(ActivityTelemetryContext(context, safeOptions));
+                .WithContext(ActivityTelemetryContext(capturedActivity, context, safeOptions));
             if (context.ParentSpanId != null)
             {
                 attributes.WithParentSpanId(context.ParentSpanId);
@@ -212,11 +212,20 @@ namespace LogBrew
         }
 
         private static TelemetryContext ActivityTelemetryContext(
+            Activity activity,
             CapturedActivityContext context,
             LogBrewActivitySpanOptions options)
         {
             var builder = TelemetryContext.Create()
                 .WithTrace(context.TraceId, context.SpanId, context.ParentSpanId, context.Sampled);
+            foreach (var tag in ActivityRequestSource(activity))
+            {
+                if (LogBrewTelemetry.CurrentContext?.HasTag(tag.Key) != true)
+                {
+                    builder.WithTag(tag.Key, tag.Value);
+                }
+            }
+
             var resourceBuilder = TelemetryResource.Create();
             var hasResource = false;
             if (options.ServiceName != null)
@@ -237,6 +246,47 @@ namespace LogBrew
             }
 
             return builder.Build();
+        }
+
+        // A server Activity shows the visit source in the url.query, server.address, and
+        // http.request.header.referer tags. ASP.NET Core instrumentation writes "Redacted" for
+        // each query value unless the app turns that off, so such a value is no campaign.
+        private static Dictionary<string, string> ActivityRequestSource(Activity activity)
+        {
+            if (activity.Kind != ActivityKind.Server)
+            {
+                return new Dictionary<string, string>(StringComparer.Ordinal);
+            }
+
+            string? query = null;
+            string? referer = null;
+            string? host = null;
+            foreach (var tag in activity.TagObjects)
+            {
+                switch (tag.Key)
+                {
+                    case "url.query":
+                        query = tag.Value as string;
+                        break;
+                    case "server.address":
+                        host = tag.Value as string;
+                        break;
+                    case "http.request.header.referer":
+                        referer = tag.Value is string[] values ? (values.Length > 0 ? values[0] : null) : tag.Value as string;
+                        break;
+                }
+            }
+
+            var tags = LogBrewRequestSource.Tags(query, referer, host);
+            foreach (var key in new List<string>(tags.Keys))
+            {
+                if (string.Equals(tags[key], "Redacted", StringComparison.Ordinal))
+                {
+                    tags.Remove(key);
+                }
+            }
+
+            return tags;
         }
 
         private static List<SpanEventSummary> ActivityEventSummaries(Activity activity, Dictionary<string, object?> spanMetadata)

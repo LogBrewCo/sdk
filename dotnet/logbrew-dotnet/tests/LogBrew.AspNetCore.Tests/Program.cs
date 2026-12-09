@@ -27,6 +27,8 @@ await AspNetCoreMiddlewareCapturesRequestSpanMetricAndActiveTrace().ConfigureAwa
 tests++;
 await AspNetCoreMiddlewarePreservesOriginalExceptionAndCapturesIssue().ConfigureAwait(false);
 tests++;
+await AspNetCoreMiddlewareTagsRequestEventsWithTheVisitSource().ConfigureAwait(false);
+tests++;
 await AspNetCoreMiddlewareRouteSelectorStripsAbsoluteUrls().ConfigureAwait(false);
 tests++;
 await AspNetCoreMiddlewareFilterSkipsTelemetryAndTraceHeaderInjection().ConfigureAwait(false);
@@ -180,6 +182,61 @@ static async Task AspNetCoreMiddlewarePreservesOriginalExceptionAndCapturesIssue
         .GetProperty("attributes").GetProperty("context").GetProperty("trace");
     Require(issueTrace.GetProperty("traceId").GetString() == spanTrace.GetProperty("traceId").GetString(), "expected issue and span typed trace correlation");
     Require(issueTrace.GetProperty("spanId").GetString() == spanTrace.GetProperty("spanId").GetString(), "expected issue and span typed span correlation");
+}
+
+static async Task AspNetCoreMiddlewareTagsRequestEventsWithTheVisitSource()
+{
+    var client = LogBrewClient.Create("LOGBREW_API_KEY", "aspnetcore-source-tests", "0.1.0");
+    var app = CreateApplicationBuilder();
+    app.UseLogBrewRequestTelemetry(
+        client,
+        options => options
+            .WithTimestampProvider(() => "2026-06-02T10:00:39Z")
+            .WithContextProvider(_ => TelemetryContext.Create().WithTag("utm_campaign", "app-campaign").Build()));
+    app.Run(context => context.Request.Query.ContainsKey("fail") ? throw new InvalidOperationException("signup failed") : Task.CompletedTask);
+
+    foreach (var (query, referer) in new[]
+    {
+        ("?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value&fail=1", "https://Forum.example.org/thread/42"),
+        ("?utm_source=" + new string('a', 101), "https://shop.example.com/pricing"),
+    })
+    {
+        var context = CreateHttpContext();
+        context.Request.Host = new HostString("shop.example.com");
+        context.Request.QueryString = new QueryString(query);
+        context.Request.Headers.Referer = referer;
+        try
+        {
+            await app.Build().Invoke(context).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    var preview = client.PreviewJson();
+    Require(!preview.Contains("private-value", StringComparison.Ordinal) && !preview.Contains("thread", StringComparison.Ordinal), "expected only the visit source to leave the request");
+    using var document = JsonDocument.Parse(preview);
+    var tagged = new List<string>();
+    foreach (var telemetryEvent in document.RootElement.GetProperty("events").EnumerateArray())
+    {
+        var type = telemetryEvent.GetProperty("type").GetString()!;
+        var sharedContext = telemetryEvent.GetProperty("attributes").GetProperty("context");
+        var tags = sharedContext.GetProperty("tags").EnumerateObject().ToDictionary(tag => tag.Name, tag => tag.Value.GetString());
+        if (tags.Count == 1)
+        {
+            Require(tags["utm_campaign"] == "app-campaign", "expected only the app tag on a request without a visit source");
+            continue;
+        }
+
+        Require(
+            tags.Count == 4 && tags["utm_source"] == "newsletter" && tags["utm_medium"] == "email"
+                && tags["utm_campaign"] == "app-campaign" && tags["referrer_domain"] == "forum.example.org",
+            "expected the visit source and the app tag on " + type + ": " + preview);
+        tagged.Add(type);
+    }
+
+    Require(tagged.Contains("span") && tagged.Contains("issue"), "expected the campaign request span and issue to carry the visit source: " + preview);
 }
 
 static async Task AspNetCoreMiddlewareRouteSelectorStripsAbsoluteUrls()

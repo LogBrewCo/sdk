@@ -45,10 +45,11 @@ await app.StartAsync();
 var baseAddress = app.Urls.First();
 using (var http = new HttpClient())
 {
-    foreach (var path in new[] { "/checkout/cart-1", "/fail/cart-2" })
+    foreach (var path in new[] { "/checkout/cart-1?utm_source=newsletter&utm_medium=email&utm_campaign=spring", "/fail/cart-2" })
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, baseAddress + path);
         request.Headers.Add("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01");
+        request.Headers.Referrer = new Uri("https://news.example.org/issue/12");
         using var response = await http.SendAsync(request);
         Console.WriteLine($"{path} {(int)response.StatusCode}");
     }

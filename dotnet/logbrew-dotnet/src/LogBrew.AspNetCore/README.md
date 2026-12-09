@@ -90,6 +90,12 @@ builder.AddLogBrew(options => options
 
 Dependency telemetry is opt-in. When enabled, the host owns a `LogBrewActivitySourceListener` for `System.Net.Http`, Entity Framework Core, SqlClient, and StackExchange.Redis sources. Use `ConfigureDependencyTelemetry(...)` to narrow or extend those named sources. `WithTransport(...)` accepts an app-owned transport; network endpoints must use HTTPS, except loopback HTTP for local development. The automatic client also supplies typed service, deployment, ASP.NET Core framework, .NET runtime, OS-family, and architecture resource context without collecting host identity.
 
+## Campaign Attribution
+
+The middleware records where each visit came from. It calls `LogBrewRequestSource.Context(...)`, which reads `utm_source`, `utm_medium`, and `utm_campaign` from the request query and the host name of the `Referer` header, if that site is not the request host. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the request span, metric, and issue, and on every log and dependency span of that request. It reads no other query value and no referrer path, and it skips values longer than 100 characters. Tags from `WithContextProvider(...)` win over these.
+
+LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` properties, so you can compare sign-ups by campaign or referring site.
+
 ## Create a Project and Confirm Hosted Delivery
 
 LogBrew CLI 0.1.32 or newer can create a project and one-time key without a dashboard. Keep the generated key file owner-only:
@@ -141,7 +147,7 @@ var runtime = app.Services.GetRequiredService<LogBrewAspNetCoreRuntime>();
 LogBrewAspNetCoreHealthSnapshot health = runtime.Health();
 ```
 
-The request middleware captures one route-template span, one optional `http.server.duration` metric, and one optional exception issue. Escaping exceptions carry typed .NET exception identity, mechanism `aspnetcore.middleware`, handled `false`, and at most 32 newest-first structured frames before the exact original exception is rethrown. Automatic issue capture omits exception messages, raw stack text, locals, source snippets, and absolute paths. It keeps `LogBrewTrace.Current` and any `WithContextProvider(...)` value active while downstream handlers run so application-owned logs and telemetry can join the same trace and request context. It does not read request or response bodies, capture arbitrary headers, serialize raw `traceparent`, include query strings, or include raw route values; requests without a selected endpoint use the stable `/unmatched` route. The automatic logging provider excludes ASP.NET ambient scopes, which can contain raw paths and connection identifiers, while retaining explicit structured log fields and LogBrew trace correlation. Set `WithCaptureExceptionIssue(false)` only when another owner already captures the same failure.
+The request middleware captures one route-template span, one optional `http.server.duration` metric, and one optional exception issue. Escaping exceptions carry typed .NET exception identity, mechanism `aspnetcore.middleware`, handled `false`, and at most 32 newest-first structured frames before the exact original exception is rethrown. Automatic issue capture omits exception messages, raw stack text, locals, source snippets, and absolute paths. It keeps `LogBrewTrace.Current` and any `WithContextProvider(...)` value active while downstream handlers run so application-owned logs and telemetry can join the same trace and request context. It does not read request or response bodies, capture arbitrary headers, serialize raw `traceparent`, include query strings other than the 3 campaign values, or include raw route values; requests without a selected endpoint use the stable `/unmatched` route. The automatic logging provider excludes ASP.NET ambient scopes, which can contain raw paths and connection identifiers, while retaining explicit structured log fields and LogBrew trace correlation. Set `WithCaptureExceptionIssue(false)` only when another owner already captures the same failure.
 
 ## Existing Manual APIs
 
