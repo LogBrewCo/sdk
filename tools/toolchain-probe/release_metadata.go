@@ -608,6 +608,9 @@ func (check *metadataCheck) python() {
 		expected = append(expected, release.Dir)
 	}
 	check.equal("python", "public package directories", newPySet(actual...), newPySet(expected...))
+	for _, dir := range check.catalog.UnreleasedPyPI {
+		check.requirePaths(dir + "/pyproject.toml")
+	}
 	for _, release := range check.catalog.PyPI {
 		check.pythonPackage(release)
 	}
