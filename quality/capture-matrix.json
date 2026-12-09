@@ -1125,6 +1125,40 @@
       "probe": "tools/capture-matrix/probes/php/logbrew-php",
       "inputs": "258e61167bd25f6b2ed60db364e388a201ef83cd6c979af03b4a284cd357b434"
     },
+    "python/llama_index_observability_logbrew": {
+      "share": 72.7,
+      "signals": {
+        "errors": "sent",
+        "stack": "sent",
+        "breadcrumbs": "missing",
+        "logs": "missing",
+        "requests": "sent",
+        "traces": "sent",
+        "metrics": "missing",
+        "user": "sent",
+        "session": "n/a",
+        "source": "n/a",
+        "release": "sent",
+        "environment": "sent",
+        "service": "sent"
+      },
+      "not_applicable": {
+        "session": "an agent or query run in a server process has no client session",
+        "source": "the package handles no inbound HTTP request; the Django, Flask, and FastAPI packages record the visit source"
+      },
+      "missing": [
+        "breadcrumbs",
+        "logs",
+        "metrics"
+      ],
+      "events": {
+        "issue": 1,
+        "span": 7
+      },
+      "method": "LogBrewClient with HttpTransport and instrument_llama_index; inside a request trace from an incoming traceparent with set_logbrew_user, a LlamaIndex query engine over a vector index (mock embeddings and model) and a FunctionAgent whose tool raises, which the agent handles",
+      "probe": "tools/capture-matrix/probes/python/llama_index_observability_logbrew",
+      "inputs": "86693222f46556796af4d8ed0b251df664380b310fd87b2de0d4cde93e10f4f4"
+    },
     "python/logbrew_django": {
       "share": 100.0,
       "signals": {

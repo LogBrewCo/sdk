@@ -54,6 +54,7 @@ func TestCISelectAreas(t *testing.T) {
 		"scripts/check_go_static.sh":                                 {"go"},
 		"scripts/real_user_aws_sqs_smoke.sh":                         {"javascript"},
 		"scripts/check_django_payload.py":                            {"python"},
+		"scripts/check_llama_index_package.sh":                       {"python"},
 		"scripts/real_user_spring_boot_smoke.sh":                     {"java"},
 		"scripts/java_logback_deps.sh":                               {"java"},
 		"scripts/real_user_maven_central_public_smoke.sh":            {"maven"},
