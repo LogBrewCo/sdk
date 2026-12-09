@@ -40,7 +40,7 @@ maven_artifacts = [
 
 # Python package directories with no PyPI release yet. A directory moves to
 # repo_wide and [[pypi]] when its package is published.
-unreleased_pypi = ["python/langchain_logbrew"]
+unreleased_pypi = []
 
 # [ecosystem, package, manifest]: packages that a repo-wide vX.Y.Z GitHub
 # Release publishes, so each manifest version must equal the tag.
@@ -62,6 +62,7 @@ repo_wide = [
   ["pypi", "logbrew-flask", "python/logbrew_flask/pyproject.toml"],
   ["pypi", "logbrew-django", "python/logbrew_django/pyproject.toml"],
   ["pypi", "llama-index-observability-logbrew", "python/llama_index_observability_logbrew/pyproject.toml"],
+  ["pypi", "langchain-logbrew", "python/langchain_logbrew/pyproject.toml"],
   ["crates", "logbrew", "rust/logbrew/Cargo.toml"],
   ["rubygems", "logbrew-sdk", "ruby/logbrew-ruby/logbrew-sdk.gemspec"],
   ["nuget", "LogBrew", "dotnet/logbrew-dotnet/src/LogBrew/LogBrew.csproj"],
@@ -109,6 +110,15 @@ version_output = "otel_version"
 
 # Each PyPI package's source lives at DIR/src/PACKAGE, with dots as directory
 # separators; examples = true requires PACKAGE.examples to run.
+[[pypi]]
+dir = "python/langchain_logbrew"
+name = "langchain-logbrew"
+version = "0.1.0"
+package = "langchain_logbrew"
+description = "LangChain agent middleware"
+requires_python = ">=3.10"
+dependencies = ["langchain", "logbrew-sdk>=0.1.31,<0.2.0", "typing-extensions"]
+
 [[pypi]]
 dir = "python/llama_index_observability_logbrew"
 name = "llama-index-observability-logbrew"

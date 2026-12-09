@@ -43,7 +43,7 @@ var (
 	registryOwnNPM = []string{"n8n-nodes-logbrew"}
 	// registryPyPI lists the core package first, then the extras.
 	registryPyPI = []string{"logbrew-sdk", "logbrew-fastapi", "logbrew-flask", "logbrew-django",
-		"llama-index-observability-logbrew"}
+		"llama-index-observability-logbrew", "langchain-logbrew"}
 	registryMaven  = []string{"logbrew-sdk", "logbrew-kotlin", "logbrew-kotlin-okhttp"}
 	registrySwitch = []string{"include-unity-npm", "require-npm-provenance", "include-pypi-extras", "include-crates",
 		"include-packagist", "include-maven", "include-openupm", "include-go", "require-released-package-set",

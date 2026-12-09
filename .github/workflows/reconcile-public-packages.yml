@@ -44,6 +44,10 @@ on:
         description: "Exact llama-index-observability-logbrew version"
         required: false
         type: string
+      pypi_langchain_version:
+        description: "Exact langchain-logbrew version"
+        required: false
+        type: string
       nuget_publication_run_id:
         description: "Authenticated NuGet publication run"
         required: false
@@ -175,6 +179,7 @@ jobs:
           FLASK_VERSION: ${{ inputs.pypi_flask_version }}
           DJANGO_VERSION: ${{ inputs.pypi_django_version }}
           LLAMA_INDEX_VERSION: ${{ inputs.pypi_llama_index_version }}
+          LANGCHAIN_VERSION: ${{ inputs.pypi_langchain_version }}
           RELEASE_SOURCE_SHA: ${{ steps.release-source.outputs.sha }}
         run: |
           set -Eeuo pipefail
@@ -191,7 +196,8 @@ jobs:
             --python-version "logbrew-fastapi=$FASTAPI_VERSION" \
             --python-version "logbrew-flask=$FLASK_VERSION" \
             --python-version "logbrew-django=$DJANGO_VERSION" \
-            --python-version "llama-index-observability-logbrew=$LLAMA_INDEX_VERSION"
+            --python-version "llama-index-observability-logbrew=$LLAMA_INDEX_VERSION" \
+            --python-version "langchain-logbrew=$LANGCHAIN_VERSION"
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -214,7 +220,7 @@ jobs:
           export PYTHONHASHSEED=0
           export TZ=UTC
           for package_dir in python/logbrew_py python/logbrew_fastapi python/logbrew_flask python/logbrew_django \
-            python/llama_index_observability_logbrew; do
+            python/llama_index_observability_logbrew python/langchain_logbrew; do
             output_dir="$RUNNER_TEMP/python-source-build/$(basename "$package_dir")"
             python -m build \
               --no-isolation \
@@ -235,6 +241,7 @@ jobs:
           FLASK_VERSION: ${{ inputs.pypi_flask_version }}
           DJANGO_VERSION: ${{ inputs.pypi_django_version }}
           LLAMA_INDEX_VERSION: ${{ inputs.pypi_llama_index_version }}
+          LANGCHAIN_VERSION: ${{ inputs.pypi_langchain_version }}
           RELEASE_SOURCE_SHA: ${{ steps.release-source.outputs.sha }}
         run: |
           set -Eeuo pipefail
@@ -246,6 +253,7 @@ jobs:
             --python-version "logbrew-flask=$FLASK_VERSION" \
             --python-version "logbrew-django=$DJANGO_VERSION" \
             --python-version "llama-index-observability-logbrew=$LLAMA_INDEX_VERSION" \
+            --python-version "langchain-logbrew=$LANGCHAIN_VERSION" \
             --manifest "$RUNNER_TEMP/python-source-build.json"
 
       - name: Reconcile public Python artifacts
