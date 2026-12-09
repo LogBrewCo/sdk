@@ -969,8 +969,10 @@
           {
             "exceptMethods": [
               "broken",
+              "canActivate",
               "item",
-              "missing"
+              "missing",
+              "order"
             ]
           }
         ],
@@ -985,7 +987,8 @@
               "Controller",
               "Get",
               "Module",
-              "Param"
+              "Param",
+              "UseGuards"
             ]
           }
         ],

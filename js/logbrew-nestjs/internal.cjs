@@ -152,7 +152,6 @@ function statusCodeClass(statusCode) {
   return `${String(Math.floor(statusCode / STATUS_CLASS_SIZE))}xx`;
 }
 
-// Errors the interceptor sent as issues. Nest's ExceptionsHandler then logs the same error object.
 /** @type {WeakSet<object>} */
 const reportedErrors = new WeakSet();
 
