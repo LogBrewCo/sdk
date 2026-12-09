@@ -167,7 +167,7 @@ func TestRegistryPublicationChecks(t *testing.T) {
 		"https://pypi.org/pypi/logbrew-fastapi/json":                   ok(`{"releases": {"0.1.0": []}}`),
 		"https://pypi.org/pypi/logbrew-django/json":                    ok(`{"releases": {"0.1.0": []}}`),
 		"https://pypi.org/pypi/llama-index-observability-logbrew/json": ok(`{"releases": {"0.1.0": []}}`),
-		"https://pypi.org/pypi/langchain-logbrew/json": ok(`{"releases": {"0.1.0": []}}`),
+		"https://pypi.org/pypi/langchain-logbrew/json":                 ok(`{"releases": {"0.1.0": []}}`),
 		"https://rubygems.org/api/v1/gems/logbrew-sdk.json":            ok(`{"version": "` + catalog.RubyGems + `"}`),
 		"https://repo.packagist.org/p2/logbrew/sdk.json": ok(`{"packages": {"logbrew/sdk": [1, {"version": 2},
 			{"version": "` + catalog.Packagist + `"}]}}`),

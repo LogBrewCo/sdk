@@ -1133,7 +1133,7 @@
       },
       "method": "LangChain create_agent with LogBrewMiddleware first in the middleware list on a LogBrewClient with HttpTransport, a fake tool-calling chat model in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises",
       "probe": "tools/capture-matrix/probes/python/langchain_logbrew",
-      "inputs": "44eb14716244270dca29ee197166430c0ab5d5eebf680f633b0c98d1a585c1ae"
+      "inputs": "b487860d7428c5b7449e37b62454d08490078bf88443d458ed0b6289a1f981ea"
     },
     "python/llama_index_observability_logbrew": {
       "share": 72.7,
