@@ -43,85 +43,85 @@ jobs:
         name: Detect manifests
         shell: bash
         run: |
-          if find ./js -name package.json -not -path '*/node_modules/*' | grep -q .; then
+          if grep -q . < <(find ./js -name package.json -not -path '*/node_modules/*'); then
             echo "has_node=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_node=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if find . \( -name pyproject.toml -o -name setup.py \) | grep -q .; then
+          if grep -q . < <(find . \( -name pyproject.toml -o -name setup.py \)); then
             echo "has_python=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_python=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if find . -name Cargo.toml | grep -q .; then
+          if grep -q . < <(find . -name Cargo.toml); then
             echo "has_rust=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_rust=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if find . -name go.mod | grep -q .; then
+          if grep -q . < <(find . -name go.mod); then
             echo "has_go=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_go=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if find ./c -path './c/logbrew-c/include/logbrew.h' | grep -q .; then
+          if grep -q . < <(find ./c -path './c/logbrew-c/include/logbrew.h'); then
             echo "has_c=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_c=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if find ./cpp -path './cpp/logbrew-cpp/include/logbrew.hpp' | grep -q .; then
+          if grep -q . < <(find ./cpp -path './cpp/logbrew-cpp/include/logbrew.hpp'); then
             echo "has_cpp=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_cpp=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if find ./objc -path './objc/logbrew-objc/include/LogBrew.h' | grep -q .; then
+          if grep -q . < <(find ./objc -path './objc/logbrew-objc/include/LogBrew.h'); then
             echo "has_objc=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_objc=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if find . -name pom.xml -path './java/*' | grep -q .; then
+          if grep -q . < <(find . -name pom.xml -path './java/*'); then
             echo "has_java=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_java=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if find . -name '*.csproj' -path './dotnet/*' | grep -q .; then
+          if grep -q . < <(find . -name '*.csproj' -path './dotnet/*'); then
             echo "has_dotnet=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_dotnet=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if find . -name package.json -path './unity/*' | grep -q .; then
+          if grep -q . < <(find . -name package.json -path './unity/*'); then
             echo "has_unity=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_unity=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if find . -name pom.xml -path './kotlin/*' | grep -q .; then
+          if grep -q . < <(find . -name pom.xml -path './kotlin/*'); then
             echo "has_kotlin=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_kotlin=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if find . -name '*.gemspec' -path './ruby/*' | grep -q .; then
+          if grep -q . < <(find . -name '*.gemspec' -path './ruby/*'); then
             echo "has_ruby=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_ruby=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if find . -name Package.swift -path './swift/*' | grep -q .; then
+          if grep -q . < <(find . -name Package.swift -path './swift/*'); then
             echo "has_swift=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_swift=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if find . -name composer.json | grep -q .; then
+          if grep -q . < <(find . -name composer.json); then
             echo "has_php=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_php=false" >> "$GITHUB_OUTPUT"
