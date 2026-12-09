@@ -41,6 +41,10 @@ ruby_smoke_prepare_package() {
 ruby_smoke_install_local() {
   local install_home="$1"
   mkdir -p "$install_home"
+  # Install the logger dependency from RubyGems first: with --local, RubyGems
+  # resolves dependencies only from installed gems, and --install-dir hides them.
   GEM_HOME="$install_home" GEM_PATH="$install_home" "$ruby_bin" -S gem install \
-    --local --install-dir "$install_home" --no-document "$gem_path" >/dev/null
+    --no-document logger -v 1.7.0 >/dev/null
+  GEM_HOME="$install_home" GEM_PATH="$install_home" "$ruby_bin" -S gem install \
+    --local --no-document "$gem_path" >/dev/null
 }
