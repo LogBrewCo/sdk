@@ -54,7 +54,7 @@ function isInvalidTimestamp(reason) {
   return pick(reason, "code") === "validation_error" && typeof message === "string" && /invalid timestamp/u.test(message);
 }
 
-await test("invalid timestamp fails validation", () => {
+await test("invalid event timestamps and issue levels fail validation", () => {
   const client = sampleClient();
   assert.throws(
     () => {
@@ -70,10 +70,6 @@ await test("invalid timestamp fails validation", () => {
       isInvalidTimestamp
     );
   }
-});
-
-await test("invalid issue level fails validation", () => {
-  const client = sampleClient();
   assert.throws(
     () => {
       uncheckedIssue(client, ["evt_issue_001", "2026-06-02T10:00:02Z", { level: "verbose", title: "Checkout timeout" }]);

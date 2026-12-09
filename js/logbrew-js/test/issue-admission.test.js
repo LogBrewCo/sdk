@@ -1,4 +1,4 @@
-import { CLIENT_IDENTITY, createClient, field, fieldOfEach, memoryEventStore, parseJson, pick, previewEvents, previewIds, recordAt } from "./capture-helpers.js";
+import { CLIENT_IDENTITY, createClient, field, fieldOfEach, items, memoryEventStore, parseJson, pick, previewEvents, previewIds, recordAt } from "./capture-helpers.js";
 import { LogBrewClient, RecordingTransport } from "@logbrew/sdk";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -29,44 +29,49 @@ function issueReturnValue(client, id) {
   return returned;
 }
 
+/** @type {readonly (readonly [ClientOptions, DroppedEvent["reason"]])[]} */
+const BYTE_DROP_CASES = [
+  [{ maxBatchBytes: ONE_BYTE }, "event_too_large"],
+  [{ maxQueueBytes: ONE_BYTE }, "queue_bytes_overflow"]
+];
+
 /**
  * @param {LogBrewClient} client
  * @returns {Promise<readonly unknown[]>}
  */
-async function flushedIds(client) {
+async function flushedEvents(client) {
   const transport = RecordingTransport.alwaysAccept();
   await client.flush(transport);
   const body = transport.lastBody();
   assert.ok(typeof body === "string");
-  return fieldOfEach(field(parseJson(body), "events"), "id");
+  return items(field(parseJson(body), "events"));
 }
 
 /**
- * @param {ClientOptions} bounds
- * @param {DroppedEvent["reason"]} reason
+ * @param {LogBrewClient} client
+ * @param {Readonly<IssueAdmission>} result
  * @returns {Promise<void>}
  */
-async function testDroppedAdmission(bounds, reason) {
-  await test(`issue admission records ${reason} without exposing event contents`, () => {
-    const client = createClient(bounds);
-    assert.deepEqual(client.issueWithAdmission("evt_issue_001", TIMESTAMP, ATTRIBUTES), {
-      reason, status: "dropped"
-    });
-    assert.equal(client.pendingEvents(), NO_EVENTS);
-    assert.equal(client.droppedEvents(), ONE_EVENT);
-  });
+async function assertFlushedIssueContext(client, result) {
+  const events = await flushedEvents(client);
+  assert.deepEqual(fieldOfEach(events, "id"), ["evt_issue_001", "evt_issue_002"]);
+  const [first] = events;
+  assert.equal(pick(first, "attributes.breadcrumbs.0.message"), "Checkout opened");
+  assert.equal(pick(first, "attributes.context.trace.spanId"), "2222222222222222");
+  assert.deepEqual(result, { status: "admitted" });
 }
 
-await test("issue admission reports only a frozen queue outcome and keeps issue void", async () => {
-  const client = createClient();
+await test("issue admission reports only a frozen queue outcome, keeps issue void, and preserves context", async () => {
+  const client = LogBrewClient.create({
+    ...CLIENT_IDENTITY,
+    context: { schemaVersion: 1, trace: { spanId: "2222222222222222", traceId: "11111111111111111111111111111111" } }
+  });
+  client.addBreadcrumb({ category: "navigation", message: "Checkout opened" }, TIMESTAMP);
   const result = client.issueWithAdmission("evt_issue_001", TIMESTAMP, ATTRIBUTES);
   assert.deepEqual(result, { status: "admitted" });
   assert.equal(Object.isFrozen(result), true);
   assert.equal(issueReturnValue(client, "evt_issue_002"), undefined);
-  assert.deepEqual(await flushedIds(client), [
-    "evt_issue_001", "evt_issue_002"
-  ]);
-  assert.deepEqual(result, { status: "admitted" });
+  await assertFlushedIssueContext(client, result);
 });
 
 await test("a filter's unrelated log cannot make its rejected issue admitted", () => {
@@ -114,8 +119,16 @@ await test("nested issue capture has an independent admission result", () => {
   assert.deepEqual(previewIds(client), ["evt_issue_inner"]);
 });
 
-await testDroppedAdmission({ maxBatchBytes: ONE_BYTE }, "event_too_large");
-await testDroppedAdmission({ maxQueueBytes: ONE_BYTE }, "queue_bytes_overflow");
+await test("issue admission records byte-limit drops without exposing event contents", () => {
+  for (const [bounds, reason] of BYTE_DROP_CASES) {
+    const client = createClient(bounds);
+    assert.deepEqual(client.issueWithAdmission("evt_issue_001", TIMESTAMP, ATTRIBUTES), {
+      reason, status: "dropped"
+    });
+    assert.equal(client.pendingEvents(), NO_EVENTS);
+    assert.equal(client.droppedEvents(), ONE_EVENT);
+  }
+});
 
 await test("drop callback reentry cannot replace the dropped issue's result", () => {
   /** @type {IssueAdmission[]} */
@@ -147,18 +160,6 @@ await test("admission preserves event-store failure and leaves no in-memory issu
   });
   assert.throws(() => client.issueWithAdmission("evt_issue_001", TIMESTAMP, ATTRIBUTES), (reason) => reason === failure);
   assert.equal(client.pendingEvents(), NO_EVENTS);
-});
-
-await test("admission preserves issue breadcrumbs and explicit trace context", () => {
-  const client = LogBrewClient.create({
-    ...CLIENT_IDENTITY,
-    context: { schemaVersion: 1, trace: { spanId: "2222222222222222", traceId: "11111111111111111111111111111111" } }
-  });
-  client.addBreadcrumb({ category: "navigation", message: "Checkout opened" }, TIMESTAMP);
-  assert.deepEqual(client.issueWithAdmission("evt_issue_001", TIMESTAMP, ATTRIBUTES), { status: "admitted" });
-  const [event] = previewEvents(client);
-  assert.equal(pick(event, "attributes.breadcrumbs.0.message"), "Checkout opened");
-  assert.equal(pick(event, "attributes.context.trace.spanId"), "2222222222222222");
 });
 
 await test("filter exceptions preserve the original failure and do not enqueue an issue", () => {

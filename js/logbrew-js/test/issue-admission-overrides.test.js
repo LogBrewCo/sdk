@@ -32,7 +32,23 @@ function forwardIssue(id, time, value) {
   Reflect.apply(prototypeIssue, this, [id, time, value]);
 }
 
-await test("custom issue overrides run once and produce unavailable admission", () => {
+/**
+ * @param {LogBrewClient} client
+ * @returns {void}
+ */
+function assertForwardAndThrowOverrides(client) {
+  client.issue = forwardIssue;
+  assert.deepEqual(client.issueWithAdmission("evt_issue_002", TIMESTAMP, ATTRIBUTES), { status: "unavailable" });
+  assert.equal(client.pendingEvents(), ONE_EVENT);
+
+  const failure = new Error("Custom issue failed");
+  client.issue = () => {
+    throw failure;
+  };
+  assert.throws(() => client.issueWithAdmission("evt_issue_003", TIMESTAMP, ATTRIBUTES), (reason) => reason === failure);
+}
+
+await test("custom instance issue overrides run once, preserve forwarding and errors, and produce unavailable admission", () => {
   const client = createClient();
   /** @type {unknown[][]} */
   const calls = [];
@@ -56,18 +72,7 @@ await test("custom issue overrides run once and produce unavailable admission", 
   assert.deepEqual(client.issueWithAdmission("evt_issue_001", TIMESTAMP, ATTRIBUTES), { status: "unavailable" });
   assert.equal(calls.length, ONCE);
   assert.equal(client.pendingEvents(), NO_EVENTS);
-});
-
-await test("forwarding issue overrides are preserved without guessing their admission", () => {
-  const client = createClient();
-  client.issue = forwardIssue;
-  assert.deepEqual(client.issueWithAdmission("evt_issue_001", TIMESTAMP, ATTRIBUTES), { status: "unavailable" });
-  assert.equal(client.pendingEvents(), ONE_EVENT);
-  const failure = new Error("Custom issue failed");
-  client.issue = () => {
-    throw failure;
-  };
-  assert.throws(() => client.issueWithAdmission("evt_issue_002", TIMESTAMP, ATTRIBUTES), (reason) => reason === failure);
+  assertForwardAndThrowOverrides(client);
 });
 
 await test("prototype issue overrides retain their custom dispatch", () => {

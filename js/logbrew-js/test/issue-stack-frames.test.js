@@ -24,7 +24,8 @@ const IDENTITY_FRAME = {
   line: 12,
   module: "@example/checkout"
 };
-const INVALID_IDENTITY_FIELDS = [
+const INVALID_STACK_FRAME_FIELDS = [
+  { filename: { local: true } },
   { function: "x".repeat(OVERSIZED_TEXT_LENGTH) },
   { function: "🧪".repeat(OVERSIZED_TEXT_LENGTH) },
   { module: "@example/checkout?private=value" },
@@ -85,21 +86,6 @@ await test("createIssueAttributesFromError keeps legacy source labels separate f
   });
 });
 
-await test("issue stack frames reject non-string filenames", () => {
-  const client = sampleClient();
-
-  assert.throws(
-    () => {
-      uncheckedIssue(client, ["evt_invalid_stack", "2026-07-17T12:00:00Z", {
-        level: "error",
-        stackFrames: [{ column: 2, filename: { local: true }, line: 1 }],
-        title: "Invalid stack"
-      }]);
-    },
-    isValidationError
-  );
-});
-
 await test("issue stack frames preserve bounded code identity", () => {
   const client = sampleClient();
   client.issue("evt_identity_stack", "2026-07-17T12:00:00Z", {
@@ -125,8 +111,8 @@ await test("issue stack frames preserve bounded code identity", () => {
   assert.equal([...unicodeFunction].length, TEXT_LIMIT);
 });
 
-await test("issue stack frames reject invalid code identity", () => {
-  for (const invalid of INVALID_IDENTITY_FIELDS) {
+await test("issue stack frames reject invalid fields", () => {
+  for (const invalid of INVALID_STACK_FRAME_FIELDS) {
     const client = sampleClient();
     assert.throws(
       () => {

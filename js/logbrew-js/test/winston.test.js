@@ -159,7 +159,7 @@ await test("Winston info helper maps safe log attributes", () => {
   const plainErrorAttributes = logAttributesFromWinstonInfo({
     level: "error",
     message: "payment failed",
-    stack: "Error: payment failed\n    at checkout.js:1:1"
+    stack: "Error:   payment failed\n    at checkout.js:1:1"
   });
   assert.equal(member(plainErrorAttributes.metadata, "errorName"), "Error");
   assert.equal(member(plainErrorAttributes.metadata, "errorMessage"), "payment failed");

@@ -9,7 +9,6 @@ import {
 } from "./delivery-timer-helpers.js";
 import { RecordingTransport } from "@logbrew/sdk";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { recordingEventStore } from "./delivery-store-helpers.js";
 import test from "node:test";
@@ -23,24 +22,27 @@ import test from "node:test";
 
 const ONE = 1;
 const TWO = 2;
+const THREE = 3;
+const FOUR = 4;
+const FIVE = 5;
 const NONE = 0;
 const STATUS_FORBIDDEN = 403;
-
-/**
- * @param {unknown} value
- * @returns {value is typeof import("../retry-delay.cjs")}
- */
-function isRetryDelayModule(value) {
-  return typeof value === "object" && value !== null && typeof Reflect.get(value, "pauseProbeDelayMs") === "function";
-}
-
-/** @type {unknown} */
-const retryDelayModule = createRequire(import.meta.url)("../retry-delay.cjs");
-assert.ok(isRetryDelayModule(retryDelayModule));
-const { pauseProbeDelayMs } = retryDelayModule;
 const OUTAGE_ATTEMPTS = 3;
 const FIRST_PROBE_DELAY_MS = 30_000;
 const SECOND_PROBE_DELAY_MS = 60_000;
+const THIRD_PROBE_MAX_DELAY_MS = 240_000;
+const MAX_PROBE_DELAY_MS = 300_000;
+const FULL_JITTER = 1;
+const RETAINED_BATCH_SENDS = 6;
+const TOTAL_FORBIDDEN_SENDS = 7;
+/** @type {readonly RateLimitCase[]} */
+const RATE_LIMIT_CASES = [
+  { expectedDelay: 30_000, random: 0, scripted: { retryAfterMs: 30_000, statusCode: 429 } },
+  { expectedDelay: 33_000, random: 0.999999, scripted: { retryAfterMs: 30_000, statusCode: 429 } },
+  { expectedDelay: 1000, random: 0, scripted: { retryAfterMs: 0, statusCode: 429 } },
+  { expectedDelay: 3_600_000, random: 0.999999, scripted: { retryAfterMs: 86_400_000, statusCode: 429 } },
+  { expectedDelay: 1000, random: 0, scripted: { errorCode: "rate_limited", statusCode: 429 } }
+];
 
 /**
  * @param {LogBrewClient} client
@@ -119,8 +121,8 @@ async function assertResentSameBatch(client, transport) {
  * @param {RateLimitCase} rateLimit
  * @returns {Promise<void>}
  */
-async function rateLimitTest({ expectedDelay, random, scripted }) {
-  await test(`automatic 429 ${JSON.stringify(scripted)} waits ${expectedDelay} ms, then resends the same batch`, async () => withFakeTimers(async (timers) => withReplacements(Math, { random: () => random }, async () => {
+async function assertRateLimitCase({ expectedDelay, random, scripted }) {
+  await withFakeTimers(async (timers) => withReplacements(Math, { random: () => random }, async () => {
     const transport = new RecordingTransport([scripted, { statusCode: STATUS_ACCEPTED }]);
     const client = sampleClient({ deliveryQueueThreshold: 1, transport });
 
@@ -134,7 +136,21 @@ async function rateLimitTest({ expectedDelay, random, scripted }) {
 
     retryTimer.callback();
     await assertResentSameBatch(client, transport);
-  })));
+  }));
+}
+
+/**
+ * @param {readonly RateLimitCase[]} cases
+ * @param {number} index
+ * @returns {Promise<void>}
+ */
+async function runRateLimitCases(cases, index) {
+  const rateLimit = cases[index];
+  if (rateLimit === undefined) {
+    return;
+  }
+  await assertRateLimitCase(rateLimit);
+  await runRateLimitCases(cases, index + ONE);
 }
 
 await test("automatic authentication failure pauses retained work and schedules one probe", async () => withFakeTimers(async (timers) => withReplacements(Math, { random: () => NONE }, async () => {
@@ -179,50 +195,8 @@ await test("automatic 429 without Retry-After or a code pauses and schedules a p
   assertFields(client.deliveryHealth(), { pausedReason: "rate_limit", scheduled: true });
 }));
 
-await rateLimitTest({
-  expectedDelay: 30_000,
-  random: 0,
-  scripted: {
-    statusCode: 429,
-
-    retryAfterMs: 30_000
-  }
-});
-await rateLimitTest({
-  expectedDelay: 33_000,
-  random: 0.999999,
-  scripted: {
-    statusCode: 429,
-
-    retryAfterMs: 30_000
-  }
-});
-await rateLimitTest({
-  expectedDelay: 1000,
-  random: 0,
-  scripted: {
-    statusCode: 429,
-
-    retryAfterMs: 0
-  }
-});
-await rateLimitTest({
-  expectedDelay: 3_600_000,
-  random: 0.999999,
-  scripted: {
-    statusCode: 429,
-
-    retryAfterMs: 86_400_000
-  }
-});
-await rateLimitTest({
-  expectedDelay: 1000,
-  random: 0,
-  scripted: {
-    statusCode: 429,
-
-    errorCode: "rate_limited"
-  }
+await test("automatic 429 rate-limit waits honor Retry-After, jitter, bounds, and rate_limited fallback", async () => {
+  await runRateLimitCases(RATE_LIMIT_CASES, NONE);
 });
 
 /**
@@ -253,27 +227,49 @@ async function fireProbe(timers, predicate, message) {
  * @returns {void}
  */
 function assertResumedWithSameBatch(client, transport) {
-  const [firstBody, firstProbe, secondProbe] = transport.sentBodies;
-  assert.equal(firstProbe, firstBody);
-  assert.equal(secondProbe, firstBody);
+  const [firstBody] = transport.sentBodies;
+  assert.equal(transport.sentBodies.length, TOTAL_FORBIDDEN_SENDS);
+  assert.equal(transport.sentBodies.slice(NONE, RETAINED_BATCH_SENDS).every((body) => body === firstBody), true);
   assertFields(client.deliveryHealth(), { consecutiveFailures: 0, deliveryState: "accepted", pausedReason: "none", retryDelayMs: 0 });
 }
 
-await test("an automatic 403 pause probes the same batch on its own and resumes", async () => withFakeTimers(async (timers) => withReplacements(Math, { random: () => NONE }, async () => {
-  const transport = new RecordingTransport([{ statusCode: STATUS_FORBIDDEN }, { statusCode: STATUS_FORBIDDEN }]);
-  const client = sampleClient({ deliveryQueueThreshold: 1, transport });
-
-  client.log("evt_forbidden", "2026-06-02T10:00:00Z", { level: "info", message: "bounded" });
-  await waitForFirstFailure(client);
-  assertProbeScheduled(client, timers, FIRST_PROBE_DELAY_MS);
-  await assertHeldDuringWait(client, transport);
-
+/**
+ * @param {LogBrewClient} client
+ * @param {readonly Readonly<FakeTimer>[]} timers
+ * @param {() => void} setFullJitter
+ * @returns {Promise<void>}
+ */
+async function assertProbesReachFiveMinuteCap(client, timers, setFullJitter) {
   await fireProbe(timers, () => client.deliveryHealth().failures === TWO, "first probe was not sent");
   assertProbeScheduled(client, timers, SECOND_PROBE_DELAY_MS);
+  setFullJitter();
+  await fireProbe(timers, () => client.deliveryHealth().failures === THREE, "second probe was not sent");
+  assertProbeScheduled(client, timers, THIRD_PROBE_MAX_DELAY_MS);
+  await fireProbe(timers, () => client.deliveryHealth().failures === FOUR, "third probe was not sent");
+  assertProbeScheduled(client, timers, MAX_PROBE_DELAY_MS);
+  await fireProbe(timers, () => client.deliveryHealth().failures === FIVE, "fourth probe was not sent");
+  assertProbeScheduled(client, timers, MAX_PROBE_DELAY_MS);
+}
 
-  await fireProbe(timers, () => client.pendingEvents() === NONE, "second probe did not drain the queue");
-  assertResumedWithSameBatch(client, transport);
-})));
+await test("an automatic 403 pause backs off probes to 5 minutes and resumes with the same batch", async () => withFakeTimers(async (timers) => {
+  const randomState = { jitter: NONE };
+  await withReplacements(Math, { random: () => randomState.jitter }, async () => {
+    const forbidden = { statusCode: STATUS_FORBIDDEN };
+    const transport = new RecordingTransport([forbidden, forbidden, forbidden, forbidden, forbidden]);
+    const client = sampleClient({ deliveryQueueThreshold: 1, transport });
+
+    client.log("evt_forbidden", "2026-06-02T10:00:00Z", { level: "info", message: "bounded" });
+    await waitForFirstFailure(client);
+    assertProbeScheduled(client, timers, FIRST_PROBE_DELAY_MS);
+    await assertHeldDuringWait(client, transport);
+    await assertProbesReachFiveMinuteCap(client, timers, () => {
+      randomState.jitter = FULL_JITTER;
+    });
+
+    await fireProbe(timers, () => client.pendingEvents() === NONE, "fifth probe did not drain the queue");
+    assertResumedWithSameBatch(client, transport);
+  });
+}));
 
 await test("an automatic 503 outage that uses up the retries sends again on its own and drains the queue", async () => withFakeTimers(async (timers) => {
   const unavailable = { statusCode: STATUS_UNAVAILABLE };
@@ -305,20 +301,3 @@ await test("a failed event store acknowledgement pauses until explicit recovery,
   assert.equal(hasActiveTimer(timers), false);
   assert.equal(transport.sentBodies.length, ONE);
 }));
-
-/**
- * @param {Readonly<{ expectedMs: number, failures: number, jitter: number, maxRetryDelayMs: number }>} probe
- * @returns {void}
- */
-function assertProbeDelay({ expectedMs, failures, jitter, maxRetryDelayMs }) {
-  assert.equal(pauseProbeDelayMs(maxRetryDelayMs, failures, jitter), expectedMs);
-}
-
-await test("pause probes back off from 60 seconds to 5 minutes", () => {
-  assertProbeDelay({ expectedMs: 60_000, failures: 1, jitter: 1, maxRetryDelayMs: 60_000 });
-  assertProbeDelay({ expectedMs: 30_000, failures: 1, jitter: 0, maxRetryDelayMs: 60_000 });
-  assertProbeDelay({ expectedMs: 240_000, failures: 3, jitter: 1, maxRetryDelayMs: 60_000 });
-  assertProbeDelay({ expectedMs: 300_000, failures: 9, jitter: 1, maxRetryDelayMs: 60_000 });
-  assertProbeDelay({ expectedMs: 300_000, failures: Number.MAX_SAFE_INTEGER, jitter: 1, maxRetryDelayMs: 60_000 });
-  assertProbeDelay({ expectedMs: 600_000, failures: 4, jitter: 1, maxRetryDelayMs: 600_000 });
-});

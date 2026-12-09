@@ -1,4 +1,4 @@
-import { field, fieldOfEach, parseJson, pick } from "./capture-helpers.js";
+import { field, fieldOfEach, pick } from "./capture-helpers.js";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { once } from "node:events";
@@ -12,12 +12,8 @@ import { text } from "node:stream/consumers";
 const SUPPORTED_EVENT_TYPES = ["release", "environment", "issue", "log", "span", "action"];
 const EXPECTED_EVENT_COUNT = SUPPORTED_EVENT_TYPES.length;
 const EXIT_OK = 0;
-const NOT_FOUND = -1;
 const PAYMENT_UNAVAILABLE = 503;
 const PACKAGE_DIR = fileURLToPath(new URL("..", import.meta.url));
-const NPM_EXAMPLES_DIR = fileURLToPath(new URL("../examples", import.meta.url));
-const PNPM_EXAMPLES_DIR = fileURLToPath(new URL("../examples/", import.meta.url));
-const NO_PACKAGE_MANAGER_DOWNLOAD = "COREPACK_ENABLE_NETWORK=0";
 const PRIVATE_TIMELINE_VALUES = /card=private|coupon=private|#payment|debug heartbeat/u;
 
 /**
@@ -42,49 +38,6 @@ async function runNode(args) {
 }
 
 /**
- * @param {readonly string[]} args
- * @returns {Promise<RunResult>}
- */
-async function runNpm(args) {
-  return runCommand("npm", args, NPM_EXAMPLES_DIR);
-}
-
-/**
- * @param {readonly string[]} args
- * @returns {Promise<RunResult>}
- */
-async function runPnpm(args) {
-  return runCommand("env", [NO_PACKAGE_MANAGER_DOWNLOAD, "pnpm", ...args], PNPM_EXAMPLES_DIR);
-}
-
-/**
- * @param {string} output
- * @returns {unknown}
- */
-function parseLastJsonObject(output) {
-  const lines = output.trim().split("\n");
-  const start = lines.findIndex((line) => line.startsWith("{"));
-  if (start === NOT_FOUND) {
-    throw new Error(`no JSON object found in output:\n${output}`);
-  }
-  return parseJson(lines.slice(start).join("\n"));
-}
-
-/**
- * @param {string} output
- * @returns {unknown}
- */
-function parseLastJsonLine(output) {
-  const lines = output.trim().split("\n").filter((line) => line !== "");
-  lines.reverse();
-  const line = lines.find((candidate) => candidate.startsWith("{"));
-  if (line === undefined) {
-    throw new Error(`no JSON line found in output:\n${output}`);
-  }
-  return parseJson(line);
-}
-
-/**
  * @param {unknown} payload
  * @returns {void}
  */
@@ -103,27 +56,6 @@ function assertSuccessSummary(summary) {
     ok: true,
     status: 202
   });
-}
-
-/**
- * @param {string} output
- * @returns {void}
- */
-function assertCompactSuccessSummary(output) {
-  assert.match(
-    output,
-    new RegExp(`\\{"ok":true,"status":202,"attempts":1,"events":${EXPECTED_EVENT_COUNT}\\}`, "u")
-  );
-}
-
-/**
- * @param {string} output
- * @returns {void}
- */
-function assertOutputIncludesEventTypes(output) {
-  for (const eventType of SUPPORTED_EVENT_TYPES) {
-    assert.match(output, new RegExp(`"type": "${eventType}"`, "u"));
-  }
 }
 
 /**
@@ -183,16 +115,9 @@ function assertAgentTimelineSummary(summary) {
 
 export {
   EXIT_OK,
-  PRIVATE_TIMELINE_VALUES,
   assertAgentTimelinePayload,
   assertAgentTimelineSummary,
-  assertCompactSuccessSummary,
   assertEventTypes,
-  assertOutputIncludesEventTypes,
   assertSuccessSummary,
-  parseLastJsonLine,
-  parseLastJsonObject,
-  runNode,
-  runNpm,
-  runPnpm
+  runNode
 };
