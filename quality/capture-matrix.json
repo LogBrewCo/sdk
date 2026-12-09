@@ -330,7 +330,7 @@
       },
       "method": "net/http server whose ServeMux is wrapped with NewHTTPHandlerWithOptions (request metric and server error issues on), with the slog handler, SetLogBrewUser in each handler, and release, environment, and service in Config.Context; one request that succeeds and one that panics, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/go/logbrew",
-      "inputs": "e50dfe36ff05994bdcb2e3f837006d8792c167c5fc531eb3f2c32ef8dd5bc457"
+      "inputs": "d291faac734deda5ef55d2a941975fc3bf710d8754038a64990a292b12a46205"
     },
     "go/logbrew/asynq": {
       "share": 100.0,
@@ -362,7 +362,7 @@
       },
       "method": "Asynq producer and worker against a local redis-server: EnqueueContext from a context that continues a W3C traceparent, the documented worker middleware, the core slog handler, SetLogBrewUser in each handler, and release, environment, and service in Config.Context; one task that succeeds and one that returns an error on its last attempt",
       "probe": "tools/capture-matrix/probes/go/logbrew/asynq",
-      "inputs": "1ea4b3f3a2181b396faa902c237f39cc17654b7be29d2ea06893edb42ea68131"
+      "inputs": "7bce64216672b6be3d929704bb3488acf37846140febf34d078a910707c8fad0"
     },
     "go/logbrew/gin": {
       "share": 100.0,
@@ -393,7 +393,7 @@
       },
       "method": "Gin router with gin.Recovery and the documented middleware (request metrics and server error issues on), the core slog handler, SetLogBrewUser in each handler, and release, environment, and service in Config.Context; one request from a campaign link that succeeds and one that panics, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/go/logbrew/gin",
-      "inputs": "b255ad13b4cec4b3cc41b2f5a64fd47efbd3b0bf83afa71e882b2bc6e80668c8"
+      "inputs": "4586372407f35470f3e97bc00e1207d08c5bbaec340303d18606c5e2500855ef"
     },
     "go/logbrew/otel": {
       "share": 100.0,
@@ -424,7 +424,7 @@
       },
       "method": "net/http server instrumented with the OpenTelemetry Go API (W3C propagator, server spans with the user.id, server.address, url.query, and http.request.header.referer attributes, a span event before the failure, RecordError with WithStackTrace, and an http.server.request.duration histogram) with a TracerProvider whose SimpleSpanProcessor uses the documented LogBrew span exporter and a MeterProvider whose PeriodicReader uses the documented LogBrew metric exporter; logs go through the core slog handler after the documented OTel context copy; one request from a campaign link that succeeds and one that fails, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/go/logbrew/otel",
-      "inputs": "6b319a1349edc9268b37154435c9dbf8797ec1f28265a164c6f6cb261bdd6cc6"
+      "inputs": "6c19f7893920e8a68cce5b4b2351135de567d0de00eda994e71d416002b7b812"
     },
     "java/logbrew-java": {
       "share": 100.0,

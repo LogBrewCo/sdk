@@ -28,17 +28,3 @@ func TestIssueFrameInAppSeparatesApplicationFrames(t *testing.T) {
 		}
 	}
 }
-
-func TestCapturedPanicFramesMarkRuntimeAndSDKFramesNotInApp(t *testing.T) {
-	frames := CaptureIssueStackFrames()
-	if len(frames) == 0 {
-		t.Fatal("no frames captured")
-	}
-	for _, frame := range frames {
-		if frame.Module == "runtime" || frame.Module == "testing" {
-			if frame.InApp == nil || *frame.InApp {
-				t.Errorf("frame %s.%s inApp = %v, want false", frame.Module, frame.Function, frame.InApp)
-			}
-		}
-	}
-}

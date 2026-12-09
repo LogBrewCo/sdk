@@ -72,6 +72,20 @@ func TestDroppedEventsRideInTheNextBatchAsAClientReport(t *testing.T) {
 	if got := client.DroppedEvents(); got != 2 {
 		t.Fatalf("DroppedEvents() = %d, want 2", got)
 	}
+
+	capped := reportClient(t, 1)
+	evictionLog(t, capped, "evt_log_cap_001")
+	capped.mu.Lock()
+	capped.unreportedDrops = map[string]int{eventDropReasonQueueOverflow: maxClientReportCount}
+	capped.mu.Unlock()
+	evictionLog(t, capped, "evt_log_cap_002")
+	cappedTransport := AlwaysAcceptTransport()
+	if _, err := capped.Flush(cappedTransport); err != nil {
+		t.Fatal(err)
+	}
+	if cappedReport := sentReport(t, cappedTransport.LastBody()); cappedReport == nil || cappedReport.DroppedEvents["queue_overflow"] != maxClientReportCount {
+		t.Fatalf("report = %#v, want capped count", cappedReport)
+	}
 }
 
 func TestResentClientReportKeepsItsIDAndLaterDropsWaitForANewID(t *testing.T) {
@@ -114,23 +128,5 @@ func TestResentClientReportKeepsItsIDAndLaterDropsWaitForANewID(t *testing.T) {
 	}
 	if !reflect.DeepEqual(next.DroppedEvents, map[string]int{"queue_overflow": 1}) {
 		t.Fatalf("next dropped_events = %v", next.DroppedEvents)
-	}
-}
-
-func TestClientReportCountsStopAtTheSchemaMaximum(t *testing.T) {
-	client := reportClient(t, 1)
-	evictionLog(t, client, "evt_log_001")
-	client.mu.Lock()
-	client.unreportedDrops = map[string]int{eventDropReasonQueueOverflow: maxClientReportCount}
-	client.mu.Unlock()
-	evictionLog(t, client, "evt_log_002")
-	transport := AlwaysAcceptTransport()
-
-	if _, err := client.Flush(transport); err != nil {
-		t.Fatal(err)
-	}
-	report := sentReport(t, transport.LastBody())
-	if report == nil || report.DroppedEvents["queue_overflow"] != maxClientReportCount {
-		t.Fatalf("report = %#v, want capped count", report)
 	}
 }

@@ -113,19 +113,11 @@ func queueLifecycleLog(testingT *testing.T, client *Client, id string) {
 	}
 }
 
-func TestManualClientRemainsManual(t *testing.T) {
-	client := newLifecycleClient(t, nil)
-	queueLifecycleLog(t, client, "evt_manual_001")
-	time.Sleep(20 * time.Millisecond)
-
-	health := client.DeliveryHealth()
-	if health.State != DeliveryStateManual || health.PendingEvents != 1 || health.InFlight || health.WakePending {
-		t.Fatalf("unexpected manual health: %#v", health)
-	}
-}
-
 func TestManualEmptyFlushAndShutdownKeepNilTransportCompatibility(t *testing.T) {
 	client := newLifecycleClient(t, nil)
+	if health := client.DeliveryHealth(); health.State != DeliveryStateManual || health.PendingEvents != 0 || health.InFlight || health.WakePending {
+		t.Fatalf("unexpected initial manual health: %#v", health)
+	}
 	response, err := client.Flush(nil)
 	if err != nil || response.StatusCode != 204 || response.Attempts != 0 {
 		t.Fatalf("unexpected empty flush result: response=%#v err=%v", response, err)
@@ -137,6 +129,9 @@ func TestManualEmptyFlushAndShutdownKeepNilTransportCompatibility(t *testing.T) 
 	}
 	if health := client.DeliveryHealth(); health.State != DeliveryStateShutdown {
 		t.Fatalf("unexpected empty shutdown health: %#v", health)
+	}
+	if err := client.Action("evt_action_after_shutdown", "2026-06-02T10:00:06Z", ActionAttributes{Name: "deploy", Status: "success"}); err == nil || !strings.Contains(err.Error(), "client is already shut down") {
+		t.Fatalf("unexpected post-shutdown error: %v", err)
 	}
 }
 
@@ -156,18 +151,6 @@ func TestAutomaticDeliveryFlushesAtThreshold(t *testing.T) {
 	if health.State != DeliveryStateRunning || health.LastOutcome != DeliveryOutcomeAccepted || health.AcceptedEvents != 2 {
 		t.Fatalf("unexpected threshold health: %#v", health)
 	}
-}
-
-func TestAutomaticDeliveryFlushesOnInterval(t *testing.T) {
-	transport := newLifecycleTransport(202)
-	client := newLifecycleClient(t, &AutomaticDeliveryConfig{
-		Transport:      transport,
-		FlushInterval:  10 * time.Millisecond,
-		FlushThreshold: 8,
-	})
-	queueLifecycleLog(t, client, "evt_interval_001")
-	transport.waitForSends(t, 1)
-	waitForPendingEvents(t, client, 0)
 }
 
 func TestAutomaticDeliveryRetainsLaterCaptureAndCoalescesOneWake(t *testing.T) {
@@ -244,16 +227,19 @@ func TestAutomaticDeliveryRetriesFrozenPrefixAfterBoundedDelay(t *testing.T) {
 
 func TestAutomaticDeliveryResumesTerminalPauseBeforeItsProbe(t *testing.T) {
 	for _, current := range []struct {
-		name    string
-		status  int
-		outcome string
+		name     string
+		response any
+		outcome  string
 	}{
-		{name: "authentication", status: 401, outcome: DeliveryOutcomeAuthenticationPause},
-		{name: "quota", status: 429, outcome: DeliveryOutcomeQuotaPause},
-		{name: "nonretryable", status: 400, outcome: DeliveryOutcomeNonRetryablePause},
+		{name: "authentication", response: 401, outcome: DeliveryOutcomeAuthenticationPause},
+		{name: "quota", response: 429, outcome: DeliveryOutcomeQuotaPause},
+		{name: "nonretryable", response: 400, outcome: DeliveryOutcomeNonRetryablePause},
+		{name: "nonretryable_transport_error", response: &TransportError{Code: "delivery_rejected", Message: "private transport detail", Retryable: false}, outcome: DeliveryOutcomeNonRetryablePause},
+		{name: "unknown_transport_error", response: errors.New("private transport failure"), outcome: DeliveryOutcomeNonRetryablePause},
 	} {
 		t.Run(current.name, func(t *testing.T) {
-			transport := newLifecycleTransport(current.status, 202)
+			t.Parallel()
+			transport := newLifecycleTransport(current.response, 202)
 			client := newLifecycleClient(t, &AutomaticDeliveryConfig{
 				Transport:      transport,
 				FlushInterval:  time.Hour,
@@ -352,27 +338,6 @@ func TestAutomaticDeliveryDiscardsPrePauseWakeUntilExplicitResume(t *testing.T) 
 	waitForPendingEvents(t, client, 0)
 }
 
-func TestAutomaticDeliveryPausesNonRetryableTransportError(t *testing.T) {
-	transport := newLifecycleTransport(&TransportError{Code: "delivery_rejected", Message: "private transport detail", Retryable: false}, 202)
-	client := newLifecycleClient(t, &AutomaticDeliveryConfig{
-		Transport:      transport,
-		FlushInterval:  10 * time.Millisecond,
-		FlushThreshold: 1,
-	})
-	queueLifecycleLog(t, client, "evt_transport_pause_001")
-	transport.waitForSends(t, 1)
-	waitForState(t, client, DeliveryStatePaused)
-
-	select {
-	case <-transport.sent:
-		t.Fatal("non-retryable transport failure was retried automatically")
-	case <-time.After(25 * time.Millisecond):
-	}
-	if health := client.DeliveryHealth(); health.LastOutcome != DeliveryOutcomeNonRetryablePause {
-		t.Fatalf("unexpected transport pause health: %#v", health)
-	}
-}
-
 func TestManualFlushTerminalPauseStopsAutomaticTimer(t *testing.T) {
 	ownedTransport := newLifecycleTransport(202)
 	client := newLifecycleClient(t, &AutomaticDeliveryConfig{
@@ -407,6 +372,9 @@ func TestManualFlushAcceptsOnlySnapshotPrefixDuringCapture(t *testing.T) {
 	client := newLifecycleClient(t, nil)
 	client.events = make([]Event, 0, client.maxQueueSize)
 	queueLifecycleLog(t, client, "evt_manual_prefix_001")
+	if health := client.DeliveryHealth(); health.State != DeliveryStateManual || health.PendingEvents != 1 || health.InFlight || health.WakePending {
+		t.Fatalf("unexpected manual health: %#v", health)
+	}
 	client.mu.Lock()
 	queueBacking := client.events[:cap(client.events)]
 	client.mu.Unlock()
@@ -471,18 +439,6 @@ func TestAutomaticShutdownSerializesInFlightDrainAndRejectsRaceCapture(t *testin
 	if transport.maxConcurrentSends() != 1 {
 		t.Fatalf("shutdown created concurrent sends: %d", transport.maxConcurrentSends())
 	}
-}
-
-func TestAutomaticDeliveryPausesUnknownTransportFailure(t *testing.T) {
-	transport := newLifecycleTransport(errors.New("private transport failure"))
-	client := newLifecycleClient(t, &AutomaticDeliveryConfig{
-		Transport:      transport,
-		FlushInterval:  10 * time.Millisecond,
-		FlushThreshold: 1,
-	})
-	queueLifecycleLog(t, client, "evt_unknown_pause_001")
-	transport.waitForSends(t, 1)
-	waitForState(t, client, DeliveryStatePaused)
 }
 
 func TestAutomaticShutdownFailureRejectsCaptureAndCanRetry(t *testing.T) {

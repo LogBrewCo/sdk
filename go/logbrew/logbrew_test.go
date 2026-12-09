@@ -159,7 +159,7 @@ func runRepoCommand(t *testing.T, dir string, name string, args ...string) (stri
 	return stdout.String(), stderr.String()
 }
 
-func TestPreviewJSONContainsAllSupportedEventTypes(t *testing.T) {
+func TestFlushSuccessClearsQueue(t *testing.T) {
 	client := sampleClient(t)
 	enqueueAll(t, client)
 
@@ -169,18 +169,11 @@ func TestPreviewJSONContainsAllSupportedEventTypes(t *testing.T) {
 		eventTypes = append(eventTypes, event.Type)
 	}
 	expected := []string{"release", "environment", "issue", "log", "span", "action"}
-	for index := range expected {
-		if eventTypes[index] != expected[index] {
-			t.Fatalf("unexpected event type order: %#v", eventTypes)
-		}
+	if !reflect.DeepEqual(eventTypes, expected) {
+		t.Fatalf("unexpected event type order: %#v", eventTypes)
 	}
-}
 
-func TestFlushSuccessClearsQueue(t *testing.T) {
-	client := sampleClient(t)
-	enqueueAll(t, client)
 	transport := AlwaysAcceptTransport()
-
 	response, err := client.Flush(transport)
 	if err != nil {
 		t.Fatal(err)
@@ -194,16 +187,32 @@ func TestFlushSuccessClearsQueue(t *testing.T) {
 	if !strings.Contains(string(transport.LastBody()), `"events"`) {
 		t.Fatalf("expected events in body")
 	}
+
+	enqueueAll(t, client)
+	retryTransport := NewRecordingTransport([]any{NetworkError("temporary outage"), 202})
+	shutdownResponse, err := client.Shutdown(retryTransport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if client.PendingEvents() != 0 || shutdownResponse.Attempts != 2 || len(retryTransport.SentBodies) != 2 {
+		t.Fatalf("shutdown did not retry and flush queued events: pending=%d resp=%#v sent=%d", client.PendingEvents(), shutdownResponse, len(retryTransport.SentBodies))
+	}
+	if err := client.Action("evt_action_002", "2026-06-02T10:00:06Z", ActionAttributes{Name: "deploy", Status: "success"}); err == nil || !strings.Contains(err.Error(), "client is already shut down") {
+		t.Fatalf("unexpected post-shutdown error: %v", err)
+	}
 }
 
 func TestBoundedQueueDropsNewEventsAndReportsAdvisory(t *testing.T) {
 	drops := make([]EventDrop, 0)
 	client, err := NewClient(Config{
-		APIKey:         "LOGBREW_API_KEY",
-		SDKName:        "logbrew-go",
-		SDKVersion:     "0.1.0",
-		MaxQueueSize:   2,
-		OnEventDropped: func(drop EventDrop) { drops = append(drops, drop) },
+		APIKey:       "LOGBREW_API_KEY",
+		SDKName:      "logbrew-go",
+		SDKVersion:   "0.1.0",
+		MaxQueueSize: 2,
+		OnEventDropped: func(drop EventDrop) {
+			drops = append(drops, drop)
+			panic("advisory failure should not interrupt app logging")
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -242,31 +251,6 @@ func TestBoundedQueueDropsNewEventsAndReportsAdvisory(t *testing.T) {
 	}
 	if strings.Contains(body, "evt_log_003") {
 		t.Fatalf("dropped event leaked into body: %s", body)
-	}
-}
-
-func TestEventDropAdvisoryCannotInterruptCapture(t *testing.T) {
-	client, err := NewClient(Config{
-		APIKey:       "LOGBREW_API_KEY",
-		SDKName:      "logbrew-go",
-		SDKVersion:   "0.1.0",
-		MaxQueueSize: 1,
-		OnEventDropped: func(EventDrop) {
-			panic("advisory failure should not interrupt app logging")
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := client.Log("evt_log_001", "2026-06-02T10:00:03Z", LogAttributes{Message: "kept", Level: "info"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := client.Log("evt_log_002", "2026-06-02T10:00:04Z", LogAttributes{Message: "dropped", Level: "info"}); err != nil {
-		t.Fatalf("drop advisory interrupted capture: %v", err)
-	}
-	if client.PendingEvents() != 1 || client.DroppedEvents() != 1 {
-		t.Fatalf("unexpected queue state pending=%d dropped=%d", client.PendingEvents(), client.DroppedEvents())
 	}
 }
 
@@ -744,6 +728,11 @@ func TestCaptureIssueStackFramesUsesSanitizedStructuredFrames(t *testing.T) {
 		if strings.ContainsAny(frame.Filename, `/\\?#`) || frame.Line < 1 || frame.Column < 1 {
 			t.Fatalf("captured frame is not privacy-safe: %#v", frame)
 		}
+		if frame.Module == "runtime" || frame.Module == "testing" {
+			if frame.InApp == nil || *frame.InApp {
+				t.Errorf("frame %s.%s inApp = %v, want false", frame.Module, frame.Function, frame.InApp)
+			}
+		}
 	}
 	if !foundTestFrame {
 		t.Fatalf("captured stack omitted the caller frame: %#v", frames)
@@ -1113,36 +1102,9 @@ func TestTimelineHelpersRejectUnsafeMilestoneValues(t *testing.T) {
 	}
 }
 
-func TestUnauthenticatedResponseSurfacesCleanError(t *testing.T) {
-	client := sampleClient(t)
-	enqueueAll(t, client)
-	transport := NewRecordingTransport([]any{401})
-	_, err := client.Flush(transport)
-	if err == nil || !strings.Contains(err.Error(), "transport rejected the API key") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if client.PendingEvents() != 6 {
-		t.Fatalf("expected queue to stay full")
-	}
-}
-
-func TestNetworkFailureRetriesBeforeSucceeding(t *testing.T) {
-	client := sampleClient(t)
-	enqueueAll(t, client)
-	transport := NewRecordingTransport([]any{NetworkError("temporary outage"), 202})
-	response, err := client.Flush(transport)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if response.Attempts != 2 {
-		t.Fatalf("expected 2 attempts, got %d", response.Attempts)
-	}
-	if len(transport.SentBodies) != 2 {
-		t.Fatalf("expected 2 sent bodies, got %d", len(transport.SentBodies))
-	}
-}
-
-func TestHTTPTransportPostsJSONAndMapsStatus(t *testing.T) {
+func TestHTTPTransportPostsJSONAndRetriesStatusThroughClient(t *testing.T) {
+	var attempts int
+	var rejectAuth bool
 	var method string
 	var path string
 	var body string
@@ -1150,6 +1112,7 @@ func TestHTTPTransportPostsJSONAndMapsStatus(t *testing.T) {
 	var authorization string
 	var source string
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		attempts++
 		method = request.Method
 		path = request.URL.Path
 		contentType = request.Header.Get("content-type")
@@ -1160,50 +1123,10 @@ func TestHTTPTransportPostsJSONAndMapsStatus(t *testing.T) {
 			t.Fatalf("read request body: %v", err)
 		}
 		body = string(data)
-		response.WriteHeader(http.StatusAccepted)
-	}))
-	defer server.Close()
-
-	transport, err := NewHTTPTransport(HTTPTransportConfig{
-		Endpoint: server.URL + "/v1/events",
-		Headers:  map[string]string{"x-logbrew-source": "go-unit"},
-		Client:   server.Client(),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, err := transport.Send("LOGBREW_API_KEY", []byte(`{"events":[]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if result.StatusCode != http.StatusAccepted || result.Attempts != 1 {
-		t.Fatalf("unexpected transport response: %#v", result)
-	}
-	if method != http.MethodPost {
-		t.Fatalf("unexpected method: %s", method)
-	}
-	if path != "/v1/events" {
-		t.Fatalf("unexpected path: %s", path)
-	}
-	if body != `{"events":[]}` {
-		t.Fatalf("unexpected body: %s", body)
-	}
-	if contentType != "application/json" {
-		t.Fatalf("unexpected content type: %s", contentType)
-	}
-	if authorization != "Bearer LOGBREW_API_KEY" {
-		t.Fatalf("unexpected authorization header: %s", authorization)
-	}
-	if source != "go-unit" {
-		t.Fatalf("unexpected source header: %s", source)
-	}
-}
-
-func TestHTTPTransportStatusRetriesThroughClient(t *testing.T) {
-	attempts := 0
-	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		attempts++
+		if rejectAuth {
+			response.WriteHeader(http.StatusUnauthorized)
+			return
+		}
 		if attempts == 1 {
 			response.WriteHeader(http.StatusServiceUnavailable)
 			return
@@ -1226,33 +1149,55 @@ func TestHTTPTransportStatusRetriesThroughClient(t *testing.T) {
 	}
 	transport, err := NewHTTPTransport(HTTPTransportConfig{
 		Endpoint: server.URL + "/v1/events",
+		Headers:  map[string]string{"x-logbrew-source": "go-unit"},
 		Client:   server.Client(),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err := client.Flush(transport)
+	result, err := client.Flush(transport)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if response.StatusCode != http.StatusAccepted || response.Attempts != 2 {
-		t.Fatalf("unexpected response: %#v", response)
-	}
-	if attempts != 2 {
-		t.Fatalf("expected two HTTP attempts, got %d", attempts)
+	if result.StatusCode != http.StatusAccepted || result.Attempts != 2 || attempts != 2 {
+		t.Fatalf("unexpected transport response: %#v attempts=%d", result, attempts)
 	}
 	if client.PendingEvents() != 0 {
 		t.Fatalf("expected queue to be empty, got %d", client.PendingEvents())
 	}
+	if method != http.MethodPost || path != "/v1/events" || contentType != "application/json" ||
+		authorization != "Bearer LOGBREW_API_KEY" || source != "go-unit" || !strings.Contains(body, `"evt_go_http_transport"`) {
+		t.Fatalf("unexpected HTTP request: method=%s path=%s contentType=%s auth=%s source=%s body=%s", method, path, contentType, authorization, source, body)
+	}
+
+	rejectAuth = true
+	if err := client.Log("evt_go_http_401", "2026-06-02T10:00:07Z", LogAttributes{Message: "unauth", Level: "info"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Flush(transport); err == nil || !strings.Contains(err.Error(), "transport rejected the API key") {
+		t.Fatalf("unexpected 401 error: %v", err)
+	}
+	if client.PendingEvents() != 1 || attempts != 3 {
+		t.Fatalf("expected 401 not to retry or drop queue: pending=%d attempts=%d", client.PendingEvents(), attempts)
+	}
 }
 
 func TestHTTPTransportNetworkErrorIsRetryable(t *testing.T) {
+	var attempts int
 	transport, err := NewHTTPTransport(HTTPTransportConfig{
 		Endpoint: "http://127.0.0.1/v1/events",
 		Client: &http.Client{
 			Transport: roundTripFunc(func(_ *http.Request) (*http.Response, error) {
-				return nil, errors.New("offline")
+				attempts++
+				if attempts <= 2 {
+					return nil, errors.New("offline")
+				}
+				return &http.Response{
+					StatusCode: http.StatusAccepted,
+					Header:     make(http.Header),
+					Body:       io.NopCloser(strings.NewReader("")),
+				}, nil
 			}),
 		},
 	})
@@ -1271,90 +1216,75 @@ func TestHTTPTransportNetworkErrorIsRetryable(t *testing.T) {
 	if !strings.Contains(transportErr.Message, "http transport failed") {
 		t.Fatalf("unexpected message: %s", transportErr.Message)
 	}
-}
 
-func TestShutdownFlushesAndPreventsFutureEvents(t *testing.T) {
 	client := sampleClient(t)
 	enqueueAll(t, client)
-	transport := AlwaysAcceptTransport()
-	if _, err := client.Shutdown(transport); err != nil {
-		t.Fatal(err)
-	}
-	err := client.Action("evt_action_002", "2026-06-02T10:00:06Z", ActionAttributes{Name: "deploy", Status: "success"})
-	if err == nil || !strings.Contains(err.Error(), "client is already shut down") {
-		t.Fatalf("unexpected error: %v", err)
+	response, flushErr := client.Flush(transport)
+	if flushErr != nil || response.Attempts != 2 || attempts != 3 {
+		t.Fatalf("expected retry after network error: resp=%#v err=%v attempts=%d", response, flushErr, attempts)
 	}
 }
 
-func TestRepoCheckoutExamplesMakeRunAgentTimelineExecutesExample(t *testing.T) {
-	stdout, stderr := runRepoCommand(t, "./examples", "make", "run-agent-timeline")
-	assertText(t, stdout, []string{
-		`"source": "product.action"`, `"source": "network.milestone"`,
-		`"routeTemplate": "/checkout/:step"`, `"routeTemplate": "/v1/payments/:id"`,
-		"00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-01",
-	}, []string{"email=user@example.com", "debug=true", "payload", "headers"})
-	if stderr != "" {
-		t.Fatalf("unexpected stderr: %s", stderr)
+func TestRepoCheckoutExamplesMakeTargetsExecute(t *testing.T) {
+	cases := []struct {
+		target       string
+		wantStdout   []string
+		forbidStdout []string
+		wantStderr   []string
+		emptyStderr  bool
+	}{
+		{
+			target: "run-agent-timeline",
+			wantStdout: []string{
+				`"source": "product.action"`, `"source": "network.milestone"`,
+				`"routeTemplate": "/checkout/:step"`, `"routeTemplate": "/v1/payments/:id"`,
+				"00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-01",
+			},
+			forbidStdout: []string{"email=user@example.com", "debug=true", "payload", "headers"},
+			emptyStderr:  true,
+		},
+		{
+			target: "run-first-useful-telemetry",
+			wantStdout: []string{
+				`"type": "release"`, `"type": "environment"`, `"type": "log"`, `"type": "action"`,
+				`"type": "metric"`, `"type": "span"`, `"name": "http.server.duration"`,
+				`"routeTemplate": "/checkout/:cart_id"`, `"routeTemplate": "/payments/:payment_id"`,
+				`"parentSpanId": "00f067aa0ba902b7"`, `"traceId": "4bf92f3577b34da6a3ce929d0e0e4736"`,
+			},
+			forbidStdout: []string{"coupon=private", "card=private", "authorization", "payload", "headers", "#authorize", "?"},
+			wantStderr:   []string{`"attempts":1`, `"events":7`, `"ok":true`, `"outgoingTraceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-01"`, `"status":202`},
+		},
+		{
+			target: "run-http-trace-correlation",
+			wantStdout: []string{
+				`"type": "release"`, `"type": "environment"`, `"type": "log"`, `"type": "issue"`,
+				`"type": "span"`, `"type": "metric"`, `"name": "http.server.duration"`,
+				`"routeTemplate": "/checkout/:cart_id"`, `"parentSpanId": "00f067aa0ba902b7"`,
+				`"spanId": "b7ad6b7169203331"`, `"traceId": "4bf92f3577b34da6a3ce929d0e0e4736"`, `"source": "slog"`,
+			},
+			forbidStdout: []string{"coupon=sale", "card", "payload", "#confirm", "?"},
+			wantStderr:   []string{`"appLogHasTrace":true`, `"attempts":1`, `"events":6`, `"ok":true`, `"outgoingTraceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-01"`, `"requestStatus":502`, `"status":202`},
+		},
+		{target: "run"},
+		{target: "run-readme-example"},
 	}
-}
 
-func TestRepoCheckoutExamplesMakeRunFirstUsefulTelemetryExecutesExample(t *testing.T) {
-	stdout, stderr := runRepoCommand(t, "./examples", "make", "run-first-useful-telemetry")
-	assertText(t, stdout, []string{
-		`"type": "release"`,
-		`"type": "environment"`,
-		`"type": "log"`,
-		`"type": "action"`,
-		`"type": "metric"`,
-		`"type": "span"`,
-		`"name": "http.server.duration"`,
-		`"routeTemplate": "/checkout/:cart_id"`,
-		`"routeTemplate": "/payments/:payment_id"`,
-		`"parentSpanId": "00f067aa0ba902b7"`,
-		`"traceId": "4bf92f3577b34da6a3ce929d0e0e4736"`,
-	}, []string{
-		"coupon=private",
-		"card=private",
-		"authorization",
-		"payload",
-		"headers",
-		"#authorize",
-		"?",
-	})
-	assertText(t, stderr, []string{`"attempts":1`, `"events":7`, `"ok":true`, `"outgoingTraceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-01"`, `"status":202`}, nil)
-}
-
-func TestRepoCheckoutExamplesMakeRunHTTPTraceCorrelationExecutesExample(t *testing.T) {
-	stdout, stderr := runRepoCommand(t, "./examples", "make", "run-http-trace-correlation")
-	assertText(t, stdout, []string{
-		`"type": "release"`,
-		`"type": "environment"`,
-		`"type": "log"`,
-		`"type": "issue"`,
-		`"type": "span"`,
-		`"type": "metric"`,
-		`"name": "http.server.duration"`,
-		`"routeTemplate": "/checkout/:cart_id"`,
-		`"parentSpanId": "00f067aa0ba902b7"`,
-		`"spanId": "b7ad6b7169203331"`,
-		`"traceId": "4bf92f3577b34da6a3ce929d0e0e4736"`,
-		`"source": "slog"`,
-	}, []string{
-		"coupon=sale",
-		"card",
-		"payload",
-		"#confirm",
-		"?",
-	})
-	assertText(t, stderr, []string{`"appLogHasTrace":true`, `"attempts":1`, `"events":6`, `"ok":true`, `"outgoingTraceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-01"`, `"requestStatus":502`, `"status":202`}, nil)
-}
-
-func TestRepoCheckoutExamplesMakeRunExecutesSmoke(t *testing.T) {
-	stdout, stderr := runRepoCommand(t, "./examples", "make", "run")
-	assertSixEventExample(t, stdout, stderr)
-}
-
-func TestRepoCheckoutExamplesMakeRunReadmeExampleExecutesExample(t *testing.T) {
-	stdout, stderr := runRepoCommand(t, "./examples", "make", "run-readme-example")
-	assertSixEventExample(t, stdout, stderr)
+	for _, testCase := range cases {
+		t.Run(testCase.target, func(t *testing.T) {
+			t.Parallel()
+			stdout, stderr := runRepoCommand(t, "./examples", "make", testCase.target)
+			if len(testCase.wantStdout) == 0 {
+				assertSixEventExample(t, stdout, stderr)
+				return
+			}
+			assertText(t, stdout, testCase.wantStdout, testCase.forbidStdout)
+			if testCase.emptyStderr {
+				if stderr != "" {
+					t.Fatalf("unexpected stderr: %s", stderr)
+				}
+				return
+			}
+			assertText(t, stderr, testCase.wantStderr, nil)
+		})
+	}
 }

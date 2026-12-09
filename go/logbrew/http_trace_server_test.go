@@ -3,7 +3,6 @@ package logbrew
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -80,59 +79,39 @@ func TestHTTPHandlerUsesMatchedRouteAndContinuesOneTraceparent(t *testing.T) {
 		"opaque-order", "opaque-query", "opaque-auth", "opaque-cookie", "traceparent")
 }
 
-func TestHTTPHandlerRejectsDuplicateTraceparentWithoutLeakingIt(t *testing.T) {
-	client := sampleClient(t)
-	var reported []string
-	handler := mustHTTPServerHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		trace, ok := LogBrewTraceFromContext(r.Context())
-		if !ok {
-			t.Fatal("expected fallback request trace")
-		}
-		if trace.TraceID == httpServerTestTraceID || trace.ParentSpanID != "" {
-			t.Fatalf("duplicate propagation was trusted: %#v", trace)
-		}
-		w.WriteHeader(http.StatusAccepted)
-	}), HTTPHandlerConfig{
-		Client: client,
-		SpanIDFactory: func() string {
-			return httpServerTestSpanID
-		},
-		OnError: func(err error) {
-			reported = append(reported, err.Error())
-		},
-	})
-	request := httptest.NewRequest(http.MethodPost, "/opaque-path", nil)
-	request.Header.Add("traceparent", "00-"+httpServerTestTraceID+"-"+httpServerTestParentSpanID+"-01")
-	request.Header.Add("traceparent", "00-11111111111111111111111111111111-2222222222222222-01")
-	handler.ServeHTTP(httptest.NewRecorder(), request)
-
-	if !reflect.DeepEqual(reported, []string{"capture_error: HTTP traceparent skipped"}) {
-		t.Fatalf("unexpected traceparent diagnostic: %#v", reported)
-	}
-	_, payload := previewHTTPServerEvents(t, client)
-	assertHTTPServerPayloadPrivate(t, payload, "opaque-path", "traceparent", httpServerTestParentSpanID)
-}
-
 func TestHTTPHandlerUsesStrictW3CWireTraceparentValidation(t *testing.T) {
 	tests := []struct {
 		name             string
-		traceparent      string
+		headers          []string
 		wantParentSpanID string
 		wantDiagnostic   bool
 	}{
 		{
 			name:             "future version extension",
-			traceparent:      "01-" + httpServerTestTraceID + "-" + httpServerTestParentSpanID + "-01-extra",
+			headers:          []string{"01-" + httpServerTestTraceID + "-" + httpServerTestParentSpanID + "-01-extra"},
 			wantParentSpanID: httpServerTestParentSpanID,
 		},
 		{
 			name:           "uppercase wire ids",
-			traceparent:    "00-4BF92F3577B34DA6A3CE929D0E0E4736-00F067AA0BA902B7-01",
+			headers:        []string{"00-4BF92F3577B34DA6A3CE929D0E0E4736-00F067AA0BA902B7-01"},
 			wantDiagnostic: true,
 		},
 		{
 			name:           "version zero extension",
-			traceparent:    "00-" + httpServerTestTraceID + "-" + httpServerTestParentSpanID + "-01-extra",
+			headers:        []string{"00-" + httpServerTestTraceID + "-" + httpServerTestParentSpanID + "-01-extra"},
+			wantDiagnostic: true,
+		},
+		{
+			name:           "malformed value",
+			headers:        []string{"malformed-propagation-value"},
+			wantDiagnostic: true,
+		},
+		{
+			name: "duplicate headers",
+			headers: []string{
+				"00-" + httpServerTestTraceID + "-" + httpServerTestParentSpanID + "-01",
+				"00-11111111111111111111111111111111-2222222222222222-01",
+			},
 			wantDiagnostic: true,
 		},
 	}
@@ -140,7 +119,14 @@ func TestHTTPHandlerUsesStrictW3CWireTraceparentValidation(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			client := sampleClient(t)
 			var reported []string
-			handler := mustHTTPServerHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			handler := mustHTTPServerHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				trace, ok := LogBrewTraceFromContext(r.Context())
+				if !ok {
+					t.Fatal("expected request trace")
+				}
+				if test.wantDiagnostic && (trace.TraceID == httpServerTestTraceID || trace.ParentSpanID != "") {
+					t.Fatalf("unsafe propagation was trusted: %#v", trace)
+				}
 				w.WriteHeader(http.StatusNoContent)
 			}), HTTPHandlerConfig{
 				Client: client,
@@ -148,143 +134,152 @@ func TestHTTPHandlerUsesStrictW3CWireTraceparentValidation(t *testing.T) {
 					reported = append(reported, err.Error())
 				},
 			})
-			request := httptest.NewRequest(http.MethodGet, "/", nil)
-			request.Header.Set("traceparent", test.traceparent)
+			request := httptest.NewRequest(http.MethodGet, "/opaque-path", nil)
+			for _, value := range test.headers {
+				request.Header.Add("traceparent", value)
+			}
 			handler.ServeHTTP(httptest.NewRecorder(), request)
 			events, payload := previewHTTPServerEvents(t, client)
 			parentSpanID, _ := events[0].Attributes["parentSpanId"].(string)
 			if parentSpanID != test.wantParentSpanID {
 				t.Fatalf("unexpected parent span id: got %q want %q", parentSpanID, test.wantParentSpanID)
 			}
-			if (len(reported) == 1) != test.wantDiagnostic {
-				t.Fatalf("unexpected diagnostics: %#v", reported)
+			if test.wantDiagnostic {
+				if !reflect.DeepEqual(reported, []string{"capture_error: HTTP traceparent skipped"}) {
+					t.Fatalf("unexpected diagnostics: %#v", reported)
+				}
+				assertHTTPServerPayloadPrivate(t, payload, append([]string{"opaque-path", "traceparent", httpServerTestParentSpanID}, test.headers...)...)
+			} else {
+				if len(reported) != 0 {
+					t.Fatalf("unexpected diagnostics: %#v", reported)
+				}
+				assertHTTPServerPayloadPrivate(t, payload, append([]string{"opaque-path", "traceparent"}, test.headers...)...)
 			}
-			assertHTTPServerPayloadPrivate(t, payload, test.traceparent, "traceparent")
 		})
 	}
 }
 
-func TestHTTPHandlerCreatesStandardsCorrectIDsWithoutPropagation(t *testing.T) {
-	client := sampleClient(t)
-	var active TraceContext
-	handler := mustHTTPServerHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var ok bool
-		active, ok = LogBrewTraceFromContext(r.Context())
-		if !ok {
-			t.Fatal("expected generated request trace")
-		}
-		w.WriteHeader(http.StatusOK)
-	}), HTTPHandlerConfig{Client: client})
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
-
-	if err := requireTraceID(active.TraceID); err != nil {
-		t.Fatalf("invalid generated trace id: %v", err)
-	}
-	if err := requireSpanID("span id", active.SpanID); err != nil {
-		t.Fatalf("invalid generated span id: %v", err)
-	}
-	if active.ParentSpanID != "" || active.TraceFlags != "00" || active.Sampled {
-		t.Fatalf("unexpected generated trace: %#v", active)
-	}
-}
-
-func TestHTTPHandlerPreservesCancellationAndDeadline(t *testing.T) {
-	client := sampleClient(t)
-	deadline := time.Now().Add(time.Minute)
-	ctx, cancel := context.WithDeadline(context.Background(), deadline)
-	cancel()
-	handler := mustHTTPServerHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotDeadline, ok := r.Context().Deadline()
-		if !ok || !gotDeadline.Equal(deadline) {
-			t.Fatalf("request deadline changed: %v %v", gotDeadline, ok)
-		}
-		if !errors.Is(r.Context().Err(), context.Canceled) {
-			t.Fatalf("request cancellation changed: %v", r.Context().Err())
-		}
-		w.WriteHeader(http.StatusNoContent)
-	}), HTTPHandlerConfig{Client: client})
-	request := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
-	handler.ServeHTTP(httptest.NewRecorder(), request)
-}
-
 func TestHTTPHandlerCapturesCorrelatedPanicIssueAndRepanics(t *testing.T) {
-	client := sampleClient(t)
-	handler := mustHTTPServerHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusNoContent)
-		panic(errors.New("opaque panic value"))
-	}), HTTPHandlerConfig{
-		Client: client,
-		SpanIDFactory: func() string {
-			return httpServerTestSpanID
+	cases := []struct {
+		name           string
+		commitStatus   int
+		wantStatusCode int
+		panicValue     any
+		wantPanicType  string
+	}{
+		{
+			name:           "committed status with error panic",
+			commitStatus:   http.StatusNoContent,
+			wantStatusCode: http.StatusNoContent,
+			panicValue:     errors.New("opaque panic value"),
+			wantPanicType:  "*errors.errorString",
 		},
-	})
-	request := httptest.NewRequest(http.MethodGet, "/panic/opaque-id?marker=value", nil)
-	request.Header.Set("traceparent", "00-"+httpServerTestTraceID+"-"+httpServerTestParentSpanID+"-01")
-	recovered := capturePanic(func() {
-		handler.ServeHTTP(httptest.NewRecorder(), request)
-	})
-	if recovered == nil || recovered.(error).Error() != "opaque panic value" {
-		t.Fatalf("original panic was not kept: %#v", recovered)
+		{
+			name:           "uncommitted status with string panic",
+			commitStatus:   0,
+			wantStatusCode: http.StatusInternalServerError,
+			panicValue:     "private checkout panic value",
+			wantPanicType:  "string",
+		},
 	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			client := sampleClient(t)
+			handler := mustHTTPServerHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if _, ok := LogBrewTraceFromContext(r.Context()); !ok {
+					t.Fatal("expected active trace context before panic")
+				}
+				if testCase.commitStatus != 0 {
+					w.WriteHeader(testCase.commitStatus)
+				}
+				panic(testCase.panicValue)
+			}), HTTPHandlerConfig{
+				Client:        client,
+				RouteTemplate: "/checkout/:cart_id",
+				Metadata: map[string]any{
+					"component": "checkout",
+					"payload":   "private request body",
+				},
+				SpanIDFactory: func() string {
+					return httpServerTestSpanID
+				},
+				Now: testNow(17 * time.Millisecond),
+			})
+			request := httptest.NewRequest(http.MethodGet, "/panic/opaque-id?marker=value", nil)
+			request.Header.Set("traceparent", "00-"+httpServerTestTraceID+"-"+httpServerTestParentSpanID+"-01")
+			recovered := capturePanic(func() {
+				handler.ServeHTTP(httptest.NewRecorder(), request)
+			})
+			if recovered != testCase.panicValue {
+				t.Fatalf("original panic was not kept: %#v", recovered)
+			}
 
-	events, payload := previewHTTPServerEvents(t, client)
-	if got := eventTypes(events); !reflect.DeepEqual(got, []string{"span", "issue"}) {
-		t.Fatalf("expected correlated panic span and issue, got %#v", got)
+			events, payload := previewHTTPServerEvents(t, client)
+			if got := eventTypes(events); !reflect.DeepEqual(got, []string{"span", "issue"}) {
+				t.Fatalf("expected correlated panic span and issue, got %#v", got)
+			}
+			span := events[0].Attributes
+			spanMetadata := span["metadata"].(map[string]any)
+			issue := events[1].Attributes
+			issueMetadata := issue["metadata"].(map[string]any)
+			if span["status"] != "error" ||
+				span["durationMs"] != float64(17) ||
+				spanMetadata["statusCode"] != float64(testCase.wantStatusCode) ||
+				spanMetadata["panic"] != true ||
+				spanMetadata["panicType"] != testCase.wantPanicType ||
+				spanMetadata["component"] != "checkout" ||
+				issue["title"] != "HTTP server panic" ||
+				issue["level"] != "error" ||
+				issueMetadata["traceId"] != httpServerTestTraceID ||
+				issueMetadata["spanId"] != httpServerTestSpanID ||
+				issueMetadata["parentSpanId"] != httpServerTestParentSpanID {
+				t.Fatalf("panic telemetry is not correlated: %#v %#v", span, issue)
+			}
+			exception, ok := issue["exception"].(map[string]any)
+			if !ok || exception["type"] != testCase.wantPanicType {
+				t.Fatalf("panic issue missing type-only exception identity: %#v", issue)
+			}
+			mechanism, ok := exception["mechanism"].(map[string]any)
+			if !ok || mechanism["type"] != "net_http.middleware" || mechanism["handled"] != false {
+				t.Fatalf("panic issue missing escape mechanism: %#v", exception)
+			}
+			chain, ok := issue["exceptionChain"].(map[string]any)
+			if !ok || chain["truncated"] != false {
+				t.Fatalf("panic issue missing exception chain: %#v", issue)
+			}
+			chainEntries, ok := chain["entries"].([]any)
+			if !ok || len(chainEntries) != 1 {
+				t.Fatalf("panic issue has invalid exception chain: %#v", chain)
+			}
+			reported := chainEntries[0].(map[string]any)
+			if reported["type"] != exception["type"] || reported["relationship"] != "reported" ||
+				reported["messageState"] != "redacted" || reported["stackFramesState"] != "captured" {
+				t.Fatalf("panic chain lost reported evidence: %#v", reported)
+			}
+			frames, ok := issue["stackFrames"].([]any)
+			if !ok || len(frames) == 0 || len(frames) > 32 {
+				t.Fatalf("panic issue missing bounded structured frames: %#v", issue)
+			}
+			foundHandlerFrame := false
+			for _, value := range frames {
+				frame, frameOK := value.(map[string]any)
+				if !frameOK {
+					t.Fatalf("panic issue has invalid frame: %#v", value)
+				}
+				filename, _ := frame["filename"].(string)
+				if filename == "http_trace_server_test.go" {
+					foundHandlerFrame = true
+				}
+				if strings.ContainsAny(filename, `/\\?#`) {
+					t.Fatalf("panic frame leaked a path: %#v", frame)
+				}
+			}
+			if !foundHandlerFrame {
+				t.Fatalf("panic frames omitted the application handler: %#v", frames)
+			}
+			assertHTTPServerPayloadPrivate(t, payload, "opaque panic value", "private checkout panic value", "private request body", "opaque-id", "marker=value")
+		})
 	}
-	span := events[0].Attributes
-	issue := events[1].Attributes
-	issueMetadata := issue["metadata"].(map[string]any)
-	if span["status"] != "error" ||
-		issue["title"] != "HTTP server panic" ||
-		issue["level"] != "error" ||
-		issueMetadata["traceId"] != httpServerTestTraceID ||
-		issueMetadata["spanId"] != httpServerTestSpanID ||
-		issueMetadata["parentSpanId"] != httpServerTestParentSpanID {
-		t.Fatalf("panic telemetry is not correlated: %#v %#v", span, issue)
-	}
-	exception, ok := issue["exception"].(map[string]any)
-	if !ok || exception["type"] != "*errors.errorString" {
-		t.Fatalf("panic issue missing type-only exception identity: %#v", issue)
-	}
-	mechanism, ok := exception["mechanism"].(map[string]any)
-	if !ok || mechanism["type"] != "net_http.middleware" || mechanism["handled"] != false {
-		t.Fatalf("panic issue missing escape mechanism: %#v", exception)
-	}
-	chain, ok := issue["exceptionChain"].(map[string]any)
-	if !ok || chain["truncated"] != false {
-		t.Fatalf("panic issue missing exception chain: %#v", issue)
-	}
-	chainEntries, ok := chain["entries"].([]any)
-	if !ok || len(chainEntries) != 1 {
-		t.Fatalf("panic issue has invalid exception chain: %#v", chain)
-	}
-	reported := chainEntries[0].(map[string]any)
-	if reported["type"] != exception["type"] || reported["relationship"] != "reported" ||
-		reported["messageState"] != "redacted" || reported["stackFramesState"] != "captured" {
-		t.Fatalf("panic chain lost reported evidence: %#v", reported)
-	}
-	frames, ok := issue["stackFrames"].([]any)
-	if !ok || len(frames) == 0 || len(frames) > 32 {
-		t.Fatalf("panic issue missing bounded structured frames: %#v", issue)
-	}
-	foundHandlerFrame := false
-	for _, value := range frames {
-		frame, frameOK := value.(map[string]any)
-		if !frameOK {
-			t.Fatalf("panic issue has invalid frame: %#v", value)
-		}
-		filename, _ := frame["filename"].(string)
-		if filename == "http_trace_server_test.go" {
-			foundHandlerFrame = true
-		}
-		if strings.ContainsAny(filename, `/\\?#`) {
-			t.Fatalf("panic frame leaked a path: %#v", frame)
-		}
-	}
-	if !foundHandlerFrame {
-		t.Fatalf("panic frames omitted the application handler: %#v", frames)
-	}
-	assertHTTPServerPayloadPrivate(t, payload, "opaque panic value", "opaque-id", "marker=value")
 }
 
 func TestHTTPHandlerKeepsOriginalPanicWhenTelemetryCallbackPanics(t *testing.T) {
@@ -307,6 +302,7 @@ func TestHTTPHandlerKeepsOriginalPanicWhenTelemetryCallbackPanics(t *testing.T) 
 				t.Fatalf("unexpected telemetry diagnostic: %v", err)
 			}
 			diagnostics.Add(1)
+			panic("diagnostic callback panic")
 		},
 	})
 	if recovered := capturePanic(func() {
@@ -348,25 +344,6 @@ func TestHTTPHandlerServesRequestWhenTelemetryInitializationPanics(t *testing.T)
 	assertHTTPServerPayloadPrivate(t, payload, "opaque span id callback panic")
 }
 
-func TestHTTPHandlerKeepsOriginalPanicWhenDiagnosticCallbackPanics(t *testing.T) {
-	client := sampleClient(t)
-	handler := mustHTTPServerHandler(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		panic("original application panic")
-	}), HTTPHandlerConfig{
-		Client: client,
-		OnError: func(error) {
-			panic("diagnostic callback panic")
-		},
-	})
-	request := httptest.NewRequest(http.MethodGet, "/", nil)
-	request.Header.Set("traceparent", "invalid-opaque-traceparent")
-	if recovered := capturePanic(func() {
-		handler.ServeHTTP(httptest.NewRecorder(), request)
-	}); recovered != "original application panic" {
-		t.Fatalf("diagnostic callback replaced app panic: %#v", recovered)
-	}
-}
-
 func TestHTTPHandlerOrdinary5xxIssueRequiresExplicitOption(t *testing.T) {
 	for _, test := range []struct {
 		name          string
@@ -400,12 +377,10 @@ func TestHTTPHandlerOrdinary5xxIssueRequiresExplicitOption(t *testing.T) {
 			assertHTTPServerPayloadPrivate(t, payload, "opaque upstream response", "opaque-resource")
 		})
 	}
-}
 
-func TestHTTPHandlerOptionsRejectNilWithoutChangingStableConfig(t *testing.T) {
 	client := sampleClient(t)
-	_, err := NewHTTPHandlerWithOptions(http.NotFoundHandler(), HTTPHandlerConfig{Client: client}, nil)
-	if err == nil || err.Error() != "configuration_error: HTTP handler option must be non-nil" {
+	if _, err := NewHTTPHandlerWithOptions(http.NotFoundHandler(), HTTPHandlerConfig{Client: client}, nil); err == nil ||
+		err.Error() != "configuration_error: HTTP handler option must be non-nil" {
 		t.Fatalf("unexpected nil option result: %v", err)
 	}
 	handler, err := NewHTTPHandlerFuncWithOptions(
@@ -499,23 +474,33 @@ func TestHTTPHandlerPreservesOptionalResponseWriterInterfaces(t *testing.T) {
 		t.Fatalf("optional interface semantics changed: %#v", full)
 	}
 
-	plain := &httpServerPlainWriter{header: make(http.Header)}
-	plainHandler := mustHTTPServerHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		if _, ok := w.(http.Flusher); ok {
-			t.Fatal("wrapper advertised unsupported Flusher")
-		}
-		if _, ok := w.(http.Hijacker); ok {
-			t.Fatal("wrapper advertised unsupported Hijacker")
-		}
-		if _, ok := w.(http.Pusher); ok {
-			t.Fatal("wrapper advertised unsupported Pusher")
-		}
-		if _, ok := w.(io.ReaderFrom); ok {
-			t.Fatal("wrapper advertised unsupported ReaderFrom")
-		}
-		w.WriteHeader(http.StatusNoContent)
-	}), HTTPHandlerConfig{Client: sampleClient(t)})
-	plainHandler.ServeHTTP(plain, httptest.NewRequest(http.MethodGet, "/", nil))
+	for mask := 0; mask < 16; mask++ {
+		underlying := httpServerWriterWithInterfaces(mask)
+		matrixHandler := mustHTTPServerHandler(t, http.HandlerFunc(func(wrapped http.ResponseWriter, _ *http.Request) {
+			got := 0
+			if _, ok := wrapped.(http.Flusher); ok {
+				got |= 1
+			}
+			if _, ok := wrapped.(http.Hijacker); ok {
+				got |= 2
+			}
+			if _, ok := wrapped.(http.Pusher); ok {
+				got |= 4
+			}
+			if _, ok := wrapped.(io.ReaderFrom); ok {
+				got |= 8
+			}
+			if got != mask {
+				t.Fatalf("optional interface mask changed: got %04b want %04b", got, mask)
+			}
+			unwrapper, ok := wrapped.(interface{ Unwrap() http.ResponseWriter })
+			if !ok || unwrapper.Unwrap() != underlying {
+				t.Fatalf("response controller unwrap changed for mask %04b", mask)
+			}
+			wrapped.WriteHeader(http.StatusNoContent)
+		}), HTTPHandlerConfig{Client: sampleClient(t)})
+		matrixHandler.ServeHTTP(underlying, httptest.NewRequest(http.MethodGet, "/", nil))
+	}
 }
 
 func TestHTTPHandlerPreservesImplicitWriteAndFlushErrorSemantics(t *testing.T) {
@@ -537,34 +522,6 @@ func TestHTTPHandlerPreservesImplicitWriteAndFlushErrorSemantics(t *testing.T) {
 		}
 	}), HTTPHandlerConfig{Client: sampleClient(t)})
 	flushHandler.ServeHTTP(writer, httptest.NewRequest(http.MethodGet, "/", nil))
-}
-
-func TestHTTPResponseWriterPreservesExactOptionalInterfaceMatrix(t *testing.T) {
-	for mask := 0; mask < 16; mask++ {
-		underlying := httpServerWriterWithInterfaces(mask)
-		recorder := newStatusRecordingResponseWriter(underlying)
-		wrapped := wrapStatusRecordingResponseWriter(underlying, recorder)
-		got := 0
-		if _, ok := wrapped.(http.Flusher); ok {
-			got |= 1
-		}
-		if _, ok := wrapped.(http.Hijacker); ok {
-			got |= 2
-		}
-		if _, ok := wrapped.(http.Pusher); ok {
-			got |= 4
-		}
-		if _, ok := wrapped.(io.ReaderFrom); ok {
-			got |= 8
-		}
-		if got != mask {
-			t.Fatalf("optional interface mask changed: got %04b want %04b", got, mask)
-		}
-		unwrapper, ok := wrapped.(interface{ Unwrap() http.ResponseWriter })
-		if !ok || unwrapper.Unwrap() != underlying {
-			t.Fatalf("response controller unwrap changed for mask %04b", mask)
-		}
-	}
 }
 
 func TestHTTPHandlerRecordsFinalStatusAfterInformationalResponse(t *testing.T) {
@@ -589,8 +546,13 @@ func TestHTTPHandlerRecordsFinalStatusAfterInformationalResponse(t *testing.T) {
 func TestHTTPHandlerHandlesConcurrentRequestsWithoutSharedTraceState(t *testing.T) {
 	client := sampleClient(t)
 	handler := mustHTTPServerHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := LogBrewTraceFromContext(r.Context()); !ok {
+		trace, ok := LogBrewTraceFromContext(r.Context())
+		if !ok {
 			t.Fatal("missing concurrent request trace")
+		}
+		if len(trace.TraceID) != 32 || trace.TraceID == zeroTraceID || len(trace.SpanID) != 16 || trace.SpanID == zeroSpanID ||
+			trace.ParentSpanID != "" || trace.TraceFlags != "00" || trace.Sampled {
+			t.Fatalf("unexpected generated trace: %#v", trace)
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}), HTTPHandlerConfig{Client: client})

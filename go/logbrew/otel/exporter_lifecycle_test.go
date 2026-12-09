@@ -40,6 +40,9 @@ func TestSpanExporterShutdownDeadlineDuringExport(t *testing.T) {
 			}
 
 			exporter := newLifecycleExporter(t, client, config)
+			if stage == "span conversion" {
+				assertLifecycleResult(t, exporter.ExportSpans(t.Context(), spans[:1]))
+			}
 			exported := make(chan error, 1)
 			go func() { exported <- exporter.ExportSpans(t.Context(), []sdktrace.ReadOnlySpan{active}) }()
 			waitLifecycleSignal(t, started)
@@ -51,13 +54,26 @@ func TestSpanExporterShutdownDeadlineDuringExport(t *testing.T) {
 			stopped := make(chan error, 1)
 			go func() { stopped <- exporter.Shutdown(ctx) }()
 			shutdownErr := waitLifecycleResult(t, stopped)
-			unblock()
-			assertLifecycleResult(t, waitLifecycleResult(t, exported))
-			assertLifecycleResult(t, waitLifecycleResult(t, logged))
-
 			if !errors.Is(shutdownErr, context.DeadlineExceeded) {
+				unblock()
 				t.Fatalf("shutdown must wait for active export within its context, got %v", shutdownErr)
 			}
+
+			waitingStop := make(chan error, 1)
+			go func() { waitingStop <- exporter.Shutdown(t.Context()) }()
+			select {
+			case err := <-waitingStop:
+				unblock()
+				assertLifecycleResult(t, waitLifecycleResult(t, exported))
+				assertLifecycleResult(t, waitLifecycleResult(t, logged))
+				t.Fatalf("shutdown returned before the active span was queued: %v", err)
+			case <-time.After(20 * time.Millisecond):
+			}
+
+			unblock()
+			assertLifecycleResult(t, waitLifecycleResult(t, exported))
+			assertLifecycleResult(t, waitLifecycleResult(t, waitingStop))
+			assertLifecycleResult(t, waitLifecycleResult(t, logged))
 
 			assertLifecycleResult(t, exporter.Shutdown(t.Context()))
 			assertLifecycleResult(t, writeLifecycleLog(t.Context(), client, active.SpanContext(), "after_shutdown"))
@@ -65,52 +81,15 @@ func TestSpanExporterShutdownDeadlineDuringExport(t *testing.T) {
 				t.Fatal("closed exporter accepted another span batch")
 			}
 
+			wantSpans := []sdktrace.ReadOnlySpan{spans[1]}
+			if stage == "span conversion" {
+				wantSpans = spans[:2]
+			}
 			payload, events := lifecycleEvents(t, client)
-			assertLifecycleEvents(t, events, []sdktrace.ReadOnlySpan{spans[1]}, 9)
+			assertLifecycleEvents(t, events, wantSpans, 9)
 			assertLifecyclePrivacy(t, payload)
 		})
 	}
-}
-
-func TestSpanExporterShutdownWaitsForActiveExport(t *testing.T) {
-	t.Parallel()
-
-	client := newLifecycleClient(t)
-	spans := lifecycleSpans(t)
-	exporter := newLifecycleExporter(t, client, lifecycleConfig())
-	assertLifecycleResult(t, exporter.ExportSpans(t.Context(), spans[:1]))
-
-	started, release := make(chan struct{}), make(chan struct{})
-	unblock := sync.OnceFunc(func() { close(release) })
-	defer unblock()
-
-	active := gatedLifecycleSpan{ReadOnlySpan: spans[1], started: started, release: release}
-	exported := make(chan error, 1)
-	go func() { exported <- exporter.ExportSpans(t.Context(), []sdktrace.ReadOnlySpan{active}) }()
-	waitLifecycleSignal(t, started)
-
-	stopped := make(chan error, 1)
-	go func() { stopped <- exporter.Shutdown(t.Context()) }()
-	logged := writeLifecycleLogs(t.Context(), client, active.SpanContext(), 8)
-
-	select {
-	case err := <-stopped:
-		unblock()
-		assertLifecycleResult(t, waitLifecycleResult(t, exported))
-		assertLifecycleResult(t, waitLifecycleResult(t, logged))
-		t.Fatalf("shutdown returned before the active span was queued: %v", err)
-	case <-time.After(50 * time.Millisecond):
-	}
-
-	unblock()
-	assertLifecycleResult(t, waitLifecycleResult(t, exported))
-	assertLifecycleResult(t, waitLifecycleResult(t, stopped))
-	assertLifecycleResult(t, waitLifecycleResult(t, logged))
-	assertLifecycleResult(t, exporter.Shutdown(t.Context()))
-
-	payload, events := lifecycleEvents(t, client)
-	assertLifecycleEvents(t, events, spans[:2], 8)
-	assertLifecyclePrivacy(t, payload)
 }
 
 func TestSpanExporterCancelledExportAndDeliveryRetry(t *testing.T) {

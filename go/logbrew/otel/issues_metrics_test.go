@@ -121,6 +121,9 @@ func TestSpanExporterSendsAnIssueForARecordedError(t *testing.T) {
 }
 
 func TestMetricExporterMapsDataPointsLikeTheOTLPIntake(t *testing.T) {
+	if _, err := logbrewotel.NewMetricExporter(nil, logbrewotel.MetricExporterConfig{}); err == nil {
+		t.Fatal("nil client was accepted")
+	}
 	client := bridgeClient(t)
 	exporter, err := logbrewotel.NewMetricExporter(client, logbrewotel.MetricExporterConfig{EventIDPrefix: "checkout_otel"})
 	if err != nil {
@@ -168,12 +171,6 @@ func TestMetricExporterMapsDataPointsLikeTheOTLPIntake(t *testing.T) {
 	}
 	if err := exporter.Export(ctx, nil); err == nil {
 		t.Fatal("export after shutdown succeeded")
-	}
-}
-
-func TestNewMetricExporterRequiresAClient(t *testing.T) {
-	if _, err := logbrewotel.NewMetricExporter(nil, logbrewotel.MetricExporterConfig{}); err == nil {
-		t.Fatal("nil client was accepted")
 	}
 }
 

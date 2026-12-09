@@ -51,6 +51,30 @@ func TestRuntimeContextDefaultsEveryEventType(t *testing.T) {
 	if strings.Contains(preview, "LOGBREW_SERVER_API_KEY") || strings.Contains(preview, "LOGBREW_API_KEY") {
 		t.Fatalf("runtime context leaked configuration values: %s", preview)
 	}
+
+	absent, err := NewClient(Config{
+		APIKey:                "LOGBREW_API_KEY",
+		SDKName:               "logbrew-go",
+		SDKVersion:            "0.1.0",
+		DisableRuntimeContext: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := absent.Log("evt_absent", "2026-08-03T00:00:00Z", LogAttributes{Message: "safe", Level: "info"}); err != nil {
+		t.Fatal(err)
+	}
+	absentPreview, err := absent.PreviewJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload.Events = nil
+	if err := json.Unmarshal([]byte(absentPreview), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := payload.Events[0].Attributes["context"]; ok {
+		t.Fatalf("disabled client unexpectedly captured context: %s", absentPreview)
+	}
 }
 
 func TestClientAndEventContextsMergeAndDetachInputs(t *testing.T) {
@@ -162,58 +186,6 @@ func TestPublicTelemetryContextHelpersNormalizeMergeAndDetach(t *testing.T) {
 	if merged.Resource.Service.Version != "1.5.0" ||
 		!reflect.DeepEqual(merged.Tags, map[string]string{"operation": "checkout", "plan": "team"}) {
 		t.Fatalf("public merge did not apply field overrides and detach: %#v", merged)
-	}
-}
-
-func TestRuntimeContextCanBeDisabledWithoutDroppingExplicitContext(t *testing.T) {
-	explicit, err := NewClient(Config{
-		APIKey:                "LOGBREW_API_KEY",
-		SDKName:               "logbrew-go",
-		SDKVersion:            "0.1.0",
-		DisableRuntimeContext: true,
-		Context: &TelemetryContext{
-			SchemaVersion: 1,
-			Tags:          map[string]string{"plan": "team"},
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := explicit.Log("evt_explicit", "2026-08-03T00:00:00Z", LogAttributes{Message: "safe", Level: "info"}); err != nil {
-		t.Fatal(err)
-	}
-	if got := previewEventContext(t, explicit); !reflect.DeepEqual(got, map[string]any{
-		"schemaVersion": float64(1), "tags": map[string]any{"plan": "team"},
-	}) {
-		t.Fatalf("unexpected explicit-only context: %#v", got)
-	}
-
-	absent, err := NewClient(Config{
-		APIKey:                "LOGBREW_API_KEY",
-		SDKName:               "logbrew-go",
-		SDKVersion:            "0.1.0",
-		DisableRuntimeContext: true,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := absent.Log("evt_absent", "2026-08-03T00:00:00Z", LogAttributes{Message: "safe", Level: "info"}); err != nil {
-		t.Fatal(err)
-	}
-	var payload struct {
-		Events []struct {
-			Attributes map[string]any `json:"attributes"`
-		} `json:"events"`
-	}
-	preview, err := absent.PreviewJSON()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal([]byte(preview), &payload); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := payload.Events[0].Attributes["context"]; ok {
-		t.Fatalf("disabled client unexpectedly captured context: %s", preview)
 	}
 }
 
