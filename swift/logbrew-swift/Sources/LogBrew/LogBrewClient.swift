@@ -4,6 +4,7 @@ public final class LogBrewClient: @unchecked Sendable {
     private let engine: DeliveryEngine
     private let baseContext: TelemetryContext?
     private let breadcrumbStore = IssueBreadcrumbStore()
+    let visitSource = VisitSourceStore()
     private let appStart: AppStartRecorder?
 
     /// Creates a client. On macOS and Linux, a nil or blank `apiKey` reads `LOGBREW_SERVER_API_KEY`.
@@ -207,7 +208,7 @@ public final class LogBrewClient: @unchecked Sendable {
                 TelemetryContext(trace: telemetryTraceContext(activeTrace)),
             )
         }
-        return try mergeTelemetryContexts(context, event)
+        return try visitSource.adding(to: mergeTelemetryContexts(context, event))
     }
 }
 

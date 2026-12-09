@@ -88,6 +88,8 @@ int main(void) {
     };
     LBWClient *client = [[LBWClient alloc] initWithConfig:config error:&error];
     Check(client != nil, error, @"client");
+    [client setVisitSourceFromURL:[NSURL URLWithString:@"https://shop.example/checkout?utm_source=newsletter&utm_medium=email&utm_campaign=spring"]
+                         referrer:nil];
     LBWHTTPTransport *transport = [[LBWHTTPTransport alloc] initWithEndpoint:endpoint headers:nil timeout:10.0 error:&error];
     Check(transport != nil, error, @"transport");
 

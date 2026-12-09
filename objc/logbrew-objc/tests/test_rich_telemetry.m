@@ -488,6 +488,116 @@ static void LBWTestInvalidEvidenceFailsClosed(void) {
   LBWAssert(client.pendingEvents == 0U, @"invalid exception chain entered the queue");
 }
 
+static LBWClient *LBWVisitSourceClient(NSDictionary<NSString *, NSString *> *_Nullable tags) {
+  NSError *error = nil;
+  LBWConfig *config = [LBWConfig configWithAPIKey:@"LOGBREW_API_KEY"];
+  config.includeAutomaticContext = NO;
+  if (tags != nil) {
+    config.context = @{@"schemaVersion": @1, @"tags": tags};
+  }
+  LBWClient *client = [[LBWClient alloc] initWithConfig:config error:&error];
+  LBWAssert(client != nil, [NSString stringWithFormat:@"visit source client failed: %@", error]);
+  return client;
+}
+
+static void LBWVisitSourceLog(LBWClient *client, NSString *eventID) {
+  NSError *error = nil;
+  LBWAssert([client logWithID:eventID
+                    timestamp:@"2026-12-09T10:00:00Z"
+                   attributes:@{@"message": @"app opened", @"level": @"info"}
+                        error:&error],
+            [NSString stringWithFormat:@"visit source log failed: %@", error]);
+}
+
+static NSDictionary<NSString *, NSString *> *LBWVisitSourceEventTags(LBWClient *client, NSString *eventID) {
+  NSDictionary *tags = LBWEventWithID(LBWPayload(client), eventID)[@"attributes"][@"context"][@"tags"];
+  return tags != nil ? tags : @{};
+}
+
+static void LBWTestVisitSource(void) {
+  NSError *error = nil;
+  LBWClient *client = LBWVisitSourceClient(nil);
+  [client setVisitSourceFromURL:[NSURL URLWithString:@"https://shop.example/products/42?utm_source=newsletter&utm_medium=email&utm_campaign=spring+sale%21&utm_term=boots&email=ada%40example.com"]
+                       referrer:[NSURL URLWithString:@"https://News.Example.org/story/9?ref=1"]];
+  LBWVisitSourceLog(client, @"evt_log_open");
+  LBWAssert([client issueWithID:@"evt_issue_open"
+                      timestamp:@"2026-12-09T10:00:01Z"
+                     attributes:@{@"title": @"Checkout failed", @"level": @"error"}
+                          error:&error],
+            [NSString stringWithFormat:@"visit source issue failed: %@", error]);
+  LBWAssert([client spanWithID:@"evt_span_open"
+                     timestamp:@"2026-12-09T10:00:02Z"
+                    attributes:@{
+                      @"name": @"GET /products/:id",
+                      @"traceId": @"4bf92f3577b34da6a3ce929d0e0e4736",
+                      @"spanId": @"00f067aa0ba902b7",
+                      @"status": @"ok"
+                    }
+                         error:&error],
+            [NSString stringWithFormat:@"visit source span failed: %@", error]);
+  NSDictionary *expected = @{
+    @"utm_source": @"newsletter",
+    @"utm_medium": @"email",
+    @"utm_campaign": @"spring sale!",
+    @"referrer_domain": @"news.example.org"
+  };
+  for (NSString *eventID in @[@"evt_log_open", @"evt_issue_open", @"evt_span_open"]) {
+    LBWAssert([LBWVisitSourceEventTags(client, eventID) isEqualToDictionary:expected],
+              [NSString stringWithFormat:@"%@ must carry the visit source", eventID]);
+  }
+
+  client = LBWVisitSourceClient(@{@"utm_source": @"partner"});
+  [client setVisitSourceFromURL:[NSURL URLWithString:@"checkout://cart?utm_source=ads&utm_medium=cpc"] referrer:nil];
+  LBWVisitSourceLog(client, @"evt_log_campaign");
+  [client setVisitSourceFromURL:[NSURL URLWithString:@"checkout://orders"] referrer:nil];
+  LBWVisitSourceLog(client, @"evt_log_direct");
+  LBWAssert([LBWVisitSourceEventTags(client, @"evt_log_campaign") isEqualToDictionary:@{@"utm_source": @"partner", @"utm_medium": @"cpc"}],
+            @"app tags must win over the link");
+  LBWAssert([LBWVisitSourceEventTags(client, @"evt_log_direct") isEqualToDictionary:@{@"utm_source": @"partner"}],
+            @"the next link must replace the source");
+
+  client = LBWVisitSourceClient(nil);
+  NSString *tooLong = [@"" stringByPaddingToLength:101U withString:@"a" startingAtIndex:0U];
+  NSMutableString *encodedLongest = [NSMutableString string];
+  for (NSUInteger index = 0U; index < 100U; index++) {
+    [encodedLongest appendString:@"%F0%9F%8D%BA"];
+  }
+  NSURL *bounded = [NSURL URLWithString:[NSString stringWithFormat:@"https://shop.example/?utm_source=%@&utm_source=second&utm_medium=%@&utm_campaign=%%20%%0A", tooLong, encodedLongest]];
+  [client setVisitSourceFromURL:bounded referrer:[NSURL URLWithString:@"https://SHOP.example/home"]];
+  LBWVisitSourceLog(client, @"evt_log_same_site");
+  [client setVisitSourceFromURL:bounded referrer:[NSURL URLWithString:@"android-app://com.example.reader"]];
+  LBWVisitSourceLog(client, @"evt_log_app_referrer");
+  NSString *longest = [encodedLongest stringByRemovingPercentEncoding];
+  for (NSString *eventID in @[@"evt_log_same_site", @"evt_log_app_referrer"]) {
+    LBWAssert([LBWVisitSourceEventTags(client, eventID) isEqualToDictionary:@{@"utm_medium": longest}],
+              [NSString stringWithFormat:@"%@ must keep only bounded values from the link", eventID]);
+  }
+
+  NSMutableDictionary<NSString *, NSString *> *appTags = [NSMutableDictionary dictionary];
+  for (NSUInteger index = 1U; index <= 30U; index++) {
+    appTags[[NSString stringWithFormat:@"tag_%lu", (unsigned long)index]] = @"value";
+  }
+  client = LBWVisitSourceClient(appTags);
+  [client setVisitSourceFromURL:[NSURL URLWithString:@"https://shop.example/?utm_source=ads&utm_medium=cpc&utm_campaign=spring"] referrer:nil];
+  LBWVisitSourceLog(client, @"evt_log_full");
+  LBWAssert([LBWVisitSourceEventTags(client, @"evt_log_full") isEqualToDictionary:appTags],
+            @"a full tag set must keep the app tags and still send the event");
+
+  client = LBWVisitSourceClient(nil);
+  NSUserActivity *activity = [[NSUserActivity alloc] initWithActivityType:NSUserActivityTypeBrowsingWeb];
+  activity.webpageURL = [NSURL URLWithString:@"https://shop.example/launch?utm_source=podcast&utm_campaign=winter"];
+  activity.referrerURL = [NSURL URLWithString:@"https://search.example/results"];
+  [client setVisitSourceFromUserActivity:activity];
+  [client setVisitSourceFromUserActivity:[[NSUserActivity alloc] initWithActivityType:@"co.logbrew.checkout.handoff"]];
+  LBWVisitSourceLog(client, @"evt_log_universal");
+  LBWAssert([LBWVisitSourceEventTags(client, @"evt_log_universal") isEqualToDictionary:@{
+              @"utm_source": @"podcast",
+              @"utm_campaign": @"winter",
+              @"referrer_domain": @"search.example"
+            }],
+            @"a universal link must record its web page and referrer");
+}
+
 int main(void) {
   @autoreleasepool {
     LBWTestSharedContext();
@@ -495,6 +605,7 @@ int main(void) {
     LBWTestIssueEvidence();
     LBWTestSpanTraceCanonicality();
     LBWTestInvalidEvidenceFailsClosed();
+    LBWTestVisitSource();
     printf("objc rich telemetry tests passed\n");
   }
   return 0;

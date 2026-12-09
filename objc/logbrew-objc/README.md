@@ -109,6 +109,30 @@ Automatic context is enabled by default. It contains only the Objective-C runtim
 
 Session and subject identifiers are explicit, app-owned, opaque values. Use `kind: user` or `kind: anonymous`; do not send names, email addresses, IP addresses, access values, or other profile data. `LBWTelemetry` scopes are synchronous and thread-local. Capture `LBWTelemetry.currentContext` and activate it again when work crosses a dispatch queue or thread; do not assume a scope follows asynchronous work automatically.
 
+## Campaign Attribution
+
+Call `setVisitSourceFromURL:referrer:` with the link that opened the app. The client then reads `utm_source`, `utm_medium`, and `utm_campaign` from the link, and the host name of the referring web site, if that site is not the link's own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on every later event. This is the app version of the landing page that the browser SDK reads.
+
+```objc
+- (BOOL)application:(UIApplication *)app
+            openURL:(NSURL *)url
+            options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options {
+  [client setVisitSourceFromURL:url referrer:nil];
+  return YES;
+}
+
+- (BOOL)application:(UIApplication *)application
+    continueUserActivity:(NSUserActivity *)userActivity
+      restorationHandler:(void (^)(NSArray<id<UIUserActivityRestoring>> *))restorationHandler {
+  [client setVisitSourceFromUserActivity:userActivity];
+  return YES;
+}
+```
+
+A universal link activity (`NSUserActivityTypeBrowsingWeb`) gives its web page and its `referrerURL`. Other activity types change nothing. Each call replaces the source of the previous link, so a link without campaign values clears it.
+
+Nothing else from the link or the referrer is read: no other query values, no path, no referrer path, and no value longer than 100 characters. Tags you set in a context win over these. When the tags of an event and the source together are more than 32, the event keeps only its own tags. The client records nothing until you call one of these methods.
+
 ## Issue Diagnostics
 
 Keep a bounded oldest-to-newest trail, then build a structured handled-error issue without copying the NSError description or `userInfo`:
