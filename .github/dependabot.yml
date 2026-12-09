@@ -298,7 +298,8 @@ updates:
   # The uv updater pins an updated package for every Python version that a
   # universal lockfile covers, so it cannot update a package that dropped
   # Python 3.10 there. The Python 3.10 lockfile resolves for Python 3.10 only
-  # and has its own directory.
+  # and has its own directory. Its .python-version makes the updater skip
+  # releases that need a later Python.
   - package-ecosystem: uv
     directories:
       - /scripts/lockfiles/python
