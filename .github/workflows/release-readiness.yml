@@ -236,9 +236,16 @@ jobs:
           bun-version: "1.4.5"
           no-cache: true
 
-      - name: Install dependencies and package-manager shims
+      # Corepack downloads pnpm on first use, and pnpm then downloads its own
+      # binary. Do both here so that no test waits on the network.
+      - name: Set up pnpm
         run: |
           corepack enable
+          corepack install --global "pnpm@12.18.0+sha512.9d7882d5dc82147ecfc4e062aa34834e0ad0296710a1837a1115ae012127d36b7109e321ac1598a1dd0a65597681b1e99917e12ed0d749eae91187943363beb3"
+          pnpm --version
+
+      - name: Install dependencies
+        run: |
           while IFS= read -r dir; do
             if [ -f "$dir/package-lock.json" ]; then
               (cd "$dir" && npm ci)
