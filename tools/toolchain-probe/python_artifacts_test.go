@@ -661,6 +661,23 @@ func TestPythonResolvePublicFailures(t *testing.T) {
 	runPython(t, registry, exitFailure, "mkdir "+filepath.Dir(arguments[10])+": not a directory", arguments...)
 }
 
+func TestPythonCheckPublished(t *testing.T) {
+	root, _ := pythonFixture(t)
+	registry := pypiRegistry(t, root)
+	registry[pypiAPIRoot+"logbrew-flask/1.2.3/json"] = &publicResponse{status: http.StatusNotFound}
+	runPython(t, registry, exitOK, "", "check-published", "--directory", root)
+	sdk := testPythonCatalog(t)[0]
+	setPythonFile(t, registry, sdk, "wheel", wheelBytes(t, sdk, pythonVersion, pythonMetadata(sdk.id, pythonVersion)+"x"))
+	runPython(t, registry, exitFailure, "public artifact verification failed: logbrew-sdk "+
+		"logbrew_sdk-1.2.3-py3-none-any.whl contentSha256 differs from the source build",
+		"check-published", "--directory", root)
+	if err := os.Remove(filepath.Join(root, "logbrew_flask", "logbrew_flask-1.2.3-py3-none-any.whl")); err != nil {
+		t.Fatal(err)
+	}
+	runPython(t, registry, exitFailure, "public artifact verification failed: logbrew-flask logbrew_flask "+
+		"needs exactly one source-built wheel", "check-published", "--directory", root)
+}
+
 func setPythonFile(t *testing.T, registry publicRegistry, candidate pythonPackage, kind string, body []byte) {
 	t.Helper()
 	name := candidate.artifact(pythonVersion, kind)

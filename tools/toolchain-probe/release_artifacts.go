@@ -27,7 +27,7 @@ import (
 const (
 	releaseArtifactsMode  = "release-artifacts"
 	releaseArtifactsUsage = "usage: release-artifacts dotnet|nuget-public [flags] | release-artifacts nuget-content PACKAGE | " +
-		"release-artifacts python create|verify|check-manifest|normalize-sdist|resolve-public [flags] [SDIST...] | " +
+		"release-artifacts python create|verify|check-manifest|normalize-sdist|resolve-public|check-published [flags] [SDIST...] | " +
 		"release-artifacts native-manifest|native-upload|js-prepare|js-manifest|js-symbolicate|js-fake-intake [flags] | " +
 		"release-artifacts receipt ids|bind|attest|extract [flags]\n"
 	packageSignature = ".signature.p7s"
@@ -45,6 +45,7 @@ var (
 		"python verify":          {{"directory", "manifest"}, nil},
 		"python check-manifest":  {{"manifest", "source-commit"}, {"python-version"}},
 		"python normalize-sdist": {{"source-date-epoch"}, nil},
+		"python check-published": {{"directory"}, nil},
 		"python resolve-public": {{"directory", "manifest", "output-directory", "public-manifest", "reconciliation"},
 			nil},
 	}
