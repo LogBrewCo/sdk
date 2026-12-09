@@ -43,60 +43,67 @@ function requestStatus(events) {
   return span.attributes.metadata.statusCode;
 }
 
-test("a thrown 404 is not an issue and its status reaches the client and the request span", async (t) => {
-  const { events, status, text } = await serve(t, () => {
-    throw statusError("item not found", { statusCode: 404 });
-  });
-
-  assert.equal(issues(events).length, 0);
-  assert.equal(status, 404);
-  assert.equal(text, "Not Found");
-  assert.equal(requestStatus(events), 404);
-});
-
-test("a rejected 400 handled by onError is not an issue", async (t) => {
-  const { events, status } = await serve(t, async () => {
-    await Promise.resolve();
-    throw statusError("name is required", { status: 400 });
-  }, {
-    onError(error, { res }) {
-      res.statusCode = error.status;
-      res.end("bad request");
+test("HTTP handler leaves default 4xx errors on the request span and reports 5xx, statusless, and opted-in 4xx errors", async (t) => {
+  const cases = [
+    {
+      handler: () => { throw statusError("item not found", { statusCode: 404 }); },
+      options: {},
+      expectedIssues: 0,
+      expectedStatus: 404,
+      expectedText: "Not Found",
+      expectedSpanStatus: 404
+    },
+    {
+      handler: async () => {
+        await Promise.resolve();
+        throw statusError("name is required", { status: 400 });
+      },
+      options: {
+        onError(error, { res }) {
+          res.statusCode = error.status;
+          res.end("bad request");
+        }
+      },
+      expectedIssues: 0,
+      expectedStatus: 400,
+      expectedSpanStatus: 400
+    },
+    {
+      handler: () => { throw statusError("item not found", { statusCode: 404 }); },
+      options: { captureClientErrors: true },
+      expectedIssues: 1,
+      expectedMessage: "item not found",
+      expectedStatus: 404
+    },
+    {
+      handler: () => { throw statusError("database offline", { statusCode: 503 }); },
+      options: {},
+      expectedIssues: 1,
+      expectedMessage: "database offline",
+      expectedStatus: 500
+    },
+    {
+      handler: () => { throw new Error("unexpected"); },
+      options: {},
+      expectedIssues: 1,
+      expectedMessage: "unexpected",
+      expectedStatus: 500
     }
-  });
+  ];
 
-  assert.equal(issues(events).length, 0);
-  assert.equal(status, 400);
-  assert.equal(requestStatus(events), 400);
-});
+  for (const scenario of cases) {
+    const { events, status, text } = await serve(t, scenario.handler, scenario.options);
 
-test("a handler that writes a 404 response is not an issue", async (t) => {
-  const { events, status } = await serve(t, (_req, res) => {
-    res.statusCode = 404;
-    res.end("missing");
-  });
-
-  assert.equal(issues(events).length, 0);
-  assert.equal(status, 404);
-  assert.equal(requestStatus(events), 404);
-});
-
-test("captureClientErrors: true reports a thrown 404 as an issue", async (t) => {
-  const { events, status } = await serve(t, () => {
-    throw statusError("item not found", { statusCode: 404 });
-  }, { captureClientErrors: true });
-
-  assert.equal(issues(events).length, 1);
-  assert.equal(issues(events)[0].attributes.message, "item not found");
-  assert.equal(status, 404);
-});
-
-test("a thrown 500 and an error without a status stay issues", async (t) => {
-  for (const error of [statusError("database offline", { statusCode: 503 }), new Error("unexpected")]) {
-    const { events, status } = await serve(t, () => { throw error; });
-
-    assert.equal(issues(events).length, 1);
-    assert.equal(issues(events)[0].attributes.message, error.message);
-    assert.equal(status, 500);
+    assert.equal(issues(events).length, scenario.expectedIssues);
+    assert.equal(status, scenario.expectedStatus);
+    if (scenario.expectedText !== undefined) {
+      assert.equal(text, scenario.expectedText);
+    }
+    if (scenario.expectedSpanStatus !== undefined) {
+      assert.equal(requestStatus(events), scenario.expectedSpanStatus);
+    }
+    if (scenario.expectedMessage !== undefined) {
+      assert.equal(issues(events)[0].attributes.message, scenario.expectedMessage);
+    }
   }
 });

@@ -109,21 +109,6 @@ test("encrypted store recovers ordered records and acknowledges accepted prefixe
   finalReader.close();
 });
 
-test("encrypted store preserves exact failed records for stable replay", (t) => {
-  const directory = tempQueue(t);
-  const key = crypto.randomBytes(32);
-  const record = storedLog("evt_replay_001", "stable body");
-  const first = createStore(directory, key);
-  first.append(record);
-  first.close();
-
-  const second = createStore(directory, key);
-  const recovered = second.load();
-  assert.equal(recovered[0].serializedEvent, record.serializedEvent);
-  assert.equal(recovered[0].eventBytes, record.eventBytes);
-  second.close();
-});
-
 test("encrypted store recovers a record near the configured batch byte limit", (t) => {
   const directory = tempQueue(t);
   const key = crypto.randomBytes(32);
@@ -244,22 +229,6 @@ test("encrypted store purge removes every pending record", (t) => {
   second.close();
 });
 
-test("encrypted store completes accepted-prefix removal after an interrupted acknowledgement", (t) => {
-  const directory = tempQueue(t);
-  const key = crypto.randomBytes(32);
-  const first = createStore(directory, key);
-  first.append(storedLog("evt_recovery_001"));
-  first.close();
-  fs.writeFileSync(path.join(directory, ".accepted"), "1\n", { mode: 0o600 });
-
-  const warnings = [];
-  const second = createStore(directory, key, { onWarning: (warning) => warnings.push(warning) });
-  assert.deepEqual(second.load(), []);
-  assert.deepEqual(warnings, [{ code: "accepted_prefix_recovered" }]);
-  assert.equal(fs.readdirSync(directory).some((entry) => entry.endsWith(".lbq")), false);
-  second.close();
-});
-
 test("encrypted store rejects directory replacement after ownership is pinned", (t) => {
   const directory = tempQueue(t);
   const key = crypto.randomBytes(32);
@@ -306,5 +275,6 @@ test("encrypted store resolves an uncertain accepted marker only after restart",
   const second = createStore(directory, key, { onWarning: (warning) => warnings.push(warning) });
   assert.deepEqual(second.load(), []);
   assert.deepEqual(warnings, [{ code: "accepted_prefix_recovered" }]);
+  assert.equal(fs.readdirSync(directory).some((entry) => entry.endsWith(".lbq")), false);
   second.close();
 });

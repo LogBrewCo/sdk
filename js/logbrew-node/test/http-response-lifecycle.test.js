@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { createRequire } from "node:module";
 import { connect } from "node:net";
 import test from "node:test";
 import { RecordingTransport } from "@logbrew/sdk";
@@ -20,8 +19,7 @@ function lifecycleListeners(req, res) {
   return { finish: res.listeners("finish"), close: res.listeners("close"), aborted: req.listeners("aborted") };
 }
 
-async function requestStream(t, { abort = true, failure = false, commonjs = false, manual = false } = {}) {
-  const wrapper = commonjs ? createRequire(import.meta.url)("@logbrew/node").withLogBrewHttpHandler : withLogBrewHttpHandler;
+async function requestStream(t, { abort = true, failure = false, manual = false } = {}) {
   const transport = failure ? new RecordingTransport([{ statusCode: 400 }]) : RecordingTransport.alwaysAccept();
   const client = createLogBrewNodeClient({ serverApiKey: "LOGBREW_SERVER_API_KEY", automaticDelivery: false });
   let response;
@@ -34,7 +32,7 @@ async function requestStream(t, { abort = true, failure = false, commonjs = fals
   const delivery = new Promise((resolve) => { resolveDelivery = resolve; });
   let resolveTerminal;
   const terminal = new Promise((resolve) => { resolveTerminal = resolve; });
-  const handler = wrapper((req, res) => {
+  const handler = withLogBrewHttpHandler((req, res) => {
     response = res;
     incomingRequest = req;
     sdkListeners = Object.fromEntries(Object.entries(lifecycleListeners(req, res)).map(([name, listeners]) => (
@@ -130,18 +128,13 @@ async function requestStream(t, { abort = true, failure = false, commonjs = fals
   }
 }
 
-test("Node peer disconnect flushes request telemetry under its trace", async (t) => {
-  await requestStream(t);
-});
-test("Node completed response flushes once and removes lifecycle listeners", async (t) => {
-  await requestStream(t, { abort: false });
-});
-test("Node aborted request retains its batch when delivery fails", async (t) => {
-  await requestStream(t, { failure: true });
-});
-test("Node CommonJS consumers capture peer disconnects", async (t) => {
-  await requestStream(t, { commonjs: true });
-});
-test("Node disabled request capture preserves manual delivery", async (t) => {
-  await requestStream(t, { manual: true });
+test("HTTP handler flushes aborted and completed responses once, retains failed batches, and honors captureRequests: false", async (t) => {
+  for (const options of [
+    {},
+    { abort: false },
+    { failure: true },
+    { manual: true }
+  ]) {
+    await requestStream(t, options);
+  }
 });

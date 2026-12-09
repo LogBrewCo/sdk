@@ -23,26 +23,38 @@ async function assertFast(name, work) {
   assert.ok(elapsed < TIME_BUDGET_MS, `${name} took ${elapsed} ms`);
 }
 
-test("operation span labels stay fast on long underscore runs", async () => {
-  const client = newClient();
-  await assertFast("operation span", () => databaseOperationWithLogBrewSpan("Order", {
-    client,
-    operationKind: SLOW_LABEL,
-    system: SLOW_LABEL,
-    operation: async () => 1
-  }));
-});
+test("operation, pg, and redis span labels stay fast on long underscore runs", async () => {
+  const cases = [
+    [
+      "operation span",
+      () => databaseOperationWithLogBrewSpan("Order", {
+        client: newClient(),
+        operationKind: SLOW_LABEL,
+        system: SLOW_LABEL,
+        operation: async () => 1
+      })
+    ],
+    [
+      "pg query",
+      () => {
+        const pgClient = { query: async () => ({ rows: [] }) };
+        instrumentLogBrewPgClient(pgClient, { client: newClient(), operationKind: SLOW_LABEL });
+        return pgClient.query("SELECT 1");
+      }
+    ],
+    [
+      "redis command",
+      () => {
+        const redisClient = { sendCommand: async () => "OK" };
+        instrumentLogBrewRedisClient(redisClient, { client: newClient(), operationName: SLOW_LABEL });
+        return redisClient.sendCommand([SLOW_LABEL]);
+      }
+    ]
+  ];
 
-test("pg query labels stay fast on long underscore runs", async () => {
-  const pgClient = { query: async () => ({ rows: [] }) };
-  instrumentLogBrewPgClient(pgClient, { client: newClient(), operationKind: SLOW_LABEL });
-  await assertFast("pg query", () => pgClient.query("SELECT 1"));
-});
-
-test("redis command labels stay fast on long underscore runs", async () => {
-  const redisClient = { sendCommand: async () => "OK" };
-  instrumentLogBrewRedisClient(redisClient, { client: newClient(), operationName: SLOW_LABEL });
-  await assertFast("redis command", () => redisClient.sendCommand([SLOW_LABEL]));
+  for (const [name, work] of cases) {
+    await assertFast(name, work);
+  }
 });
 
 test("labels keep inner underscores and drop edge underscores", async () => {

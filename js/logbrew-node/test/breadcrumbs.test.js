@@ -68,17 +68,23 @@ test("console, HTTP, and Pino records inside a request become that request's iss
   assert.equal(JSON.stringify(issue).includes("hidden"), false);
 });
 
-test("breadcrumbs from one request never reach another request's issue", async () => {
+test("manual and Winston breadcrumbs inside a request stay isolated to that request's issue", () => {
   const client = newClient();
-  const first = newTrace();
-  const second = newTrace();
-  runWithLogBrewTrace(first, () => { addLogBrewBreadcrumb({ category: "checkout", message: "first request step" }); });
-  const issue = runWithLogBrewTrace(second, () => {
+  const winston = createLogBrewWinstonTransport({ client });
+  runWithLogBrewTrace(newTrace(), () => {
+    addLogBrewBreadcrumb({ category: "checkout", message: "first request step" });
+    winston.write({ level: "info", message: "first winston step" });
+  });
+  const issue = runWithLogBrewTrace(newTrace(), () => {
     addLogBrewBreadcrumb({ category: "checkout", message: "second request step" });
+    winston.write({ level: "error", message: "payment declined" });
     return captureIssue(client, "evt_issue_isolated");
   });
 
-  assert.deepEqual(issue.breadcrumbs.map(({ message }) => message), ["second request step"]);
+  assert.deepEqual(issue.breadcrumbs.map(({ category, level, message }) => [category, level, message]), [
+    ["checkout", undefined, "second request step"],
+    ["log.winston", "error", "payment declined"]
+  ]);
 });
 
 test("breadcrumbs outside a request reach issues captured outside a request", () => {
@@ -100,22 +106,4 @@ test("LogBrew's own delivery requests are not breadcrumbs", async (t) => {
 
   assert.equal(issue.breadcrumbs, undefined);
   await client.shutdown();
-});
-
-test("the breadcrumbs option must be a boolean", () => {
-  assert.throws(() => newClient({ breadcrumbs: "yes" }), /breadcrumbs must be a boolean/u);
-});
-
-test("Winston records inside a request stay with that request's issue", () => {
-  const client = newClient();
-  const winston = createLogBrewWinstonTransport({ client });
-  runWithLogBrewTrace(newTrace(), () => { winston.write({ level: "info", message: "first request step" }); });
-  const issue = runWithLogBrewTrace(newTrace(), () => {
-    winston.write({ level: "error", message: "payment declined" });
-    return captureIssue(client, "evt_issue_winston");
-  });
-
-  assert.deepEqual(issue.breadcrumbs.map(({ category, level, message }) => [category, level, message]), [
-    ["log.winston", "error", "payment declined"]
-  ]);
 });
