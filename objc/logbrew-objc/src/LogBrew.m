@@ -7,7 +7,7 @@
 
 #import <math.h>
 
-NSString *const LogBrewObjectiveCVersion = @"0.2.5";
+NSString *const LogBrewObjectiveCVersion = @"0.2.6";
 NSString *const LBWErrorDomain = @"co.logbrew.sdk";
 NSString *const LBWErrorStableCodeKey = @"LBWStableCode";
 NSString *const LBWErrorRetryableKey = @"LBWRetryable";
@@ -39,6 +39,7 @@ NSString *const LBWErrorRetryableKey = @"LBWRetryable";
 @property(nonatomic) NSMutableArray<NSDictionary<NSString *, id> *> *breadcrumbs;
 @property(nonatomic) BOOL breadcrumbsTruncated;
 @property(nonatomic) LBWDeliveryEngine *deliveryEngine;
+@property(atomic, copy) NSDictionary<NSString *, NSString *> *visitSourceTags;
 
 @end
 
@@ -56,6 +57,46 @@ static void LBWSetError(NSError *_Nullable *_Nullable error, NSError *value) {
   if (error != NULL) {
     *error = value;
   }
+}
+
+static NSString *_Nullable LBWVisitSourceValue(NSString *_Nullable value) {
+  NSString *trimmed = [value stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  NSUInteger characters = [trimmed lengthOfBytesUsingEncoding:NSUTF32LittleEndianStringEncoding] / 4U;
+  if (trimmed.length == 0U || characters > 100U ||
+      [trimmed rangeOfCharacterFromSet:[NSCharacterSet controlCharacterSet]].location != NSNotFound) {
+    return nil;
+  }
+  return trimmed;
+}
+
+static NSString *_Nullable LBWDecodedQueryText(NSString *_Nullable text) {
+  return [[text stringByReplacingOccurrencesOfString:@"+" withString:@" "] stringByRemovingPercentEncoding];
+}
+
+// The browser SDK's campaign rules: utm_source, utm_medium, and utm_campaign from the link, and the
+// host of an outside web referrer. Nothing else from either URL, and no value over 100 characters.
+static NSDictionary<NSString *, NSString *> *LBWVisitSourceTags(NSURL *url, NSURL *_Nullable referrer) {
+  NSMutableDictionary<NSString *, NSString *> *tags = [NSMutableDictionary dictionary];
+  NSURLComponents *page = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
+  for (NSString *key in @[@"utm_source", @"utm_medium", @"utm_campaign"]) {
+    for (NSURLQueryItem *item in page.percentEncodedQueryItems) {
+      if ([LBWDecodedQueryText(item.name) isEqualToString:key]) {
+        NSString *value = LBWVisitSourceValue(LBWDecodedQueryText(item.value));
+        if (value != nil) {
+          tags[key] = value;
+        }
+        break;
+      }
+    }
+  }
+  NSURLComponents *outside = referrer != nil ? [NSURLComponents componentsWithURL:referrer resolvingAgainstBaseURL:NO] : nil;
+  NSString *scheme = outside.scheme.lowercaseString;
+  NSString *domain = LBWVisitSourceValue(outside.host.lowercaseString);
+  if (([scheme isEqualToString:@"https"] || [scheme isEqualToString:@"http"]) && domain != nil &&
+      ![domain isEqualToString:page.host.lowercaseString]) {
+    tags[@"referrer_domain"] = domain;
+  }
+  return [tags copy];
 }
 
 static BOOL LBWIsBlank(NSString *_Nullable value) {
@@ -595,6 +636,33 @@ static NSString *_Nullable LBWNormalizeMetricDescription(
   }
 }
 
+- (void)setVisitSourceFromURL:(NSURL *)url referrer:(NSURL *)referrer {
+  self.visitSourceTags = LBWVisitSourceTags(url, referrer);
+}
+
+- (void)setVisitSourceFromUserActivity:(NSUserActivity *)userActivity {
+  if ([userActivity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb] && userActivity.webpageURL != nil) {
+    [self setVisitSourceFromURL:userActivity.webpageURL referrer:userActivity.referrerURL];
+  }
+}
+
+- (nullable NSDictionary<NSString *, id> *)contextAddingVisitSource:(nullable NSDictionary<NSString *, id> *)context {
+  NSDictionary<NSString *, NSString *> *source = self.visitSourceTags;
+  if (source.count == 0U) {
+    return context;
+  }
+  NSMutableDictionary<NSString *, id> *tags = [source mutableCopy];
+  if (context[@"tags"] != nil) {
+    [tags addEntriesFromDictionary:context[@"tags"]];
+  }
+  if (tags.count > 32U) {
+    return context;
+  }
+  NSMutableDictionary<NSString *, id> *merged = context != nil ? [context mutableCopy] : [@{@"schemaVersion": @1} mutableCopy];
+  merged[@"tags"] = [tags copy];
+  return [merged copy];
+}
+
 - (BOOL)releaseWithID:(NSString *)eventID
             timestamp:(NSString *)timestamp
            attributes:(NSDictionary<NSString *, id> *)attributes
@@ -1039,6 +1107,7 @@ static NSString *_Nullable LBWNormalizeMetricDescription(
       return NO;
     }
   }
+  context = [self contextAddingVisitSource:context];
   if ([type isEqualToString:@"span"]) {
     NSMutableDictionary<NSString *, id> *trace = [@{
       @"traceId": resolvedAttributes[@"traceId"],

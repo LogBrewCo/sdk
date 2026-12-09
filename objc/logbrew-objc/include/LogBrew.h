@@ -356,6 +356,16 @@ typedef NS_ENUM(NSInteger, LBWDeliveryPauseReason) {
                  error:(NSError *_Nullable *_Nullable)error;
 - (void)clearBreadcrumbs;
 
+/// Records where the app was opened from, so every later event carries it as the utm_source,
+/// utm_medium, utm_campaign, and referrer_domain tags. Call it with the URL that opened the app. It
+/// reads only those 3 query values and the host of an outside web referrer, and skips values over
+/// 100 characters. Each call replaces the source of the previous link. Tags the app sets win.
+- (void)setVisitSourceFromURL:(NSURL *)url referrer:(nullable NSURL *)referrer
+    NS_SWIFT_NAME(setVisitSource(from:referrer:));
+/// Records the source of a universal link: the activity's web page and its referrer. Activities of
+/// other types change nothing.
+- (void)setVisitSourceFromUserActivity:(NSUserActivity *)userActivity NS_SWIFT_NAME(setVisitSource(from:));
+
 - (BOOL)releaseWithID:(NSString *)eventID
             timestamp:(NSString *)timestamp
            attributes:(NSDictionary<NSString *, id> *)attributes

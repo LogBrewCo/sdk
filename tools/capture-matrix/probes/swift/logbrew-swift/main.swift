@@ -59,6 +59,7 @@ let environment = ProcessInfo.processInfo.environment
 guard let endpoint = environment["LOGBREW_CAPTURE_ENDPOINT"].flatMap(URL.init(string:)),
       let backend = environment["CAPTURE_BACKEND"].flatMap({ URL(string: "\($0)/checkout") }),
       let refused = URL(string: "http://127.0.0.1:9/payments"),
+      let campaignLink = URL(string: "https://shop.example/checkout?utm_source=newsletter&utm_medium=email&utm_campaign=spring"),
       let work = environment["LOGBREW_CAPTURE_WORK"]
 else {
     throw ProbeSetupError(reason: "LOGBREW_CAPTURE_ENDPOINT, CAPTURE_BACKEND, and LOGBREW_CAPTURE_WORK are required")
@@ -88,6 +89,7 @@ let client = try LogBrewClient.create(
         deployment: TelemetryDeployment(environment: "production", release: "checkout@1.2.3"),
     )),
 )
+client.setVisitSource(from: campaignLink)
 let transport = try HTTPTransport(endpoint: endpoint, timeout: 10)
 let replay = try crashCapture.replayPendingReports(in: client, transport: transport)
 FileHandle.standardError.write(Data("crash replay acknowledged=\(replay.acknowledged) pending=\(replay.pending)\n".utf8))

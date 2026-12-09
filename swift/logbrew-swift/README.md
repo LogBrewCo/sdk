@@ -138,6 +138,40 @@ try await LogBrewTelemetry.withContext(
 
 Context merge order is automatic, client, task-local, active trace, then event; later layers win while resource fields and tags merge. On spans, valid first-class `traceId`, `spanId`, and `parentSpanId` values always replace `context.trace` so one event cannot contradict itself; legacy non-W3C span IDs remain supported without emitting a conflicting typed trace object. Context is schema-versioned, copied into the queued event, and bounded to 256-character values, 200-character opaque IDs, and 32 low-cardinality tags. Trace IDs use W3C hex shapes. Session and subject IDs must be app-owned opaque identifiers; never use names, email addresses, IP addresses, authentication material, or raw user input. `LogBrewTelemetry` uses Swift task-local storage, so nested synchronous and asynchronous scopes unwind without global mutable identity.
 
+## Campaign Attribution
+
+Call `setVisitSource(from:)` with the link that opened the app. The client then reads `utm_source`, `utm_medium`, and `utm_campaign` from the link, and the host name of the referring web site, if that site is not the link's own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on every later event. This is the app version of the landing page that the browser SDK reads.
+
+```swift
+// SwiftUI
+WindowGroup {
+    ContentView()
+        .onOpenURL { url in client.setVisitSource(from: url) }
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+            client.setVisitSource(from: activity)
+        }
+}
+
+// UIKit
+func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+    client.setVisitSource(from: url)
+    return true
+}
+
+func application(
+    _ application: UIApplication,
+    continue userActivity: NSUserActivity,
+    restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
+) -> Bool {
+    client.setVisitSource(from: userActivity)
+    return true
+}
+```
+
+A universal link activity gives its web page and its `referrerURL`. Other activity types change nothing. Pass `referrer:` to `setVisitSource(from:referrer:)` when your app gets the referring web page in a different way. Each call replaces the source of the previous link, so a link without campaign values clears it.
+
+Nothing else from the link or the referrer is read: no other query values, no path, no referrer path, and no value longer than 100 characters. Tags you set in a `TelemetryContext` win over these. When the tags of an event and the source together are more than 32, the event keeps only its own tags. The client records nothing until you call `setVisitSource`.
+
 ## Issue Diagnostics and Breadcrumbs
 
 Use `IssueAttributes.fromError(...)` for a handled Swift error. It records the dynamic error type, a stable mechanism and handled state, and a safe call-site frame using `#fileID`, `#line`, `#column`, and `#function`. Bridged `NSError` underlying and aggregate errors become a bounded parent-first exception chain; automatic descriptions are marked redacted rather than copied, child stack absence is explicit, and cycles or the eight-node cap set the truncation receipt. It deliberately does not format the error, copy its description, capture raw stack text, read locals or arguments, or send an absolute source path. Pass an explicit `message` only when the application has approved that value for display. See the shared [exception-chain contract](../../README.md#exception-chains).
