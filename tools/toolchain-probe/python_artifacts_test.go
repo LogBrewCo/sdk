@@ -82,7 +82,10 @@ func sdistBytes(candidate pythonPackage, version, metadata string) []byte {
 func testPythonCatalog(t *testing.T) []pythonPackage {
 	t.Helper()
 	packages, err := pythonCatalog()
-	if err != nil || len(packages) != 4 || packages[0].id != "logbrew-sdk" || packages[0].directory != "logbrew_py" {
+	llamaIndex := pythonPackage{"llama-index-observability-logbrew", "llama_index_observability_logbrew",
+		"llama_index_observability_logbrew"}
+	if err != nil || len(packages) != 5 || packages[0].id != "logbrew-sdk" || packages[0].directory != "logbrew_py" ||
+		packages[4] != llamaIndex {
 		t.Fatalf("catalog %v %v", packages, err)
 	}
 	return packages
@@ -198,7 +201,7 @@ func TestPythonVerifyRebuildsManifest(t *testing.T) {
 func TestPythonSelection(t *testing.T) {
 	release := pythonRelease{catalog: testPythonCatalog(t)}
 	all := []string{"logbrew-sdk=1.0.0", " logbrew-fastapi = 1.0.0+local.1 ", "logbrew-flask=1.0.0\n",
-		"logbrew-django=1.0.0-rc.1"}
+		"logbrew-django=1.0.0-rc.1", "llama-index-observability-logbrew=1.0.0"}
 	versions, err := release.selection(all)
 	if err != nil || versions["logbrew-fastapi"] != "1.0.0+local.1" || versions["logbrew-flask"] != "1.0.0" {
 		t.Fatalf("selection %v %v", versions, err)

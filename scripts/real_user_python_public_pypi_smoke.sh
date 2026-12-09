@@ -146,17 +146,20 @@ if ! build_native_verifier "$tmp_dir/toolchain-probe" >"$tmp_dir/probe-build.out
     exit 1
 fi
 
+# Each bounded command gets deadline_ms (30 s by default) and a 32 MiB file size limit.
 run_bounded_command() {
     local stdout_path="$1" stderr_path="$2"
     shift 2
-    "$tmp_dir/toolchain-probe" deadline 30000 33554432 "$@" \
+    "$tmp_dir/toolchain-probe" deadline "${deadline_ms:-30000}" 33554432 "$@" \
         >"$stdout_path" 2>"$stderr_path" || return
 }
 
+# The LlamaIndex package pulls about 80 public wheels, llama-index-core and numpy among them,
+# so the install that resolves public dependencies gets 60 s, the deadline tool's maximum.
 install_with_public_dependencies() {
     local python_bin="$1" stdout_path="$2" stderr_path="$3"
     shift 3
-    run_bounded_command "$stdout_path" "$stderr_path" \
+    deadline_ms=60000 run_bounded_command "$stdout_path" "$stderr_path" \
         env UV_CONCURRENT_DOWNLOADS=4 UV_HTTP_TIMEOUT=5 UV_HTTP_RETRIES=0 "$uv_bin" pip install \
         --python "$python_bin" --strict --no-cache --no-config --no-python-downloads \
         --only-binary :all: --default-index "$index_url" "$@"
