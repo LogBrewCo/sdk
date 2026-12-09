@@ -6,8 +6,9 @@
 
 Public Ruby SDK for building, validating, previewing, and flushing LogBrew event batches, with automatic Rails request, database, cache, view, error, ActiveJob, and outbound `Net::HTTP` capture; trace-correlated Rails application logs by explicit opt-in; standard-library delivery; opt-in standard-library `Logger` support; and manual Rack helpers.
 
-The core package has no runtime gem dependencies. Its automatic integration
-activates only inside an application that has already loaded Rails.
+The core package depends only on the `logger` gem, which Ruby 4.0 no longer
+loads by default. Its automatic integration activates only inside an
+application that has already loaded Rails.
 
 ## Install
 
