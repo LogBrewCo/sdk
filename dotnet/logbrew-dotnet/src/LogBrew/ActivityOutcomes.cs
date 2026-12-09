@@ -63,7 +63,7 @@ namespace LogBrew
                 return true;
             }
 
-            var telemetryContext = ActivityTelemetryContext(context, safeOptions);
+            var telemetryContext = ActivityTelemetryContext(ended, context, safeOptions);
             try
             {
                 client.Metric(

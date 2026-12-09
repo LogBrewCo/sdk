@@ -65,6 +65,11 @@ namespace LogBrew
                 mergedTags);
         }
 
+        internal bool HasTag(string key)
+        {
+            return tags != null && tags.ContainsKey(key);
+        }
+
         internal static TelemetryContext WithTrace(TelemetryContext? context, LogBrewTraceContext traceContext)
         {
             ExceptionContract.ThrowIfNull(traceContext, nameof(traceContext));

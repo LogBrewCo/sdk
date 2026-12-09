@@ -51,6 +51,9 @@ using (var http = new HttpClient())
     {
         activity?.SetTag("http.request.method", "GET");
         activity?.SetTag("http.route", "/checkout/{cartId}");
+        activity?.SetTag("server.address", "shop.example.com");
+        activity?.SetTag("url.query", "utm_source=newsletter&utm_medium=email&utm_campaign=spring");
+        activity?.SetTag("http.request.header.referer", new[] { "https://news.example.org/issue/12" });
         logger.LogInformation("checkout started for {CartId}", "cart-1");
         await http.GetAsync(new Uri($"http://127.0.0.1:{catalogPort}/items"));
         activity?.SetTag("http.response.status_code", 200);

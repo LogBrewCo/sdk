@@ -107,10 +107,10 @@
       },
       "method": "LogBrewClient with automatic HttpTransport delivery, service and deployment context in LogBrewClientOptions, the ILogger provider, and LogBrewHttpRequestTelemetry for one request that succeeds and one whose thrown exception becomes an issue through IssueAttributes.FromException; the core has no framework hooks, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew",
-      "inputs": "ed0c371b30e29d6bbd25e9ecf0a1ae9ba503bc5d1291f17f23468b5a18a37a0d"
+      "inputs": "9a2ab4637fea92ceab58d4c2c9911baf3d59485870b3b7b19cce76f73dfcdc42"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.AspNetCore": {
-      "share": 91.7,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
@@ -121,7 +121,7 @@
         "metrics": "sent",
         "user": "sent",
         "session": "n/a",
-        "source": "missing",
+        "source": "sent",
         "release": "sent",
         "environment": "sent",
         "service": "sent"
@@ -129,9 +129,7 @@
       "not_applicable": {
         "session": "a server request has no client session"
       },
-      "missing": [
-        "source"
-      ],
+      "missing": [],
       "events": {
         "environment": 1,
         "issue": 1,
@@ -140,9 +138,9 @@
         "release": 1,
         "span": 6
       },
-      "method": "ASP.NET Core minimal API with builder.AddLogBrew() configured through LOGBREW_* variables, information-level ILogger capture, dependency telemetry, a request context provider for the user, and app.UseLogBrew(); one request that succeeds and calls a dependency, and one whose handler throws",
+      "method": "ASP.NET Core minimal API with builder.AddLogBrew() configured through LOGBREW_* variables, information-level ILogger capture, dependency telemetry, a request context provider for the user, and app.UseLogBrew(); one request from a campaign link that succeeds and calls a dependency, and one whose handler throws",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.AspNetCore",
-      "inputs": "689943cd01ceb97548a2fadc8f3636dbbf74aa240304aa78d1c10efe9e236ab1"
+      "inputs": "d1eddd2a2dc6a82d89dc1dd6f9653307c65e9023de00eeffece98571f6e6997b"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.EntityFrameworkCore": {
       "share": 100.0,
@@ -174,7 +172,7 @@
       },
       "method": "EF Core 10 DbContext on an in-memory SQLite connection with AddLogBrewCommandTelemetry, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; one unit of work under an incoming traceparent that creates, saves, and queries rows, and one raw query that fails in the provider",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.EntityFrameworkCore",
-      "inputs": "ec123efff7dd9b5d37713335ff4cf75505fd4cd395f88d8379442ebb79696aef"
+      "inputs": "e196942bfb020a4b0d54a597b1d6ed086184c1c53ffba568ce73055dcfc55a75"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.Hangfire": {
       "share": 100.0,
@@ -206,7 +204,7 @@
       },
       "method": "Hangfire BackgroundJobServer on Hangfire.InMemory storage (as the package's tests use) with UseLogBrewHangfire, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; one job that succeeds and one that throws with retries off, each setting the user with LogBrewTrace.SetUser and logging inside the job",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.Hangfire",
-      "inputs": "c6364118dba8f062f289fdfa198e2163c5cb31c6ce223d84da13b26230b2c682"
+      "inputs": "e33e55b9f647904aea73f84c9d15449a804025e775089a9db3bec9d934010b1f"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.HttpClient": {
       "share": 100.0,
@@ -238,10 +236,10 @@
       },
       "method": "IHttpClientFactory named client with AddLogBrewCorrelation, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; under an incoming traceparent, one request to a local HttpListener that succeeds and one to a closed port that throws",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.HttpClient",
-      "inputs": "0d1588eb30d4a8c0f57815d919a4adc7d1622d0548be89d3e9fea37527e3a533"
+      "inputs": "ce1c5414677ba15621eef49d972d876f1e3ea4aa9b1822614fe80b2cc230bbd4"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.OpenTelemetry": {
-      "share": 91.7,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
@@ -252,7 +250,7 @@
         "metrics": "sent",
         "user": "sent",
         "session": "n/a",
-        "source": "missing",
+        "source": "sent",
         "release": "sent",
         "environment": "sent",
         "service": "sent"
@@ -260,18 +258,16 @@
       "not_applicable": {
         "session": "a server request has no client session"
       },
-      "missing": [
-        "source"
-      ],
+      "missing": [],
       "events": {
         "issue": 1,
         "log": 2,
         "metric": 2,
         "span": 4
       },
-      "method": "OpenTelemetry TracerProvider with an app ActivitySource and the built-in System.Net.Http source, AddLogBrew processor with service context, the user context active, a LogBrewClient with automatic HttpTransport delivery, deployment context, and the ILogger provider; one server Activity continued from an incoming traceparent that calls a local HttpListener, and one whose outbound call throws, is logged through ILogger, and is recorded with Activity.AddException and an error status",
+      "method": "OpenTelemetry TracerProvider with an app ActivitySource and the built-in System.Net.Http source, AddLogBrew processor with service context, the user context active, a LogBrewClient with automatic HttpTransport delivery, deployment context, and the ILogger provider; one server Activity continued from an incoming traceparent, with the url.query, server.address, and http.request.header.referer tags of a campaign link, that calls a local HttpListener, and one whose outbound call throws, is logged through ILogger, and is recorded with Activity.AddException and an error status",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.OpenTelemetry",
-      "inputs": "4da88f39d5e6377f95a4fdb38e0a96973377ae8956d9d9530e72a5794cf853a8"
+      "inputs": "3fa5fcd0b2ea1c9b86a3a7fe6fad79e20163ffa90595fe6060394c309bf90bff"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.StackExchangeRedis": {
       "share": 100.0,
@@ -303,7 +299,7 @@
       },
       "method": "StackExchange.Redis against a local redis-server started by the probe, with TraceLogBrewCommand and TraceLogBrewCommandAsync, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; under an incoming traceparent, a SET and GET that succeed and an INCR on a text value that the server rejects",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.StackExchangeRedis",
-      "inputs": "f97848d4c7b70c2244d2212fa5a702bfc3bacba7dcddc58223c4b95c913ca772"
+      "inputs": "0cbeff07378b5175e96fbb5ee5f8b8e41432b144cb87c775bb92799aaba6a327"
     },
     "go/logbrew": {
       "share": 100.0,
