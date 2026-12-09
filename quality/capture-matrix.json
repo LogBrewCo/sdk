@@ -1324,7 +1324,7 @@
       },
       "method": "Rails 8.1 app with the gem's automatic Railtie (LOGBREW_SERVER_API_KEY, LOGBREW_ENDPOINT, LOGBREW_CAPTURE_RAILS_LOGS, LOGBREW_CAPTURE_REQUEST_METRICS), an ActionController before_action that calls LogBrew.set_user, and Rails.logger calls; one request that succeeds and one that raises, through the full Rails middleware stack with Rack::MockRequest",
       "probe": "tools/capture-matrix/probes/ruby/logbrew-ruby",
-      "inputs": "2e44a322dc2a195bc1a157a2511ac3dcd7af4ef5909e7c0bdfffd3b816e1e259"
+      "inputs": "111b1a620409ca006e017d284069865428b90b1b5f103a07af2825c2b4c4e6a8"
     },
     "rust/logbrew": {
       "share": 100.0,
