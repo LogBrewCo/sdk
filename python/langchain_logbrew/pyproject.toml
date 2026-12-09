@@ -34,7 +34,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://logbrew.co"
-Documentation = "https://github.com/LogBrewCo/sdk/tree/main/python/langchain_logbrew"
+Documentation = "https://docs.logbrew.co"
 Repository = "https://github.com/LogBrewCo/sdk"
 Issues = "https://github.com/LogBrewCo/sdk/issues"
 
