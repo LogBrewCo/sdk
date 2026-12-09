@@ -1,4 +1,4 @@
-//! Server API key resolution. Each case runs in a child test process that owns its environment.
+//! Server API key resolution. Each environment case runs in a child test process.
 #![cfg(test)]
 use logbrew::{LogBrewClient, LogEvent, Transport, TransportError, TransportResponse};
 use std::env;
@@ -39,7 +39,7 @@ fn sent_api_keys(explicit_key: Option<&str>) -> Vec<String> {
 
 fn run_case(case: &str, server_api_key: &str) {
     let output = Command::new(env::current_exe().unwrap())
-        .args(["--exact", "child_case", "--include-ignored", "--nocapture"])
+        .args(["--exact", "server_api_key_resolution", "--nocapture"])
         .env(CASE_VARIABLE, case)
         .env("LOGBREW_SERVER_API_KEY", server_api_key)
         .output()
@@ -52,12 +52,13 @@ fn run_case(case: &str, server_api_key: &str) {
 }
 
 #[test]
-#[ignore = "runs inside run_case with its own environment"]
-fn child_case() {
-    match env::var(CASE_VARIABLE).unwrap().as_str() {
-        "env_key" => assert_eq!(sent_api_keys(None), ["env-server-key"]),
-        "explicit_key" => assert_eq!(sent_api_keys(Some("explicit-key")), ["explicit-key"]),
-        "missing_key" => {
+fn server_api_key_resolution() {
+    match env::var(CASE_VARIABLE).ok().as_deref() {
+        Some("with_env_key") => {
+            assert_eq!(sent_api_keys(None), ["env-server-key"]);
+            assert_eq!(sent_api_keys(Some("explicit-key")), ["explicit-key"]);
+        }
+        Some("missing_key") => {
             let error = LogBrewClient::builder("logbrew-rust-test", "1.0.0")
                 .build()
                 .unwrap_err();
@@ -68,21 +69,12 @@ fn child_case() {
                 error.message
             );
         }
-        other => panic!("unknown case {other}"),
+        Some(other) => panic!("unknown case {other}"),
+        None => {
+            for (case, server_api_key) in [("with_env_key", "env-server-key"), ("missing_key", " ")]
+            {
+                run_case(case, server_api_key);
+            }
+        }
     }
-}
-
-#[test]
-fn client_without_key_sends_with_server_api_key_variable() {
-    run_case("env_key", "env-server-key");
-}
-
-#[test]
-fn explicit_key_wins_over_server_api_key_variable() {
-    run_case("explicit_key", "env-server-key");
-}
-
-#[test]
-fn missing_key_names_the_server_api_key_variable() {
-    run_case("missing_key", " ");
 }

@@ -241,6 +241,9 @@ fn validation_normalizes_ids_and_rejects_unbounded_or_unsafe_values() {
 
 #[test]
 fn merge_is_field_aware_sorted_and_detached() {
+    let mut base_tags = BTreeMap::new();
+    drop(base_tags.insert("zeta".to_owned(), "base".to_owned()));
+    drop(base_tags.insert("alpha".to_owned(), "base".to_owned()));
     let base = TelemetryContext::new()
         .with_resource(
             TelemetryResource::new()
@@ -248,8 +251,7 @@ fn merge_is_field_aware_sorted_and_detached() {
                 .with_deployment(TelemetryDeployment::new().with_environment("staging")),
         )
         .with_subject(TelemetrySubjectContext::anonymous("anon"))
-        .with_tag("zeta", "base")
-        .with_tag("alpha", "base");
+        .with_tags(base_tags);
     let override_context = TelemetryContext::new()
         .with_resource(
             TelemetryResource::new()
@@ -273,10 +275,12 @@ fn merge_is_field_aware_sorted_and_detached() {
         Some("release-2")
     );
     assert_eq!(merged.subject.as_ref().unwrap().id, "user");
-    assert_eq!(merged.tags.get("alpha").map(String::as_str), Some("base"));
     assert_eq!(
-        merged.tags.get("zeta").map(String::as_str),
-        Some("override")
+        merged.tags.iter().collect::<Vec<_>>(),
+        [
+            (&"alpha".to_owned(), &"base".to_owned()),
+            (&"zeta".to_owned(), &"override".to_owned()),
+        ]
     );
 
     let mut changed_base = base;
@@ -286,6 +290,24 @@ fn merge_is_field_aware_sorted_and_detached() {
             .insert("alpha".to_owned(), "changed".to_owned()),
     );
     assert_eq!(merged.tags.get("alpha").map(String::as_str), Some("base"));
+
+    let mut first =
+        deterministic_client(TelemetryContext::new().with_tags([("zeta", "2"), ("alpha", "1")]));
+    let mut second =
+        deterministic_client(TelemetryContext::new().with_tags([("alpha", "1"), ("zeta", "2")]));
+    for client in [&mut first, &mut second] {
+        client
+            .log(
+                "event",
+                "2026-08-03T10:00:00Z",
+                LogEvent::new("stable", "info"),
+            )
+            .unwrap();
+    }
+    assert_eq!(
+        first.preview_json().unwrap(),
+        second.preview_json().unwrap()
+    );
 }
 
 #[test]
@@ -347,33 +369,4 @@ async fn async_poll_scopes_are_isolated_across_concurrent_tasks() {
     assert_eq!(first_tag.unwrap(), "first");
     assert_eq!(second_tag.unwrap(), "second");
     assert!(current_telemetry_context().is_none());
-}
-
-#[test]
-fn tag_order_produces_byte_stable_queue_serialization() {
-    let mut first_tags = BTreeMap::new();
-    drop(first_tags.insert("zeta".to_owned(), "2".to_owned()));
-    drop(first_tags.insert("alpha".to_owned(), "1".to_owned()));
-    let mut second_tags = BTreeMap::new();
-    drop(second_tags.insert("alpha".to_owned(), "1".to_owned()));
-    drop(second_tags.insert("zeta".to_owned(), "2".to_owned()));
-
-    let first_context = TelemetryContext::new().with_tags(first_tags);
-    let second_context = TelemetryContext::new().with_tags(second_tags);
-    let mut first = deterministic_client(first_context);
-    let mut second = deterministic_client(second_context);
-    for client in [&mut first, &mut second] {
-        client
-            .log(
-                "event",
-                "2026-08-03T10:00:00Z",
-                LogEvent::new("stable", "info"),
-            )
-            .unwrap();
-    }
-
-    assert_eq!(
-        first.preview_json().unwrap(),
-        second.preview_json().unwrap()
-    );
 }

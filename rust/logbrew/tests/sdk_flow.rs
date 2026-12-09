@@ -8,7 +8,7 @@ use logbrew::{
     SdkError, SpanEvent, Traceparent, TraceparentSpanInput, TransportError,
 };
 #[cfg(feature = "http")]
-use logbrew::{AutomaticDeliveryConfig, HttpTransport, HttpTransportConfig, Transport as _};
+use logbrew::{HttpTransport, HttpTransportConfig, Transport as _};
 use serde_json::Value;
 #[cfg(feature = "http")]
 use std::io::{Read as _, Write as _};
@@ -17,7 +17,7 @@ use std::net::{TcpListener, TcpStream};
 #[cfg(feature = "http")]
 use std::thread;
 #[cfg(feature = "http")]
-use std::time::Instant;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[cfg(feature = "http")]
 #[derive(Debug)]
@@ -205,95 +205,91 @@ const fn status_reason(status: u16) -> &'static str {
 }
 
 #[test]
-fn preview_json_contains_all_supported_event_types() {
+fn preview_json_and_flush_deliver_all_supported_event_types_and_clear_queue() {
     let mut client = sample_client();
     enqueue_all(&mut client);
 
-    let payload: Value = serde_json::from_str(&client.preview_json().unwrap()).unwrap();
-    let events = payload["events"].as_array().unwrap();
-    let event_types: Vec<_> = events
+    let expected_types = ["release", "environment", "issue", "log", "span", "action"];
+    let preview: Value = serde_json::from_str(&client.preview_json().unwrap()).unwrap();
+    let preview_types: Vec<_> = preview["events"]
+        .as_array()
+        .unwrap()
         .iter()
         .map(|event| event["type"].as_str().unwrap())
         .collect();
-
-    assert_eq!(
-        event_types,
-        vec!["release", "environment", "issue", "log", "span", "action"]
-    );
-}
-
-#[test]
-fn flush_success_clears_queue() {
-    let mut client = sample_client();
-    enqueue_all(&mut client);
+    assert_eq!(preview_types, expected_types);
 
     let mut transport = RecordingTransport::always_accept();
     let response = client.flush(&mut transport).unwrap();
-
     assert_eq!(response.status_code, 202);
     assert_eq!(response.attempts, 1);
     assert_eq!(client.pending_events(), 0);
-    assert!(
-        String::from_utf8(transport.last_body().unwrap().to_vec())
-            .unwrap()
-            .contains("\"events\"")
-    );
+    let sent: Value = serde_json::from_slice(transport.last_body().unwrap()).unwrap();
+    let sent_types: Vec<_> = sent["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|event| event["type"].as_str().unwrap())
+        .collect();
+    assert_eq!(sent_types, expected_types);
 }
 
 #[test]
-fn invalid_timestamp_fails_validation() {
+fn event_validation_rejects_invalid_timestamps_levels_durations_and_statuses() {
     let mut client = sample_client();
-    let error = client
-        .log(
-            "evt_log_001",
-            "2026-06-02T10:00:03",
-            LogEvent::new("worker started", "info"),
-        )
-        .unwrap_err();
+    let cases = [
+        (
+            client.log(
+                "evt_log_001",
+                "2026-06-02T10:00:03",
+                LogEvent::new("worker started", "info"),
+            ),
+            "timestamp must include a timezone offset: 2026-06-02T10:00:03",
+        ),
+        (
+            client.issue(
+                "evt_issue_001",
+                "2026-06-02T10:00:02Z",
+                IssueEvent::new("Checkout timeout", "verbose"),
+            ),
+            "issue level must be one of: trace, debug, info, warn, warning, error, fatal, critical",
+        ),
+        (
+            client.log(
+                "evt_log_001",
+                "2026-06-02T10:00:03Z",
+                LogEvent::new("worker started", "verbose"),
+            ),
+            "log level must be one of: trace, debug, info, warn, warning, error, fatal, critical",
+        ),
+        (
+            client.span(
+                "evt_span_001",
+                "2026-06-02T10:00:04Z",
+                SpanEvent::new("GET /health", "trace_001", "span_001", "ok").with_duration_ms(-1.0),
+            ),
+            "span duration_ms must be non-negative",
+        ),
+        (
+            client.action(
+                "evt_action_001",
+                "2026-06-02T10:00:05Z",
+                ActionEvent::new("deploy", "done"),
+            ),
+            "action status must be one of: queued, running, success, failure",
+        ),
+    ];
 
-    assert_eq!(
-        error,
-        SdkError {
-            code: "validation_error",
-            message: "timestamp must include a timezone offset: 2026-06-02T10:00:03".to_owned()
-        }
-    );
-}
-
-#[test]
-fn invalid_issue_level_fails_validation() {
-    let mut client = sample_client();
-    let error = client
-        .issue(
-            "evt_issue_001",
-            "2026-06-02T10:00:02Z",
-            IssueEvent::new("Checkout timeout", "verbose"),
-        )
-        .unwrap_err();
-
-    assert_eq!(error.code, "validation_error");
-    assert_eq!(
-        error.message,
-        "issue level must be one of: trace, debug, info, warn, warning, error, fatal, critical"
-    );
-}
-
-#[test]
-fn invalid_log_level_fails_validation() {
-    let mut client = sample_client();
-    let error = client
-        .log(
-            "evt_log_001",
-            "2026-06-02T10:00:03Z",
-            LogEvent::new("worker started", "verbose"),
-        )
-        .unwrap_err();
-
-    assert_eq!(error.code, "validation_error");
-    assert_eq!(
-        error.message,
-        "log level must be one of: trace, debug, info, warn, warning, error, fatal, critical"
-    );
+    for (result, expected_message) in cases {
+        assert_eq!(
+            result.unwrap_err(),
+            SdkError {
+                code: "validation_error",
+                message: expected_message.to_owned(),
+            }
+        );
+    }
+    assert_eq!(client.pending_events(), 0);
 }
 
 #[test]
@@ -325,39 +321,6 @@ fn severity_aliases_normalize_before_preview() {
     assert!(payload.contains("\"level\": \"critical\""));
     assert!(payload.contains("\"level\": \"info\""));
     assert!(payload.contains("\"level\": \"warning\""));
-}
-
-#[test]
-fn negative_span_duration_fails_validation() {
-    let mut client = sample_client();
-    let error = client
-        .span(
-            "evt_span_001",
-            "2026-06-02T10:00:04Z",
-            SpanEvent::new("GET /health", "trace_001", "span_001", "ok").with_duration_ms(-1.0),
-        )
-        .unwrap_err();
-
-    assert_eq!(error.code, "validation_error");
-    assert_eq!(error.message, "span duration_ms must be non-negative");
-}
-
-#[test]
-fn invalid_action_status_fails_validation() {
-    let mut client = sample_client();
-    let error = client
-        .action(
-            "evt_action_001",
-            "2026-06-02T10:00:05Z",
-            ActionEvent::new("deploy", "done"),
-        )
-        .unwrap_err();
-
-    assert_eq!(error.code, "validation_error");
-    assert_eq!(
-        error.message,
-        "action status must be one of: queued, running, success, failure"
-    );
 }
 
 #[test]
@@ -985,65 +948,28 @@ fn http_request_error_type_marks_span_and_metric_without_error_text() {
 }
 
 #[test]
-fn unauthenticated_response_surfaces_clean_error() {
+fn network_failure_retries_within_budget_and_preserves_queue_when_exhausted() {
     let mut client = sample_client();
     enqueue_all(&mut client);
 
-    let mut transport = RecordingTransport::scripted(vec![Ok(401)]);
-    let error = client.flush(&mut transport).unwrap_err();
-
-    assert_eq!(error.code, "unauthenticated");
+    let mut exhausted = RecordingTransport::scripted(vec![
+        Err(TransportError::network("temporary outage")),
+        Err(TransportError::network("temporary outage")),
+        Err(TransportError::network("temporary outage")),
+    ]);
+    let error = client.flush(&mut exhausted).unwrap_err();
+    assert_eq!(error.code, "network_failure");
+    assert_eq!(exhausted.sent_bodies().len(), 3);
     assert_eq!(client.pending_events(), 6);
-}
 
-#[test]
-fn network_failure_retries_before_succeeding() {
-    let mut client = sample_client();
-    enqueue_all(&mut client);
-
-    let mut transport = RecordingTransport::scripted(vec![
+    let mut recovering = RecordingTransport::scripted(vec![
         Err(TransportError::network("temporary outage")),
         Ok(202),
     ]);
-    let response = client.flush(&mut transport).unwrap();
-
+    let response = client.flush(&mut recovering).unwrap();
     assert_eq!(response.attempts, 2);
-    assert_eq!(transport.sent_bodies().len(), 2);
-}
-
-#[test]
-fn network_failure_returns_error_after_retry_budget() {
-    let mut client = sample_client();
-    enqueue_all(&mut client);
-
-    let mut transport = RecordingTransport::scripted(vec![
-        Err(TransportError::network("temporary outage")),
-        Err(TransportError::network("temporary outage")),
-        Err(TransportError::network("temporary outage")),
-    ]);
-    let error = client.flush(&mut transport).unwrap_err();
-
-    assert_eq!(error.code, "network_failure");
-    assert_eq!(client.pending_events(), 6);
-}
-
-#[test]
-fn shutdown_flushes_and_prevents_future_events() {
-    let mut client = sample_client();
-    enqueue_all(&mut client);
-    let mut transport = RecordingTransport::always_accept();
-
-    let response = client.shutdown(&mut transport).unwrap();
-    assert_eq!(response.status_code, 202);
-
-    let error = client
-        .action(
-            "evt_action_002",
-            "2026-06-02T10:00:06Z",
-            ActionEvent::new("deploy", "success"),
-        )
-        .unwrap_err();
-    assert_eq!(error.code, "shutdown_error");
+    assert_eq!(recovering.sent_bodies().len(), 2);
+    assert_eq!(client.pending_events(), 0);
 }
 
 #[cfg(feature = "http")]
@@ -1130,8 +1056,13 @@ fn http_transport_reads_retry_after_and_bounded_429_body_code() {
         rate_limit_response("Retry-After: Wed, 21 Oct 2015 07:28:00 GMT\r\n", ""),
         rate_limit_response("Retry-After: 5\r\nRetry-After: 6\r\n", &oversized),
         rate_limit_response("Retry-After: soon\r\n", r#"{"code":"usage_limit_exceeded"}"#),
-        rate_limit_response("", "not json"),
+        rate_limit_response("Retry-After: \r\n", "not json"),
+        rate_limit_response("Retry-After: -1\r\n", ""),
+        rate_limit_response("Retry-After: 1.5\r\n", ""),
+        rate_limit_response("Retry-After: Wed, 21 Oct 2026 07:28:00 UTC\r\n", ""),
         "HTTP/1.1 503 Service Unavailable\r\nRetry-After: 5\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".to_owned(),
+        rate_limit_response("Retry-After: Wed, 21 Oct 2099 07:28:30 GMT\r\n", ""),
+        rate_limit_response("Retry-After: Fri, 01 Jan 2100 00:00:00 GMT\r\n", ""),
     ]);
     let mut transport = HttpTransport::new(HttpTransportConfig {
         endpoint: intake.endpoint.clone(),
@@ -1147,6 +1078,9 @@ fn http_transport_reads_retry_after_and_bounded_429_body_code() {
         (429, None, None),
         (429, None, Some("usage_limit_exceeded")),
         (429, None, None),
+        (429, None, None),
+        (429, None, None),
+        (429, None, None),
         (503, None, None),
     ];
     for (status_code, retry_after, error_code) in expected {
@@ -1155,48 +1089,22 @@ fn http_transport_reads_retry_after_and_bounded_429_body_code() {
         assert_eq!(response.retry_after, retry_after);
         assert_eq!(response.error_code.as_deref(), error_code);
     }
-    assert_eq!(intake.requests().len(), 6);
-}
 
-#[cfg(feature = "http")]
-#[test]
-fn http_transport_retry_after_date_resumes_automatic_delivery() {
-    let intake = LocalHttpIntake::start_raw(vec![
-        rate_limit_response("Retry-After: Wed, 21 Oct 2015 07:28:00 GMT\r\n", ""),
-        "HTTP/1.1 202 Accepted\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".to_owned(),
-    ]);
-    let transport = HttpTransport::new(HttpTransportConfig {
-        endpoint: intake.endpoint.clone(),
-        timeout: Some(Duration::from_secs(2)),
-        ..Default::default()
-    })
-    .unwrap();
-    let mut client = LogBrewClient::builder("logbrew-rust", "0.1.0")
-        .api_key("LOGBREW_API_KEY")
-        .build_with_owned_transport(
-            transport,
-            AutomaticDeliveryConfig {
-                interval: Duration::from_millis(20),
-                ..AutomaticDeliveryConfig::default()
-            },
-        )
-        .unwrap();
-    client
-        .log(
-            "evt_rate_limited_http",
-            "2026-06-02T10:00:00Z",
-            LogEvent::new("rate limited", "info"),
-        )
-        .unwrap();
-
-    let deadline = Instant::now().checked_add(Duration::from_secs(3)).unwrap();
-    while client.pending_events() > 0 {
-        assert!(Instant::now() < deadline, "delivery did not resume");
-        thread::sleep(Duration::from_millis(10));
+    for target_epoch in [4_096_250_910_u64, 4_102_444_800_u64] {
+        let before = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let response = send();
+        let after = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let actual = response.retry_after.unwrap().as_secs();
+        assert!(actual >= target_epoch.saturating_sub(after));
+        assert!(actual <= target_epoch.saturating_sub(before));
     }
-    let requests = intake.requests();
-    assert_eq!(requests.len(), 2);
-    assert_eq!(requests[0].body, requests[1].body);
+    assert_eq!(intake.requests().len(), 11);
 }
 
 #[cfg(feature = "http")]

@@ -386,27 +386,7 @@ fn tracing_layer_continues_incoming_traceparent_on_root_span() {
 
 #[cfg(feature = "tracing-opentelemetry")]
 #[test]
-fn tracing_opentelemetry_helper_returns_none_without_otel_layer() {
-    let subscriber = tracing_subscriber::registry();
-
-    with_default(subscriber, || {
-        let span = tracing::info_span!("checkout.without_otel");
-        let _guard = span.enter();
-
-        assert!(
-            logbrew::opentelemetry_span_context_from_current_tracing_span().is_none(),
-            "helper should not synthesize context when no OTel layer is installed"
-        );
-        assert!(
-            logbrew::opentelemetry_span_context_from_tracing_span(&span).is_none(),
-            "helper should ignore spans without valid OTel context"
-        );
-    });
-}
-
-#[cfg(feature = "tracing-opentelemetry")]
-#[test]
-fn tracing_opentelemetry_helper_copies_active_span_context() {
+fn tracing_opentelemetry_helper_copies_active_span_context_only_with_otel_layer() {
     use logbrew::{Traceparent, TraceparentSpanInput};
     use opentelemetry::{
         Context,
@@ -416,6 +396,19 @@ fn tracing_opentelemetry_helper_copies_active_span_context() {
         },
     };
     use tracing_opentelemetry::OpenTelemetrySpanExt as _;
+
+    with_default(tracing_subscriber::registry(), || {
+        let span = tracing::info_span!("checkout.without_otel");
+        let _guard = span.enter();
+        assert!(
+            logbrew::opentelemetry_span_context_from_current_tracing_span().is_none(),
+            "helper should not synthesize context when no OTel layer is installed"
+        );
+        assert!(
+            logbrew::opentelemetry_span_context_from_tracing_span(&span).is_none(),
+            "helper should ignore spans without valid OTel context"
+        );
+    });
 
     let provider = NoopTracerProvider::new();
     let tracer = provider.tracer("logbrew-test");

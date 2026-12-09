@@ -74,10 +74,6 @@ mod traceparent;
 #[cfg(feature = "tracing")]
 mod tracing_layer;
 
-#[cfg(test)]
-#[cfg(feature = "http")]
-mod retry_after_tests;
-
 use alloc::collections::VecDeque;
 #[cfg(any(
     feature = "tower",

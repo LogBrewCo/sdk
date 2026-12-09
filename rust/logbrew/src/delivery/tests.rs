@@ -219,6 +219,12 @@ fn external_flush_marks_manual_exclusion_until_it_finishes() {
     wait_until(Duration::from_secs(1), || {
         automatic.manual_deliveries_for_test() == 1
     });
+    let mut overlapping_transport = SharedTransport::always_accept();
+    assert_eq!(
+        client.flush(&mut overlapping_transport).unwrap_err().code,
+        "queue_busy_error"
+    );
+    assert_eq!(automatic.manual_deliveries_for_test(), 1);
     assert!(
         owned_transport.bodies().is_empty(),
         "owned transport must stay idle while manual delivery runs"
