@@ -48,6 +48,6 @@ end
 
 requests = Rack::MockRequest.new(CheckoutProbe)
 traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
-abort "success request failed" unless requests.get("/checkout/cart-1", "HTTP_TRACEPARENT" => traceparent).status == 200
+abort "success request failed" unless requests.get("/checkout/cart-1?utm_source=newsletter&utm_medium=email&utm_campaign=spring", "HTTP_TRACEPARENT" => traceparent, "HTTP_REFERER" => "https://news.example.org/issue/12").status == 200
 abort "failing request did not fail" unless requests.get("/fail/cart-2", "HTTP_TRACEPARENT" => traceparent).status == 500
 LogBrew::Rails.shutdown
