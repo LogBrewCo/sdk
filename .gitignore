@@ -16,6 +16,9 @@ python/logbrew_flask/build/
 python/llama_index_observability_logbrew/build/
 python/llama_index_observability_logbrew/dist/
 python/llama_index_observability_logbrew/src/*.egg-info/
+python/langchain_logbrew/build/
+python/langchain_logbrew/dist/
+python/langchain_logbrew/src/*.egg-info/
 python/logbrew_django/dist/
 python/logbrew_django/src/*.egg-info/
 php/logbrew-php/vendor/
