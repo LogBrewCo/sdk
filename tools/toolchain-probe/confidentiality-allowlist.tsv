@@ -77,6 +77,7 @@ tests/test_release_metadata.py	*	ihas	user-token
 .github/workflows/**	*	ihas	secrets.nuget_user
 .github/workflows/**	*	ihas	signing keys
 quality/tool-matrix.toml	credential	re	^(?:uses|commands) = \[(?i:.*"rubygems/configure-rubygems-credentials")
+python/llama_index_observability_logbrew/tests/test_handler.py	secret	line	ORDER_ID = "ord_secret_77"
 quality/tool-matrix.toml	restore	re	^(?:uses|commands) = \[(?i:.*"dotnet restore")
 quality/tool-matrix.toml	credential,restore	re	^(?:uses|commands) = \[(?i:.*"rubygems/configure-rubygems-credentials".*"dotnet restore"|.*"dotnet restore".*"rubygems/configure-rubygems-credentials")
 quality/tool-matrix.toml	token	has	endpoints, options, tokens, and intake status sequences
@@ -535,3 +536,6 @@ js/logbrew-node/request-source.cjs	hostname	line	const domain = cleanValue(refer
 js/logbrew-node/request-source.cjs	hostname	line	if ((referrer?.protocol === "https:" || referrer?.protocol === "http:") && domain !== undefined && domain !== page?.hostname) {
 python/logbrew_py/src/logbrew_sdk/_user_context.py	hostname	line	domain = _clean_source_value(referrer.hostname)
 python/logbrew_py/src/logbrew_sdk/_user_context.py	hostname	line	if referrer.scheme in ("http", "https") and domain is not None and domain != page.hostname:
+
+# LLM framework packages record model token usage (GenAI usage counts), never credentials.
+{python/langchain_logbrew/**,python/llama_index_observability_logbrew/**,tools/capture-matrix/probes/python/{langchain_logbrew,llama_index_observability_logbrew}/**}	token	re	(?i)(?:input|output|total|prompt|completion|candidates|max)_tokens?(?:_count|_keys)?\b|\b(?:input|output)Tokens\b|token[ _]counts|\boutput tokens\b|\binput tokens\b
