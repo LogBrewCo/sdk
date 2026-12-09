@@ -147,6 +147,8 @@ The helper records the error name/message, a typed exception with capture mechan
 
 Use `addBreadcrumb()` for explicit navigation, state, action, or network steps that should appear on later issues. The client keeps only the most recent 64 entries and marks an issue with `breadcrumbsTruncated: true` after older entries are evicted. `clearBreadcrumbs()` removes the current history.
 
+Each `log()` call is also kept as a breadcrumb (category `log.<logger>`, or `log.app` without a logger, message capped at 512 characters, no metadata), so the next issue shows the log lines that led to it. A client from `@logbrew/node` keeps its own breadcrumbs for each request instead.
+
 ```js
 client.addBreadcrumb({
   category: "checkout",
@@ -157,7 +159,7 @@ client.addBreadcrumb({
 });
 ```
 
-Breadcrumb timestamps default to the current time. Each entry accepts only fixed keys, a bounded message, and at most eight flat primitive data fields. Nested objects, arrays, invalid timestamps, control characters, and oversized values are rejected. Do not include authentication material, user-entered text, raw identifiers, full URLs, query strings, headers, or request/response bodies. The SDK does not capture console output, DOM text, or network payloads to build breadcrumbs.
+Breadcrumb timestamps default to the current time. Each entry accepts only fixed keys, a bounded message, and at most eight flat primitive data fields. Nested objects, arrays, invalid timestamps, control characters, and oversized values are rejected. Do not include authentication material, user-entered text, raw identifiers, full URLs, query strings, headers, or request/response bodies. Automatic breadcrumbs never copy log metadata, console arguments after the first one, DOM text, or network payloads.
 
 ## Shared Telemetry Context
 
@@ -653,6 +655,8 @@ capture.uninstall();
 ```
 
 Console capture is opt-in. It calls the original console method first, captures only the configured levels, returns `uninstall()` so apps can stop capture cleanly, and omits error stack text unless `includeErrorStack: true` is set.
+
+Each captured call is also kept as an issue breadcrumb (category `console`, message capped at 512 characters), so the next issue shows the console calls that led to it. The breadcrumb keeps only the first argument when it is a string, or the error name, so values passed after a format string stay out of it. When browser breadcrumbs or `@logbrew/node` already record console calls for the client, console capture adds no second breadcrumb. Pass `breadcrumbs: false` to turn this off.
 
 ## Pino Destination
 

@@ -1,5 +1,7 @@
 "use strict";
 
+const { CONSOLE_LEVELS, boundedText, consoleBreadcrumb, watchConsole } = require("./log-breadcrumbs.cjs");
+
 /**
  * @import { IssueBreadcrumbLevel } from "./index.cjs"
  */
@@ -27,7 +29,7 @@
  * @typedef {(this: XhrInstance, method: unknown, url: unknown, ...rest: readonly unknown[]) => unknown} XhrOpen
  * @typedef {(this: XhrInstance, ...args: readonly unknown[]) => unknown} XhrSend
  * @typedef {Readonly<{ open?: XhrOpen; send?: XhrSend }>} XhrPrototype
- * @typedef {"debug" | "error" | "info" | "log" | "warn"} ConsoleMethod
+ * @import { ConsoleMethod } from "./log-breadcrumbs.cjs"
  * @typedef {Readonly<Partial<Record<ConsoleMethod, ObservedMethod>>>} BrowserConsole
  * @typedef {Readonly<{ pushState?: ObservedMethod; replaceState?: ObservedMethod }>} BrowserHistory
  * @typedef {Readonly<{
@@ -48,7 +50,6 @@
  * }>} BrowserBreadcrumbOptions
  */
 
-const MAX_MESSAGE_LENGTH = 512;
 const MAX_URL_LENGTH = 256;
 const MAX_METHOD_LENGTH = 16;
 const TEXT_START = 0;
@@ -56,38 +57,11 @@ const FIRST_RESTORE = 0;
 const NO_STATUS = 0;
 const CLIENT_ERROR_STATUS = 400;
 const SERVER_ERROR_STATUS = 500;
-const LAST_C0_CONTROL = 31;
-const FIRST_C1_CONTROL = 127;
-const LAST_C1_CONTROL = 159;
-const WHITESPACE_PATTERN = /\s+/gu;
-/** @type {ReadonlyMap<ConsoleMethod, IssueBreadcrumbLevel>} */
-const CONSOLE_LEVELS = new Map([
-  ["debug", "debug"],
-  ["error", "error"],
-  ["info", "info"],
-  ["log", "info"],
-  ["warn", "warning"]
-]);
 /** @type {readonly (keyof BrowserHistory)[]} */
 const NAVIGATION_METHODS = ["pushState", "replaceState"];
 
 /** @type {(value: unknown) => string} */
 const text = String;
-
-/**
- * @param {unknown} value
- * @param {number} limit
- * @returns {string}
- */
-function boundedText(value, limit) {
-  const characters = Array.from(text(value), (character) => {
-    const code = character.codePointAt(TEXT_START);
-    return code !== undefined && (code <= LAST_C0_CONTROL || (code >= FIRST_C1_CONTROL && code <= LAST_C1_CONTROL))
-      ? " "
-      : character;
-  });
-  return [...characters.join("").replaceAll(WHITESPACE_PATTERN, " ").trim()].slice(TEXT_START, limit).join("");
-}
 
 /**
  * @param {unknown} value
@@ -114,29 +88,6 @@ function sanitizeUrl(value, browserWindow) {
 function currentPath(browserWindow) {
   const pathname = browserWindow.location?.pathname;
   return typeof pathname === "string" ? boundedText(pathname, MAX_URL_LENGTH) : undefined;
-}
-
-/**
- * @param {Readonly<Error>} error
- * @returns {string}
- */
-function errorName(error) {
-  if (error.name) {
-    return error.name;
-  }
-  return "Error";
-}
-
-/**
- * @param {readonly unknown[]} args
- * @returns {string}
- */
-function consoleTemplate(args) {
-  const [first] = args;
-  if (typeof first === "string") {
-    return first;
-  }
-  return first instanceof Error ? errorName(first) : "";
 }
 
 /**
@@ -208,7 +159,7 @@ function patchConsole(target, add) {
   }
   /** @type {Restore[]} */
   const restores = [];
-  for (const [method, level] of CONSOLE_LEVELS) {
+  for (const method of CONSOLE_LEVELS.keys()) {
     restores.push(...replaceMethod(target, method, (original) => (
       /**
        * @this {unknown}
@@ -216,15 +167,9 @@ function patchConsole(target, add) {
        * @returns {unknown}
        */
       function logBrewConsoleBreadcrumb(...args) {
-        const message = boundedText(consoleTemplate(args), MAX_MESSAGE_LENGTH);
-        if (message) {
-          add({
-            type: "debug",
-
-            category: "console",
-            level,
-            message
-          });
+        const breadcrumb = consoleBreadcrumb(method, args);
+        if (breadcrumb !== undefined) {
+          add(breadcrumb);
         }
         return Reflect.apply(original, this, args);
       }
@@ -388,6 +333,10 @@ function installBrowserBreadcrumbs(browserWindow, client, {
   const restores = [];
   if (captureConsole) {
     restores.push(...patchConsole(browserWindow.console ?? globalThis.console, add));
+    watchConsole(client, true);
+    restores.push(() => {
+      watchConsole(client, false);
+    });
   }
   if (network) {
     restores.push(...patchFetch(browserWindow, add, ignored), ...patchXhr(browserWindow, add, ignored));

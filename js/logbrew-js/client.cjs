@@ -5,6 +5,7 @@ const { propertyOf } = require("./error-details.cjs");
 const { EVENT_ADMISSIONS, EventPipeline } = require("./event-pipeline.cjs");
 const { validateAction, validateEnvironment, validateIssue, validateLog, validateRelease } = require("./event-validation.cjs");
 const { MAX_ISSUE_BREADCRUMBS, validateIssueBreadcrumb } = require("./issue-diagnostics.cjs");
+const { logBreadcrumb } = require("./log-breadcrumbs.cjs");
 const { validateMetric } = require("./metric-validation.cjs");
 const { providedBreadcrumbs, withIssueBreadcrumbs } = require("./provided-breadcrumbs.cjs");
 const { SdkError } = require("./sdk-error.cjs");
@@ -27,6 +28,8 @@ const { isCallable, requireNonEmpty, requireTimestamp } = require("./validation.
 
 const NO_EVENTS = 0;
 const NO_OPERATIONS = 0;
+/** Sends a log without the breadcrumb `log()` keeps, for log capture that records its own breadcrumb. */
+const LOG_WITHOUT_BREADCRUMB = Symbol("@logbrew/sdk.logWithoutBreadcrumb");
 
 class LogBrewClient {
   /** @readonly */
@@ -241,6 +244,20 @@ class LogBrewClient {
    * @returns {void}
    */
   log(id, timestamp, attributes) {
+    const log = validateLog(attributes);
+    this.#admit({ id, timestamp, type: "log" }, log);
+    if (this.breadcrumbProvider === undefined) {
+      this.addBreadcrumb(logBreadcrumb(log), timestamp);
+    }
+  }
+
+  /**
+   * @param {unknown} id
+   * @param {unknown} timestamp
+   * @param {Attributes} attributes
+   * @returns {void}
+   */
+  [LOG_WITHOUT_BREADCRUMB](id, timestamp, attributes) {
     this.#admit({ id, timestamp, type: "log" }, validateLog(attributes));
   }
 
@@ -448,4 +465,4 @@ class LogBrewClient {
   }
 }
 
-module.exports = { LogBrewClient };
+module.exports = { LOG_WITHOUT_BREADCRUMB, LogBrewClient };

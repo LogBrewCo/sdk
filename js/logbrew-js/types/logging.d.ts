@@ -12,6 +12,8 @@ type ConsoleLike = Partial<Record<ConsoleMethodName, (...args: unknown[]) => voi
 /** Configuration for opt-in console capture. */
 type ConsoleCaptureConfig = {
   client: LogBrewClient;
+  /** Record each captured call as an issue breadcrumb (category `console`, the first string argument only). Defaults to true. */
+  breadcrumbs?: boolean;
   console?: ConsoleLike;
   levels?: ConsoleMethodName[];
   logger?: string;

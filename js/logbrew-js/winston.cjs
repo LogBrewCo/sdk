@@ -1,7 +1,7 @@
 const { Writable } = require("node:stream");
 
 const { callableOrUndefined, captureSettings, settledFlush } = require("./capture-support.cjs");
-const { LogBrewClient } = require("./client.cjs");
+const { LOG_WITHOUT_BREADCRUMB, LogBrewClient } = require("./client.cjs");
 const { traceFromProvider } = require("./log-context.cjs");
 const { NULL_VALUE } = require("./null-value.cjs");
 const { SdkError } = require("./sdk-error.cjs");
@@ -10,11 +10,6 @@ const { logAttributesFromWinstonInfo, timestampFromWinstonInfo, winstonMessage }
 
 /**
  * @import { IssueBreadcrumbLevel } from "./index.cjs"
- * @import { CaptureClient } from "./capture-support.cjs"
- * @typedef {CaptureClient & Readonly<{
- *   breadcrumbProvider: unknown,
- *   addBreadcrumb: (breadcrumb: unknown) => unknown
- * }>} WinstonClient
  * @typedef {{ type: "debug", category: string, level: IssueBreadcrumbLevel, message: string }} WinstonBreadcrumb
  */
 
@@ -48,7 +43,7 @@ function winstonBreadcrumbLevel(level) {
 class WinstonCapture {
   /**
    * @param {Readonly<Record<string, unknown>>} config
-   * @param {WinstonClient} client
+   * @param {LogBrewClient} client
    */
   constructor(config, client) {
     this.client = client;
@@ -117,7 +112,7 @@ class WinstonCapture {
     }
     const { settings } = this;
     this.captured += 1;
-    this.client.log(
+    this.client[LOG_WITHOUT_BREADCRUMB](
       [settings.eventIdPrefix, this.captured].join("_"),
       timestampFromWinstonInfo(info, settings.timestamp),
       logAttributesFromWinstonInfo(info, {
