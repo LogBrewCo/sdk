@@ -51,7 +51,8 @@ run_receipt_smoke() {
   run_native_verifier release-artifacts receipt bind \
     --family "rubygems" --output-dir "$bound" --metadata "$metadata" \
     >"$tmp_dir/receipt-bind.out" 2>"$tmp_dir/receipt-bind.err"
-  gem install "$bound/0.gem" --local --install-dir "$gem_home" --no-document \
+  gem install logger --version 1.7.0 --no-document >/dev/null
+  gem install "$bound/0.gem" --local --no-document \
     >"$tmp_dir/receipt-install.out" 2>"$tmp_dir/receipt-install.err"
   EXPECTED_LOGBREW_RUBYGEMS_VERSION="$version" ruby >"$tmp_dir/receipt-run.out" \
     2>"$tmp_dir/receipt-run.err" <<'RUBY'

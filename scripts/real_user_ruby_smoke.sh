@@ -69,8 +69,7 @@ python3 "$repo_root/scripts/check_sdk_parity.py" "$repo_root/fixtures/valid-batc
 grep -q '"retryAttempts":2' "$tmp_dir/unpacked-smoke.stderr.json"
 
 gem_home="$tmp_dir/gems"
-mkdir -p "$gem_home"
-GEM_HOME="$gem_home" GEM_PATH="$gem_home" gem install --local --install-dir "$gem_home" --no-document "$gem_path" >/dev/null
+ruby_smoke_install_local "$gem_home"
 GEM_HOME="$gem_home" GEM_PATH="$gem_home" gem list --local logbrew-sdk > "$tmp_dir/gem-list.txt"
 grep -q "^logbrew-sdk (${package_version})$" "$tmp_dir/gem-list.txt"
 GEM_HOME="$gem_home" GEM_PATH="$gem_home" ruby -e 'require "logbrew"; puts LogBrew::Client.create(api_key: "LOGBREW_API_KEY", sdk_name: "installed-app", sdk_version: ENV.fetch("LOGBREW_RUBY_PACKAGE_VERSION")).pending_events' > "$tmp_dir/installed-require.out"
@@ -246,7 +245,7 @@ if (cd "$removed_app" && GEM_HOME="$gem_home" GEM_PATH="$gem_home" ruby -e 'requ
   exit 1
 fi
 test -s "$tmp_dir/removed-require.err"
-GEM_HOME="$gem_home" GEM_PATH="$gem_home" gem install --local --install-dir "$gem_home" --no-document "$gem_path" >/dev/null
+ruby_smoke_install_local "$gem_home"
 
 app_dir="$tmp_dir/smoke-app"
 mkdir -p "$app_dir"
