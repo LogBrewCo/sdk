@@ -62,10 +62,11 @@ func main() {
 	server := &http.Server{Handler: router}
 	go func() { _ = server.Serve(listener) }()
 	base := "http://" + listener.Addr().String()
-	for _, path := range []string{"/checkout/cart-1", "/fail/cart-2"} {
+	for _, path := range []string{"/checkout/cart-1?utm_source=newsletter&utm_medium=email&utm_campaign=spring", "/fail/cart-2"} {
 		request, err := http.NewRequest(http.MethodGet, base+path, nil)
 		must(err)
 		request.Header.Set("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+		request.Header.Set("Referer", "https://news.example.org/issue/12")
 		response, err := http.DefaultClient.Do(request)
 		must(err)
 		_ = response.Body.Close()

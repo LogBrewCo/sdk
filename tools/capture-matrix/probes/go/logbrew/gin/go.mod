@@ -3,7 +3,7 @@ module capture-probe/go/logbrew/gin
 go 1.26.0
 
 require (
-	github.com/LogBrewCo/sdk/go/logbrew v0.2.4
+	github.com/LogBrewCo/sdk/go/logbrew v0.2.5
 	github.com/LogBrewCo/sdk/go/logbrew/gin v0.0.0-00010101000000-000000000000
 	github.com/gin-gonic/gin v1.12.0
 )

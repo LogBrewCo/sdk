@@ -3,7 +3,7 @@ module github.com/LogBrewCo/sdk/go/logbrew/otel
 go 1.26.0
 
 require (
-	github.com/LogBrewCo/sdk/go/logbrew v0.2.4
+	github.com/LogBrewCo/sdk/go/logbrew v0.2.5
 	go.opentelemetry.io/otel v1.47.0
 	go.opentelemetry.io/otel/metric v1.47.0
 	go.opentelemetry.io/otel/sdk v1.47.0

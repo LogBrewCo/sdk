@@ -1,6 +1,9 @@
 package logbrewotel
 
 import (
+	"context"
+	"net/http"
+	"net/url"
 	"strings"
 	"time"
 	"unicode"
@@ -8,6 +11,7 @@ import (
 	"github.com/LogBrewCo/sdk/go/logbrew"
 	"go.opentelemetry.io/otel/attribute"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	oteltrace "go.opentelemetry.io/otel/trace"
 )
 
 const (
@@ -59,7 +63,7 @@ func spanIssue(span sdktrace.ReadOnlySpan, spanAttributes logbrew.SpanAttributes
 		},
 	}
 	if spanAttributes.Context != nil {
-		telemetryContext.Subject = spanAttributes.Context.Subject
+		telemetryContext.Subject, telemetryContext.Tags = spanAttributes.Context.Subject, spanAttributes.Context.Tags
 	}
 	return logbrew.IssueAttributes{
 		Title: span.Name() + " failed",
@@ -123,4 +127,34 @@ func boundedText(value string, maximum int) string {
 		cleaned = strings.TrimSpace(string(runes[:maximum]))
 	}
 	return cleaned
+}
+
+// withVisitSource adds the visit source of a server span to its context, with
+// the core SDK's rules: the utm_source, utm_medium, and utm_campaign values of
+// url.query, and the host of an http.request.header.referer that is not
+// server.address. No other query value and no referrer path leave the span.
+func withVisitSource(span sdktrace.ReadOnlySpan, current *logbrew.TelemetryContext) *logbrew.TelemetryContext {
+	if span.SpanKind() != oteltrace.SpanKindServer {
+		return current
+	}
+	request := &http.Request{URL: &url.URL{}, Header: http.Header{}}
+	for _, attr := range span.Attributes() {
+		switch attr.Key {
+		case "url.query":
+			request.URL.RawQuery = attr.Value.AsString()
+		case "server.address":
+			request.Host = attr.Value.AsString()
+		case "http.request.header.referer":
+			if values := attr.Value.AsStringSlice(); len(values) > 0 {
+				request.Header.Set("Referer", values[0])
+			} else {
+				request.Header.Set("Referer", attr.Value.AsString())
+			}
+		}
+	}
+	scope := logbrew.ContextWithLogBrewScope(context.Background())
+	if !logbrew.SetLogBrewRequestSource(scope, request) {
+		return current
+	}
+	return logbrew.SpanAttributesWithUser(scope, logbrew.SpanAttributes{Context: current}).Context
 }
