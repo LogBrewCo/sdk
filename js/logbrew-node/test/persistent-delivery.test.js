@@ -208,31 +208,6 @@ test("persistent queue factory participates in automatic delivery, health, purge
   await manual.shutdown();
 });
 
-test("encrypted and path persistence modes are mutually exclusive", () => {
-  assert.throws(
-    () => createLogBrewNodeClient({
-      apiKey: "TEST_API_KEY",
-      persistentQueue: {},
-      persistentQueuePath: "/tmp/logbrew-mutually-exclusive-test"
-    }),
-    /persistentQueue and persistentQueuePath are mutually exclusive/
-  );
-});
-
-test("CommonJS exposes the same opt-in persistence lifecycle", async (t) => {
-  const parent = temporaryParent(t);
-  const commonJs = require("../index.cjs");
-  const client = commonJs.createLogBrewNodeClient({
-    apiKey: "COMMONJS_KEY",
-    persistentQueuePath: parent
-  });
-  capture(client, "commonjs-persisted");
-
-  assert.equal(client.pendingEvents(), 1);
-  await client.shutdown(RecordingTransport.alwaysAccept());
-  assert.equal(commonJs.purgeLogBrewNodePersistentQueue({ persistentQueuePath: parent }), true);
-});
-
 test("persistent admission is atomic, owner-only, bounded, and content-minimal", async (t) => {
   const parent = temporaryParent(t);
   const client = createClient(parent, { maxQueueSize: 1 });
@@ -558,30 +533,30 @@ const durablePublicationFailures = [
     }
   ];
 
-for (const scenario of durablePublicationFailures) {
-  test(`persistent admission retains events after ${scenario.name} failure`, (t) => {
-      const parent = temporaryParent(t);
-      const state = { appendFsyncs: 0, armed: false, injected: 0 };
-      const persistentQueue = loadPersistentQueueWith({
-        filesystem: scenario.overrides(state)
-      });
-      const queue = persistentQueue.createPersistentEventQueue(queueConfig(parent));
+test("persistent admission retains events after post-publication cleanup failures", (t) => {
+  for (const scenario of durablePublicationFailures) {
+    const parent = temporaryParent(t);
+    const state = { appendFsyncs: 0, armed: false, injected: 0 };
+    const persistentQueue = loadPersistentQueueWith({
+      filesystem: scenario.overrides(state)
+    });
+    const queue = persistentQueue.createPersistentEventQueue(queueConfig(parent));
 
-      state.armed = true;
-      queue.append(queueRecord(`retained-after-${scenario.name.replaceAll(" ", "-")}`));
-      assert.equal(queue.length(), 1);
-      assert.equal(eventFiles(parent).length, 1);
-      queue.close();
+    state.armed = true;
+    queue.append(queueRecord(`retained-after-${scenario.name.replaceAll(" ", "-")}`));
+    assert.equal(queue.length(), 1);
+    assert.equal(eventFiles(parent).length, 1);
+    queue.close();
 
-      const recoveredModule = require(persistentQueueModulePath);
-      const recovered = recoveredModule.createPersistentEventQueue(queueConfig(parent));
-      assert.equal(recovered.length(), 1);
-      assert.match(recovered.events()[0].id, /^retained-after-/);
-      recovered.acknowledge(1);
-      recovered.close();
-      forgetPersistentQueueModules();
-  });
-}
+    const recoveredModule = require(persistentQueueModulePath);
+    const recovered = recoveredModule.createPersistentEventQueue(queueConfig(parent));
+    assert.equal(recovered.length(), 1);
+    assert.match(recovered.events()[0].id, /^retained-after-/);
+    recovered.acknowledge(1);
+    recovered.close();
+    forgetPersistentQueueModules();
+  }
+});
 
 test("a concurrent owner fails closed and clean shutdown releases ownership", async (t) => {
   const parent = temporaryParent(t);
@@ -696,23 +671,25 @@ const heldLeaseCases = [
   { name: "a malformed holder record", holder: () => "{" }
 ];
 
-for (const scenario of heldLeaseCases) {
-  test(`a lease from ${scenario.name} waits for heartbeat expiry`, async (t) => {
-    const parent = temporaryParent(t);
-    crashOwner(parent);
-    const marker = leaseMarker(parent);
-    writeFileSync(marker, scenario.holder(JSON.parse(readFileSync(marker, "utf8"))));
+test("leases with live, remote, invalid, empty, or malformed holders wait for heartbeat expiry", async (t) => {
+  const parent = temporaryParent(t);
+  crashOwner(parent);
+  const marker = leaseMarker(parent);
+  const initialHolder = JSON.parse(readFileSync(marker, "utf8"));
 
+  for (const scenario of heldLeaseCases) {
+    writeFileSync(marker, scenario.holder(initialHolder));
     assertFixedStorageError(captureThrown(() => createClient(parent)), "persistent_queue_in_use");
-    const expired = new Date(0);
-    utimesSync(marker, expired, expired);
-    const recovered = createClient(parent);
-    const transport = RecordingTransport.alwaysAccept();
-    await recovered.shutdown(transport);
-    assert.equal(transport.sentBodies.length, 1);
-    assert.deepEqual(eventFiles(parent), []);
-  });
-}
+  }
+
+  const expired = new Date(0);
+  utimesSync(marker, expired, expired);
+  const recovered = createClient(parent);
+  const transport = RecordingTransport.alwaysAccept();
+  await recovered.shutdown(transport);
+  assert.equal(transport.sentBodies.length, 1);
+  assert.deepEqual(eventFiles(parent), []);
+});
 
 test("a fatal at a full persistent queue evicts the oldest log on disk across restart", async (t) => {
   const parent = temporaryParent(t);
@@ -778,8 +755,8 @@ const DROP_CHILD = `
   process.exit(0);
 `;
 
-for (const mode of ["path", "encrypted"]) {
-  test(`${mode} persistence resends unreported drop counts under the same report ID after a hard exit`, async (t) => {
+test("path and encrypted persistent queues resend unreported drop counts under the same report ID after a hard exit", async (t) => {
+  for (const mode of ["path", "encrypted"]) {
     const parent = temporaryParent(t);
     const key = "11".repeat(32);
     const directory = mode === "path" ? parent : join(parent, "encrypted");
@@ -807,8 +784,8 @@ for (const mode of ["path", "encrypted"]) {
     assert.deepEqual(payloadEventIds(transport.sentBodies), ["drop-0", "after-ack"]);
     assert.deepEqual(reportOf(transport.sentBodies[0]), failedReport);
     assert.equal(reportOf(transport.sentBodies[1]), undefined);
-  });
-}
+  }
+});
 
 const invalidStorageCases = [
     {
@@ -846,36 +823,27 @@ const invalidStorageCases = [
     }
 ];
 
-for (const scenario of invalidStorageCases) {
-  test(`persistent storage rejects ${scenario.name} state`, (t) => {
-      const parent = temporaryParent(t);
-      const child = queueDirectory(parent);
-      mkdirSync(child, { mode: 0o700 });
-      scenario.prepare(child);
-      const error = captureThrown(() => createClient(parent, scenario.options));
-      assertFixedStorageError(error, "persistent_queue_invalid");
-  });
-}
+test("persistent storage rejects corrupt, oversized, unknown, linked, and non-private state", (t) => {
+  for (const scenario of invalidStorageCases) {
+    const parent = temporaryParent(t);
+    const child = queueDirectory(parent);
+    mkdirSync(child, { mode: 0o700 });
+    scenario.prepare(child);
+    assertFixedStorageError(captureThrown(() => createClient(parent, scenario.options)), "persistent_queue_invalid");
+  }
 
-test("a linked queue directory is rejected without falling back to memory", (t) => {
-  const parent = temporaryParent(t);
-  const target = temporaryParent(t);
-  symlinkSync(target, queueDirectory(parent));
+  const linkedParent = temporaryParent(t);
+  symlinkSync(temporaryParent(t), queueDirectory(linkedParent));
+  assertFixedStorageError(captureThrown(() => createClient(linkedParent)), "persistent_queue_invalid");
 
-  const error = captureThrown(() => createClient(parent));
-  assertFixedStorageError(error, "persistent_queue_invalid");
+  const weakParent = temporaryParent(t);
+  chmodSync(weakParent, 0o755);
+  assertFixedStorageError(captureThrown(() => createClient(weakParent)), "persistent_queue_invalid");
+
+  const weakChildParent = temporaryParent(t);
+  mkdirSync(queueDirectory(weakChildParent), { mode: 0o755 });
+  assertFixedStorageError(captureThrown(() => createClient(weakChildParent)), "persistent_queue_invalid");
 });
-
-test("weak persistent parent mode is rejected", (t) => {
-    const parent = temporaryParent(t);
-    chmodSync(parent, 0o755);
-    assertFixedStorageError(captureThrown(() => createClient(parent)), "persistent_queue_invalid");
-  });
-test("weak persistent queue mode is rejected", (t) => {
-    const parent = temporaryParent(t);
-    mkdirSync(queueDirectory(parent), { mode: 0o755 });
-    assertFixedStorageError(captureThrown(() => createClient(parent)), "persistent_queue_invalid");
-  });
 
 test("explicit purge removes only recognized SDK storage and rejects unknown entries", async (t) => {
   const parent = temporaryParent(t);

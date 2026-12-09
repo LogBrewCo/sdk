@@ -77,18 +77,13 @@ async function runHandlerTail(t, { reject = true, slow = false, deliveryFailure 
   assert.equal(JSON.stringify(events).includes("private-query"), false);
 }
 
-test("a handler rejection after response delivery preserves the correlated issue", async (t) => {
-  await runHandlerTail(t);
-});
-test("successful handler tails deliver their log before shutdown", async (t) => {
-  await runHandlerTail(t, { reject: false });
-});
-test("a rejection during request delivery preserves both serialized batches", async (t) => {
-  await runHandlerTail(t, { slow: true });
-});
-test("failed late issue delivery retains the issue for recovery", async (t) => {
-  await runHandlerTail(t, { deliveryFailure: true });
-});
-test("thenable handler tails retain their trace and application result", async (t) => {
-  await runHandlerTail(t, { reject: false, thenable: true });
+test("async and thenable handler tails preserve correlated issues, logs, serialization, and failed batches", async (t) => {
+  for (const options of [
+    {},
+    { slow: true },
+    { deliveryFailure: true },
+    { reject: false, thenable: true }
+  ]) {
+    await runHandlerTail(t, options);
+  }
 });

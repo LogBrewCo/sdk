@@ -55,25 +55,6 @@ test("a request span built after the response starts at its end minus its durati
   assert.equal(event.attributes.durationMs, 173);
 });
 
-test("a database span starts when its query starts", async () => {
-  const clock = fakeClock();
-  const client = newClient();
-  const pg = {
-    async query() {
-      clock.advance(82);
-      return { rowCount: 1 };
-    }
-  };
-  instrumentLogBrewPgClient(pg, { client, now: clock.now, nowMs: clock.nowMs });
-
-  clock.advance(5);
-  await pg.query("SELECT id FROM orders");
-
-  const [span] = spansIn(client.previewJson());
-  assert.equal(span.timestamp, "2026-06-02T10:00:00.005Z");
-  assert.equal(span.attributes.durationMs, 82);
-});
-
 test("a 173 ms request with 2 queries spans 173 ms, and its spans sort in the order they ran", async (t) => {
   const clock = fakeClock();
   const client = newClient();

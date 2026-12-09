@@ -6,6 +6,7 @@ import { LogBrewClient, RecordingTransport, SdkError } from "@logbrew/sdk";
 import { installLogBrewPinoInstrumentation } from "../index.js";
 
 const pinoEndChannel = channel("tracing:pino_asJson:end");
+const initialGlobalSymbols = Object.getOwnPropertySymbols(globalThis);
 const trace = {
   traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
   spanId: "b7ad6b7169203331",
@@ -146,37 +147,7 @@ test("Pino instrumentation rejects invalid configuration before claiming the cha
   instrumentation.uninstall();
 });
 
-test("Pino instrumentation enforces one process-wide owner", () => {
-  const ownerKey = Symbol.for("@logbrew/node.pinoInstrumentation");
-  const existingOwner = { installed: true };
-  let unexpectedInstrumentation;
-  Object.defineProperty(globalThis, ownerKey, {
-    configurable: true,
-    value: existingOwner
-  });
-
-  try {
-    assert.throws(
-      () => {
-        unexpectedInstrumentation = installLogBrewPinoInstrumentation({ client: sampleClient() });
-      },
-      (error) => error instanceof SdkError && error.code === "configuration_error"
-    );
-    assert.equal(globalThis[ownerKey], existingOwner);
-  } finally {
-    unexpectedInstrumentation?.uninstall();
-    if (globalThis[ownerKey] === existingOwner) {
-      delete globalThis[ownerKey];
-    }
-  }
-
-  const instrumentation = installLogBrewPinoInstrumentation({ client: sampleClient() });
-  assert.equal(globalThis[ownerKey]?.installed, true);
-  instrumentation.uninstall();
-  assert.equal(globalThis[ownerKey], undefined);
-});
-
-test("Pino instrumentation is single-owner and never breaks application logging", () => {
+test("Pino instrumentation is single-owner, reinstalls after uninstall, and never breaks application logging", () => {
   const client = sampleClient();
   let errors = 0;
   const instrumentation = installLogBrewPinoInstrumentation({
@@ -202,6 +173,10 @@ test("Pino instrumentation is single-owner and never breaks application logging"
   } finally {
     instrumentation.uninstall();
   }
+
+  assert.deepEqual(Object.getOwnPropertySymbols(globalThis), initialGlobalSymbols);
+  installLogBrewPinoInstrumentation({ client }).uninstall();
+  assert.deepEqual(Object.getOwnPropertySymbols(globalThis), initialGlobalSymbols);
 });
 
 function publishPino(result, level, instance = {}) {

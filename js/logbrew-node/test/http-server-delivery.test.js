@@ -29,60 +29,51 @@ async function serve(t, handler) {
 
 const eventTypes = (bodies) => bodies.flatMap((body) => body.events.map(({ type }) => type));
 
-test("HTTP handler without a transport delivers through the default HTTP transport", { timeout: 10_000 }, async (t) => {
-  const { bodies, fetchImpl } = recordingFetch();
-  const request = await serve(t, (onFlush) => withLogBrewHttpHandler((_req, res) => { res.end("ok"); }, {
+test("HTTP handler resolves its default or client transport and rejects a client without one", { timeout: 10_000 }, async (t) => {
+  const direct = recordingFetch();
+  const directRequest = await serve(t, (onFlush) => withLogBrewHttpHandler((_req, res) => { res.end("ok"); }, {
     serverApiKey: "LOGBREW_SERVER_API_KEY",
-    fetchImpl,
+    fetchImpl: direct.fetchImpl,
     onFlush
   }));
+  await directRequest("/ok");
+  assert.deepEqual(eventTypes(direct.bodies), ["span"]);
 
-  await request("/ok");
+  const shared = recordingFetch();
+  const client = createLogBrewNodeClient({ serverApiKey: "LOGBREW_SERVER_API_KEY", automaticDelivery: false, fetchImpl: shared.fetchImpl });
+  const sharedRequest = await serve(t, (onFlush) => withLogBrewHttpHandler((_req, res) => { res.end("ok"); }, { client, onFlush }));
+  await sharedRequest("/ok");
+  assert.deepEqual(eventTypes(shared.bodies), ["span"]);
 
-  assert.deepEqual(eventTypes(bodies), ["span"]);
-});
-
-test("HTTP handler without a transport delivers through the shared client's own transport", { timeout: 10_000 }, async (t) => {
-  const { bodies, fetchImpl } = recordingFetch();
-  const client = createLogBrewNodeClient({ serverApiKey: "LOGBREW_SERVER_API_KEY", automaticDelivery: false, fetchImpl });
-  const request = await serve(t, (onFlush) => withLogBrewHttpHandler((_req, res) => { res.end("ok"); }, { client, onFlush }));
-
-  await request("/ok");
-
-  assert.deepEqual(eventTypes(bodies), ["span"]);
-});
-
-test("HTTP handler setup fails when neither the handler nor its client has a transport", () => {
-  const client = LogBrewClient.create({
+  const bareClient = LogBrewClient.create({
     apiKey: "LOGBREW_SERVER_API_KEY",
     sdkName: "http-server-delivery-test",
     sdkVersion: "0.1.0"
   });
-
   assert.throws(
-    () => withLogBrewHttpHandler((_req, res) => { res.end("ok"); }, { client }),
+    () => withLogBrewHttpHandler((_req, res) => { res.end("ok"); }, { client: bareClient }),
     { code: "configuration_error" }
   );
 });
 
-test("HTTP handler sends a request duration metric when captureRequestMetrics is on", { timeout: 10_000 }, async (t) => {
-  const { bodies, fetchImpl } = recordingFetch();
-  const request = await serve(t, (onFlush) => withLogBrewHttpHandler((_req, res) => {
+test("HTTP handler records request duration metrics with or without request spans", { timeout: 10_000 }, async (t) => {
+  const withSpans = recordingFetch();
+  const requestWithSpans = await serve(t, (onFlush) => withLogBrewHttpHandler((_req, res) => {
     res.statusCode = 201;
     res.end("ok");
   }, {
     serverApiKey: "LOGBREW_SERVER_API_KEY",
     captureRequestMetrics: true,
-    fetchImpl,
+    fetchImpl: withSpans.fetchImpl,
     onFlush
   }));
 
-  await request("/orders/8412?coupon=SPRING");
+  await requestWithSpans("/orders/8412?coupon=SPRING");
 
-  const events = bodies.flatMap((body) => body.events);
+  const events = withSpans.bodies.flatMap((body) => body.events);
   const span = events.find(({ type }) => type === "span");
   const metric = events.find(({ type }) => type === "metric");
-  assert.deepEqual(eventTypes(bodies), ["span", "metric"]);
+  assert.deepEqual(eventTypes(withSpans.bodies), ["span", "metric"]);
   assert.match(metric.id, /^evt_node_metric_get_orders_id_201_/u);
   assert.equal(metric.attributes.name, "http.server.duration");
   assert.equal(metric.attributes.kind, "histogram");
@@ -97,21 +88,19 @@ test("HTTP handler sends a request duration metric when captureRequestMetrics is
   });
   assert.equal(metric.attributes.context.trace.traceId, span.attributes.traceId);
   assert.equal(JSON.stringify(metric).includes("SPRING"), false);
-});
 
-test("HTTP handler sends only the metric when request spans are off", { timeout: 10_000 }, async (t) => {
-  const { bodies, fetchImpl } = recordingFetch();
-  const request = await serve(t, (onFlush) => withLogBrewHttpHandler((_req, res) => { res.end("ok"); }, {
+  const metricsOnly = recordingFetch();
+  const requestMetricsOnly = await serve(t, (onFlush) => withLogBrewHttpHandler((_req, res) => { res.end("ok"); }, {
     serverApiKey: "LOGBREW_SERVER_API_KEY",
     captureRequests: false,
     captureRequestMetrics: true,
     metricName: "checkout.request.duration",
-    fetchImpl,
+    fetchImpl: metricsOnly.fetchImpl,
     onFlush
   }));
 
-  await request("/ok");
+  await requestMetricsOnly("/ok");
 
-  assert.deepEqual(eventTypes(bodies), ["metric"]);
-  assert.equal(bodies[0].events[0].attributes.name, "checkout.request.duration");
+  assert.deepEqual(eventTypes(metricsOnly.bodies), ["metric"]);
+  assert.equal(metricsOnly.bodies[0].events[0].attributes.name, "checkout.request.duration");
 });

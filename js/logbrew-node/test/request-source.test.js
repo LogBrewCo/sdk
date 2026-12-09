@@ -29,20 +29,15 @@ async function requestSpans(t, requests) {
   return { bodies, tags: spans.map((span) => span.attributes.context?.tags) };
 }
 
-test("a request span carries the campaign values and the outside referring host only", { timeout: 10_000 }, async (t) => {
-  const { bodies, tags } = await requestSpans(t, [[CAMPAIGN, "https://forum.example.org/thread/42?ref=private-value"]]);
-
-  assert.deepEqual(tags, [SOURCE_TAGS]);
-  assert.equal(bodies.includes("private-value"), false);
-  assert.equal(bodies.includes("thread"), false);
-});
-
-test("a request without a campaign, from its own site, or with long values carries no source tags", { timeout: 10_000 }, async (t) => {
-  const { tags } = await requestSpans(t, [
+test("request spans capture only bounded campaign parameters and outside referring hosts", { timeout: 10_000 }, async (t) => {
+  const { bodies, tags } = await requestSpans(t, [
+    [CAMPAIGN, "https://forum.example.org/thread/42?ref=private-value"],
     ["/signup", undefined],
     ["/signup?utm_source=", "{origin}/pricing"],
     [`/signup?utm_source=${"a".repeat(101)}`, `https://${"b".repeat(101)}.example.org/`]
   ]);
 
-  assert.deepEqual(tags, [undefined, undefined, undefined]);
+  assert.deepEqual(tags, [SOURCE_TAGS, undefined, undefined, undefined]);
+  assert.equal(bodies.includes("private-value"), false);
+  assert.equal(bodies.includes("thread"), false);
 });

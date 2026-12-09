@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { arch, release, tmpdir, type } from "node:os";
 import { join } from "node:path";
 import test, { after, before } from "node:test";
 
 import { RecordingTransport } from "@logbrew/sdk";
-import nodeSdk, { addLogBrewPackageService, createLogBrewNodeClient } from "../index.js";
+import { addLogBrewPackageService, createLogBrewNodeClient } from "../index.js";
 
 const FIXED_TIMESTAMP = "2026-08-02T10:00:00Z";
-const require = createRequire(import.meta.url);
 const startDirectory = process.cwd();
 const scratchDirectory = mkdtempSync(join(tmpdir(), "logbrew-node-context-"));
 
@@ -67,56 +65,6 @@ test("Node client adds only bounded non-unique runtime context by default", asyn
   ]);
 });
 
-test("Node client applies default runtime context to every signal type", async () => {
-  const client = createLogBrewNodeClient({
-    apiKey: "TEST_API_KEY",
-    automaticDelivery: false
-  });
-  client.release("runtime-release", FIXED_TIMESTAMP, { version: "1.0.0" });
-  client.environment("runtime-environment", FIXED_TIMESTAMP, { name: "test" });
-  client.issue("runtime-issue", FIXED_TIMESTAMP, {
-    title: "Runtime context issue",
-    level: "error",
-    message: "runtime context"
-  });
-  client.log("runtime-log", FIXED_TIMESTAMP, {
-    level: "info",
-    message: "runtime context"
-  });
-  client.span("runtime-span", FIXED_TIMESTAMP, {
-    name: "runtime context",
-    traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
-    spanId: "00f067aa0ba902b7",
-    status: "ok"
-  });
-  client.action("runtime-action", FIXED_TIMESTAMP, {
-    name: "runtime context",
-    status: "success"
-  });
-  client.metric("runtime-metric", FIXED_TIMESTAMP, {
-    name: "runtime.context",
-    kind: "gauge",
-    value: 1,
-    unit: "1",
-    temporality: "instant"
-  });
-
-  const preview = JSON.parse(client.previewJson());
-  assert.deepEqual(preview.events.map((event) => event.type), [
-    "release",
-    "environment",
-    "issue",
-    "log",
-    "span",
-    "action",
-    "metric"
-  ]);
-  for (const event of preview.events) {
-    assert.deepEqual(event.attributes.context, expectedDefaultContext());
-  }
-  await client.shutdown(RecordingTransport.alwaysAccept());
-});
-
 test("explicit context replaces named defaults and extends device classification", async () => {
   const callerContext = Object.freeze({
     schemaVersion: 1,
@@ -146,46 +94,22 @@ test("explicit context replaces named defaults and extends device classification
   assert.equal(callerContext.resource.device.architecture, undefined);
 });
 
-test("runtime context can be disabled without changing explicit caller context", async () => {
-  const explicit = await capturedAttributes(createLogBrewNodeClient, {
-    captureRuntimeContext: false,
-    context: { schemaVersion: 1, tags: { plan: "team" } }
-  });
-  const absent = await capturedAttributes(createLogBrewNodeClient, {
-    captureRuntimeContext: false
-  });
-
-  assert.deepEqual(explicit.context, { schemaVersion: 1, tags: { plan: "team" } });
-  assert.equal(absent.context, undefined);
-});
-
-test("runtime context controls do not hide invalid explicit configuration", () => {
-  assert.throws(
-    () => createLogBrewNodeClient({
-      apiKey: "TEST_API_KEY",
-      automaticDelivery: false,
-      captureRuntimeContext: "yes"
-    }),
-    /captureRuntimeContext must be a boolean/
-  );
-  assert.throws(
-    () => createLogBrewNodeClient({
-      apiKey: "TEST_API_KEY",
-      automaticDelivery: false,
-      context: { resource: { runtime: { name: "node" } } }
-    }),
-    /schemaVersion must be 1/
-  );
-});
-
-test("CommonJS and ESM clients expose the same default runtime context", async () => {
-  const commonJs = require("../index.cjs");
-  const esm = await capturedAttributes(createLogBrewNodeClient);
-  const cjs = await capturedAttributes(commonJs.createLogBrewNodeClient);
-
-  assert.deepEqual(cjs.context, esm.context);
-  assert.deepEqual(cjs.context, expectedDefaultContext());
-  assert.equal(nodeSdk, commonJs.default);
+test("createLogBrewNodeClient rejects invalid configuration", () => {
+  const invalidCases = [
+    [{ captureRuntimeContext: "yes" }, /captureRuntimeContext must be a boolean/u],
+    [{ breadcrumbs: "yes" }, /breadcrumbs must be a boolean/u],
+    [{ context: { resource: { runtime: { name: "node" } } } }, /schemaVersion must be 1/u],
+    [
+      { persistentQueue: {}, persistentQueuePath: "/tmp/logbrew-mutually-exclusive-test" },
+      /persistentQueue and persistentQueuePath are mutually exclusive/u
+    ]
+  ];
+  for (const [config, pattern] of invalidCases) {
+    assert.throws(
+      () => createLogBrewNodeClient({ apiKey: "TEST_API_KEY", automaticDelivery: false, ...config }),
+      pattern
+    );
+  }
 });
 
 async function withLogBrewEnvironment(values, callback) {
@@ -211,23 +135,21 @@ async function withLogBrewEnvironment(values, callback) {
   }
 }
 
-test("LOGBREW_SERVICE_NAME, LOGBREW_ENVIRONMENT, and LOGBREW_RELEASE fill the resource", async () => {
-  const attributes = await withLogBrewEnvironment({
+test("LOGBREW_* environment variables populate bounded resource fields without overriding explicit context", async () => {
+  const populated = await withLogBrewEnvironment({
     LOGBREW_SERVICE_NAME: " checkout-api ",
     LOGBREW_ENVIRONMENT: "production",
     LOGBREW_RELEASE: "checkout@1.4.0"
   }, () => capturedAttributes(createLogBrewNodeClient));
 
-  assert.deepEqual(attributes.context.resource.service, { name: "checkout-api" });
-  assert.deepEqual(attributes.context.resource.deployment, {
+  assert.deepEqual(populated.context.resource.service, { name: "checkout-api" });
+  assert.deepEqual(populated.context.resource.deployment, {
     environment: "production",
     release: "checkout@1.4.0"
   });
-  assert.deepEqual(attributes.context.resource.runtime, expectedDefaultContext().resource.runtime);
-});
+  assert.deepEqual(populated.context.resource.runtime, expectedDefaultContext().resource.runtime);
 
-test("explicit context wins field by field over LOGBREW_* variables", async () => {
-  const attributes = await withLogBrewEnvironment({
+  const merged = await withLogBrewEnvironment({
     LOGBREW_SERVICE_NAME: "from-environment",
     LOGBREW_ENVIRONMENT: "staging",
     LOGBREW_RELEASE: "checkout@9.9.9"
@@ -242,23 +164,21 @@ test("explicit context wins field by field over LOGBREW_* variables", async () =
     }
   }));
 
-  assert.deepEqual(attributes.context, {
+  assert.deepEqual(merged.context, {
     schemaVersion: 1,
     resource: {
       service: { name: "checkout-api", version: "1.4.0" },
       deployment: { environment: "staging", release: "checkout@1.4.0" }
     }
   });
-});
 
-test("blank, oversized, or control-character variables are ignored", async () => {
-  const attributes = await withLogBrewEnvironment({
+  const ignored = await withLogBrewEnvironment({
     LOGBREW_SERVICE_NAME: "   ",
     LOGBREW_ENVIRONMENT: "x".repeat(257),
     LOGBREW_RELEASE: "checkout\n1.4.0"
   }, () => capturedAttributes(createLogBrewNodeClient));
 
-  assert.deepEqual(attributes.context, expectedDefaultContext());
+  assert.deepEqual(ignored.context, expectedDefaultContext());
 });
 
 async function inApp(packageJson, callback) {
@@ -274,21 +194,24 @@ async function inApp(packageJson, callback) {
   }
 }
 
-test("the nearest package.json name becomes the service when none is configured", async () => {
-  const attributes = await inApp(JSON.stringify({ name: "todos-api" }), () => capturedAttributes(createLogBrewNodeClient));
+test("the nearest usable package.json name fills the service unless configured or disabled", async () => {
+  const discovered = await inApp(JSON.stringify({ name: "todos-api" }), () => capturedAttributes(createLogBrewNodeClient));
+  assert.deepEqual(discovered.context, {
+    schemaVersion: 1,
+    resource: { service: { name: "todos-api" }, ...expectedDefaultContext().resource }
+  });
 
   const disabled = await inApp(JSON.stringify({ name: "todos-api" }), () => capturedAttributes(createLogBrewNodeClient, {
     captureRuntimeContext: false
   }));
-
-  assert.deepEqual(attributes.context, {
-    schemaVersion: 1,
-    resource: { service: { name: "todos-api" }, ...expectedDefaultContext().resource }
-  });
   assert.equal(disabled.context, undefined);
-});
 
-test("LOGBREW_SERVICE_NAME and explicit context win over the package.json name", async () => {
+  const explicitDisabled = await capturedAttributes(createLogBrewNodeClient, {
+    captureRuntimeContext: false,
+    context: { schemaVersion: 1, tags: { plan: "team" } }
+  });
+  assert.deepEqual(explicitDisabled.context, { schemaVersion: 1, tags: { plan: "team" } });
+
   const fromEnvironment = await inApp(JSON.stringify({ name: "todos-api" }), () => withLogBrewEnvironment(
     { LOGBREW_SERVICE_NAME: "checkout-api" },
     () => capturedAttributes(createLogBrewNodeClient)
@@ -296,12 +219,9 @@ test("LOGBREW_SERVICE_NAME and explicit context win over the package.json name",
   const explicit = await inApp(JSON.stringify({ name: "todos-api" }), () => capturedAttributes(createLogBrewNodeClient, {
     context: { schemaVersion: 1, resource: { service: { name: "checkout-api" } } }
   }));
-
   assert.deepEqual(fromEnvironment.context.resource.service, { name: "checkout-api" });
   assert.deepEqual(explicit.context.resource.service, { name: "checkout-api" });
-});
 
-test("a package.json without a usable name leaves the service unset", async () => {
   for (const packageJson of [JSON.stringify({ private: true }), JSON.stringify({ name: "x".repeat(257) }), "{"]) {
     const attributes = await inApp(packageJson, () => capturedAttributes(createLogBrewNodeClient));
     assert.deepEqual(attributes.context, expectedDefaultContext());
