@@ -59,25 +59,21 @@ func queuedEventIDs(t *testing.T, client *Client) []string {
 	return ids
 }
 
-func TestFatalAtFullQueueEvictsOldestNonFatalEvent(t *testing.T) {
-	var drops []EventDrop
-	client := evictionClient(t, 3, &drops)
-	evictionLog(t, client, "evt_log_001")
-	evictionFatal(t, client, "evt_fatal_001")
-	evictionLog(t, client, "evt_log_002")
-
-	evictionFatal(t, client, "evt_fatal_002")
-
-	if got, want := queuedEventIDs(t, client), []string{"evt_fatal_001", "evt_log_002", "evt_fatal_002"}; !reflect.DeepEqual(got, want) {
+func TestFatalAtFullQueueEvictsOldestNonFatalAndProtectsCrashAndRetriedEvents(t *testing.T) {
+	var evicted []EventDrop
+	evictClient := evictionClient(t, 3, &evicted)
+	evictionLog(t, evictClient, "evt_log_001")
+	evictionFatal(t, evictClient, "evt_fatal_001")
+	evictionLog(t, evictClient, "evt_log_002")
+	evictionFatal(t, evictClient, "evt_fatal_002")
+	if got, want := queuedEventIDs(t, evictClient), []string{"evt_fatal_001", "evt_log_002", "evt_fatal_002"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("queued ids = %v, want %v", got, want)
 	}
-	want := []EventDrop{{EventID: "evt_log_001", EventType: "log", Reason: "evicted_for_fatal", DroppedEvents: 1}}
-	if !reflect.DeepEqual(drops, want) {
-		t.Fatalf("drops = %#v, want %#v", drops, want)
+	wantEvicted := []EventDrop{{EventID: "evt_log_001", EventType: "log", Reason: "evicted_for_fatal", DroppedEvents: 1}}
+	if !reflect.DeepEqual(evicted, wantEvicted) {
+		t.Fatalf("drops = %#v, want %#v", evicted, wantEvicted)
 	}
-}
 
-func TestFatalNeverEvictsCrashReportsOrTheBodyBeingRetried(t *testing.T) {
 	var drops []EventDrop
 	client := evictionClient(t, 2, &drops)
 	evictionLog(t, client, "evt_log_001")

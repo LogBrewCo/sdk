@@ -31,25 +31,16 @@ func sentAPIKeys(t *testing.T, config Config) []string {
 	return transport.apiKeys
 }
 
-func TestClientWithoutKeySendsWithServerAPIKeyVariable(t *testing.T) {
+func TestServerAPIKeyResolution(t *testing.T) {
 	t.Setenv("LOGBREW_SERVER_API_KEY", "env-server-key")
-
 	if got := sentAPIKeys(t, Config{}); len(got) != 1 || got[0] != "env-server-key" {
 		t.Fatalf("sent keys = %v, want [env-server-key]", got)
 	}
-}
-
-func TestExplicitKeyWinsOverServerAPIKeyVariable(t *testing.T) {
-	t.Setenv("LOGBREW_SERVER_API_KEY", "env-server-key")
-
 	if got := sentAPIKeys(t, Config{APIKey: "explicit-key"}); len(got) != 1 || got[0] != "explicit-key" {
 		t.Fatalf("sent keys = %v, want [explicit-key]", got)
 	}
-}
 
-func TestMissingKeyNamesServerAPIKeyVariable(t *testing.T) {
 	t.Setenv("LOGBREW_SERVER_API_KEY", " ")
-
 	_, err := NewClient(Config{})
 	var sdkErr *SdkError
 	if !errors.As(err, &sdkErr) || sdkErr.Code != "configuration_error" || !strings.Contains(sdkErr.Message, "LOGBREW_SERVER_API_KEY") {

@@ -24,43 +24,8 @@ func crashClient(t *testing.T, client *Client) {
 	stopPersistentClientWithoutFlush(t, client)
 }
 
-func TestUnreportedDropCountsSurviveARestart(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "delivery")
-	client := reportRestartClient(t, directory, newLifecycleTransport(202))
-	evictionLog(t, client, "evt_log_001")
-	evictionLog(t, client, "evt_log_002")
-	evictionFatal(t, client, "evt_fatal_001")
-	crashClient(t, client)
-
-	transport := AlwaysAcceptTransport()
-	restarted := reportRestartClient(t, directory, newLifecycleTransport(202))
-	if _, err := restarted.Flush(transport); err != nil {
-		t.Fatal(err)
-	}
-	report := sentReport(t, transport.LastBody())
-	if report == nil {
-		t.Fatal("restart lost the unreported drop counts")
-	}
-	want := map[string]int{"evicted_for_fatal": 1, "queue_overflow": 1}
-	if !reflect.DeepEqual(report.DroppedEvents, want) {
-		t.Fatalf("dropped_events = %v, want %v", report.DroppedEvents, want)
-	}
-	evictionLog(t, restarted, "evt_log_003")
-	if _, err := restarted.Flush(transport); err != nil {
-		t.Fatal(err)
-	}
-	if report := sentReport(t, transport.LastBody()); report != nil {
-		t.Fatalf("accepted counts were sent again: %#v", report)
-	}
-	crashClient(t, restarted)
-	reopened := reportRestartClient(t, directory, newLifecycleTransport(202))
-	defer crashClient(t, reopened)
-	if reopened.persistent.queue.UnreportedDrops != nil || len(reopened.unreportedDrops) != 0 {
-		t.Fatalf("a drained store keeps drop counts: %s", reopened.persistent.queue.UnreportedDrops)
-	}
-}
-
 func TestAReportSentBeforeARestartKeepsItsIDAndLaterDropsGetANewOne(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	failed := newLifecycleTransport(503, 503, 503)
 	client := reportRestartClient(t, directory, failed)
@@ -95,6 +60,7 @@ func TestAReportSentBeforeARestartKeepsItsIDAndLaterDropsGetANewOne(t *testing.T
 }
 
 func TestADropBurstSavesAtMostOnceASecondAndShutdownSavesTheRest(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	client := reportRestartClient(t, directory, newLifecycleTransport(202))
 	now := time.Unix(1_000, 0)
@@ -139,12 +105,14 @@ func TestADropBurstSavesAtMostOnceASecondAndShutdownSavesTheRest(t *testing.T) {
 }
 
 func TestUnreadableSavedDropCountsAreIgnored(t *testing.T) {
+	t.Parallel()
 	for name, saved := range map[string]string{
 		"invalid entries":  `{"Not-A-Reason":1,"queue_overflow":"3","event_too_large":0,"evicted_for_fatal":2,"queue_bytes_overflow":1.5}`,
 		"not an object":    `[1,2]`,
 		"too many reasons": tooManyReasons(),
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			directory := filepath.Join(t.TempDir(), "delivery")
 			client := reportRestartClient(t, directory, newLifecycleTransport(202))
 			next := clonePersistedQueue(client.persistent.queue)
@@ -173,6 +141,7 @@ func TestUnreadableSavedDropCountsAreIgnored(t *testing.T) {
 }
 
 func TestAFailedDropCountSaveNeverFailsCapture(t *testing.T) {
+	t.Parallel()
 	client := reportRestartClient(t, filepath.Join(t.TempDir(), "delivery"), newLifecycleTransport(202))
 	evictionLog(t, client, "evt_log_001")
 	client.persistent.failed = errors.New("storage unavailable")
@@ -221,10 +190,12 @@ func TestReportHelperProcess(t *testing.T) {
 	client := reportRestartClient(t, directory, newLifecycleTransport(202))
 	evictionLog(t, client, "evt_log_001")
 	evictionLog(t, client, "evt_log_002")
+	evictionFatal(t, client, "evt_fatal_001")
 	os.Exit(0)
 }
 
 func TestUnreportedDropCountsSurviveARestartInAnotherProcess(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	command := exec.Command(os.Args[0], "-test.run=^TestReportHelperProcess$")
 	command.Env = append(os.Environ(), reportHelperEnv+"="+directory)
@@ -232,14 +203,27 @@ func TestUnreportedDropCountsSurviveARestartInAnotherProcess(t *testing.T) {
 		t.Fatalf("helper process failed: %v\n%s", err, output)
 	}
 
-	transport := newLifecycleTransport(202)
-	restarted := reportRestartClient(t, directory, transport)
-	defer crashClient(t, restarted)
-	if _, err := restarted.Flush(nil); err != nil {
+	transport := AlwaysAcceptTransport()
+	restarted := reportRestartClient(t, directory, newLifecycleTransport(202))
+	if _, err := restarted.Flush(transport); err != nil {
 		t.Fatal(err)
 	}
-	report := sentReport(t, transport.bodiesSnapshot()[0])
-	if report == nil || !reflect.DeepEqual(report.DroppedEvents, map[string]int{"queue_overflow": 1}) {
-		t.Fatalf("restart in another process lost the drop counts: %#v", report)
+	report := sentReport(t, transport.LastBody())
+	want := map[string]int{"evicted_for_fatal": 1, "queue_overflow": 1}
+	if report == nil || !reflect.DeepEqual(report.DroppedEvents, want) {
+		t.Fatalf("restart in another process lost the drop counts: %#v, want %v", report, want)
+	}
+	evictionLog(t, restarted, "evt_log_003")
+	if _, err := restarted.Flush(transport); err != nil {
+		t.Fatal(err)
+	}
+	if report := sentReport(t, transport.LastBody()); report != nil {
+		t.Fatalf("accepted counts were sent again: %#v", report)
+	}
+	crashClient(t, restarted)
+	reopened := reportRestartClient(t, directory, newLifecycleTransport(202))
+	defer crashClient(t, reopened)
+	if reopened.persistent.queue.UnreportedDrops != nil || len(reopened.unreportedDrops) != 0 {
+		t.Fatalf("a drained store keeps drop counts: %s", reopened.persistent.queue.UnreportedDrops)
 	}
 }

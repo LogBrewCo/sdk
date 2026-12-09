@@ -47,26 +47,6 @@ func TestParseRetryAfterRequiresOneRFCValueAndClamps(t *testing.T) {
 	}
 }
 
-func TestHTTPTransportPreservesRetryAfterMultiplicityForStrictParsing(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
-		response.Header().Add("Retry-After", "1")
-		response.Header().Add("Retry-After", "2")
-		response.WriteHeader(http.StatusServiceUnavailable)
-	}))
-	defer server.Close()
-	transport, err := NewHTTPTransport(HTTPTransportConfig{Endpoint: server.URL, Client: server.Client()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	response, directive, err := transport.sendWithRetryAfter("LOGBREW_API_KEY", []byte(`{"events":[]}`), time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if response.StatusCode != http.StatusServiceUnavailable || !directive.present || directive.valid {
-		t.Fatalf("duplicate Retry-After was not preserved as invalid: response=%#v directive=%#v", response, directive)
-	}
-}
-
 type retryAfterTestResponse struct {
 	status    int
 	directive retryAfterDirective
@@ -127,124 +107,133 @@ func (t *retryAfterTestTransport) bodiesSnapshot() [][]byte {
 	return bodies
 }
 
-func TestAutomaticDeliveryHonorsServerDelayAndKeepsFrozenPrefix(t *testing.T) {
-	transport := newRetryAfterTestTransport(
-		retryAfterTestResponse{status: http.StatusServiceUnavailable, directive: retryAfterDirective{present: true, valid: true, delay: 30 * time.Millisecond}},
-		retryAfterTestResponse{status: http.StatusAccepted},
-		retryAfterTestResponse{status: http.StatusAccepted},
-	)
-	client := newLifecycleClient(t, &AutomaticDeliveryConfig{
-		Transport:      transport,
-		FlushInterval:  time.Hour,
-		FlushThreshold: 1,
-		RetryBaseDelay: 5 * time.Millisecond,
-		RetryMaxDelay:  50 * time.Millisecond,
-	})
-	client.automatic.jitter = func(delay time.Duration) time.Duration { return delay }
-	queueLifecycleLog(t, client, "evt_server_retry_prefix")
-	transport.waitForSend(t)
+func TestAutomaticDeliveryRetryAfterBackoffSelection(t *testing.T) {
+	fullJitter := func(delay time.Duration) time.Duration { return delay }
+	halfJitter := func(delay time.Duration) time.Duration { return delay / 2 }
 
-	select {
-	case <-transport.sent:
-		t.Fatal("server-directed retry bypassed the requested delay")
-	case <-time.After(10 * time.Millisecond):
+	cases := []struct {
+		name               string
+		directive          retryAfterDirective
+		retryBaseDelay     time.Duration
+		retryMaxDelay      time.Duration
+		jitter             func(time.Duration) time.Duration
+		guardWait          time.Duration
+		queueLater         bool
+		wantSource         string
+		wantOutcome        string
+		wantDelayMillis    uint64
+		wantServerBackoffs uint64
+		wantClientBackoffs uint64
+		wantInvalidBackoff uint64
+	}{
+		{
+			name:               "honored_server_delay",
+			directive:          retryAfterDirective{present: true, valid: true, delay: 30 * time.Millisecond},
+			retryBaseDelay:     5 * time.Millisecond,
+			retryMaxDelay:      50 * time.Millisecond,
+			jitter:             fullJitter,
+			guardWait:          10 * time.Millisecond,
+			queueLater:         true,
+			wantSource:         DeliveryBackoffSourceServer,
+			wantOutcome:        DeliveryBackoffOutcomeHonored,
+			wantDelayMillis:    30,
+			wantServerBackoffs: 1,
+		},
+		{
+			name:               "malformed_client_fallback",
+			directive:          retryAfterDirective{present: true},
+			retryBaseDelay:     20 * time.Millisecond,
+			retryMaxDelay:      20 * time.Millisecond,
+			jitter:             halfJitter,
+			guardWait:          5 * time.Millisecond,
+			wantSource:         DeliveryBackoffSourceClient,
+			wantOutcome:        DeliveryBackoffOutcomeFallback,
+			wantDelayMillis:    10,
+			wantClientBackoffs: 1,
+			wantInvalidBackoff: 1,
+		},
+		{
+			name:               "clamped_server_delay",
+			directive:          retryAfterDirective{present: true, valid: true, delay: 20 * time.Millisecond, clamped: true},
+			retryBaseDelay:     5 * time.Millisecond,
+			retryMaxDelay:      20 * time.Millisecond,
+			jitter:             fullJitter,
+			wantSource:         DeliveryBackoffSourceServer,
+			wantOutcome:        DeliveryBackoffOutcomeClamped,
+			wantDelayMillis:    20,
+			wantServerBackoffs: 1,
+		},
+		{
+			name:               "below_client_backoff_floor",
+			directive:          retryAfterDirective{present: true, valid: true, delay: time.Millisecond},
+			retryBaseDelay:     20 * time.Millisecond,
+			retryMaxDelay:      20 * time.Millisecond,
+			jitter:             fullJitter,
+			guardWait:          5 * time.Millisecond,
+			wantSource:         DeliveryBackoffSourceClient,
+			wantOutcome:        DeliveryBackoffOutcomeFallback,
+			wantDelayMillis:    20,
+			wantClientBackoffs: 1,
+		},
 	}
-	queueLifecycleLog(t, client, "evt_server_retry_later")
-	transport.waitForSend(t)
-	transport.waitForSend(t)
-	waitForPendingEvents(t, client, 0)
 
-	bodies := transport.bodiesSnapshot()
-	if len(bodies) != 3 || !bytes.Equal(bodies[0], bodies[1]) {
-		t.Fatalf("failed prefix changed across server-directed retry: %d", len(bodies))
-	}
-	if bytes.Contains(bodies[1], []byte("evt_server_retry_later")) || !bytes.Contains(bodies[2], []byte("evt_server_retry_later")) {
-		t.Fatal("later capture was not retained behind the frozen failed prefix")
-	}
-	health := client.DeliveryHealth()
-	if health.BackoffSource != DeliveryBackoffSourceServer || health.BackoffOutcome != DeliveryBackoffOutcomeHonored || health.BackoffDelayMillis != 30 || health.ServerBackoffs != 1 || health.ClientBackoffs != 0 {
-		t.Fatalf("unexpected server backoff health: %#v", health)
-	}
-}
+	for _, current := range cases {
+		t.Run(current.name, func(t *testing.T) {
+			t.Parallel()
+			responses := []retryAfterTestResponse{
+				{status: http.StatusServiceUnavailable, directive: current.directive},
+				{status: http.StatusAccepted},
+			}
+			if current.queueLater {
+				responses = append(responses, retryAfterTestResponse{status: http.StatusAccepted})
+			}
+			transport := newRetryAfterTestTransport(responses...)
+			client := newLifecycleClient(t, &AutomaticDeliveryConfig{
+				Transport:      transport,
+				FlushInterval:  time.Hour,
+				FlushThreshold: 1,
+				RetryBaseDelay: current.retryBaseDelay,
+				RetryMaxDelay:  current.retryMaxDelay,
+			})
+			client.automatic.jitter = current.jitter
+			queueLifecycleLog(t, client, "evt_retry_after_"+current.name)
+			transport.waitForSend(t)
 
-func TestMalformedRetryAfterUsesCappedClientFallback(t *testing.T) {
-	transport := newRetryAfterTestTransport(
-		retryAfterTestResponse{status: http.StatusServiceUnavailable, directive: retryAfterDirective{present: true}},
-		retryAfterTestResponse{status: http.StatusAccepted},
-	)
-	client := newLifecycleClient(t, &AutomaticDeliveryConfig{
-		Transport:      transport,
-		FlushInterval:  time.Hour,
-		FlushThreshold: 1,
-		RetryBaseDelay: 20 * time.Millisecond,
-		RetryMaxDelay:  20 * time.Millisecond,
-	})
-	client.automatic.jitter = func(delay time.Duration) time.Duration { return delay / 2 }
-	queueLifecycleLog(t, client, "evt_invalid_retry_after")
-	transport.waitForSend(t)
-	select {
-	case <-transport.sent:
-		t.Fatal("malformed Retry-After triggered an immediate retry")
-	case <-time.After(5 * time.Millisecond):
-	}
-	transport.waitForSend(t)
-	waitForPendingEvents(t, client, 0)
+			if current.guardWait > 0 {
+				select {
+				case <-transport.sent:
+					t.Fatal("retry bypassed the expected delay")
+				case <-time.After(current.guardWait):
+				}
+			}
+			if current.queueLater {
+				queueLifecycleLog(t, client, "evt_server_retry_later")
+			}
+			transport.waitForSend(t)
+			if current.queueLater {
+				transport.waitForSend(t)
+			}
+			waitForPendingEvents(t, client, 0)
 
-	health := client.DeliveryHealth()
-	if health.BackoffSource != DeliveryBackoffSourceClient || health.BackoffOutcome != DeliveryBackoffOutcomeFallback || health.BackoffDelayMillis != 10 || health.InvalidServerBackoffs != 1 || health.ClientBackoffs != 1 {
-		t.Fatalf("unexpected fallback health: %#v", health)
-	}
-}
-
-func TestAutomaticDeliveryReportsClampedServerDelay(t *testing.T) {
-	transport := newRetryAfterTestTransport(
-		retryAfterTestResponse{status: http.StatusServiceUnavailable, directive: retryAfterDirective{present: true, valid: true, delay: 20 * time.Millisecond, clamped: true}},
-		retryAfterTestResponse{status: http.StatusAccepted},
-	)
-	client := newLifecycleClient(t, &AutomaticDeliveryConfig{
-		Transport:      transport,
-		FlushInterval:  time.Hour,
-		FlushThreshold: 1,
-		RetryBaseDelay: 5 * time.Millisecond,
-		RetryMaxDelay:  20 * time.Millisecond,
-	})
-	client.automatic.jitter = func(delay time.Duration) time.Duration { return delay }
-	queueLifecycleLog(t, client, "evt_clamped_retry_after")
-	transport.waitForSend(t)
-	transport.waitForSend(t)
-	waitForPendingEvents(t, client, 0)
-
-	health := client.DeliveryHealth()
-	if health.BackoffSource != DeliveryBackoffSourceServer || health.BackoffOutcome != DeliveryBackoffOutcomeClamped || health.BackoffDelayMillis != 20 || health.ServerBackoffs != 1 {
-		t.Fatalf("unexpected clamped backoff health: %#v", health)
-	}
-}
-
-func TestServerDelayCannotBypassClientBackoffFloor(t *testing.T) {
-	transport := newRetryAfterTestTransport(
-		retryAfterTestResponse{status: http.StatusServiceUnavailable, directive: retryAfterDirective{present: true, valid: true, delay: time.Millisecond}},
-		retryAfterTestResponse{status: http.StatusAccepted},
-	)
-	client := newLifecycleClient(t, &AutomaticDeliveryConfig{
-		Transport:      transport,
-		FlushInterval:  time.Hour,
-		FlushThreshold: 1,
-		RetryBaseDelay: 20 * time.Millisecond,
-		RetryMaxDelay:  20 * time.Millisecond,
-	})
-	client.automatic.jitter = func(delay time.Duration) time.Duration { return delay }
-	queueLifecycleLog(t, client, "evt_server_below_floor")
-	transport.waitForSend(t)
-	select {
-	case <-transport.sent:
-		t.Fatal("server delay bypassed the client backoff floor")
-	case <-time.After(5 * time.Millisecond):
-	}
-	transport.waitForSend(t)
-	waitForPendingEvents(t, client, 0)
-	health := client.DeliveryHealth()
-	if health.BackoffSource != DeliveryBackoffSourceClient || health.BackoffOutcome != DeliveryBackoffOutcomeFallback || health.BackoffDelayMillis != 20 || health.ClientBackoffs != 1 {
-		t.Fatalf("unexpected client-floor health: %#v", health)
+			if current.queueLater {
+				bodies := transport.bodiesSnapshot()
+				if len(bodies) != 3 || !bytes.Equal(bodies[0], bodies[1]) {
+					t.Fatalf("failed prefix changed across server-directed retry: %d", len(bodies))
+				}
+				if bytes.Contains(bodies[1], []byte("evt_server_retry_later")) || !bytes.Contains(bodies[2], []byte("evt_server_retry_later")) {
+					t.Fatal("later capture was not retained behind the frozen failed prefix")
+				}
+			}
+			health := client.DeliveryHealth()
+			if health.BackoffSource != current.wantSource ||
+				health.BackoffOutcome != current.wantOutcome ||
+				health.BackoffDelayMillis != current.wantDelayMillis ||
+				health.ServerBackoffs != current.wantServerBackoffs ||
+				health.ClientBackoffs != current.wantClientBackoffs ||
+				health.InvalidServerBackoffs != current.wantInvalidBackoff {
+				t.Fatalf("unexpected backoff health: %#v", health)
+			}
+		})
 	}
 }
 
@@ -349,6 +338,7 @@ func TestRateLimitedResponsesWaitBoundedTimeThenResendSamePrefix(t *testing.T) {
 		{name: "rate_limited_code_without_retry_after", directive: retryAfterDirective{code: rateLimitCodeLimited}, source: DeliveryBackoffSourceClient, outcome: DeliveryBackoffOutcomeScheduled},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
 			transport := newRetryAfterTestTransport(
 				retryAfterTestResponse{status: http.StatusTooManyRequests, directive: test.directive},
 				retryAfterTestResponse{status: http.StatusAccepted},
@@ -381,52 +371,70 @@ func TestRateLimitedResponsesWaitBoundedTimeThenResendSamePrefix(t *testing.T) {
 			}
 		})
 	}
-}
 
-func TestRateLimitDelayIsBoundedWithJitter(t *testing.T) {
-	full := func(delay time.Duration) time.Duration { return delay }
-	none := func(time.Duration) time.Duration { return 0 }
-	for _, test := range []struct {
-		delay  time.Duration
-		jitter func(time.Duration) time.Duration
-		want   time.Duration
-	}{
-		{delay: 0, jitter: none, want: time.Second},
-		{delay: 0, jitter: full, want: 1100 * time.Millisecond},
-		{delay: 20 * time.Second, jitter: full, want: 22 * time.Second},
-		{delay: 2 * time.Hour, jitter: full, want: time.Hour},
-	} {
-		if got := rateLimitDelay(test.delay, test.jitter); got != test.want {
-			t.Fatalf("rateLimitDelay(%v) = %v, want %v", test.delay, got, test.want)
+	t.Run("jitter_and_hour_ceiling", func(t *testing.T) {
+		t.Parallel()
+		full := func(delay time.Duration) time.Duration { return delay }
+		for _, test := range []struct {
+			delay      time.Duration
+			wantMillis uint64
+		}{
+			{delay: 0, wantMillis: 1100},
+			{delay: 20 * time.Second, wantMillis: 22000},
+			{delay: 2 * time.Hour, wantMillis: 3600000},
+		} {
+			transport := newRetryAfterTestTransport(
+				retryAfterTestResponse{status: http.StatusTooManyRequests, directive: retryAfterDirective{present: true, valid: true, delay: test.delay}},
+				retryAfterTestResponse{status: http.StatusAccepted},
+			)
+			client := newLifecycleClient(t, &AutomaticDeliveryConfig{
+				Transport: transport, FlushInterval: time.Hour, FlushThreshold: 1,
+				RetryBaseDelay: 5 * time.Millisecond, RetryMaxDelay: 50 * time.Millisecond,
+			})
+			client.automatic.jitter = full
+			queueLifecycleLog(t, client, "evt_rate_limit_bounds")
+			transport.waitForSend(t)
+			waitForBackoffSource(t, client, DeliveryBackoffSourceServer)
+			if got := client.DeliveryHealth().BackoffDelayMillis; got != test.wantMillis {
+				t.Fatalf("delay %v scheduled %d ms, want %d ms", test.delay, got, test.wantMillis)
+			}
+			if err := client.ResumeDelivery(); err != nil {
+				t.Fatal(err)
+			}
+			transport.waitForSend(t)
+			waitForPendingEvents(t, client, 0)
 		}
-	}
+	})
 }
 
 func TestHTTPTransportReadsRetryAfterAndBoundedCodeFrom429(t *testing.T) {
 	now := time.Now()
 	for _, test := range []struct {
-		name       string
-		retryAfter string
-		body       string
-		wantValid  bool
-		wantMin    time.Duration
-		wantMax    time.Duration
-		wantCode   string
+		name        string
+		status      int
+		retryAfters []string
+		body        string
+		wantPresent bool
+		wantValid   bool
+		wantMin     time.Duration
+		wantMax     time.Duration
+		wantCode    string
 	}{
-		{name: "seconds_and_rate_limited", retryAfter: "30", body: `{"code":"rate_limited"}`, wantValid: true, wantMin: 30 * time.Second, wantMax: 30 * time.Second, wantCode: rateLimitCodeLimited},
-		{name: "seconds_capped_at_one_hour", retryAfter: "86400", wantValid: true, wantMin: time.Hour, wantMax: time.Hour},
-		{name: "future_GMT_date", retryAfter: now.Add(2 * time.Minute).UTC().Format(http.TimeFormat), wantValid: true, wantMin: 100 * time.Second, wantMax: 2 * time.Minute},
-		{name: "past_GMT_date_is_zero", retryAfter: "Wed, 21 Oct 2015 07:28:00 GMT", wantValid: true},
-		{name: "usage_limit_exceeded", retryAfter: "soon", body: `{"code":"usage_limit_exceeded"}`, wantCode: rateLimitCodeExhausted},
-		{name: "oversized_body", body: `{"code":"rate_limited","pad":"` + strings.Repeat("x", 5000) + `"}`},
-		{name: "unknown_code", body: `{"code":"private detail"}`},
+		{name: "seconds_and_rate_limited", status: http.StatusTooManyRequests, retryAfters: []string{"30"}, body: `{"code":"rate_limited"}`, wantPresent: true, wantValid: true, wantMin: 30 * time.Second, wantMax: 30 * time.Second, wantCode: rateLimitCodeLimited},
+		{name: "seconds_capped_at_one_hour", status: http.StatusTooManyRequests, retryAfters: []string{"86400"}, wantPresent: true, wantValid: true, wantMin: time.Hour, wantMax: time.Hour},
+		{name: "future_GMT_date", status: http.StatusTooManyRequests, retryAfters: []string{now.Add(2 * time.Minute).UTC().Format(http.TimeFormat)}, wantPresent: true, wantValid: true, wantMin: 100 * time.Second, wantMax: 2 * time.Minute},
+		{name: "past_GMT_date_is_zero", status: http.StatusTooManyRequests, retryAfters: []string{"Wed, 21 Oct 2015 07:28:00 GMT"}, wantPresent: true, wantValid: true},
+		{name: "usage_limit_exceeded", status: http.StatusTooManyRequests, retryAfters: []string{"soon"}, body: `{"code":"usage_limit_exceeded"}`, wantPresent: true, wantCode: rateLimitCodeExhausted},
+		{name: "oversized_body", status: http.StatusTooManyRequests, body: `{"code":"rate_limited","pad":"` + strings.Repeat("x", 5000) + `"}`},
+		{name: "unknown_code", status: http.StatusTooManyRequests, body: `{"code":"private detail"}`},
+		{name: "duplicate_503_retry_after", status: http.StatusServiceUnavailable, retryAfters: []string{"1", "2"}, wantPresent: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
-				if test.retryAfter != "" {
-					response.Header().Set("Retry-After", test.retryAfter)
+				for _, value := range test.retryAfters {
+					response.Header().Add("Retry-After", value)
 				}
-				response.WriteHeader(http.StatusTooManyRequests)
+				response.WriteHeader(test.status)
 				_, _ = response.Write([]byte(test.body))
 			}))
 			defer server.Close()
@@ -434,12 +442,12 @@ func TestHTTPTransportReadsRetryAfterAndBoundedCodeFrom429(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, directive, err := transport.sendWithRetryAfter("LOGBREW_API_KEY", []byte(`{"events":[]}`), time.Second)
+			response, directive, err := transport.sendWithRetryAfter("LOGBREW_API_KEY", []byte(`{"events":[]}`), time.Second)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if directive.valid != test.wantValid || directive.delay < test.wantMin || directive.delay > test.wantMax || directive.code != test.wantCode {
-				t.Fatalf("unexpected directive: %#v", directive)
+			if response.StatusCode != test.status || directive.present != test.wantPresent || directive.valid != test.wantValid || directive.delay < test.wantMin || directive.delay > test.wantMax || directive.code != test.wantCode {
+				t.Fatalf("unexpected response=%#v directive=%#v", response, directive)
 			}
 		})
 	}

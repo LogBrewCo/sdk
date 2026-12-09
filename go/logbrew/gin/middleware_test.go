@@ -245,13 +245,23 @@ func TestMiddlewareCapturesGenericPanicIssueAndPreservesGinRecovery(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+	logHandler, err := logbrew.NewSlogHandler(logbrew.SlogHandlerConfig{Client: client, Logger: "checkout"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger := slog.New(logHandler)
 	router := gin.New()
 	router.Use(gin.RecoveryWithWriter(io.Discard), middleware)
-	router.GET("/panic/:id", func(_ *gin.Context) {
+	router.GET("/panic/:id", func(c *gin.Context) {
+		if ok, err := logbrew.SetLogBrewUser(c.Request.Context(), logbrew.TelemetrySubjectContext{ID: "user_123", Kind: "user"}); !ok || err != nil {
+			t.Errorf("SetLogBrewUser = %t, %v", ok, err)
+		}
+		logger.WarnContext(c.Request.Context(), "payment step failing")
 		panic("private panic value")
 	})
-	request := httptest.NewRequest(http.MethodGet, "/panic/private-id?token=private", nil)
+	request := httptest.NewRequest(http.MethodGet, "/panic/private-id?utm_source=newsletter&utm_medium=email&utm_campaign=spring&coupon=private", nil)
 	request.Header.Set("Authorization", "Bearer private")
+	request.Header.Set("Referer", "https://Forum.example.org/thread/42")
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
 	if response.Code != http.StatusInternalServerError {
@@ -259,10 +269,10 @@ func TestMiddlewareCapturesGenericPanicIssueAndPreservesGinRecovery(t *testing.T
 	}
 
 	events, payload := previewEvents(t, client)
-	if len(events) != 2 || events[0].Type != "span" || events[1].Type != "issue" {
+	if len(events) != 3 || events[0].Type != "log" || events[1].Type != "span" || events[2].Type != "issue" {
 		t.Fatalf("unexpected panic events: %#v\n%s", events, payload)
 	}
-	span := events[0].Attributes
+	span := events[1].Attributes
 	if span["status"] != "error" || span["name"] != "GET /panic/:id" {
 		t.Fatalf("unexpected panic span: %#v", span)
 	}
@@ -271,7 +281,7 @@ func TestMiddlewareCapturesGenericPanicIssueAndPreservesGinRecovery(t *testing.T
 		spanMetadata["statusCode"] != float64(http.StatusInternalServerError) {
 		t.Fatalf("panic span missing type-only diagnostics: %#v", spanMetadata)
 	}
-	issue := events[1].Attributes
+	issue := events[2].Attributes
 	if issue["title"] != "Gin request panicked" || issue["level"] != "error" || issue["message"] != nil {
 		t.Fatalf("unexpected generic panic issue: %#v", issue)
 	}
@@ -321,7 +331,35 @@ func TestMiddlewareCapturesGenericPanicIssueAndPreservesGinRecovery(t *testing.T
 	if issueMetadata["traceId"] != span["traceId"] || issueMetadata["spanId"] != span["spanId"] {
 		t.Fatalf("panic issue missing trace correlation: %#v", issueMetadata)
 	}
-	for _, unsafe := range []string{"private panic value", "private-id", "token=private", "Bearer private", "Authorization"} {
+	wantTags := map[string]any{
+		"utm_source":      "newsletter",
+		"utm_medium":      "email",
+		"utm_campaign":    "spring",
+		"referrer_domain": "forum.example.org",
+	}
+	for _, entry := range []struct {
+		kind  string
+		attrs map[string]any
+	}{
+		{"span", span},
+		{"issue", issue},
+	} {
+		ctxMap, _ := entry.attrs["context"].(map[string]any)
+		subject, _ := ctxMap["subject"].(map[string]any)
+		if subject["id"] != "user_123" {
+			t.Fatalf("%s lost the request user: %s", entry.kind, payload)
+		}
+		tags, _ := ctxMap["tags"].(map[string]any)
+		assertMetadata(t, tags, wantTags)
+		if len(tags) != len(wantTags) {
+			t.Fatalf("%s carries tags %v, want %v", entry.kind, tags, wantTags)
+		}
+	}
+	breadcrumbs, _ := issue["breadcrumbs"].([]any)
+	if len(breadcrumbs) != 1 || breadcrumbs[0].(map[string]any)["message"] != "payment step failing" {
+		t.Fatalf("issue lost the request breadcrumbs: %s", payload)
+	}
+	for _, unsafe := range []string{"private panic value", "private-id", "coupon=private", "Bearer private", "Authorization", "thread"} {
 		if strings.Contains(payload, unsafe) {
 			t.Fatalf("panic telemetry leaked %q: %s", unsafe, payload)
 		}
@@ -408,6 +446,9 @@ func TestMiddlewareServerErrorIssuesAreOptIn(t *testing.T) {
 
 func TestMiddlewareFilterAndCaptureFailuresDoNotChangeResponses(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	if middleware, err := NewMiddleware(Config{}); err == nil || middleware != nil {
+		t.Fatalf("expected missing-client configuration error, got middleware=%v err=%v", middleware, err)
+	}
 	client := testClient(t)
 	if _, err := client.Shutdown(logbrew.AlwaysAcceptTransport()); err != nil {
 		t.Fatal(err)
@@ -529,12 +570,6 @@ func TestMiddlewareIsSafeForConcurrentRequests(t *testing.T) {
 	}
 }
 
-func TestNewMiddlewareRejectsMissingClient(t *testing.T) {
-	if middleware, err := NewMiddleware(Config{}); err == nil || middleware != nil {
-		t.Fatalf("expected missing-client configuration error, got middleware=%v err=%v", middleware, err)
-	}
-}
-
 func testClient(t *testing.T) *logbrew.Client {
 	t.Helper()
 	client, err := logbrew.NewClient(logbrew.Config{
@@ -578,79 +613,5 @@ func assertMetadata(t *testing.T, actual, expected map[string]any) {
 		if actual[key] != value {
 			t.Fatalf("unexpected metadata %s: got %#v want %#v (%#v)", key, actual[key], value, actual)
 		}
-	}
-}
-
-func TestMiddlewareIssueCarriesTheRequestUserAndBreadcrumbs(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	client := testClient(t)
-	middleware, err := NewMiddleware(Config{Client: client})
-	if err != nil {
-		t.Fatal(err)
-	}
-	logHandler, err := logbrew.NewSlogHandler(logbrew.SlogHandlerConfig{Client: client, Logger: "checkout"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	logger := slog.New(logHandler)
-	router := gin.New()
-	router.Use(gin.RecoveryWithWriter(io.Discard), middleware)
-	router.GET("/fail/:cart_id", func(c *gin.Context) {
-		if ok, err := logbrew.SetLogBrewUser(c.Request.Context(), logbrew.TelemetrySubjectContext{ID: "user_123", Kind: "user"}); !ok || err != nil {
-			t.Errorf("SetLogBrewUser = %t, %v", ok, err)
-		}
-		logger.WarnContext(c.Request.Context(), "payment step failing")
-		panic("private panic value")
-	})
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/fail/cart-1", nil))
-
-	events, payload := previewEvents(t, client)
-	byType := map[string]map[string]any{}
-	for _, event := range events {
-		byType[event.Type] = event.Attributes
-	}
-	for _, kind := range []string{"span", "issue"} {
-		context, _ := byType[kind]["context"].(map[string]any)
-		subject, _ := context["subject"].(map[string]any)
-		if subject["id"] != "user_123" {
-			t.Fatalf("%s lost the request user: %s", kind, payload)
-		}
-	}
-	breadcrumbs, _ := byType["issue"]["breadcrumbs"].([]any)
-	if len(breadcrumbs) != 1 || breadcrumbs[0].(map[string]any)["message"] != "payment step failing" {
-		t.Fatalf("issue lost the request breadcrumbs: %s", payload)
-	}
-}
-
-func TestMiddlewareTagsTheRequestSpanAndIssueWithTheVisitSource(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	client := testClient(t)
-	middleware, err := NewMiddleware(Config{Client: client})
-	if err != nil {
-		t.Fatal(err)
-	}
-	router := gin.New()
-	router.Use(gin.RecoveryWithWriter(io.Discard), middleware)
-	router.GET("/signup", func(*gin.Context) { panic("private panic value") })
-	request := httptest.NewRequest(http.MethodGet, "/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring&session=private-value", nil)
-	request.Header.Set("Referer", "https://Forum.example.org/thread/42")
-	router.ServeHTTP(httptest.NewRecorder(), request)
-
-	events, payload := previewEvents(t, client)
-	want := map[string]any{"utm_source": "newsletter", "utm_medium": "email", "utm_campaign": "spring", "referrer_domain": "forum.example.org"}
-	tagged := 0
-	for _, event := range events {
-		context, _ := event.Attributes["context"].(map[string]any)
-		tags, _ := context["tags"].(map[string]any)
-		if event.Type == "span" || event.Type == "issue" {
-			assertMetadata(t, tags, want)
-			if len(tags) != len(want) {
-				t.Fatalf("%s carries tags %v, want %v", event.Type, tags, want)
-			}
-			tagged++
-		}
-	}
-	if tagged != 2 || strings.Contains(payload, "private-value") || strings.Contains(payload, "thread") {
-		t.Fatalf("want the span and issue tagged with the visit source only: %s", payload)
 	}
 }

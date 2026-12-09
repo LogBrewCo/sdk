@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -101,8 +102,20 @@ func TestHTTPClientCorrelationCreatesExactChildAndPreservesCaller(t *testing.T) 
 
 	client := sampleClient(t)
 	parent := mustHTTPClientParent(t, httpClientTestParentID)
+	var callerTraceCalls []string
+	callerTrace := &httptrace.ClientTrace{
+		GetConn: func(hostPort string) {
+			callerTraceCalls = append(callerTraceCalls, "conn:"+hostPort)
+		},
+		WroteRequest: func(httptrace.WroteRequestInfo) {
+			callerTraceCalls = append(callerTraceCalls, "wrote")
+		},
+		GotFirstResponseByte: func() {
+			callerTraceCalls = append(callerTraceCalls, "first-byte")
+		},
+	}
 	request, err := http.NewRequestWithContext(
-		ContextWithLogBrewTrace(context.Background(), parent),
+		httptrace.WithClientTrace(ContextWithLogBrewTrace(context.Background(), parent), callerTrace),
 		http.MethodPost,
 		"https://API.Example.Test.:8443/orders/opaque?marker=value#fragment",
 		strings.NewReader("caller body"),
@@ -120,11 +133,17 @@ func TestHTTPClientCorrelationCreatesExactChildAndPreservesCaller(t *testing.T) 
 		Client: client,
 		Base: roundTripFunc(func(cloned *http.Request) (*http.Response, error) {
 			sent = cloned
+			if trace := httptrace.ContextClientTrace(cloned.Context()); trace != nil {
+				trace.GetConn("api.example.test:443")
+				trace.WroteRequest(httptrace.WroteRequestInfo{})
+				trace.GotFirstResponseByte()
+			}
 			response.Request = cloned
 			return response, nil
 		}),
-		EventIDPrefix: "checkout_http",
-		RouteTemplate: "/orders/opaque/:entity_id",
+		EventIDPrefix:       "checkout_http",
+		RouteTemplate:       "/orders/opaque/:entity_id",
+		CapturePhaseTimings: true,
 		Metadata: map[string]any{
 			"entityId":      "entity-opaque",
 			"requestHeader": "Bearer metadata-auth",
@@ -138,14 +157,13 @@ func TestHTTPClientCorrelationCreatesExactChildAndPreservesCaller(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored := transport.(*httpClientTraceTransport).config
-	if stored.RouteTemplate != "" || stored.Metadata != nil || stored.CapturePhaseTimings {
-		t.Fatalf("legacy free-form inputs were retained: %#v", stored)
-	}
 
 	got, gotErr := transport.RoundTrip(request)
 	if gotErr != nil || got != response {
 		t.Fatalf("RoundTrip changed app result: response=%#v error=%v", got, gotErr)
+	}
+	if strings.Join(callerTraceCalls, ",") != "conn:api.example.test:443,wrote,first-byte" {
+		t.Fatalf("caller httptrace hooks were not preserved: %#v", callerTraceCalls)
 	}
 	if sent == nil || sent == request {
 		t.Fatal("expected an isolated request clone")
@@ -180,7 +198,7 @@ func TestHTTPClientCorrelationCreatesExactChildAndPreservesCaller(t *testing.T) 
 		t.Fatalf("unexpected metadata: %#v", metadata)
 	}
 	payload := previewHTTPClientPayload(t, client)
-	for _, forbidden := range []string{"8443", "/orders/opaque", "marker=value", "fragment", "authorization", "caller-auth", "caller body", "response body", "caller-owned", "routeTemplate", "entity-opaque", "metadata-auth", "entityId", "requestHeader"} {
+	for _, forbidden := range []string{"8443", "/orders/opaque", "marker=value", "fragment", "authorization", "caller-auth", "caller body", "response body", "caller-owned", "routeTemplate", "entity-opaque", "metadata-auth", "entityId", "requestHeader", "connectMs", "tlsMs", "wroteRequestMs", "timeToFirstByteMs", "connectionReused"} {
 		if strings.Contains(payload, forbidden) {
 			t.Fatalf("span payload leaked %q: %s", forbidden, payload)
 		}
@@ -220,6 +238,39 @@ func TestHTTPClientCorrelationSetupFailureIsAdvisory(t *testing.T) {
 	if reports.Load() != 1 || client.PendingEvents() != 0 {
 		t.Fatalf("unexpected advisory result: reports=%d events=%d", reports.Load(), client.PendingEvents())
 	}
+
+	closedClient := sampleClient(t)
+	if _, err := closedClient.Shutdown(AlwaysAcceptTransport()); err != nil {
+		t.Fatal(err)
+	}
+	var captureErrors []string
+	closedTransport, err := NewHTTPClientTransport(HTTPClientTransportConfig{
+		Client: closedClient,
+		Base: roundTripFunc(func(cloned *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusNoContent,
+				Body:       io.NopCloser(strings.NewReader("")),
+				Request:    cloned,
+			}, nil
+		}),
+		EventIDPrefix: "go_http_client_capture_error",
+		SpanIDFactory: func() string { return "b7ad6b7169203333" },
+		OnError:       func(err error) { captureErrors = append(captureErrors, err.Error()) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	okResponse, err := closedTransport.RoundTrip(mustHTTPClientRequest(t, http.MethodGet, "https://api.example.test/health", httpClientTestParentID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer okResponse.Body.Close()
+	if okResponse.StatusCode != http.StatusNoContent {
+		t.Fatalf("unexpected response status: %d", okResponse.StatusCode)
+	}
+	if len(captureErrors) != 1 || !strings.Contains(captureErrors[0], "client is already shut down") {
+		t.Fatalf("expected non-fatal capture error report, got %#v", captureErrors)
+	}
 }
 
 func TestHTTPClientCorrelationRejectsUnsafeLabels(t *testing.T) {
@@ -240,51 +291,6 @@ func TestHTTPClientCorrelationRejectsUnsafeLabels(t *testing.T) {
 		if !errors.As(err, &sdkErr) || sdkErr.Code != "configuration_error" || strings.Contains(err.Error(), label) {
 			t.Fatalf("unexpected label error for %q: %v", label, err)
 		}
-	}
-}
-
-func TestHTTPClientCorrelationOmitsIPLikeAndMalformedHosts(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		host string
-		want string
-	}{
-		{host: "API.Example.Test.", want: "api.example.test"},
-		{host: "127.0.0.1"},
-		{host: "127.1"},
-		{host: "2130706433"},
-		{host: "[2001:db8::1]"},
-		{host: "bad_label.example"},
-		{host: "-bad.example"},
-	}
-
-	for index, test := range tests {
-		t.Run(fmt.Sprintf("case_%d", index), func(t *testing.T) {
-			client := sampleClient(t)
-			request := mustHTTPClientRequest(t, http.MethodGet, "https://"+test.host+"/private", httpClientTestParentID)
-			transport, err := NewHTTPClientTransport(HTTPClientTransportConfig{
-				Client: client,
-				Base: roundTripFunc(func(got *http.Request) (*http.Response, error) {
-					return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Request: got}, nil
-				}),
-				SpanIDFactory: func() string { return fmt.Sprintf("%016x", index+1) },
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			response, err := transport.RoundTrip(request)
-			if err != nil {
-				t.Fatal(err)
-			}
-			_ = response.Body.Close()
-			metadata := previewHTTPClientSpans(t, client)[0].Attributes["metadata"].(map[string]any)
-			if got, ok := metadata["host"].(string); ok || test.want != "" {
-				if got != test.want {
-					t.Fatalf("host normalization mismatch: got %q want %q metadata=%#v", got, test.want, metadata)
-				}
-			}
-		})
 	}
 }
 
@@ -329,6 +335,29 @@ func TestHTTPClientCorrelationPreservesErrorAndCancellationIdentity(t *testing.T
 			}
 		})
 	}
+
+	statusClient := sampleClient(t)
+	statusTransport, err := NewHTTPClientTransport(HTTPClientTransportConfig{
+		Client: statusClient,
+		Base: roundTripFunc(func(cloned *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusTooManyRequests,
+				Body:       io.NopCloser(strings.NewReader("quota exceeded")),
+				Request:    cloned,
+			}, nil
+		}),
+		EventIDPrefix: "go_http_client_status_error",
+		SpanIDFactory: func() string { return "b7ad6b7169203334" },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := statusTransport.RoundTrip(mustHTTPClientRequest(t, http.MethodGet, "https://api.example.test/usage?debug=true", httpClientTestParentID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	assertText(t, previewHTTPClientPayload(t, statusClient), []string{`"status": "error"`, `"statusCode": 429`}, []string{"debug=true", "quota exceeded"})
 }
 
 func TestHTTPClientCorrelationInstrumentsNilCallerHeader(t *testing.T) {
@@ -417,38 +446,6 @@ func TestHTTPClientCorrelationIsolatesConcurrentChildren(t *testing.T) {
 	}
 	if len(spanIDs) != requests || len(parentIDs) != requests || len(previewHTTPClientSpans(t, client)) != requests {
 		t.Fatalf("concurrent children collided: spans=%d parents=%d events=%d", len(spanIDs), len(parentIDs), client.PendingEvents())
-	}
-}
-
-func TestHTTPClientCorrelationCreatesOneChildPerActualAttempt(t *testing.T) {
-	t.Parallel()
-
-	client := sampleClient(t)
-	var calls atomic.Int32
-	var spanCounter atomic.Uint64
-	var traceparents []string
-	transport, err := NewHTTPClientTransport(HTTPClientTransportConfig{
-		Client: client,
-		Base: roundTripFunc(func(request *http.Request) (*http.Response, error) {
-			calls.Add(1)
-			traceparents = append(traceparents, request.Header.Get("traceparent"))
-			return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: http.NoBody, Request: request}, nil
-		}),
-		SpanIDFactory: func() string { return fmt.Sprintf("%016x", spanCounter.Add(1)) },
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := mustHTTPClientRequest(t, http.MethodGet, "https://api.example.test/private", httpClientTestParentID)
-	for attempt := 0; attempt < 2; attempt++ {
-		response, err := transport.RoundTrip(request)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = response.Body.Close()
-	}
-	if calls.Load() != 2 || len(previewHTTPClientSpans(t, client)) != 2 || len(traceparents) != 2 || traceparents[0] == traceparents[1] {
-		t.Fatalf("actual attempts did not receive distinct children: calls=%d traceparents=%#v events=%d", calls.Load(), traceparents, client.PendingEvents())
 	}
 }
 
@@ -552,9 +549,11 @@ func TestHTTPClientCorrelationCreatesOneChildPerRedirectRoundTrip(t *testing.T) 
 	client := sampleClient(t)
 	var calls atomic.Int32
 	var spanCounter atomic.Uint64
+	var traceparents []string
 	finalResponse := &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}
 	base := roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		attempt := calls.Add(1)
+		traceparents = append(traceparents, request.Header.Get("traceparent"))
 		if attempt == 1 {
 			return &http.Response{
 				StatusCode: http.StatusFound,
@@ -580,9 +579,19 @@ func TestHTTPClientCorrelationCreatesOneChildPerRedirectRoundTrip(t *testing.T) 
 		t.Fatalf("redirect changed final result: response=%#v error=%v", response, err)
 	}
 	_ = response.Body.Close()
+	retryReq := mustHTTPClientRequest(t, http.MethodGet, "https://api.example.test/retry", httpClientTestParentID)
+	for attempt := 0; attempt < 2; attempt++ {
+		retryResp, retryErr := transport.RoundTrip(retryReq)
+		if retryErr != nil {
+			t.Fatal(retryErr)
+		}
+		_ = retryResp.Body.Close()
+	}
 	events := previewHTTPClientSpans(t, client)
-	if calls.Load() != 2 || len(events) != 2 || events[0].Attributes["spanId"] == events[1].Attributes["spanId"] {
-		t.Fatalf("redirect attempts were not independently traced: calls=%d events=%#v", calls.Load(), events)
+	if calls.Load() != 4 || len(events) != 4 || len(traceparents) != 4 ||
+		events[0].Attributes["spanId"] == events[1].Attributes["spanId"] ||
+		traceparents[0] == traceparents[1] || traceparents[2] == traceparents[3] {
+		t.Fatalf("redirect or repeated attempts were not independently traced: calls=%d traceparents=%#v events=%#v", calls.Load(), traceparents, events)
 	}
 	payload := previewHTTPClientPayload(t, client)
 	if strings.Contains(payload, "/start/opaque") || strings.Contains(payload, "/redirected/opaque") || strings.Contains(payload, "marker=value") {

@@ -122,7 +122,9 @@ func TestWorkerSendsDurationMetricAndTheJobUserWithBreadcrumbs(t *testing.T) {
 		logger.WarnContext(ctx, "payment step failing")
 		return fmt.Errorf("private failure: %w", asynq.SkipRetry)
 	}))
-	_ = handler.ProcessTask(context.Background(), asynq.NewTask("payment:capture", nil))
+	_ = handler.ProcessTask(context.Background(), asynq.NewTaskWithHeaders("payment:capture", nil, map[string]string{
+		"TraceParent": "00-11111111111111111111111111111111-2222222222222222-01",
+	}))
 
 	var batch struct {
 		Events []struct {
@@ -137,6 +139,9 @@ func TestWorkerSendsDurationMetricAndTheJobUserWithBreadcrumbs(t *testing.T) {
 	byType := map[string]map[string]any{}
 	for _, event := range batch.Events {
 		byType[event.Type] = event.Attributes
+	}
+	if byType["span"]["traceId"] != "11111111111111111111111111111111" || byType["span"]["parentSpanId"] != "2222222222222222" {
+		t.Fatalf("case-variant TraceParent was not continued: %s", payload)
 	}
 	metric := byType["metric"]
 	if metric == nil || metric["name"] != "messaging.process.duration" || metric["kind"] != "histogram" || metric["unit"] != "ms" ||
@@ -210,9 +215,6 @@ func TestWorkerRetryAndPanicSemantics(t *testing.T) {
 }
 
 func TestConfigurationRequiresClients(t *testing.T) {
-	if got := traceparent(map[string]string{"TraceParent": "value"}); got != "value" {
-		t.Fatalf("case-insensitive traceparent lookup=%q", got)
-	}
 	if _, err := NewMiddleware(Config{}); err == nil || !strings.Contains(err.Error(), "client") {
 		t.Fatalf("expected middleware client error, got %v", err)
 	}

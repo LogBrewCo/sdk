@@ -1,28 +1,41 @@
 package logbrew
 
 import (
+	"encoding/json"
 	"runtime/debug"
 	"testing"
 )
 
-func TestClientDefaultsSDKIdentityWhenEmpty(t *testing.T) {
-	client, err := NewClient(Config{APIKey: "LOGBREW_API_KEY"})
-	if err != nil {
-		t.Fatalf("build client: %v", err)
+func TestClientSDKIdentityDefaultsOverridesAndValidation(t *testing.T) {
+	previewSDK := func(config Config) sdkInfo {
+		t.Helper()
+		client, err := NewClient(config)
+		if err != nil {
+			t.Fatalf("build client: %v", err)
+		}
+		payload, err := client.PreviewJSON()
+		if err != nil {
+			t.Fatalf("preview: %v", err)
+		}
+		var batch struct {
+			SDK sdkInfo `json:"sdk"`
+		}
+		if err := json.Unmarshal([]byte(payload), &batch); err != nil {
+			t.Fatalf("unmarshal preview: %v", err)
+		}
+		return batch.SDK
 	}
-	if client.sdk.Name != "logbrew-go" || client.sdk.Version != defaultSDKVersion() || client.sdk.Language != "go" {
-		t.Fatalf("unexpected default sdk identity: %+v", client.sdk)
-	}
-}
 
-func TestClientKeepsExplicitSDKIdentity(t *testing.T) {
-	client, err := NewClient(Config{APIKey: "LOGBREW_API_KEY", SDKName: "logbrew-go-custom", SDKVersion: "9.9.9"})
-	if err != nil {
-		t.Fatalf("build client: %v", err)
+	defaults := previewSDK(Config{APIKey: "LOGBREW_API_KEY"})
+	if defaults.Name != "logbrew-go" || defaults.Version != "0+unknown" || defaults.Language != "go" {
+		t.Fatalf("unexpected default sdk identity: %+v", defaults)
 	}
-	if client.sdk.Name != "logbrew-go-custom" || client.sdk.Version != "9.9.9" {
-		t.Fatalf("explicit sdk identity changed: %+v", client.sdk)
+
+	explicit := previewSDK(Config{APIKey: "LOGBREW_API_KEY", SDKName: "logbrew-go-custom", SDKVersion: "9.9.9"})
+	if explicit.Name != "logbrew-go-custom" || explicit.Version != "9.9.9" || explicit.Language != "go" {
+		t.Fatalf("explicit sdk identity changed: %+v", explicit)
 	}
+
 	if _, err := NewClient(Config{APIKey: "LOGBREW_API_KEY", SDKName: "  "}); err == nil {
 		t.Fatal("expected whitespace sdk_name to fail validation")
 	}

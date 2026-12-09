@@ -67,9 +67,14 @@ func startHTTPTestRequest(t *testing.T, request *http.Request) <-chan struct{} {
 func TestHTTPServerDeadlineKeepsHTTPStatusAndClassifiesFailure(t *testing.T) {
 	t.Parallel()
 	client := newHTTPTestClient(t)
-	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	deadline := time.Now().Add(-time.Second)
+	ctx, cancel := context.WithDeadline(t.Context(), deadline)
 	t.Cleanup(cancel)
 	handler := newHTTPTestHandler(t, client, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		gotDeadline, ok := request.Context().Deadline()
+		if !ok || !gotDeadline.Equal(deadline) {
+			t.Fatalf("request deadline changed: %v %v", gotDeadline, ok)
+		}
 		if !errors.Is(request.Context().Err(), context.DeadlineExceeded) {
 			t.Fatal("handler deadline changed")
 		}

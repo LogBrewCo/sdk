@@ -3,72 +3,15 @@ package logbrew
 import (
 	"bytes"
 	"context"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/http/httptrace"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 )
-
-func TestTraceContextHelpersMergeActiveTraceMetadata(t *testing.T) {
-	trace := testTrace(t, "B7AD6B7169203331")
-	ctx := ContextWithLogBrewTrace(context.Background(), trace)
-
-	logAttributes := LogAttributesWithTrace(ctx, LogAttributes{
-		Message: "checkout started",
-		Level:   "info",
-		Metadata: map[string]any{
-			"component": "checkout",
-			"nested":    map[string]any{"drop": true},
-		},
-	})
-	issueAttributes := IssueAttributesWithTrace(ctx, IssueAttributes{
-		Title: "Checkout failed",
-		Level: "error",
-		Metadata: map[string]any{
-			"component": "checkout",
-		},
-	})
-	durationMs := 12.5
-	spanAttributes, err := SpanAttributesFromTraceContext(TraceContextSpanInput{
-		Trace:      trace,
-		Name:       "GET /checkout/:cart_id",
-		Status:     "ok",
-		DurationMs: &durationMs,
-		Metadata: map[string]any{
-			"routeTemplate": "/checkout/:cart_id",
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if logAttributes.Metadata["traceId"] != trace.TraceID ||
-		logAttributes.Metadata["spanId"] != trace.SpanID ||
-		logAttributes.Metadata["parentSpanId"] != trace.ParentSpanID ||
-		logAttributes.Metadata["sampled"] != true {
-		t.Fatalf("log metadata missing active trace: %#v", logAttributes.Metadata)
-	}
-	if _, ok := logAttributes.Metadata["nested"]; ok {
-		t.Fatalf("expected non-primitive log metadata to be filtered: %#v", logAttributes.Metadata)
-	}
-	if issueAttributes.Metadata["traceId"] != trace.TraceID || issueAttributes.Metadata["spanId"] != trace.SpanID {
-		t.Fatalf("issue metadata missing active trace: %#v", issueAttributes.Metadata)
-	}
-	if spanAttributes.TraceID != trace.TraceID ||
-		spanAttributes.SpanID != trace.SpanID ||
-		spanAttributes.ParentSpanID != trace.ParentSpanID {
-		t.Fatalf("span attributes missing active trace: %#v", spanAttributes)
-	}
-	if spanAttributes.Context == nil || spanAttributes.Context.Trace == nil {
-		t.Fatalf("span attributes missing typed trace context: %#v", spanAttributes.Context)
-	}
-}
 
 func TestHTTPHandlerCorrelatesRequestLogsIssuesSpansAndMetrics(t *testing.T) {
 	client := sampleClient(t)
@@ -171,515 +114,100 @@ func TestHTTPHandlerCorrelatesRequestLogsIssuesSpansAndMetrics(t *testing.T) {
 	assertText(t, payload, nil, []string{"coupon=sale", "fragment"})
 }
 
-func TestHTTPHandlerFallsBackWhenTraceparentIsMalformed(t *testing.T) {
-	client := sampleClient(t)
-	handler, err := NewHTTPHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := LogBrewTraceFromContext(r.Context()); !ok {
-			t.Fatalf("expected fallback trace context")
+func TestHTTPClientTransportFinishesSpanOnResponseBodyEOFOrClose(t *testing.T) {
+	cases := []struct {
+		name           string
+		readBody       bool
+		statusCode     int
+		bodyText       string
+		elapsed        time.Duration
+		spanID         string
+		eventIDPrefix  string
+		forbiddenExtra []string
+	}{
+		{
+			name:          "eof",
+			readBody:      true,
+			statusCode:    http.StatusOK,
+			bodyText:      "private response body",
+			elapsed:       80 * time.Millisecond,
+			spanID:        "b7ad6b7169203331",
+			eventIDPrefix: "go_http_client_body",
+		},
+		{
+			name:           "close_without_read",
+			readBody:       false,
+			statusCode:     http.StatusNoContent,
+			bodyText:       "body not read",
+			elapsed:        35 * time.Millisecond,
+			spanID:         "b7ad6b7169203332",
+			eventIDPrefix:  "go_http_client_body_close",
+			forbiddenExtra: []string{"responseBodyCompletion"},
+		},
+	}
+
+	for _, testCase := range cases {
+		client := sampleClient(t)
+		parentTrace := testTrace(t, "A7AD6B7169203330")
+		ctx := ContextWithLogBrewTrace(context.Background(), parentTrace)
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.example.test/payments/123?coupon=summer#receipt", nil)
+		if err != nil {
+			t.Fatal(err)
 		}
-		w.WriteHeader(http.StatusNoContent)
-	}), HTTPHandlerConfig{
-		Client:        client,
-		RouteTemplate: "/checkout/:cart_id",
-		SpanIDFactory: func() string {
-			return "b7ad6b7169203331"
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+		request.Header.Set("traceparent", "spoofed")
+		request.Header.Set("authorization", "Bearer private")
 
-	request := httptest.NewRequest(http.MethodPost, "/checkout/cart_123", nil)
-	request.Header.Set("traceparent", "malformed-propagation-value")
-	handler.ServeHTTP(httptest.NewRecorder(), request)
-
-	payload := previewPayload(t, client)
-	assertText(t, payload, []string{`"spanId": "b7ad6b7169203331"`, `"name": "POST /checkout/:cart_id"`}, []string{"malformed-propagation-value"})
-}
-
-func TestHTTPHandlerCapturesPanicSpanAndRepanicsWithoutLeakingValue(t *testing.T) {
-	client := sampleClient(t)
-	now := testNow(17 * time.Millisecond)
-	handler, err := NewHTTPHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := LogBrewTraceFromContext(r.Context()); !ok {
-			t.Fatalf("expected active trace context before panic")
+		transport, err := NewHTTPClientTransport(HTTPClientTransportConfig{
+			Client: client,
+			Base: roundTripFunc(func(cloned *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: testCase.statusCode,
+					Body:       io.NopCloser(strings.NewReader(testCase.bodyText)),
+					Request:    cloned,
+				}, nil
+			}),
+			RouteTemplate:                 "/payments/:payment_id",
+			EventIDPrefix:                 testCase.eventIDPrefix,
+			FinishSpanOnResponseBodyClose: true,
+			SpanIDFactory: func() string {
+				return testCase.spanID
+			},
+			Now: testNow(testCase.elapsed),
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
-		panic("private checkout panic value")
-	}), HTTPHandlerConfig{
-		Client:        client,
-		RouteTemplate: "/checkout/:cart_id",
-		EventIDPrefix: "go_http_panic",
-		Metadata: map[string]any{
-			"component": "checkout",
-			"payload":   "private request body",
-		},
-		SpanIDFactory: func() string {
-			return "b7ad6b7169203331"
-		},
-		Now: now,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 
-	recovered := capturePanic(func() {
-		request := httptest.NewRequest(http.MethodGet, "/checkout/cart_123?coupon=sale", nil)
-		request.Header.Set("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
-		handler.ServeHTTP(httptest.NewRecorder(), request)
-	})
-	if recovered != "private checkout panic value" {
-		t.Fatalf("expected original panic value, got %#v", recovered)
-	}
-
-	payload := previewPayload(t, client)
-	assertText(t, payload, []string{
-		`"id": "go_http_panic_span_1"`, `"status": "error"`, `"durationMs": 17`,
-		`"statusCode": 500`, `"panic": true`, `"panicType": "string"`, `"component": "checkout"`,
-	}, []string{"private checkout panic value", "private request body", "coupon=sale", "traceparent"})
-}
-
-func TestHTTPClientTransportInjectsChildTraceAndQueuesSpan(t *testing.T) {
-	client := sampleClient(t)
-	now := testNow(43 * time.Millisecond)
-	parentTrace := testTrace(t, "A7AD6B7169203330")
-	ctx := ContextWithLogBrewTrace(context.Background(), parentTrace)
-	request, err := http.NewRequestWithContext(
-		ctx,
-		http.MethodGet,
-		"https://api.example.test/payments/123?coupon=summer#receipt",
-		nil,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.Header.Set("traceparent", "spoofed")
-	request.Header.Set("x-caller", "checkout")
-	var sentRequest *http.Request
-	var activeTrace TraceContext
-	var hasActiveTrace bool
-	transport, err := NewHTTPClientTransport(HTTPClientTransportConfig{
-		Client: client,
-		Base: roundTripFunc(func(cloned *http.Request) (*http.Response, error) {
-			sentRequest = cloned
-			activeTrace, hasActiveTrace = LogBrewTraceFromContext(cloned.Context())
-			return &http.Response{
-				StatusCode: http.StatusAccepted,
-				Body:       io.NopCloser(strings.NewReader("ok")),
-				Request:    cloned,
-			}, nil
-		}),
-		RouteTemplate: "https://api.example.com/payments/:payment_id?coupon=summer#receipt",
-		EventIDPrefix: "go_http_client_test",
-		Metadata: map[string]any{
-			"service": "checkout",
-			"headers": map[string]any{"authorization": "private"},
-		},
-		SpanIDFactory: func() string {
-			return "b7ad6b7169203331"
-		},
-		Now: now,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	response, err := transport.RoundTrip(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer response.Body.Close()
-
-	if sentRequest == nil {
-		t.Fatal("expected wrapped transport to receive request")
-	}
-	if sentRequest == request {
-		t.Fatal("expected transport to clone caller request before injecting propagation")
-	}
-	if request.Header.Get("traceparent") != "spoofed" {
-		t.Fatalf("caller traceparent header mutated: %q", request.Header.Get("traceparent"))
-	}
-	if sentRequest.Header.Get("traceparent") != "00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-01" {
-		t.Fatalf("unexpected outgoing traceparent: %q", sentRequest.Header.Get("traceparent"))
-	}
-	if sentRequest.Header.Get("x-caller") != "checkout" {
-		t.Fatalf("caller header not preserved: %#v", sentRequest.Header)
-	}
-	if !hasActiveTrace ||
-		activeTrace.TraceID != "4bf92f3577b34da6a3ce929d0e0e4736" ||
-		activeTrace.ParentSpanID != "a7ad6b7169203330" ||
-		activeTrace.SpanID != "b7ad6b7169203331" ||
-		!activeTrace.Sampled {
-		t.Fatalf("unexpected active outbound trace: %#v", activeTrace)
-	}
-
-	payload, event := previewEvent(t, client)
-	metadata := event.Attributes["metadata"].(map[string]any)
-	if event.Type != "span" ||
-		event.ID != "go_http_client_test_span_1" ||
-		event.Attributes["name"] != "HTTP GET" ||
-		event.Attributes["traceId"] != "4bf92f3577b34da6a3ce929d0e0e4736" ||
-		event.Attributes["spanId"] != "b7ad6b7169203331" ||
-		event.Attributes["parentSpanId"] != "a7ad6b7169203330" ||
-		event.Attributes["status"] != "ok" ||
-		event.Attributes["durationMs"] != float64(43) {
-		t.Fatalf("unexpected outbound span event: %#v", event)
-	}
-	if metadata["source"] != "net/http.client" ||
-		metadata["method"] != "GET" ||
-		metadata["host"] != "api.example.test" ||
-		metadata["statusCode"] != float64(http.StatusAccepted) ||
-		metadata["sampled"] != true {
-		t.Fatalf("unexpected outbound metadata: %#v", metadata)
-	}
-	assertText(t, payload, nil, []string{"coupon=summer", "receipt", "authorization", "traceparent", "spoofed"})
-}
-
-func TestHTTPClientTransportIgnoresLegacyPhaseTimingsAndPreservesCallerTrace(t *testing.T) {
-	client := sampleClient(t)
-	baseTime := time.Date(2026, 6, 2, 10, 0, 0, 0, time.UTC)
-	timestamps := []time.Time{
-		baseTime,
-		baseTime.Add(2 * time.Millisecond),
-		baseTime.Add(7 * time.Millisecond),
-		baseTime.Add(11 * time.Millisecond),
-		baseTime.Add(18 * time.Millisecond),
-		baseTime.Add(20 * time.Millisecond),
-		baseTime.Add(24 * time.Millisecond),
-		baseTime.Add(31 * time.Millisecond),
-		baseTime.Add(46 * time.Millisecond),
-		baseTime.Add(52 * time.Millisecond),
-	}
-	now := func() time.Time {
-		if len(timestamps) == 0 {
-			t.Fatal("unexpected extra timestamp read")
+		response, err := transport.RoundTrip(request)
+		if err != nil {
+			t.Fatal(err)
 		}
-		current := timestamps[0]
-		timestamps = timestamps[1:]
-		return current
-	}
-	parentTrace := testTrace(t, "A7AD6B7169203330")
-	var callerTraceCalls []string
-	callerTrace := &httptrace.ClientTrace{
-		DNSStart: func(info httptrace.DNSStartInfo) {
-			callerTraceCalls = append(callerTraceCalls, "dns:"+info.Host)
-		},
-		WroteRequest: func(httptrace.WroteRequestInfo) {
-			callerTraceCalls = append(callerTraceCalls, "wrote")
-		},
-		GotFirstResponseByte: func() {
-			callerTraceCalls = append(callerTraceCalls, "first-byte")
-		},
-	}
-	ctx := httptrace.WithClientTrace(ContextWithLogBrewTrace(context.Background(), parentTrace), callerTrace)
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.example.test/payments/123?coupon=summer#receipt", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.Header.Set("traceparent", "spoofed")
-	request.Header.Set("authorization", "Bearer private")
-
-	transport, err := NewHTTPClientTransport(HTTPClientTransportConfig{
-		Client: client,
-		Base: roundTripFunc(func(cloned *http.Request) (*http.Response, error) {
-			trace := httptrace.ContextClientTrace(cloned.Context())
-			if trace == nil {
-				t.Fatal("expected outbound transport to attach httptrace callbacks")
+		if got := client.PendingEvents(); got != 0 {
+			t.Fatalf("%s: expected body completion to defer span capture, queued %d events", testCase.name, got)
+		}
+		if testCase.readBody {
+			body, readErr := io.ReadAll(response.Body)
+			if readErr != nil {
+				t.Fatal(readErr)
 			}
-			trace.DNSStart(httptrace.DNSStartInfo{Host: "api.example.test"})
-			trace.WroteRequest(httptrace.WroteRequestInfo{})
-			trace.GotFirstResponseByte()
-			return &http.Response{
-				StatusCode: http.StatusCreated,
-				Body:       io.NopCloser(strings.NewReader("created")),
-				Request:    cloned,
-			}, nil
-		}),
-		RouteTemplate:       "/payments/:payment_id",
-		EventIDPrefix:       "go_http_client_phase",
-		CapturePhaseTimings: true,
-		SpanIDFactory: func() string {
-			return "b7ad6b7169203331"
-		},
-		Now: now,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+			if string(body) != testCase.bodyText {
+				t.Fatalf("%s: response body was not preserved: %q", testCase.name, body)
+			}
+		}
+		if err := response.Body.Close(); err != nil {
+			t.Fatal(err)
+		}
 
-	response, err := transport.RoundTrip(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer response.Body.Close()
-	if got := strings.Join(callerTraceCalls, ","); got != "dns:api.example.test,wrote,first-byte" {
-		t.Fatalf("caller httptrace hooks were not preserved: %#v", callerTraceCalls)
-	}
-
-	payload, event := previewEvent(t, client)
-	attributes := event.Attributes
-	metadata := attributes["metadata"].(map[string]any)
-	if attributes["durationMs"] != float64(2) || metadata["host"] != "api.example.test" {
-		t.Fatalf("unexpected phase timing metadata: attributes=%#v metadata=%#v", attributes, metadata)
-	}
-	assertText(t, payload, nil, []string{"dnsMs", "connectMs", "tlsMs", "wroteRequestMs", "timeToFirstByteMs", "connectionReused", "203.0.113.10", "coupon=summer", "receipt", "authorization", "Bearer private", "traceparent", "spoofed"})
-}
-
-func TestHTTPClientTransportCanFinishSpanOnResponseBodyEOF(t *testing.T) {
-	client := sampleClient(t)
-	now := testNow(80 * time.Millisecond)
-
-	parentTrace := testTrace(t, "A7AD6B7169203330")
-	ctx := ContextWithLogBrewTrace(context.Background(), parentTrace)
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.example.test/payments/123?coupon=summer#receipt", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.Header.Set("traceparent", "spoofed")
-	request.Header.Set("authorization", "Bearer private")
-
-	transport, err := NewHTTPClientTransport(HTTPClientTransportConfig{
-		Client: client,
-		Base: roundTripFunc(func(cloned *http.Request) (*http.Response, error) {
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Body:       io.NopCloser(strings.NewReader("private response body")),
-				Request:    cloned,
-			}, nil
-		}),
-		RouteTemplate:                 "/payments/:payment_id",
-		EventIDPrefix:                 "go_http_client_body",
-		FinishSpanOnResponseBodyClose: true,
-		SpanIDFactory: func() string {
-			return "b7ad6b7169203331"
-		},
-		Now: now,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	response, err := transport.RoundTrip(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := client.PendingEvents(); got != 0 {
-		t.Fatalf("expected body completion to defer span capture, queued %d events", got)
-	}
-	body, err := io.ReadAll(response.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := response.Body.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if string(body) != "private response body" {
-		t.Fatalf("response body was not preserved: %q", body)
-	}
-
-	payload, event := previewEvent(t, client)
-	attributes := event.Attributes
-	metadata := attributes["metadata"].(map[string]any)
-	if attributes["durationMs"] != float64(80) ||
-		attributes["status"] != "ok" ||
-		metadata["statusCode"] != float64(http.StatusOK) {
-		t.Fatalf("unexpected body completion span: attributes=%#v metadata=%#v", attributes, metadata)
-	}
-	assertText(t, payload, nil, []string{"private response body", "coupon=summer", "receipt", "authorization", "Bearer private", "traceparent", "spoofed"})
-}
-
-func TestHTTPClientTransportCanFinishSpanOnResponseBodyClose(t *testing.T) {
-	client := sampleClient(t)
-	now := testNow(35 * time.Millisecond)
-
-	request := mustHTTPClientRequest(t, http.MethodGet, "https://api.example.test/payments/123", "a7ad6b7169203330")
-	transport, err := NewHTTPClientTransport(HTTPClientTransportConfig{
-		Client: client,
-		Base: roundTripFunc(func(cloned *http.Request) (*http.Response, error) {
-			return &http.Response{
-				StatusCode: http.StatusNoContent,
-				Body:       io.NopCloser(strings.NewReader("body not read")),
-				Request:    cloned,
-			}, nil
-		}),
-		RouteTemplate:                 "/payments/:payment_id",
-		EventIDPrefix:                 "go_http_client_body_close",
-		FinishSpanOnResponseBodyClose: true,
-		SpanIDFactory: func() string {
-			return "b7ad6b7169203332"
-		},
-		Now: now,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	response, err := transport.RoundTrip(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := client.PendingEvents(); got != 0 {
-		t.Fatalf("expected body close to defer span capture, queued %d events", got)
-	}
-	if err := response.Body.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if got := client.PendingEvents(); got != 1 {
-		t.Fatalf("expected one span after close, queued %d events", got)
-	}
-
-	payload := previewPayload(t, client)
-	assertText(t, payload, []string{`"durationMs": 35`}, []string{"responseBodyCompletion", "body not read"})
-}
-
-func TestHTTPClientTransportPreservesHTTPFailuresAndCaptureFailures(t *testing.T) {
-	client := sampleClient(t)
-	originalError := errors.New("temporary outage")
-	transport, err := NewHTTPClientTransport(HTTPClientTransportConfig{
-		Client: client,
-		Base: roundTripFunc(func(_ *http.Request) (*http.Response, error) {
-			return nil, originalError
-		}),
-		EventIDPrefix: "go_http_client_error",
-		SpanIDFactory: func() string {
-			return "b7ad6b7169203332"
-		},
-		Now: func() time.Time {
-			return time.Date(2026, 6, 2, 10, 0, 0, 0, time.UTC)
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := mustHTTPClientRequest(t, http.MethodPost, "https://api.example.test/payments/123?coupon=summer", "a7ad6b7169203330")
-
-	response, err := transport.RoundTrip(request)
-	if !errors.Is(err, originalError) || response != nil {
-		t.Fatalf("expected original transport error, got response=%#v error=%v", response, err)
-	}
-
-	payload := previewPayload(t, client)
-	assertText(t, payload, []string{`"status": "error"`, `"errorType": "transport"`}, []string{"coupon=summer", "temporary outage"})
-
-	closedClient := sampleClient(t)
-	if _, err := closedClient.Shutdown(AlwaysAcceptTransport()); err != nil {
-		t.Fatal(err)
-	}
-	var reported []string
-	closedTransport, err := NewHTTPClientTransport(HTTPClientTransportConfig{
-		Client: closedClient,
-		Base: roundTripFunc(func(cloned *http.Request) (*http.Response, error) {
-			return &http.Response{
-				StatusCode: http.StatusNoContent,
-				Body:       io.NopCloser(strings.NewReader("")),
-				Request:    cloned,
-			}, nil
-		}),
-		EventIDPrefix: "go_http_client_capture_error",
-		SpanIDFactory: func() string {
-			return "b7ad6b7169203333"
-		},
-		OnError: func(err error) {
-			reported = append(reported, err.Error())
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	okRequest := mustHTTPClientRequest(t, http.MethodGet, "https://api.example.test/health", "a7ad6b7169203330")
-	okResponse, err := closedTransport.RoundTrip(okRequest)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer okResponse.Body.Close()
-	if okResponse.StatusCode != http.StatusNoContent {
-		t.Fatalf("unexpected response status: %d", okResponse.StatusCode)
-	}
-	if len(reported) != 1 || !strings.Contains(reported[0], "client is already shut down") {
-		t.Fatalf("expected non-fatal capture error report, got %#v", reported)
-	}
-}
-
-func TestHTTPClientTransportMarksHTTPClientFailureStatusAsError(t *testing.T) {
-	client := sampleClient(t)
-	transport, err := NewHTTPClientTransport(HTTPClientTransportConfig{
-		Client: client,
-		Base: roundTripFunc(func(cloned *http.Request) (*http.Response, error) {
-			return &http.Response{
-				StatusCode: http.StatusTooManyRequests,
-				Body:       io.NopCloser(strings.NewReader("quota exceeded")),
-				Request:    cloned,
-			}, nil
-		}),
-		RouteTemplate: "/usage",
-		EventIDPrefix: "go_http_client_status_error",
-		SpanIDFactory: func() string {
-			return "b7ad6b7169203334"
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := mustHTTPClientRequest(t, http.MethodGet, "https://api.example.test/usage?debug=true", "a7ad6b7169203330")
-
-	response, err := transport.RoundTrip(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer response.Body.Close()
-
-	payload := previewPayload(t, client)
-	assertText(t, payload, []string{`"status": "error"`, `"statusCode": 429`}, []string{"debug=true", "quota exceeded"})
-}
-
-func TestHTTPClientTransportPassesThroughWhenActiveTraceIsInvalid(t *testing.T) {
-	client := sampleClient(t)
-	var sentTraceparent string
-	var sentRequest *http.Request
-	var reported []string
-	transport, err := NewHTTPClientTransport(HTTPClientTransportConfig{
-		Client: client,
-		Base: roundTripFunc(func(cloned *http.Request) (*http.Response, error) {
-			sentRequest = cloned
-			sentTraceparent = cloned.Header.Get("traceparent")
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Body:       io.NopCloser(strings.NewReader("ok")),
-				Request:    cloned,
-			}, nil
-		}),
-		EventIDPrefix: "go_http_client_malformed_context",
-		SpanIDFactory: func() string {
-			return "b7ad6b7169203335"
-		},
-		OnError: func(err error) {
-			reported = append(reported, err.Error())
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	request, err := http.NewRequestWithContext(
-		ContextWithLogBrewTrace(context.Background(), TraceContext{
-			TraceID:    "not-a-trace",
-			SpanID:     "not-a-span",
-			TraceFlags: "zz",
-		}),
-		http.MethodGet,
-		"https://api.example.test/malformed?debug=true",
-		nil,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.Header.Set("traceparent", "caller-owned")
-
-	response, err := transport.RoundTrip(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer response.Body.Close()
-	if sentRequest != request || sentTraceparent != "caller-owned" || len(reported) != 0 || client.PendingEvents() != 0 {
-		t.Fatalf("malformed parent was not a literal pass-through: request=%p sent=%p traceparent=%q reports=%#v events=%d", request, sentRequest, sentTraceparent, reported, client.PendingEvents())
+		payload, event := previewEvent(t, client)
+		attributes := event.Attributes
+		metadata := attributes["metadata"].(map[string]any)
+		if attributes["durationMs"] != float64(testCase.elapsed/time.Millisecond) ||
+			attributes["status"] != "ok" ||
+			metadata["statusCode"] != float64(testCase.statusCode) {
+			t.Fatalf("%s: unexpected body completion span: attributes=%#v metadata=%#v", testCase.name, attributes, metadata)
+		}
+		forbidden := append([]string{testCase.bodyText, "coupon=summer", "receipt", "authorization", "Bearer private", "traceparent", "spoofed"}, testCase.forbiddenExtra...)
+		assertText(t, payload, nil, forbidden)
 	}
 }
 

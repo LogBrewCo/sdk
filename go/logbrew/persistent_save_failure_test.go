@@ -101,6 +101,7 @@ func assertNoStoredEvents(t *testing.T, client *Client, directory string, key []
 }
 
 func TestPersistentClientKeepsDeliveringAfterAFailedCaptureSave(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		point     string
 		committed bool
@@ -111,6 +112,7 @@ func TestPersistentClientKeepsDeliveringAfterAFailedCaptureSave(t *testing.T) {
 	}
 	for _, current := range cases {
 		t.Run(current.point, func(t *testing.T) {
+			t.Parallel()
 			directory := filepath.Join(t.TempDir(), "delivery")
 			key := persistenceTestKey(0x52)
 			transport := newLifecycleTransport(202)
@@ -142,6 +144,7 @@ func TestPersistentClientKeepsDeliveringAfterAFailedCaptureSave(t *testing.T) {
 }
 
 func TestPersistentClientRetriesAfterAFailedRequestSave(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	key := persistenceTestKey(0x53)
 	transport := newLifecycleTransport(202)
@@ -169,6 +172,7 @@ func TestPersistentClientRetriesAfterAFailedRequestSave(t *testing.T) {
 }
 
 func TestPersistentClientSavesAcceptedRequestWithoutResending(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	key := persistenceTestKey(0x54)
 	inner := newLifecycleTransport(202, 202)
@@ -199,6 +203,7 @@ func TestPersistentClientSavesAcceptedRequestWithoutResending(t *testing.T) {
 }
 
 func TestPersistentClientStopsWhenAFailedSaveCannotBeConfirmed(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		point  string
@@ -216,6 +221,7 @@ func TestPersistentClientStopsWhenAFailedSaveCannotBeConfirmed(t *testing.T) {
 	}
 	for _, current := range cases {
 		t.Run(current.name, func(t *testing.T) {
+			t.Parallel()
 			directory := filepath.Join(t.TempDir(), "delivery")
 			transport := newLifecycleTransport(202)
 			client := newPersistentTestClient(t, directory, persistenceTestKey(0x55), transport)
@@ -240,6 +246,7 @@ func TestPersistentClientStopsWhenAFailedSaveCannotBeConfirmed(t *testing.T) {
 }
 
 func TestPersistentClientStaysStoppedAfterAnIntegrityFailure(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	transport := newLifecycleTransport(202)
 	client := newPersistentTestClient(t, directory, persistenceTestKey(0x56), transport)
@@ -251,10 +258,19 @@ func TestPersistentClientStaysStoppedAfterAnIntegrityFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(queuePath, append([]byte(nil), persistenceEnvelopeMagic...), 0o600); err != nil {
+	replacementPath := filepath.Join(directory, "replacement.tmp")
+	tampered := append([]byte(nil), original...)
+	tampered[len(tampered)-1] ^= 0x01
+	if err := os.WriteFile(replacementPath, tampered, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(replacementPath, queuePath); err != nil {
 		t.Fatal(err)
 	}
 	assertSDKErrorCode(t, captureTestLog(client, "evt_rejected"), "persistence_integrity_error")
+	if client.PendingEvents() != 1 {
+		t.Fatal("replacement failure mutated the in-memory queue")
+	}
 	if err := os.WriteFile(queuePath, original, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -268,6 +284,7 @@ func TestPersistentClientStaysStoppedAfterAnIntegrityFailure(t *testing.T) {
 }
 
 func TestPersistentClientStopsWhenTheQueueChangesDuringASave(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	transport := newLifecycleTransport(202)
 	client := newPersistentTestClient(t, directory, persistenceTestKey(0x57), transport)

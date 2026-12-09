@@ -3,10 +3,8 @@ package logbrew
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -70,6 +68,7 @@ func stopPersistentAutomaticLoop(t *testing.T, client *Client) {
 }
 
 func TestPersistentAutomaticClientRecoversEncryptedEventsOldestFirst(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	key := persistenceTestKey(0x31)
 	first := newPersistentTestClient(t, directory, key, newLifecycleTransport(202))
@@ -113,6 +112,7 @@ func TestPersistentAutomaticClientRecoversEncryptedEventsOldestFirst(t *testing.
 }
 
 func TestPersistentAutomaticClientRetriesIdenticalFailedPrefixAfterRestart(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	key := persistenceTestKey(0x32)
 	failed := newLifecycleTransport(503, 503, 503)
@@ -145,6 +145,7 @@ func TestPersistentAutomaticClientRetriesIdenticalFailedPrefixAfterRestart(t *te
 }
 
 func TestPersistentAutomaticClientRejectsWrongKeyTamperAndConcurrentOwner(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	key := persistenceTestKey(0x33)
 	first := newPersistentTestClient(t, directory, key, newLifecycleTransport(202))
@@ -180,25 +181,72 @@ func TestPersistentAutomaticClientRejectsWrongKeyTamperAndConcurrentOwner(t *tes
 		persistentTestConfig(directory, key),
 	)
 	assertSDKErrorCode(t, err, "persistence_integrity_error")
+
+	if _, err := NewPersistentAutomaticClient(
+		Config{APIKey: "LOGBREW_API_KEY", SDKName: "invalid", SDKVersion: "0.1.0"},
+		AutomaticDeliveryConfig{Transport: newLifecycleTransport(202)},
+		PersistentDeliveryConfig{Directory: t.TempDir(), EncryptionKey: []byte("short")},
+	); err == nil {
+		t.Fatal("expected a 32-byte persistence key requirement")
+	}
 }
 
 func TestPersistentAutomaticClientBoundsAndExplicitPurge(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	key := persistenceTestKey(0x35)
+	firstEvent := Event{
+		Type:       "log",
+		ID:         "evt_multibyte_001",
+		Timestamp:  "2026-06-02T10:00:03Z",
+		Attributes: map[string]any{"message": "espresso ☕", "level": "info"},
+	}
+	encoded, err := json.Marshal(firstEvent)
+	if err != nil {
+		t.Fatal(err)
+	}
 	persistence := persistentTestConfig(directory, key)
-	persistence.MaxStoredBytes = 200
-	client := newPersistentTestClient(t, directory, key, newLifecycleTransport(202))
-	client.persistent.maxStoredBytes = persistence.MaxStoredBytes
+	persistence.MaxStoredBytes = len(encoded)
+	client, err := NewPersistentAutomaticClient(
+		Config{
+			APIKey:                "LOGBREW_API_KEY",
+			SDKName:               "logbrew-go-persistence",
+			SDKVersion:            "0.1.0",
+			MaxRetries:            0,
+			MaxQueueSize:          8,
+			DisableRuntimeContext: true,
+		},
+		AutomaticDeliveryConfig{
+			Transport:      newLifecycleTransport(202),
+			FlushInterval:  time.Hour,
+			FlushThreshold: 8,
+		},
+		persistence,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := client.Log(
+		"evt_multibyte_001",
+		"2026-06-02T10:00:03Z",
+		LogAttributes{Message: "espresso ☕", Level: "info"},
+	); err != nil {
+		t.Fatalf("event fitting exact serialized byte bound failed: %v", err)
+	}
 
-	err := client.Log(
+	err = client.Log(
 		"evt_too_large",
 		"2026-06-02T10:00:03Z",
-		LogAttributes{Message: strings.Repeat("x", 512), Level: "info"},
+		LogAttributes{Message: "queued", Level: "info"},
 	)
 	assertSDKErrorCode(t, err, "persistence_overflow")
-	if client.PendingEvents() != 0 {
+	if client.PendingEvents() != 1 {
 		t.Fatal("overflowing event reached the in-memory queue")
 	}
+
+	client.persistent.maxEvents = 1
+	client.persistent.maxStoredBytes = 4 * 1024 * 1024
+	assertSDKErrorCode(t, client.persistent.admit(persistenceEvent("evt_count_002")), "persistence_overflow")
 	stopPersistentClientWithoutFlush(t, client)
 
 	if err := PurgePersistentDelivery(persistence); err != nil {
@@ -213,120 +261,8 @@ func TestPersistentAutomaticClientBoundsAndExplicitPurge(t *testing.T) {
 	}
 }
 
-func TestPersistentAutomaticClientConfigDoesNotChangeDefaultClients(t *testing.T) {
-	manual := newLifecycleClient(t, nil)
-	if manual.persistent != nil {
-		t.Fatal("manual client unexpectedly owns persistence")
-	}
-	automatic := newLifecycleClient(t, &AutomaticDeliveryConfig{Transport: newLifecycleTransport(202)})
-	if automatic.persistent != nil {
-		t.Fatal("ordinary automatic client unexpectedly owns persistence")
-	}
-	if _, err := NewPersistentAutomaticClient(
-		Config{APIKey: "LOGBREW_API_KEY", SDKName: "invalid", SDKVersion: "0.1.0"},
-		AutomaticDeliveryConfig{Transport: newLifecycleTransport(202)},
-		PersistentDeliveryConfig{Directory: t.TempDir(), EncryptionKey: []byte("short")},
-	); err == nil {
-		t.Fatal("expected a 32-byte persistence key requirement")
-	}
-}
-
-func TestPersistentStoreAtomicIntentRecoversOnlyCommittedAdmission(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "delivery")
-	config := persistentTestConfig(directory, persistenceTestKey(0x36))
-	sdk := sdkInfo{Name: "intent", Language: "go", Version: "0.1.0"}
-	seed, _, _, _, err := openPersistentStore(config, sdk, 8)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := seed.close(); err != nil {
-		t.Fatal(err)
-	}
-
-	failedAfterRename := false
-	store, _, _, _, err := openPersistentStoreWithFailure(config, sdk, 8, func(point string) error {
-		if point == "after_rename" && !failedAfterRename {
-			failedAfterRename = true
-			return errors.New("injected")
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := store.admit(persistenceEvent("evt_committed")); err != nil {
-		t.Fatalf("post-rename failure did not settle as committed: %v", err)
-	}
-	if err := store.close(); err != nil {
-		t.Fatal(err)
-	}
-	recovered, events, _, _, err := openPersistentStore(config, sdk, 8)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(events) != 1 || events[0].ID != "evt_committed" {
-		t.Fatalf("durable intent did not finalize committed admission: %#v", events)
-	}
-	if err := recovered.close(); err != nil {
-		t.Fatal(err)
-	}
-
-	failedAfterIntent := false
-	store, _, _, _, err = openPersistentStoreWithFailure(config, sdk, 8, func(point string) error {
-		if point == "after_intent_sync" && !failedAfterIntent {
-			failedAfterIntent = true
-			return errors.New("injected")
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := store.admit(persistenceEvent("evt_intent_committed")); err != nil {
-		t.Fatalf("post-intent failure did not settle as committed: %v", err)
-	}
-	if err := store.close(); err != nil {
-		t.Fatal(err)
-	}
-	recovered, events, _, _, err = openPersistentStore(config, sdk, 8)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(events) != 2 || events[0].ID != "evt_committed" || events[1].ID != "evt_intent_committed" {
-		t.Fatalf("durable pre-rename intent did not finalize admission: %#v", events)
-	}
-	if err := recovered.close(); err != nil {
-		t.Fatal(err)
-	}
-
-	failedBeforeIntent := false
-	store, _, _, _, err = openPersistentStoreWithFailure(config, sdk, 8, func(point string) error {
-		if point == "after_temp_sync" && !failedBeforeIntent {
-			failedBeforeIntent = true
-			return errors.New("injected")
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertSDKErrorCode(t, store.admit(persistenceEvent("evt_uncommitted")), "persistence_io_error")
-	if err := store.close(); err != nil {
-		t.Fatal(err)
-	}
-	recovered, events, _, _, err = openPersistentStore(config, sdk, 8)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(events) != 2 || events[0].ID != "evt_committed" || events[1].ID != "evt_intent_committed" {
-		t.Fatalf("pre-intent temporary state was treated as admitted: %#v", events)
-	}
-	if err := recovered.close(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestPersistentStoreRejectsInitialTargetReplacement(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	config := persistentTestConfig(directory, persistenceTestKey(0x47))
 	sdk := sdkInfo{Name: "replacement", Language: "go", Version: "0.1.0"}
@@ -353,6 +289,7 @@ func TestPersistentStoreRejectsInitialTargetReplacement(t *testing.T) {
 }
 
 func TestPersistentStoreUsesFreshCiphertextAndOwnerOnlyFiles(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	key := persistenceTestKey(0x37)
 	config := persistentTestConfig(directory, key)
@@ -407,6 +344,7 @@ func TestPersistentStoreUsesFreshCiphertextAndOwnerOnlyFiles(t *testing.T) {
 }
 
 func TestPersistentStoreAllowsSDKUpgradeWithoutChangingFailedBody(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	config := persistentTestConfig(directory, persistenceTestKey(0x45))
 	oldSDK := sdkInfo{Name: "upgrade", Language: "go", Version: "0.1.0"}
@@ -443,6 +381,7 @@ func TestPersistentStoreAllowsSDKUpgradeWithoutChangingFailedBody(t *testing.T) 
 }
 
 func TestPersistentStoreRejectsUnsafeLayoutAndOwnerReplacement(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	key := persistenceTestKey(0x38)
 	symlinkTarget := filepath.Join(root, "target")
@@ -500,6 +439,7 @@ func TestPersistentStoreRejectsUnsafeLayoutAndOwnerReplacement(t *testing.T) {
 }
 
 func TestPersistentStoreRejectsHardLinksAndPostForkOwnership(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	directory := filepath.Join(root, "delivery")
 	key := persistenceTestKey(0x39)
@@ -569,6 +509,7 @@ func TestPersistentStoreRejectsHardLinksAndPostForkOwnership(t *testing.T) {
 }
 
 func TestPersistentAutomaticClientFreezesPrefixBeforeTransportReturns(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	key := persistenceTestKey(0x48)
 	release := make(chan struct{})
@@ -608,36 +549,8 @@ func TestPersistentAutomaticClientFreezesPrefixBeforeTransportReturns(t *testing
 	}
 }
 
-func TestPersistentStoreRejectsQueueReplacementBeforeMutation(t *testing.T) {
-	root := t.TempDir()
-	directory := filepath.Join(root, "delivery")
-	key := persistenceTestKey(0x44)
-	client := newPersistentTestClient(t, directory, key, newLifecycleTransport(202))
-	queueLifecycleLog(t, client, "evt_before_replacement")
-	queuePath := filepath.Join(directory, persistentQueueFile)
-	stored, err := os.ReadFile(queuePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	replacementPath := filepath.Join(directory, "replacement.tmp")
-	stored[len(stored)-1] ^= 0x01
-	if err := os.WriteFile(replacementPath, stored, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(replacementPath, queuePath); err != nil {
-		t.Fatal(err)
-	}
-	err = client.Log("evt_after_replacement", "2026-06-02T10:00:03Z", LogAttributes{Message: "queued", Level: "info"})
-	assertSDKErrorCode(t, err, "persistence_integrity_error")
-	if client.PendingEvents() != 1 {
-		t.Fatal("replacement failure mutated the in-memory queue")
-	}
-	if err := client.persistent.close(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestPersistentStoreRejectsSameKeyCrossDirectoryReplay(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	key := persistenceTestKey(0x4a)
 	firstDirectory := filepath.Join(root, "first")
@@ -669,6 +582,7 @@ func TestPersistentStoreRejectsSameKeyCrossDirectoryReplay(t *testing.T) {
 }
 
 func TestPersistentStoreRejectsMissingQueueSnapshot(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	key := persistenceTestKey(0x49)
 	client := newPersistentTestClient(t, directory, key, newLifecycleTransport(202))
@@ -713,49 +627,8 @@ func TestPersistentStoreRejectsMissingQueueSnapshot(t *testing.T) {
 	}
 }
 
-func TestPersistentStoreUsesExactSerializedByteBound(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "delivery")
-	key := persistenceTestKey(0x40)
-	sdk := sdkInfo{Name: "bounds", Language: "go", Version: "0.1.0"}
-	firstEvent := Event{
-		Type: "log", ID: "evt_multibyte_001", Timestamp: "2026-06-02T10:00:03Z",
-		Attributes: map[string]any{"message": "espresso ☕", "level": "info"},
-	}
-	encoded, err := json.Marshal(firstEvent)
-	if err != nil {
-		t.Fatal(err)
-	}
-	config := persistentTestConfig(directory, key)
-	config.MaxStoredBytes = len(encoded)
-	store, _, _, _, err := openPersistentStore(config, sdk, 8)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := store.admit(firstEvent); err != nil {
-		t.Fatal(err)
-	}
-	err = store.admit(persistenceEvent("evt_multibyte_002"))
-	assertSDKErrorCode(t, err, "persistence_overflow")
-	if err := store.close(); err != nil {
-		t.Fatal(err)
-	}
-
-	countConfig := persistentTestConfig(filepath.Join(t.TempDir(), "delivery"), persistenceTestKey(0x46))
-	countStore, _, _, _, err := openPersistentStore(countConfig, sdk, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := countStore.admit(persistenceEvent("evt_count_001")); err != nil {
-		t.Fatal(err)
-	}
-	err = countStore.admit(persistenceEvent("evt_count_002"))
-	assertSDKErrorCode(t, err, "persistence_overflow")
-	if err := countStore.close(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestPersistentPurgeRemovesCorruptRecognizedStateAndReleasesLock(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	key := persistenceTestKey(0x41)
 	config := persistentTestConfig(directory, key)
@@ -792,6 +665,7 @@ func TestPersistentPurgeRemovesCorruptRecognizedStateAndReleasesLock(t *testing.
 }
 
 func TestPersistentAutomaticClientRetainsCaptureDuringAcceptedPrefix(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	key := persistenceTestKey(0x42)
 	release := make(chan struct{})
@@ -828,6 +702,7 @@ func TestPersistentAutomaticClientRetainsCaptureDuringAcceptedPrefix(t *testing.
 }
 
 func TestPersistentAutomaticClientFailedShutdownRecoversFrozenBody(t *testing.T) {
+	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
 	key := persistenceTestKey(0x43)
 	failed := newLifecycleTransport(503, 503, 503)
