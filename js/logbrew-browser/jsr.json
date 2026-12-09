@@ -3,7 +3,7 @@
   "license": "MIT",
   "exports": "./index.js",
   "imports": {
-    "@logbrew/sdk": "npm:@logbrew/sdk@^0.1.48"
+    "@logbrew/sdk": "npm:@logbrew/sdk@^0.1.51"
   },
   "publish": {
     "exclude": ["examples", "test"]

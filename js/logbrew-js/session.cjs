@@ -84,4 +84,4 @@ function createLogBrewSession({ storage, storageKey = DEFAULT_STORAGE_KEY, now =
   };
 }
 
-module.exports = { createLogBrewSession };
+module.exports = { callStorage, createLogBrewSession };

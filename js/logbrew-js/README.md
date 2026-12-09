@@ -199,6 +199,8 @@ client.action("evt_checkout_started", new Date().toISOString(), {
 
 Client context is copied at creation and merged into every event. Event context can replace the current trace, session, or subject and can add or override individual resource fields and tags. Inputs are validated before queueing: unknown fields, all-zero trace identifiers, empty sections, oversized values, and more than 32 tags are rejected.
 
+In a browser, `addBrowserAttributionContext(context, window)` returns the context with the visit source added as tags: `utm_source`, `utm_medium`, and `utm_campaign` from the landing URL and `referrer_domain` from an outside referring site, kept for the tab session. `@logbrew/browser` and `@logbrew/react` call it for you.
+
 For span events, the span's required top-level `traceId`, `spanId`, and optional `parentSpanId` remain the canonical span identity. Shared `context.trace` is intended to correlate issues, logs, actions, metrics, releases, and environments that do not already carry a required span identity.
 
 `subject.id` and `session.id` are app-owned correlation identifiers, not profile fields. Use opaque identifiers and never put names, email addresses, IP addresses, authentication values, free-form user input, or other personal data in context or tags. The SDK does not discover a user, device, location, session, or product interaction automatically. Capture only the fields your application has deliberately approved, rotate anonymous identifiers according to your privacy policy, and keep tags low-cardinality.

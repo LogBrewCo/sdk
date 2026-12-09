@@ -1,3 +1,4 @@
+const { addBrowserAttributionContext } = require("./attribution.cjs");
 const { installBrowserBreadcrumbs } = require("./browser-breadcrumbs.cjs");
 const { createLogBrewSession } = require("./session.cjs");
 const { LogBrewClient } = require("./client.cjs");
@@ -38,6 +39,7 @@ const { TransportError } = require("./transport-error.cjs");
 
 module.exports = {
   PRODUCT_ANALYTICS_KINDS,
+  addBrowserAttributionContext,
   installBrowserBreadcrumbs,
 
   PRODUCT_ANALYTICS_SCHEMA_VERSION,

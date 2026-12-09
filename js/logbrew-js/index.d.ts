@@ -128,6 +128,7 @@ export type {
   TelemetrySubjectContext,
   TelemetryTraceContext
 } from "./types/telemetry.js";
+export { addBrowserAttributionContext } from "./types/telemetry.js";
 export type {
   BaggageEntry,
   LogCorrelationTraceContext,
