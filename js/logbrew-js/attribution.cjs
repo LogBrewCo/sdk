@@ -165,8 +165,8 @@ function addTags(context, tags) {
     return { schemaVersion: CONTEXT_SCHEMA_VERSION, tags };
   }
   if (!isRecord(context)
-    || context.schemaVersion !== CONTEXT_SCHEMA_VERSION
-    || (context.tags !== undefined && !isRecord(context.tags))) {
+    || propertyOf(context, "schemaVersion") !== CONTEXT_SCHEMA_VERSION
+    || (propertyOf(context, "tags") !== undefined && !isRecord(propertyOf(context, "tags")))) {
     return context;
   }
   const merged = { ...tags, ...context.tags };
@@ -174,8 +174,6 @@ function addTags(context, tags) {
 }
 
 /**
- * Adds where the browser tab session came from to a context: the landing URL's campaign values and
- * the referring site's host name, kept from the first page of the session. App tags win.
  * @param {TelemetryContext | undefined} context
  * @param {unknown} browserWindow
  * @returns {TelemetryContext | undefined}

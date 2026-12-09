@@ -1,3 +1,4 @@
+import { EXIT_OK, runNode } from "./example-helpers.js";
 import { field, invokeUnchecked } from "./batch-helpers.js";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -51,11 +52,19 @@ await test("CommonJS entry exposes the public API", () => {
   assert.match(requireText(invokeUnchecked(client, "previewJson", [])), /"type": "release"/u);
 });
 
-test("the ESM and browser entries export every core helper", async () => {
-  const core = createRequire(import.meta.url)("../core.cjs");
-  const names = Object.keys(core).sort();
-  const browserEntry = await import("../react-native.js");
-  const moduleEntry = await import("../index.js");
-  assert.deepEqual(Object.keys(browserEntry).filter((name) => name !== "default").sort(), names);
-  assert.deepEqual(names.filter((name) => !(name in moduleEntry)), []);
+/**
+ * @param {readonly string[]} flags
+ * @returns {Promise<string[]>}
+ */
+async function entryNames(flags) {
+  const result = await runNode([...flags, "--eval", 'import("@logbrew/sdk").then((sdk) => process.stdout.write(Object.keys(sdk).join(" ")))']);
+  assert.equal(result.status, EXIT_OK, result.stderr);
+  return result.stdout.split(" ");
+}
+
+await test("a browser build gets every helper of the ESM entry except the Winston ones", async () => {
+  const browserNames = new Set(await entryNames(["--conditions=browser"]));
+  const moduleNames = await entryNames([]);
+  const missing = moduleNames.filter((name) => !browserNames.has(name));
+  assert.deepEqual(missing, ["createLogBrewWinstonTransport", "logAttributesFromWinstonInfo"]);
 });
