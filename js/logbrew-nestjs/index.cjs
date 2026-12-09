@@ -6,7 +6,7 @@ const {
   createRequestMetricEvent,
   createRequestTraceContext
 } = require("./events.cjs");
-const { isClientError, readEnvApiKey, readEnvServerApiKey } = require("./internal.cjs");
+const { isClientError, markReportedError, readEnvApiKey, readEnvServerApiKey } = require("./internal.cjs");
 const { createNestLogger } = require("./logger.cjs");
 const {
   createLogBrewNodeClient,
@@ -50,7 +50,7 @@ const rxjs = require("rxjs");
  */
 
 const DEFAULT_SDK_NAME = "logbrew-nestjs";
-const DEFAULT_SDK_VERSION = "0.1.15";
+const DEFAULT_SDK_VERSION = "0.1.16";
 const DEFAULT_MAX_RETRIES = 2;
 const MIN_DURATION_MS = 0;
 
@@ -258,6 +258,7 @@ async function captureRequestError(options, intercepted, error) {
       : createErrorEvent(error, request, { now: options.now, trace: runtime.trace });
   try {
     client.issue(event.id, event.timestamp, event.attributes);
+    markReportedError(error);
     await notifyFlush(options, await flushCapturedClient(client, transport, shutdownClient), runtime);
   } catch (captureError) {
     await notifyFailure(options, captureError, runtime);
@@ -312,6 +313,29 @@ function interceptRequest(options, defaultTransport, executionContext) {
 }
 
 /**
+ * Guards run before interceptors, so the hook can read the user an authentication guard put on the request.
+ * @param {LogBrewNestOptions} options
+ * @param {InterceptedRequest} intercepted
+ * @returns {void}
+ */
+function setHookUser(options, intercepted) {
+  if (typeof options.user !== "function") {
+    return;
+  }
+  const { client, executionContext, request, response, trace } = intercepted;
+  try {
+    const user = options.user(request, executionContext);
+    if (typeof user === "string") {
+      setLogBrewUser(user, { trace });
+    } else if (user !== undefined) {
+      setLogBrewUser(user.id, { kind: user.kind ?? "user", trace });
+    }
+  } catch (error) {
+    void notifyFailure(options, error, { client, executionContext, request, response, trace });
+  }
+}
+
+/**
  * @param {LogBrewNestOptions} options
  * @param {TimedRequest} intercepted
  * @param {CallHandler<unknown>} next
@@ -352,6 +376,7 @@ class LogBrewInterceptor {
     const intercepted = interceptRequest(options, defaultTransport, executionContext);
     const timed = { ...intercepted, startedAt: nowMs(options) };
     intercepted.request.logbrew = createRequestContext(intercepted);
+    setHookUser(options, intercepted);
     return new rxjs.Observable((subscriber) =>
       runWithLogBrewTrace(intercepted.trace, () => handleWithCapture(options, timed, next).subscribe(subscriber))
     );

@@ -1,5 +1,5 @@
 family = "js"
-method = "NestJS 12 Express app with the documented global interceptor, Nest logger, request metrics, and request user set in a guard; one request that succeeds and one that throws"
+method = "NestJS 12 Express app with the documented global interceptor, Nest logger, request metrics, and request user that a guard sets, read by the documented user hook; one request that succeeds and one that throws"
 run = ["node", "probe.mjs"]
 inputs = ["js/logbrew-nestjs", "js/logbrew-node", "js/logbrew-js"]
 

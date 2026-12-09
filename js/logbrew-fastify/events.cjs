@@ -10,10 +10,10 @@ const {
   getTraceparentHeader,
   readField,
   slugify,
-  statusCodeClass,
-  traceMetadata
+  statusCodeClass
 } = require("./internal.cjs");
 const { createLogBrewTraceContext, getActiveLogBrewTrace, setLogBrewRequestSource } = require("@logbrew/node");
+const { createIssueAttributesFromError } = require("@logbrew/sdk");
 
 /**
  * @import { FastifyReply, FastifyRequest } from "fastify"
@@ -151,22 +151,28 @@ function createRequestEvent(request, reply, options = {}) {
 function createErrorEvent(error, request, options = {}) {
   const { idFactory = defaultErrorEventId, now = () => new Date().toISOString(), trace } = options;
   const method = getRequestMethod(request);
-  const path = getRequestPath(request);
+  const routeTemplate = getRouteTemplate(request);
+  const traceContext = trace ?? getRequestTraceContext(request) ?? getActiveLogBrewTrace();
   return {
     id: idFactory(error, request),
     timestamp: now(),
 
-    attributes: {
-      title: `${method} ${path} failed`,
+    attributes: createIssueAttributesFromError(error, {
+      title: `${method} ${routeTemplate} failed`,
 
-      level: "error",
-      message: error instanceof Error ? error.message : String(error),
+      mechanism: "fastify.onError",
+
+      handled: false,
+      source: "fastify.onError",
+      ...(traceContext === undefined ? {} : { trace: traceContext }),
+
       metadata: {
+        framework: "fastify",
         method,
-        path,
-        ...traceMetadata(trace ?? getRequestTraceContext(request) ?? getActiveLogBrewTrace())
+        path: getRequestPath(request),
+        routeTemplate
       }
-    }
+    })
   };
 }
 

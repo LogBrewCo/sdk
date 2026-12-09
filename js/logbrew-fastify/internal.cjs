@@ -164,22 +164,6 @@ function statusCodeClass(statusCode) {
 }
 
 /**
- * @param {Readonly<LogBrewTraceContext> | undefined} trace
- * @returns {Readonly<Record<string, unknown>>}
- */
-function traceMetadata(trace) {
-  if (!trace) {
-    return {};
-  }
-  return {
-    parentSpanId: trace.parentSpanId,
-    sampled: trace.sampled,
-    spanId: trace.spanId,
-    traceId: trace.traceId
-  };
-}
-
-/**
  * @param {string} endTimestamp
  * @param {number} durationMs
  * @returns {string}
@@ -296,6 +280,5 @@ module.exports = {
   readField,
   shouldCaptureFastifyApplicationLog,
   slugify,
-  statusCodeClass,
-  traceMetadata
+  statusCodeClass
 };

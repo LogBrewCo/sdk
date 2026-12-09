@@ -12,7 +12,7 @@ const logger = new Logger("Checkout");
 
 class AuthGuard {
   canActivate(context) {
-    context.switchToHttp().getRequest().logbrew?.setUser("user_123");
+    context.switchToHttp().getRequest().user = { accountId: "user_123" };
     return true;
   }
 }
@@ -43,7 +43,7 @@ const transport = createNodeFetchTransport({ endpoint: process.env.LOGBREW_CAPTU
 const client = createLogBrewNestClient({ serverApiKey: "LOGBREW_SERVER_API_KEY", sdkName: "checkout-api", sdkVersion: "1.2.3" });
 const nestLogger = createLogBrewNestLogger({ client, transport, baseLogger: new ConsoleLogger("LogBrew") });
 app.useLogger(nestLogger);
-app.useGlobalInterceptors(new LogBrewInterceptor({ client, transport, captureRequestMetrics: true }));
+app.useGlobalInterceptors(new LogBrewInterceptor({ client, transport, captureRequestMetrics: true, user: (request) => request.user?.accountId }));
 await app.listen(0, "127.0.0.1");
 
 const base = await app.getUrl();

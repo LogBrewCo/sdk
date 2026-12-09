@@ -226,6 +226,8 @@ app.setErrorHandler((error, _request, reply) => {
 
 The plugin uses Fastify's `onRequest`, `preHandler`, `onResponse`, and `onError` hooks. `onResponse` runs after the response has been sent, which makes it a good place to flush request telemetry without changing the response body; `onError` queues thrown route errors before your normal error response handler finishes the request. When request capture or request metrics are enabled, the completed error response and its issue are delivered together once from `onResponse`. When both are disabled, `onError` delivers the issue directly. A failing request with a valid `traceparent` includes trace correlation metadata without echoing the raw propagation header.
 
+A server error becomes an issue titled with the method and route template, for example `GET /orders/:orderId failed`. The issue carries the error type, an unhandled `fastify.onError` mechanism, structured stack frames, and the bounded `Error.cause` and `AggregateError` chain. Exception-chain messages are redacted. The issue omits raw stack text and query strings.
+
 Errors with a 4xx `status` or `statusCode`, such as a thrown 404 or a failed schema validation, are not issues: they describe the request, not a failure in your app. Fastify still sends its normal error response, and the request span keeps its 4xx status. Unknown routes never reach `onError`, so they stay request spans too. Set `captureClientErrors: true` to report 4xx errors as issues.
 
 ## Campaign Attribution

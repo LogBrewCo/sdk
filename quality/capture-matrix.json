@@ -653,10 +653,10 @@
       "inputs": "f58e9115dfa152f9d4786380f338bda3120647191285d2b2e5f37291955b4b3e"
     },
     "js/logbrew-fastify": {
-      "share": 91.7,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
-        "stack": "missing",
+        "stack": "sent",
         "breadcrumbs": "sent",
         "logs": "sent",
         "requests": "sent",
@@ -672,9 +672,7 @@
       "not_applicable": {
         "session": "a server request has no client session"
       },
-      "missing": [
-        "stack"
-      ],
+      "missing": [],
       "events": {
         "issue": 1,
         "log": 3,
@@ -683,7 +681,7 @@
       },
       "method": "Fastify 5 app with the documented plugin, application-log capture through Fastify's Pino logger, request metrics, and the Node request user; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-fastify",
-      "inputs": "61eea63eb54c61012147d4c5cc568c26c86a418633baa68b4add1d9e9dde6f90"
+      "inputs": "5912d6e587833c6a775796e347a3cab701a9bc1efdf3199483d59596f1697670"
     },
     "js/logbrew-js": {
       "share": 91.7,
@@ -751,16 +749,16 @@
       "inputs": "b674631a982d34372d1c7f70a6dfbfacd0085dc581edbe3227d1439ff171c330"
     },
     "js/logbrew-nestjs": {
-      "share": 83.3,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
-        "stack": "missing",
+        "stack": "sent",
         "breadcrumbs": "sent",
         "logs": "sent",
         "requests": "sent",
         "traces": "sent",
         "metrics": "sent",
-        "user": "missing",
+        "user": "sent",
         "session": "n/a",
         "source": "sent",
         "release": "sent",
@@ -770,19 +768,16 @@
       "not_applicable": {
         "session": "a server request has no client session"
       },
-      "missing": [
-        "stack",
-        "user"
-      ],
+      "missing": [],
       "events": {
-        "issue": 2,
-        "log": 6,
+        "issue": 1,
+        "log": 7,
         "metric": 1,
         "span": 1
       },
-      "method": "NestJS 12 Express app with the documented global interceptor, Nest logger, request metrics, and request user set in a guard; one request that succeeds and one that throws",
+      "method": "NestJS 12 Express app with the documented global interceptor, Nest logger, request metrics, and request user that a guard sets, read by the documented user hook; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-nestjs",
-      "inputs": "dbbabd526fce752748dd6dbc388b2b20cc5ca36dc87c5a4ec320265093c4e79c"
+      "inputs": "32dba8eb80dda683493e32a12b90e7699bf740a4c9ec3d46e231baab0cdc09b8"
     },
     "js/logbrew-next": {
       "share": 100.0,

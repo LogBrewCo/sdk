@@ -141,6 +141,15 @@ type LogBrewNestOptions = CreateLogBrewNestClientConfig & NodeFetchTransportConf
     context: LogBrewNestRequestHookContext
   ) => LogBrewRequestMetricEvent;
   errorEvent?: (error: unknown, context: LogBrewNestRuntimeContext) => LogBrewErrorEvent;
+  /**
+   * Names who made the request: an opaque app-owned ID, `{ id, kind }`, or nothing for an unknown
+   * visitor. It runs once per request after guards, so it can read the user an authentication guard
+   * set. A later `request.logbrew.setUser()` call wins.
+   */
+  user?: (
+    request: Request,
+    executionContext: ExecutionContext
+  ) => string | { readonly id: string; readonly kind?: "user" | "anonymous" | undefined } | undefined;
   onFlush?: (response: Readonly<TransportResponse>, context: LogBrewNestRuntimeContext) => void | Promise<void>;
   onCaptureError?: (error: unknown, context: LogBrewNestRuntimeContext) => void | Promise<void>;
 };

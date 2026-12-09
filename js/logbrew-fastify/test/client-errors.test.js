@@ -109,6 +109,9 @@ async function createRun(captureClientErrors) {
   app.get("/broken", async () => {
     throw new Error("route exploded");
   });
+  app.get("/orders/:orderId", async () => {
+    throw new TypeError("card declined", { cause: new RangeError("limit exceeded") });
+  });
   return { app, bodies, flushed };
 }
 
@@ -163,4 +166,17 @@ void test("a server error still becomes an issue", async (testContext) => {
   const broken = await send(testContext, false, { method: "GET", url: "/broken" });
   assert.equal(broken.statusCode, SERVER_ERROR);
   assert.equal(eventsOfType(broken, "issue").length, ONE);
+});
+
+void test("a server error issue carries the exception type, stack frames, cause, and route template", async (testContext) => {
+  const [issue] = eventsOfType(await send(testContext, false, { method: "GET", url: "/orders/42?coupon=spring" }), "issue");
+  const frames = readPath(issue, ["attributes", "stackFrames"]);
+  assert.equal(readPath(issue, ["attributes", "title"]), "GET /orders/:orderId failed");
+  assert.equal(readPath(issue, ["attributes", "exception", "type"]), "TypeError");
+  assert.equal(readPath(issue, ["attributes", "exception", "mechanism", "handled"]), false);
+  assert.equal(readPath(issue, ["attributes", "exception", "mechanism", "type"]), "fastify.onError");
+  assert.ok(isList(frames) && frames.length > NONE);
+  assert.equal(readPath(issue, ["attributes", "exceptionChain", "entries", "1", "type"]), "RangeError");
+  assert.equal(readPath(issue, ["attributes", "metadata", "routeTemplate"]), "/orders/:orderId");
+  assert.equal(JSON.stringify(issue).includes("coupon"), false);
 });
