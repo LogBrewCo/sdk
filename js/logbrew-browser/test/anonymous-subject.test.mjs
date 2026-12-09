@@ -1,33 +1,12 @@
-import test, { after } from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdtemp, mkdir, rm } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const require = createRequire(import.meta.url);
-const tempDirs = [];
-after(() => Promise.all(tempDirs.map((dir) => rm(dir, { force: true, recursive: true }))));
+import { loadBrowserPackage } from "./support.mjs";
 
 const STORAGE_KEY = "logbrew:browser:anonymous-subject";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_AGE_MS = 395 * DAY_MS;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
-
-async function importBrowserPackage() {
-  const tempDir = await mkdtemp(join(tmpdir(), "logbrew-browser-anonymous-subject-test-"));
-  tempDirs.push(tempDir);
-  const browserRoot = join(tempDir, "node_modules", "@logbrew", "browser");
-  await mkdir(join(tempDir, "node_modules", "@logbrew"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-js"), join(tempDir, "node_modules", "@logbrew", "sdk"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-browser"), browserRoot, { recursive: true });
-  return {
-    esm: await import(pathToFileURL(join(browserRoot, "index.js"))),
-    commonJs: require(join(browserRoot, "index.cjs"))
-  };
-}
+const QUEUE = { flushOnCapture: false };
 
 function createStorage() {
   const values = new Map();
@@ -63,13 +42,14 @@ function visit(browser, browserWindow, options = {}) {
     capturePageViews: false,
     clientKey: "LOGBREW_BROWSER_KEY",
     flushOnCapture: false,
+    transport: { async send() { return { statusCode: 202 }; } },
     ...options
   });
 }
 
 async function subjects(browser, context, count = 1) {
   for (let index = 0; index < count; index += 1) {
-    await browser.captureBrowserAction({ name: `step_${index}` }, context);
+    await browser.captureBrowserAction({ name: `step_${index}` }, context, QUEUE);
   }
   return JSON.parse(context.client.previewJson()).events.map((event) => event.attributes.context?.subject);
 }
@@ -78,93 +58,96 @@ function storedRecord(storage) {
   return JSON.parse(storage.values.get(STORAGE_KEY));
 }
 
-const packages = await importBrowserPackage();
+const packages = await loadBrowserPackage();
 
-for (const [format, browser] of Object.entries(packages)) {
-  test(`${format}: without the option no ID is stored or sent`, async () => {
+test("without the option no ID is stored or sent", async () => {
+  for (const [format, browser] of Object.entries(packages)) {
     const storage = createStorage();
     const context = visit(browser, createWindow(storage));
-    assert.deepEqual(await subjects(browser, context), [undefined]);
-    assert.deepEqual(storage.writes, []);
-  });
+    assert.deepEqual(await subjects(browser, context), [undefined], format);
+    assert.deepEqual(storage.writes, [], format);
+  }
+});
 
-  test(`${format}: with the option every event of two visits carries one stored ID`, async () => {
+test("with the option every event of two visits carries one stored ID", async () => {
+  for (const [format, browser] of Object.entries(packages)) {
     const storage = createStorage();
     const before = Date.now();
     const first = await subjects(browser, visit(browser, createWindow(storage), { anonymousSubject: true }), 2);
     const second = await subjects(browser, visit(browser, createWindow(storage), { anonymousSubject: true }), 2);
     const [subject] = first;
-    assert.match(subject.id, UUID);
-    assert.equal(subject.kind, "anonymous");
-    assert.deepEqual([...first, ...second], [subject, subject, subject, subject]);
+    assert.match(subject.id, UUID, format);
+    assert.equal(subject.kind, "anonymous", format);
+    assert.deepEqual([...first, ...second], [subject, subject, subject, subject], format);
     const record = storedRecord(storage);
-    assert.equal(record.id, subject.id);
-    assert.ok(record.createdAt >= before && record.createdAt <= Date.now());
-    assert.equal(record.expiresAt, record.createdAt + MAX_AGE_MS);
-  });
+    assert.equal(record.id, subject.id, format);
+    assert.ok(record.createdAt >= before && record.createdAt <= Date.now(), format);
+    assert.equal(record.expiresAt, record.createdAt + MAX_AGE_MS, format);
+  }
+});
 
-  test(`${format}: an expired ID is replaced and the new one keeps its own lifetime`, async () => {
-    const storage = createStorage();
+test("expired, over-limit, and malformed stored anonymous IDs are replaced", async () => {
+  for (const [format, browser] of Object.entries(packages)) {
     const expired = { version: 1, id: "00000000-0000-4000-8000-000000000000", createdAt: Date.now() - MAX_AGE_MS - 1, expiresAt: Date.now() - 1 };
-    storage.values.set(STORAGE_KEY, JSON.stringify(expired));
-    const [subject] = await subjects(browser, visit(browser, createWindow(storage), { anonymousSubject: true }));
-    assert.notEqual(subject.id, expired.id);
-    assert.match(subject.id, UUID);
-    assert.equal(storedRecord(storage).id, subject.id);
-  });
-
-  test(`${format}: a stored ID that outlives a shorter maxAgeDays is replaced`, async () => {
-    const storage = createStorage();
     const longLived = { version: 1, id: "00000000-0000-4000-8000-000000000001", createdAt: Date.now(), expiresAt: Date.now() + MAX_AGE_MS };
-    storage.values.set(STORAGE_KEY, JSON.stringify(longLived));
-    const [subject] = await subjects(browser, visit(browser, createWindow(storage), { anonymousSubject: { maxAgeDays: 30 } }));
-    assert.notEqual(subject.id, longLived.id);
-    const record = storedRecord(storage);
-    assert.equal(record.expiresAt - record.createdAt, 30 * DAY_MS);
-  });
-
-  test(`${format}: malformed stored values are replaced`, async () => {
-    for (const value of ["not json", "{}", JSON.stringify({ version: 1, id: "", createdAt: 0, expiresAt: Date.now() + DAY_MS })]) {
+    const cases = [
+      { expectedAgeMs: MAX_AGE_MS, oldId: expired.id, options: { anonymousSubject: true }, raw: JSON.stringify(expired) },
+      { expectedAgeMs: 30 * DAY_MS, oldId: longLived.id, options: { anonymousSubject: { maxAgeDays: 30 } }, raw: JSON.stringify(longLived) },
+      { expectedAgeMs: MAX_AGE_MS, options: { anonymousSubject: true }, raw: "not json" },
+      { expectedAgeMs: MAX_AGE_MS, options: { anonymousSubject: true }, raw: "{}" },
+      { expectedAgeMs: MAX_AGE_MS, options: { anonymousSubject: true }, raw: JSON.stringify({ version: 1, id: "", createdAt: 0, expiresAt: Date.now() + DAY_MS }) }
+    ];
+    for (const entry of cases) {
       const storage = createStorage();
-      storage.values.set(STORAGE_KEY, value);
-      const [subject] = await subjects(browser, visit(browser, createWindow(storage), { anonymousSubject: true }));
-      assert.match(subject.id, UUID);
+      storage.values.set(STORAGE_KEY, entry.raw);
+      const [subject] = await subjects(browser, visit(browser, createWindow(storage), entry.options));
+      if (entry.oldId !== undefined) {
+        assert.notEqual(subject.id, entry.oldId, format);
+      }
+      assert.match(subject.id, UUID, format);
+      const record = storedRecord(storage);
+      assert.equal(record.id, subject.id, format);
+      assert.equal(record.expiresAt - record.createdAt, entry.expectedAgeMs, format);
     }
-  });
+  }
+});
 
-  test(`${format}: reset removes the stored ID and the next event starts a new one`, async () => {
-    const storage = createStorage();
-    const context = visit(browser, createWindow(storage), { anonymousSubject: true });
-    const [before] = await subjects(browser, context);
-    context.anonymousSubject.reset();
-    assert.equal(storage.values.has(STORAGE_KEY), false);
-    const [, after] = await subjects(browser, context);
-    assert.notEqual(after.id, before.id);
-    assert.equal(storedRecord(storage).id, after.id);
-  });
-
-  test(`${format}: enable starts an ID after install and disable removes it`, async () => {
+test("enable, reset, and disable control the stored anonymous ID lifecycle", async () => {
+  for (const [format, browser] of Object.entries(packages)) {
     const storage = createStorage();
     const context = visit(browser, createWindow(storage));
     context.anonymousSubject.enable();
-    await browser.captureBrowserAction({ name: "consent_given" }, context);
+    await browser.captureBrowserAction({ name: "consent_given" }, context, QUEUE);
+    const firstStoredId = storedRecord(storage).id;
+    context.anonymousSubject.reset();
+    assert.equal(storage.values.has(STORAGE_KEY), false, format);
+    await browser.captureBrowserAction({ name: "after_reset" }, context, QUEUE);
+    const resetStoredId = storedRecord(storage).id;
     context.anonymousSubject.disable();
-    assert.equal(storage.values.has(STORAGE_KEY), false);
-    await browser.captureBrowserAction({ name: "consent_withdrawn" }, context);
-    const [given, withdrawn] = JSON.parse(context.client.previewJson()).events.map((event) => event.attributes.context?.subject);
-    assert.equal(given.kind, "anonymous");
-    assert.equal(withdrawn, undefined);
-    assert.equal(storage.values.has(STORAGE_KEY), false);
-  });
+    assert.equal(storage.values.has(STORAGE_KEY), false, format);
+    await browser.captureBrowserAction({ name: "consent_withdrawn" }, context, QUEUE);
 
-  test(`${format}: a subject the app sets wins over the anonymous ID`, async () => {
+    const [given, afterReset, withdrawn] = JSON.parse(context.client.previewJson())
+      .events.map((event) => event.attributes.context?.subject);
+    assert.equal(given.kind, "anonymous", format);
+    assert.equal(given.id, firstStoredId, format);
+    assert.equal(afterReset.kind, "anonymous", format);
+    assert.equal(afterReset.id, resetStoredId, format);
+    assert.notEqual(afterReset.id, given.id, format);
+    assert.equal(withdrawn, undefined, format);
+    assert.equal(storage.values.has(STORAGE_KEY), false, format);
+  }
+});
+
+test("a subject the app sets wins over the anonymous ID", async () => {
+  for (const [format, browser] of Object.entries(packages)) {
     const storage = createStorage();
     const userSubject = { id: "user_42", kind: "user" };
     const clientWide = visit(browser, createWindow(storage), {
       anonymousSubject: true,
       context: { schemaVersion: 1, subject: userSubject }
     });
-    assert.deepEqual(await subjects(browser, clientWide), [userSubject]);
+    assert.deepEqual(await subjects(browser, clientWide), [userSubject], format);
 
     const perEvent = visit(browser, createWindow(storage), { anonymousSubject: true });
     perEvent.client.action("act_signed_in", new Date().toISOString(), {
@@ -173,38 +156,44 @@ for (const [format, browser] of Object.entries(packages)) {
       status: "success"
     });
     const [eventSubject] = JSON.parse(perEvent.client.previewJson()).events.map((event) => event.attributes.context?.subject);
-    assert.deepEqual(eventSubject, userSubject);
-  });
+    assert.deepEqual(eventSubject, userSubject, format);
+  }
+});
 
-  test(`${format}: when storage throws the ID lasts for the page only`, async () => {
+test("when storage throws the ID lasts for the page only", async () => {
+  for (const [format, browser] of Object.entries(packages)) {
     const blocked = createWindow();
     Object.defineProperty(blocked, "localStorage", { get: () => { throw new Error("SecurityError"); } });
     const first = await subjects(browser, visit(browser, blocked, { anonymousSubject: true }), 2);
     const second = await subjects(browser, visit(browser, blocked, { anonymousSubject: true }));
-    assert.match(first[0].id, UUID);
-    assert.deepEqual(first[1], first[0]);
-    assert.notEqual(second[0].id, first[0].id);
+    assert.match(first[0].id, UUID, format);
+    assert.deepEqual(first[1], first[0], format);
+    assert.notEqual(second[0].id, first[0].id, format);
 
     const full = createStorage();
     full.setItem = () => { throw new Error("QuotaExceededError"); };
     const page = await subjects(browser, visit(browser, createWindow(full), { anonymousSubject: true }), 2);
-    assert.deepEqual(page[1], page[0]);
-  });
+    assert.deepEqual(page[1], page[0], format);
+  }
+});
 
-  test(`${format}: pages without randomUUID build the ID from getRandomValues`, async () => {
+test("pages without randomUUID build the ID from getRandomValues", async () => {
+  for (const [format, browser] of Object.entries(packages)) {
     const insecure = createWindow();
     insecure.crypto = { getRandomValues: (bytes) => globalThis.crypto.getRandomValues(bytes) };
     const [subject] = await subjects(browser, visit(browser, insecure, { anonymousSubject: true }));
-    assert.match(subject.id, UUID);
+    assert.match(subject.id, UUID, format);
 
     const storage = createStorage();
     const noRandom = createWindow(storage);
     noRandom.crypto = {};
-    assert.deepEqual(await subjects(browser, visit(browser, noRandom, { anonymousSubject: true })), [undefined]);
-    assert.deepEqual(storage.writes, []);
-  });
+    assert.deepEqual(await subjects(browser, visit(browser, noRandom, { anonymousSubject: true })), [undefined], format);
+    assert.deepEqual(storage.writes, [], format);
+  }
+});
 
-  test(`${format}: maxAgeDays must be a whole number from 1 to 395`, () => {
+test("maxAgeDays must be a whole number from 1 to 395", () => {
+  for (const [, browser] of Object.entries(packages)) {
     for (const anonymousSubject of [{ maxAgeDays: 0 }, { maxAgeDays: 396 }, { maxAgeDays: 1.5 }, "yes", []]) {
       assert.throws(() => visit(browser, createWindow(), { anonymousSubject }), { code: "configuration_error" });
     }
@@ -212,5 +201,5 @@ for (const [format, browser] of Object.entries(packages)) {
       () => visit(browser, createWindow(), { anonymousSubject: true, client: visit(browser, createWindow()).client }),
       { code: "configuration_error" }
     );
-  });
-}
+  }
+});

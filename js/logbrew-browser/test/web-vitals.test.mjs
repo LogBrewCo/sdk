@@ -1,34 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdtemp, mkdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { importBrowserPackage } from "./support.mjs";
 
 const CLIENT_KEY = "LOGBREW_BROWSER_KEY";
 const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 const PARENT_SPAN_ID = "00f067aa0ba902b7";
 const CHILD_SPAN_ID = "8888888888888888";
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(__dirname, "../../..");
-
-async function importBrowserPackage() {
-  const tempDir = await mkdtemp(join(tmpdir(), "logbrew-browser-web-vitals-test-"));
-  await mkdir(join(tempDir, "node_modules", "@logbrew"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-js"), join(tempDir, "node_modules", "@logbrew", "sdk"), {
-    recursive: true
-  });
-  await cp(resolve(repoRoot, "js/logbrew-browser"), join(tempDir, "node_modules", "@logbrew", "browser"), {
-    recursive: true
-  });
-  const imported = await import(pathToFileURL(join(tempDir, "node_modules", "@logbrew", "browser", "index.js")));
-  return {
-    imported,
-    async removeTempDir() {
-      await rm(tempDir, { force: true, recursive: true });
-    }
-  };
-}
 
 test("installed browser Web Vital capture emits a sanitized trace-linked child span", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();

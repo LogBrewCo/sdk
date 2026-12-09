@@ -1,27 +1,8 @@
-import test, { after } from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdtemp, mkdir, rm } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { loadBrowserPackage } from "./support.mjs";
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-
-const tempDirs = [];
-after(() => Promise.all(tempDirs.map((dir) => rm(dir, { force: true, recursive: true }))));
-
-async function installBrowserPackage() {
-  const tempDir = await mkdtemp(join(tmpdir(), "logbrew-browser-extension-frames-test-"));
-  tempDirs.push(tempDir);
-  await mkdir(join(tempDir, "node_modules", "@logbrew"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-js"), join(tempDir, "node_modules", "@logbrew", "sdk"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-browser"), join(tempDir, "node_modules", "@logbrew", "browser"), { recursive: true });
-  return {
-    esm: await import(pathToFileURL(join(tempDir, "node_modules", "@logbrew", "browser", "index.js"))),
-    cjs: createRequire(join(tempDir, "package.json"))("@logbrew/browser")
-  };
-}
+const modules = await loadBrowserPackage();
 
 function createWindow() {
   return {
@@ -34,7 +15,12 @@ function createWindow() {
 }
 
 async function sentIssue({ captureBrowserError, installLogBrewBrowser }, stack) {
-  const context = installLogBrewBrowser({ browserWindow: createWindow(), clientKey: "LOGBREW_BROWSER_KEY", flushOnCapture: false });
+  const context = installLogBrewBrowser({
+    browserWindow: createWindow(),
+    clientKey: "LOGBREW_BROWSER_KEY",
+    flushOnCapture: false,
+    transport: { async send() { return { statusCode: 202 }; } }
+  });
   const error = new TypeError("Cannot read properties of undefined (reading 'id')");
   error.stack = stack;
   await captureBrowserError(error, context, { flushOnCapture: false });
@@ -56,7 +42,6 @@ const extensionStacks = [
 ];
 
 test("errors thrown by browser extension scripts keep the extension URL in the sent frame", async () => {
-  const modules = await installBrowserPackage();
   for (const [format, browserPackage] of Object.entries(modules)) {
     for (const { frame, stack } of extensionStacks) {
       const issue = await sentIssue(browserPackage, stack);
@@ -68,7 +53,6 @@ test("errors thrown by browser extension scripts keep the extension URL in the s
 });
 
 test("errors thrown by page scripts keep only the script path", async () => {
-  const modules = await installBrowserPackage();
   for (const [format, browserPackage] of Object.entries(modules)) {
     const issue = await sentIssue(browserPackage, [
       "TypeError: Cannot read properties of undefined (reading 'id')",

@@ -1,10 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdtemp, mkdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { createRequire } from "node:module";
+import { importBrowserPackage, loadBrowserPackage } from "./support.mjs";
 
 const CLIENT_KEY = "LOGBREW_BROWSER_KEY";
 const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
@@ -13,27 +9,6 @@ const NAV_TRACE_ID = "11111111111111111111111111111111";
 const NAV_SPAN_ID = "2222222222222222";
 const POP_TRACE_ID = "33333333333333333333333333333333";
 const POP_SPAN_ID = "4444444444444444";
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(__dirname, "../../..");
-
-async function importBrowserPackage() {
-  const tempDir = await mkdtemp(join(tmpdir(), "logbrew-browser-trace-test-"));
-  await mkdir(join(tempDir, "node_modules", "@logbrew"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-js"), join(tempDir, "node_modules", "@logbrew", "sdk"), {
-    recursive: true
-  });
-  await cp(resolve(repoRoot, "js/logbrew-browser"), join(tempDir, "node_modules", "@logbrew", "browser"), {
-    recursive: true
-  });
-  const imported = await import(pathToFileURL(join(tempDir, "node_modules", "@logbrew", "browser", "index.js")));
-  return {
-    imported,
-    tempDir,
-    async removeTempDir() {
-      await rm(tempDir, { force: true, recursive: true });
-    }
-  };
-}
 
 test("installed browser capture uses one explicit W3C trace context across page view, actions, issues, and fetch", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();
@@ -313,7 +288,7 @@ test("installed browser error events support explicit low-cardinality grouping f
   }
 });
 
-test("installed browser error suppression rules drop noisy issues with safe summaries", async () => {
+test("installed browser error suppression rules drop noisy issues with safe summaries and deterministic global regexes", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();
   const {
     captureBrowserError,
@@ -328,18 +303,9 @@ test("installed browser error suppression rules drop noisy issues with safe summ
       browserWindow,
       capturePageViews: false,
       clientKey: CLIENT_KEY,
-      errorSuppressionRules: [{
-        errorName: "ResizeObserverError",
-        frameFile: /\/assets\/ads\.js$/u,
-        message: /^ResizeObserver loop failed/u,
-        reason: "third_party_resize_observer"
-      }],
       flushOnCapture: true,
       onFlush() {
         flushed = true;
-      },
-      onIssueSuppressed(summary) {
-        suppressed.push(summary);
       },
       traceContext: createBrowserTraceContext({
         sampled: true,
@@ -348,21 +314,24 @@ test("installed browser error suppression rules drop noisy issues with safe summ
       }),
       transport: {
         async send() {
-          return { statusCode: 202 };
+          throw new Error("suppressed issues should not flush");
         }
       }
     });
-    const error = new Error("ResizeObserver loop failed for hidden@example.test order 12345");
-    error.name = "ResizeObserverError";
-    error.stack = [
-      "ResizeObserverError: ResizeObserver loop failed for hidden@example.test order 12345",
-      "    at resize (https://cdn.example/assets/ads.js?email=hidden@example.test#widget:7:8)"
-    ].join("\n");
-
-    const result = await captureBrowserError(error, context, {
+    const globalFrameMatcher = /\/assets\/ads\.js$/gu;
+    const createNoisyError = () => {
+      const error = new Error("ResizeObserver loop failed for hidden@example.test order 12345");
+      error.name = "ResizeObserverError";
+      error.stack = [
+        "ResizeObserverError: ResizeObserver loop failed for hidden@example.test order 12345",
+        "    at resize (https://cdn.example/assets/ads.js?email=hidden@example.test#widget:7:8)"
+      ].join("\n");
+      return error;
+    };
+    const captureOptions = {
       errorSuppressionRules: [{
         errorName: "ResizeObserverError",
-        frameFile: /\/assets\/ads\.js$/u,
+        frameFile: globalFrameMatcher,
         message: /^ResizeObserver loop failed/u,
         reason: "third_party_resize_observer"
       }],
@@ -370,15 +339,22 @@ test("installed browser error suppression rules drop noisy issues with safe summ
       onIssueSuppressed(summary) {
         suppressed.push(summary);
       }
-    });
+    };
 
-    assert.deepEqual(result, {
+    const first = await captureBrowserError(createNoisyError(), context, captureOptions);
+    const second = await captureBrowserError(createNoisyError(), context, captureOptions);
+
+    assert.deepEqual(first, {
+      reason: "third_party_resize_observer",
+      suppressed: true
+    });
+    assert.deepEqual(second, {
       reason: "third_party_resize_observer",
       suppressed: true
     });
     assert.equal(flushed, false);
     assert.equal(JSON.parse(context.previewJson()).events.length, 0);
-    assert.equal(suppressed.length, 1);
+    assert.equal(suppressed.length, 2);
     assert.deepEqual(suppressed[0], {
       errorName: "ResizeObserverError",
       errorFrameFile: "/assets/ads.js",
@@ -394,31 +370,26 @@ test("installed browser error suppression rules drop noisy issues with safe summ
 });
 
 test("installed browser suppression keeps a long rule reason fast in both module formats", async () => {
-  const { imported, removeTempDir, tempDir } = await importBrowserPackage();
-  const required = createRequire(join(tempDir, "package.json"))("@logbrew/browser");
+  const packages = await loadBrowserPackage();
   const reason = `a${"_".repeat(50_000)}b`;
-  try {
-    for (const { captureBrowserError, installLogBrewBrowser } of [imported, required]) {
-      const context = installLogBrewBrowser({
-        browserWindow: createFakeBrowserWindow("https://app.example.test/checkout"),
-        capturePageViews: false,
-        clientKey: CLIENT_KEY,
-        transport: {
-          async send() {
-            return { statusCode: 202 };
-          }
+  for (const { captureBrowserError, installLogBrewBrowser } of [packages.esm, packages.commonJs]) {
+    const context = installLogBrewBrowser({
+      browserWindow: createFakeBrowserWindow("https://app.example.test/checkout"),
+      capturePageViews: false,
+      clientKey: CLIENT_KEY,
+      transport: {
+        async send() {
+          return { statusCode: 202 };
         }
-      });
-      const started = performance.now();
-      const result = await captureBrowserError(new Error("slow rule"), context, {
-        errorSuppressionRules: [{ errorName: "Error", reason }]
-      });
-      const elapsed = performance.now() - started;
-      assert.deepEqual(result, { reason: `a${"_".repeat(79)}`, suppressed: true });
-      assert.ok(elapsed < 100, `suppression took ${elapsed} ms`);
-    }
-  } finally {
-    await removeTempDir();
+      }
+    });
+    const started = performance.now();
+    const result = await captureBrowserError(new Error("slow rule"), context, {
+      errorSuppressionRules: [{ errorName: "Error", reason }]
+    });
+    const elapsed = performance.now() - started;
+    assert.deepEqual(result, { reason: `a${"_".repeat(79)}`, suppressed: true });
+    assert.ok(elapsed < 100, `suppression took ${elapsed} ms`);
   }
 });
 
@@ -475,61 +446,6 @@ test("installed browser shouldCaptureError callback can suppress sanitized issue
     assert.equal(seen[0].event.attributes.message, "Unhandled promise rejection");
     assert.equal(seen[0].event.attributes.metadata.errorMessage, undefined);
     assert.doesNotMatch(JSON.stringify(seen[0]), /vendor failed|hidden@example|cdn\.example|email=|widget/u);
-  } finally {
-    await removeTempDir();
-  }
-});
-
-test("installed browser suppression rules keep global regular expressions deterministic", async () => {
-  const { imported, removeTempDir } = await importBrowserPackage();
-  const {
-    captureBrowserError,
-    installLogBrewBrowser
-  } = imported;
-  const browserWindow = createFakeBrowserWindow("https://app.example.test/checkout");
-  try {
-    const context = installLogBrewBrowser({
-      browserWindow,
-      capturePageViews: false,
-      clientKey: CLIENT_KEY,
-      flushOnCapture: false,
-      transport: {
-        async send() {
-          throw new Error("suppressed issues should not flush");
-        }
-      }
-    });
-    const globalFrameMatcher = /\/assets\/vendor\.js$/gu;
-    const createVendorError = () => {
-      const error = new Error("vendor failed");
-      error.name = "VendorError";
-      error.stack = [
-        "VendorError: vendor failed",
-        "    at vendor (https://cdn.example/assets/vendor.js:3:4)"
-      ].join("\n");
-      return error;
-    };
-    const options = {
-      errorSuppressionRules: [{
-        errorName: "VendorError",
-        frameFile: globalFrameMatcher,
-        reason: "known_vendor_error"
-      }],
-      flushOnCapture: true
-    };
-
-    const first = await captureBrowserError(createVendorError(), context, options);
-    const second = await captureBrowserError(createVendorError(), context, options);
-
-    assert.deepEqual(first, {
-      reason: "known_vendor_error",
-      suppressed: true
-    });
-    assert.deepEqual(second, {
-      reason: "known_vendor_error",
-      suppressed: true
-    });
-    assert.equal(JSON.parse(context.previewJson()).events.length, 0);
   } finally {
     await removeTempDir();
   }

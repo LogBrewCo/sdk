@@ -1,32 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { importBrowserPackage, loadBrowserPackage } from "./support.mjs";
 
 const CLIENT_KEY = "LOGBREW_BROWSER_KEY";
 const ENDPOINT = "https://intake.example.test/v1/events";
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(__dirname, "../../..");
-
-async function importBrowserPackage() {
-  const tempDir = await mkdtemp(join(tmpdir(), "logbrew-browser-lifecycle-test-"));
-  await mkdir(join(tempDir, "node_modules", "@logbrew"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-js"), join(tempDir, "node_modules", "@logbrew", "sdk"), {
-    recursive: true
-  });
-  await cp(resolve(repoRoot, "js/logbrew-browser"), join(tempDir, "node_modules", "@logbrew", "browser"), {
-    recursive: true
-  });
-  const imported = await import(pathToFileURL(join(tempDir, "node_modules", "@logbrew", "browser", "index.js")));
-  return {
-    imported,
-    async removeTempDir() {
-      await rm(tempDir, { force: true, recursive: true });
-    }
-  };
-}
 
 test("hidden and pagehide share one lifecycle delivery and retain later captures", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();
@@ -172,10 +149,16 @@ test("lifecycle delivery defers custom and non-keepalive transports", async () =
   }
 });
 
-test("terminal auth, quota, and validation outcomes pause until an explicit successful flush", async () => {
+test("terminal auth, quota, and validation outcomes pause until a later flush delivers a batch", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();
+  const cases = [
+    [401, "unauthenticated", "context"],
+    [403, "transport_error", "client"],
+    [429, "rate_limited", "context"],
+    [400, "transport_error", "context"]
+  ];
   try {
-    for (const [status, code] of [[401, "unauthenticated"], [429, "rate_limited"], [400, "transport_error"]]) {
+    for (const [status, code, recoveryPath] of cases) {
       const browserWindow = createBrowserWindow();
       const statuses = [status, 503, 202, 202];
       const requests = [];
@@ -217,7 +200,9 @@ test("terminal auth, quota, and validation outcomes pause until an explicit succ
       await nextTask();
       assert.equal(requests.length, 2);
 
-      const recovered = await context.flush();
+      const recovered = recoveryPath === "client"
+        ? await context.client.flush(context.transport)
+        : await context.flush();
       assert.equal(recovered.statusCode, 202);
       assert.equal(requests.length, 3);
       assert.equal(context.client.pendingEvents(), 0);
@@ -225,54 +210,9 @@ test("terminal auth, quota, and validation outcomes pause until an explicit succ
       queueLog(context.client, `evt_browser_terminal_recovered_${status}`);
       browserWindow.dispatchEvent({ type: "pagehide" });
       await waitFor(() => requests.length === 4);
-      assert.equal(context.client.pendingEvents(), 0);
+      await waitFor(() => context.client.pendingEvents() === 0);
       context.uninstall();
     }
-  } finally {
-    await removeTempDir();
-  }
-});
-
-test("a 403 lifecycle pause ends when a later capture or online flush delivers a batch", async () => {
-  const { imported, removeTempDir } = await importBrowserPackage();
-  try {
-    const browserWindow = createBrowserWindow();
-    const statuses = [403, 202, 202];
-    const requests = [];
-    const errors = [];
-    const context = imported.installLogBrewBrowser({
-      browserWindow,
-      captureGlobalErrors: false,
-      capturePageViews: false,
-      captureUnhandledRejections: false,
-      clientKey: CLIENT_KEY,
-      fetchImpl: async (url, init) => {
-        requests.push({ init, url });
-        return response(statuses.shift());
-      },
-      flushOnOnline: false,
-      maxRetries: 0,
-      onCaptureError(error) {
-        errors.push(error);
-      }
-    });
-
-    queueLog(context.client, "evt_browser_forbidden");
-    browserWindow.dispatchEvent({ type: "pagehide" });
-    await waitFor(() => errors.length === 1);
-    browserWindow.dispatchEvent({ type: "pagehide" });
-    await nextTask();
-    assert.equal(requests.length, 1);
-
-    const delivered = await context.client.flush(context.transport);
-    assert.equal(delivered.statusCode, 202);
-    assert.equal(context.client.pendingEvents(), 0);
-
-    queueLog(context.client, "evt_browser_after_forbidden");
-    browserWindow.dispatchEvent({ type: "pagehide" });
-    await waitFor(() => requests.length === 3);
-    await waitFor(() => context.client.pendingEvents() === 0);
-    context.uninstall();
   } finally {
     await removeTempDir();
   }
@@ -502,6 +442,37 @@ test("persistent lifecycle retries preserve exact failed bytes and clear accepte
     context.uninstall();
   } finally {
     await removeTempDir();
+  }
+});
+
+test("capture flush failures report to onCaptureError without throwing by default", async () => {
+  const packages = await loadBrowserPackage();
+  for (const [format, browser] of Object.entries(packages)) {
+    const errors = [];
+    const context = browser.installLogBrewBrowser({
+      browserWindow: createBrowserWindow(),
+      captureGlobalErrors: false,
+      capturePageViews: false,
+      captureUnhandledRejections: false,
+      clientKey: CLIENT_KEY,
+      fetchImpl: async () => response(503),
+      flushOnOnline: false,
+      maxRetries: 0
+    });
+    const result = await browser.captureBrowserAction(
+      { name: "checkout.clicked" },
+      context,
+      {
+        flushOnCapture: true,
+        onCaptureError(error, _context, details) {
+          errors.push({ code: error.code, reason: details.reason });
+        }
+      }
+    );
+    assert.equal(result, undefined, format);
+    assert.deepEqual(errors, [{ code: "transport_error", reason: "capture" }], format);
+    assert.equal(context.client.pendingEvents(), 1, format);
+    context.uninstall();
   }
 });
 

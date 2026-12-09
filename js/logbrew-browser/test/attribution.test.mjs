@@ -1,38 +1,11 @@
-import test, { after } from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdtemp, mkdir, rm } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { createMemoryStorage, loadBrowserPackage } from "./support.mjs";
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const require = createRequire(import.meta.url);
-const tempDirs = [];
-after(() => Promise.all(tempDirs.map((dir) => rm(dir, { force: true, recursive: true }))));
+const QUEUE = { flushOnCapture: false };
+const TRANSPORT = { async send() { return { statusCode: 202 }; } };
 
-async function importBrowserPackage() {
-  const tempDir = await mkdtemp(join(tmpdir(), "logbrew-browser-attribution-test-"));
-  tempDirs.push(tempDir);
-  const browserRoot = join(tempDir, "node_modules", "@logbrew", "browser");
-  await mkdir(join(tempDir, "node_modules", "@logbrew"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-js"), join(tempDir, "node_modules", "@logbrew", "sdk"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-browser"), browserRoot, { recursive: true });
-  return {
-    esm: await import(pathToFileURL(join(browserRoot, "index.js"))),
-    commonJs: require(join(browserRoot, "index.cjs"))
-  };
-}
-
-function createStorage() {
-  const values = new Map();
-  return {
-    getItem: (key) => (values.has(key) ? values.get(key) : null),
-    setItem: (key, value) => { values.set(key, String(value)); }
-  };
-}
-
-function createWindow(href, referrer, sessionStorage = createStorage()) {
+function createWindow(href, referrer, sessionStorage = createMemoryStorage()) {
   const url = new URL(href);
   return {
     document: { referrer, visibilityState: "visible" },
@@ -48,66 +21,71 @@ function eventTags(context) {
   return JSON.parse(context.client.previewJson()).events.map((event) => event.attributes.context?.tags);
 }
 
-const packages = await importBrowserPackage();
+const packages = await loadBrowserPackage();
 
-for (const [format, browser] of Object.entries(packages)) {
-  test(`${format}: the landing URL's campaign and the referring host tag every event`, () => {
+test("landing campaign parameters and referring host tag every event across a tab session", async () => {
+  for (const [format, browser] of Object.entries(packages)) {
+    const storage = createMemoryStorage();
     const browserWindow = createWindow(
       "https://blog.example.test/?utm_source=newsletter&utm_medium=email&utm_campaign=october&email=a%40b.test",
-      "https://forum.example.org/t/gardens/4821?page=2"
+      "https://forum.example.org/t/gardens/4821?page=2",
+      storage
     );
-    const context = browser.installLogBrewBrowser({ browserWindow, clientKey: "LOGBREW_BROWSER_KEY", flushOnCapture: false });
-    browser.captureBrowserAction({ name: "signup_completed" }, context);
+    const context = browser.installLogBrewBrowser({
+      browserWindow,
+      clientKey: "LOGBREW_BROWSER_KEY",
+      flushOnCapture: false,
+      transport: TRANSPORT
+    });
+    await browser.captureBrowserAction({ name: "signup_completed" }, context, QUEUE);
     const expected = {
       referrer_domain: "forum.example.org",
       utm_campaign: "october",
       utm_medium: "email",
       utm_source: "newsletter"
     };
-    assert.deepEqual(eventTags(context), [expected, expected]);
-    assert.equal(context.client.previewJson().includes("a@b.test"), false);
-    assert.equal(context.client.previewJson().includes("gardens"), false);
-    assert.equal(context.client.previewJson().includes("page=2"), false);
-  });
+    assert.deepEqual(eventTags(context), [expected, expected], format);
+    const preview = context.client.previewJson();
+    assert.equal(preview.includes("a@b.test"), false, format);
+    assert.equal(preview.includes("gardens"), false, format);
+    assert.equal(preview.includes("page=2"), false, format);
 
-  test(`${format}: later pages in the tab session keep the first touch`, () => {
-    const storage = createStorage();
-    browser.installLogBrewBrowser({
-      browserWindow: createWindow("https://blog.example.test/?utm_source=ads", "", storage),
-      clientKey: "LOGBREW_BROWSER_KEY",
-      flushOnCapture: false
-    });
     const later = browser.installLogBrewBrowser({
       browserWindow: createWindow("https://blog.example.test/auth/register", "https://blog.example.test/", storage),
       clientKey: "LOGBREW_BROWSER_KEY",
-      flushOnCapture: false
+      flushOnCapture: false,
+      transport: TRANSPORT
     });
-    assert.deepEqual(eventTags(later), [{ utm_source: "ads" }]);
-  });
+    assert.deepEqual(eventTags(later), [expected], format);
+  }
+});
 
-  test(`${format}: a direct visit adds no tags and app tags win`, () => {
+test("direct visits, explicit app tags, and captureAttribution false respect precedence and opt-out", () => {
+  for (const [format, browser] of Object.entries(packages)) {
     const direct = browser.installLogBrewBrowser({
       browserWindow: createWindow("https://blog.example.test/", ""),
       clientKey: "LOGBREW_BROWSER_KEY",
-      flushOnCapture: false
+      flushOnCapture: false,
+      transport: TRANSPORT
     });
-    assert.deepEqual(eventTags(direct), [undefined]);
+    assert.deepEqual(eventTags(direct), [undefined], format);
+
     const tagged = browser.installLogBrewBrowser({
       browserWindow: createWindow("https://blog.example.test/?utm_source=ads", ""),
       clientKey: "LOGBREW_BROWSER_KEY",
       context: { schemaVersion: 1, tags: { utm_source: "partner", plan: "free" } },
-      flushOnCapture: false
+      flushOnCapture: false,
+      transport: TRANSPORT
     });
-    assert.deepEqual(eventTags(tagged), [{ plan: "free", utm_source: "partner" }]);
-  });
+    assert.deepEqual(eventTags(tagged), [{ plan: "free", utm_source: "partner" }], format);
 
-  test(`${format}: captureAttribution false reads neither the URL nor the referrer`, () => {
-    const context = browser.installLogBrewBrowser({
+    const disabled = browser.installLogBrewBrowser({
       browserWindow: createWindow("https://blog.example.test/?utm_source=ads", "https://forum.example.org/"),
       captureAttribution: false,
       clientKey: "LOGBREW_BROWSER_KEY",
-      flushOnCapture: false
+      flushOnCapture: false,
+      transport: TRANSPORT
     });
-    assert.deepEqual(eventTags(context), [undefined]);
-  });
-}
+    assert.deepEqual(eventTags(disabled), [undefined], format);
+  }
+});

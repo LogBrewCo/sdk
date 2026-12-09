@@ -1,35 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdtemp, mkdir, rm } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { importBrowserPackage, loadBrowserPackage } from "./support.mjs";
 
 const CLIENT_KEY = "LOGBREW_BROWSER_KEY";
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(__dirname, "../../..");
-
-async function importBrowserPackage(entry = "index.js") {
-  const tempDir = await mkdtemp(join(tmpdir(), "logbrew-browser-test-"));
-  await mkdir(join(tempDir, "node_modules", "@logbrew"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-js"), join(tempDir, "node_modules", "@logbrew", "sdk"), {
-    recursive: true
-  });
-  await cp(resolve(repoRoot, "js/logbrew-browser"), join(tempDir, "node_modules", "@logbrew", "browser"), {
-    recursive: true
-  });
-  const entryPath = join(tempDir, "node_modules", "@logbrew", "browser", entry);
-  const imported = entry === "index.cjs"
-    ? createRequire(import.meta.url)(entryPath)
-    : await import(pathToFileURL(entryPath));
-  return {
-    imported,
-    async removeTempDir() {
-      await rm(tempDir, { force: true, recursive: true });
-    }
-  };
-}
 
 test("persistent browser transport stores retryable batches without auth and replays them", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();
@@ -71,35 +44,30 @@ test("persistent browser transport stores retryable batches without auth and rep
   }
 });
 
-for (const entry of ["index.js", "index.cjs"]) {
-  test(`${entry} persistent transport keeps a timed-out batch for replay and drops a rejected one`, async () => {
-    const { imported, removeTempDir } = await importBrowserPackage(entry);
-    const { createPersistentBrowserTransport } = imported;
-    try {
-      for (const [statusCode, kept] of [[408, true], [400, false]]) {
-        const storage = createMemoryStorage();
-        const transport = createPersistentBrowserTransport({
-          storage,
-          transport: {
-            async send() {
-              return { statusCode };
-            }
+test("persistent transport keeps a timed-out batch for replay and drops a rejected one", async () => {
+  const packages = await loadBrowserPackage();
+  for (const [format, imported] of Object.entries(packages)) {
+    for (const [statusCode, kept] of [[408, true], [400, false]]) {
+      const storage = createMemoryStorage();
+      const transport = imported.createPersistentBrowserTransport({
+        storage,
+        transport: {
+          async send() {
+            return { statusCode };
           }
-        });
-        const body = JSON.stringify({
-          events: [{ id: `evt_status_${statusCode}`, type: "log" }],
-          sdk: { name: "logbrew-browser", version: "0.1.0" }
-        });
+        }
+      });
+      const body = JSON.stringify({
+        events: [{ id: `evt_status_${statusCode}`, type: "log" }],
+        sdk: { name: "logbrew-browser", version: "0.1.0" }
+      });
 
-        await transport.send(CLIENT_KEY, body);
+      await transport.send(CLIENT_KEY, body);
 
-        assert.equal(transport.pendingStoredBatches(), kept ? 1 : 0, `status ${statusCode}`);
-      }
-    } finally {
-      await removeTempDir();
+      assert.equal(transport.pendingStoredBatches(), kept ? 1 : 0, `${format} status ${statusCode}`);
     }
-  });
-}
+  }
+});
 
 test("persistent browser transport coordinates replay across tabs", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();
@@ -154,64 +122,46 @@ test("persistent browser transport coordinates replay across tabs", async () => 
   }
 });
 
-test("persistent browser transport falls back when lock acquisition is unavailable", async () => {
-  const { imported, removeTempDir } = await importBrowserPackage();
+test("persistent browser transport falls back when lock acquisition fails without retrying transport failures", async () => {
+  const { imported } = await importBrowserPackage();
   const { createPersistentBrowserTransport } = imported;
-  const storage = createMemoryStorage();
-  let sendCount = 0;
-  try {
-    const transport = createPersistentBrowserTransport({
-      lockManager: {
-        async request() {
-          throw new Error("locks unavailable");
-        }
-      },
-      storage,
-      transport: {
-        async send() {
-          sendCount += 1;
-          return { statusCode: 202 };
-        }
+  let fallbackSends = 0;
+  const fallbackTransport = createPersistentBrowserTransport({
+    lockManager: {
+      async request() {
+        throw new Error("locks unavailable");
       }
-    });
-
-    const response = await transport.send(CLIENT_KEY, "persisted-body");
-
-    assert.equal(response.statusCode, 202);
-    assert.equal(sendCount, 1);
-    assert.equal(transport.pendingStoredBatches(), 0);
-  } finally {
-    await removeTempDir();
-  }
-});
-
-test("persistent browser transport does not retry a transport failure outside the lock", async () => {
-  const { imported, removeTempDir } = await importBrowserPackage();
-  const { createPersistentBrowserTransport } = imported;
-  const storage = createMemoryStorage();
-  let sendCount = 0;
-  try {
-    const transport = createPersistentBrowserTransport({
-      lockManager: createMemoryLockManager(),
-      storage,
-      transport: {
-        async send() {
-          sendCount += 1;
-          throw new Error("transport failed");
-        }
+    },
+    storage: createMemoryStorage(),
+    transport: {
+      async send() {
+        fallbackSends += 1;
+        return { statusCode: 202 };
       }
-    });
+    }
+  });
+  const response = await fallbackTransport.send(CLIENT_KEY, "persisted-body");
+  assert.equal(response.statusCode, 202);
+  assert.equal(fallbackSends, 1);
+  assert.equal(fallbackTransport.pendingStoredBatches(), 0);
 
-    await assert.rejects(
-      transport.send(CLIENT_KEY, "persisted-body"),
-      /transport failed/u
-    );
-
-    assert.equal(sendCount, 1);
-    assert.equal(transport.pendingStoredBatches(), 1);
-  } finally {
-    await removeTempDir();
-  }
+  let failedSends = 0;
+  const failingTransport = createPersistentBrowserTransport({
+    lockManager: createMemoryLockManager(),
+    storage: createMemoryStorage(),
+    transport: {
+      async send() {
+        failedSends += 1;
+        throw new Error("transport failed");
+      }
+    }
+  });
+  await assert.rejects(
+    failingTransport.send(CLIENT_KEY, "persisted-body"),
+    /transport failed/u
+  );
+  assert.equal(failedSends, 1);
+  assert.equal(failingTransport.pendingStoredBatches(), 1);
 });
 
 test("installLogBrewBrowser replays persisted batches before flushing live online queue", async () => {

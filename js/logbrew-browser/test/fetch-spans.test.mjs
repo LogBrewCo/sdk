@@ -1,38 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdtemp, mkdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { createRequire } from "node:module";
+import { importBrowserPackage, loadBrowserPackage } from "./support.mjs";
 
 const CLIENT_KEY = "LOGBREW_BROWSER_KEY";
 const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 const PARENT_SPAN_ID = "00f067aa0ba902b7";
 const FETCH_SPAN_ID = "8888888888888888";
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(__dirname, "../../..");
-
-async function importBrowserPackage(entry = "index.js") {
-  const tempDir = await mkdtemp(join(tmpdir(), "logbrew-browser-fetch-test-"));
-  await mkdir(join(tempDir, "node_modules", "@logbrew"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-js"), join(tempDir, "node_modules", "@logbrew", "sdk"), {
-    recursive: true
-  });
-  await cp(resolve(repoRoot, "js/logbrew-browser"), join(tempDir, "node_modules", "@logbrew", "browser"), {
-    recursive: true
-  });
-  const entryPath = join(tempDir, "node_modules", "@logbrew", "browser", entry);
-  const imported = entry === "index.cjs"
-    ? createRequire(import.meta.url)(entryPath)
-    : await import(pathToFileURL(entryPath));
-  return {
-    imported,
-    async removeTempDir() {
-      await rm(tempDir, { force: true, recursive: true });
-    }
-  };
-}
 
 test("installed browser fetch wrapper emits a sanitized child span and scoped traceparent", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();
@@ -170,154 +143,64 @@ test("installed browser fetch wrapper records network failures without swallowin
   }
 });
 
-test("installed browser fetch instrumentation patches only when explicitly installed and restores cleanly", async () => {
-  const { imported, removeTempDir } = await importBrowserPackage();
-  const {
-    installLogBrewBrowser,
-    installLogBrewBrowserFetchInstrumentation
-  } = imported;
-  try {
-    assert.equal(typeof installLogBrewBrowserFetchInstrumentation, "function");
-    const browserWindow = createFakeBrowserWindow("https://app.example.test/account");
-    const originalFetch = async () => ({ headers: new globalThis.Headers(), status: 202 });
-    browserWindow.fetch = originalFetch;
-    const context = installLogBrewBrowser({
-      browserWindow,
-      // Breadcrumbs wrap fetch too; this test checks that span instrumentation restores the exact original.
-      breadcrumbs: false,
-      capturePageViews: false,
-      clientKey: CLIENT_KEY,
+test("browser fetch handles capture failures in soft and strict modes", async () => {
+  const packages = await loadBrowserPackage();
+  for (const [format, imported] of Object.entries(packages)) {
+    const captureError = new Error("capture unavailable");
+    const response = { headers: new globalThis.Headers(), status: 200 };
+    const spans = [];
+    const failures = [];
+    let sanitized = 0;
+    const softContext = createCaptureContext((_id, _timestamp, attributes) => spans.push(attributes));
+    const softWrapped = imported.createLogBrewBrowserFetch(softContext, {
+      fetchImpl: async () => response,
       flushOnCapture: false,
-      transport: {
-        async send() {
-          return { statusCode: 202 };
+      onCaptureError: (error) => failures.push(error),
+      randomValues: (length) => fillBytes(length, 0x88),
+      sanitizeMetadata(metadata) {
+        sanitized += 1;
+        if (sanitized === 1) {
+          throw captureError;
         }
+        return metadata;
       }
     });
 
-    const instrumentation = installLogBrewBrowserFetchInstrumentation(context, {
+    assert.equal(await softWrapped("/api/orders?sample=hidden"), response, format);
+    assert.equal(sanitized, 1, format);
+    assert.deepEqual(failures, [captureError], format);
+    assert.equal(spans.length, 0, format);
+    assert.equal(await softWrapped("/api/orders?sample=hidden"), response, format);
+    assert.equal(spans.length, 1, format);
+    assert.equal(spans[0].status, "ok", format);
+    assert.equal(spans[0].metadata.errorType, undefined, format);
+    assert.equal(JSON.stringify(spans).includes("sample=hidden"), false, format);
+
+    const strictFailures = [];
+    let strictAttempts = 0;
+    const strictContext = createCaptureContext(() => {
+      strictAttempts += 1;
+      throw captureError;
+    });
+    const strictWrapped = imported.createLogBrewBrowserFetch(strictContext, {
+      fetchImpl: async () => ({ headers: new globalThis.Headers(), status: 200 }),
       flushOnCapture: false,
-      now: () => "2026-07-04T10:02:00.000Z",
-      nowMs: createNowMs([3000, 3015]),
-      randomValues: () => fillBytes(8, 0x44),
-      resourcePathTemplate({ path }) {
-        return path.replace(/\/\d+$/u, "/:id");
-      }
+      onCaptureError: (error) => strictFailures.push(error),
+      raiseCaptureErrors: true,
+      randomValues: (length) => fillBytes(length, 0x88)
     });
 
-    assert.notEqual(browserWindow.fetch, originalFetch);
-    await browserWindow.fetch("/api/accounts/123", { method: "GET" });
-    instrumentation.uninstall();
-    assert.equal(browserWindow.fetch, originalFetch);
-
-    const [event] = JSON.parse(context.previewJson()).events;
-    assert.equal(event.attributes.name, "browser.fetch GET /api/accounts/:id");
-  } finally {
-    await removeTempDir();
+    await assert.rejects(strictWrapped("/api/orders"), (error) => error === captureError);
+    assert.equal(strictAttempts, 1, format);
+    assert.deepEqual(strictFailures, [captureError], format);
   }
 });
 
-for (const entry of ["index.js", "index.cjs"]) {
-  test(`browser fetch preserves success through capture failure and recovery in ${entry}`, async () => {
-    const { imported, removeTempDir } = await importBrowserPackage(entry);
-    try {
-      const captureError = new Error("capture unavailable");
-      const response = { headers: new globalThis.Headers(), status: 200 };
-      const spans = [];
-      const failures = [];
-      let sanitized = 0;
-      const context = createCaptureContext((id, timestamp, attributes) => spans.push(attributes));
-      const wrapped = imported.createLogBrewBrowserFetch(context, {
-        fetchImpl: async () => response,
-        flushOnCapture: false,
-        onCaptureError: (error) => failures.push(error),
-        randomValues: (length) => fillBytes(length, 0x88),
-        sanitizeMetadata(metadata) {
-          sanitized += 1;
-          if (sanitized === 1) {
-            throw captureError;
-          }
-          return metadata;
-        }
-      });
-
-      assert.equal(await wrapped("/api/orders?sample=hidden"), response);
-      assert.equal(sanitized, 1);
-      assert.deepEqual(failures, [captureError]);
-      assert.equal(spans.length, 0);
-      assert.equal(await wrapped("/api/orders?sample=hidden"), response);
-      assert.equal(spans.length, 1);
-      assert.equal(spans[0].status, "ok");
-      assert.equal(spans[0].metadata.errorType, undefined);
-      assert.equal(JSON.stringify(spans).includes("sample=hidden"), false);
-    } finally {
-      await removeTempDir();
-    }
-  });
-
-  test(`browser fetch preserves the network error when capture fails in ${entry}`, async () => {
-    const { imported, removeTempDir } = await importBrowserPackage(entry);
-    try {
-      for (const raiseCaptureErrors of [false, true]) {
-        const networkError = new TypeError("network unavailable");
-        const captureError = new Error("capture unavailable");
-        const failures = [];
-        let attempts = 0;
-        const context = createCaptureContext(() => {
-          attempts += 1;
-          throw captureError;
-        });
-        const wrapped = imported.createLogBrewBrowserFetch(context, {
-          fetchImpl: async () => { throw networkError; },
-          flushOnCapture: false,
-          onCaptureError: (error) => failures.push(error),
-          raiseCaptureErrors,
-          randomValues: (length) => fillBytes(length, 0x88)
-        });
-
-        await assert.rejects(wrapped("/api/orders"), (error) => error === networkError);
-        assert.equal(attempts, 1);
-        assert.deepEqual(failures, [captureError]);
-      }
-    } finally {
-      await removeTempDir();
-    }
-  });
-
-  test(`browser fetch reports delivery failure once when the callback rejects in ${entry}`, async () => {
-    const { imported, removeTempDir } = await importBrowserPackage(entry);
-    try {
-      const response = { headers: new globalThis.Headers(), status: 200 };
-      const deliveryError = new Error("delivery unavailable");
-      const callbackError = new Error("callback unavailable");
-      const spans = [];
-      const failures = [];
-      const context = createCaptureContext(
-        (id, timestamp, attributes) => spans.push(attributes),
-        async () => { throw deliveryError; }
-      );
-      const wrapped = imported.createLogBrewBrowserFetch(context, {
-        fetchImpl: async () => response,
-        onCaptureError(error) {
-          failures.push(error);
-          return Promise.reject(callbackError);
-        },
-        randomValues: (length) => fillBytes(length, 0x88)
-      });
-
-      assert.equal(await wrapped("/api/orders"), response);
-      assert.deepEqual(failures, [deliveryError]);
-      assert.equal(spans.length, 1);
-      assert.equal(spans[0].status, "ok");
-      assert.equal(spans[0].metadata.errorType, undefined);
-    } finally {
-      await removeTempDir();
-    }
-  });
-
-  test(`browser fetch honors strict capture failure without a second network span in ${entry}`, async () => {
-    const { imported, removeTempDir } = await importBrowserPackage(entry);
-    try {
+test("browser fetch preserves the network error when capture fails", async () => {
+  const packages = await loadBrowserPackage();
+  for (const [format, imported] of Object.entries(packages)) {
+    for (const raiseCaptureErrors of [false, true]) {
+      const networkError = new TypeError("network unavailable");
       const captureError = new Error("capture unavailable");
       const failures = [];
       let attempts = 0;
@@ -326,95 +209,124 @@ for (const entry of ["index.js", "index.cjs"]) {
         throw captureError;
       });
       const wrapped = imported.createLogBrewBrowserFetch(context, {
-        fetchImpl: async () => ({ headers: new globalThis.Headers(), status: 200 }),
+        fetchImpl: async () => { throw networkError; },
         flushOnCapture: false,
         onCaptureError: (error) => failures.push(error),
-        raiseCaptureErrors: true,
+        raiseCaptureErrors,
         randomValues: (length) => fillBytes(length, 0x88)
       });
 
-      await assert.rejects(wrapped("/api/orders"), (error) => error === captureError);
-      assert.equal(attempts, 1);
-      assert.deepEqual(failures, [captureError]);
-    } finally {
-      await removeTempDir();
+      await assert.rejects(wrapped("/api/orders"), (error) => error === networkError);
+      assert.equal(attempts, 1, format);
+      assert.deepEqual(failures, [captureError], format);
     }
-  });
+  }
+});
 
-  test(`overlapping browser fetches keep outcomes and start context after teardown in ${entry}`, async () => {
-    const { imported, removeTempDir } = await importBrowserPackage(entry);
-    try {
-      const first = deferredFetch();
-      const second = deferredFetch();
-      const response = { headers: new globalThis.Headers(), status: 200 };
-      const networkError = new TypeError("network unavailable");
-      const captureError = new Error("capture closed");
-      const attempts = [];
-      const failures = [];
-      let closed = false;
-      const context = createCaptureContext((id, timestamp, attributes) => {
-        attempts.push(attributes);
-        if (closed) {
-          throw captureError;
-        }
-      });
-      const originalFetch = (input) => input === "/api/first" ? first.promise : second.promise;
-      context.browserWindow.fetch = originalFetch;
-      const instrumentation = imported.installLogBrewBrowserFetchInstrumentation(context, {
-        flushOnCapture: false,
-        onCaptureError: (error) => failures.push(error),
-        randomValues: (length) => fillBytes(length, 0x88)
-      });
-      const firstResult = context.browserWindow.fetch("/api/first");
-      const secondTraceId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-      const secondSpanId = "bbbbbbbbbbbbbbbb";
-      context.traceContext = { traceId: secondTraceId, spanId: secondSpanId };
-      const secondResult = context.browserWindow.fetch("/api/second");
-      context.traceContext = { traceId: "cccccccccccccccccccccccccccccccc", spanId: "dddddddddddddddd" };
-      instrumentation.uninstall();
-      instrumentation.uninstall();
-      assert.equal(context.browserWindow.fetch, originalFetch);
-      closed = true;
+test("browser fetch reports delivery failure once when the callback rejects", async () => {
+  const packages = await loadBrowserPackage();
+  for (const [format, imported] of Object.entries(packages)) {
+    const response = { headers: new globalThis.Headers(), status: 200 };
+    const deliveryError = new Error("delivery unavailable");
+    const callbackError = new Error("callback unavailable");
+    const spans = [];
+    const failures = [];
+    const context = createCaptureContext(
+      (_id, _timestamp, attributes) => spans.push(attributes),
+      async () => { throw deliveryError; }
+    );
+    const wrapped = imported.createLogBrewBrowserFetch(context, {
+      fetchImpl: async () => response,
+      onCaptureError(error) {
+        failures.push(error);
+        return Promise.reject(callbackError);
+      },
+      randomValues: (length) => fillBytes(length, 0x88)
+    });
 
-      const failed = assert.rejects(secondResult, (error) => error === networkError);
-      second.reject(networkError);
-      await failed;
-      first.resolve(response);
-      assert.equal(await firstResult, response);
-      assert.equal(attempts.length, 2);
-      assert.equal(attempts[0].traceId, secondTraceId);
-      assert.equal(attempts[0].parentSpanId, secondSpanId);
-      assert.equal(attempts[0].metadata.errorType, "TypeError");
-      assert.equal(attempts[1].traceId, TRACE_ID);
-      assert.equal(attempts[1].parentSpanId, PARENT_SPAN_ID);
-      assert.equal(attempts[1].status, "ok");
-      assert.equal(attempts[1].metadata.errorType, undefined);
-      assert.deepEqual(failures, [captureError, captureError]);
-    } finally {
-      await removeTempDir();
-    }
-  });
+    assert.equal(await wrapped("/api/orders"), response, format);
+    assert.deepEqual(failures, [deliveryError], format);
+    assert.equal(spans.length, 1, format);
+    assert.equal(spans[0].status, "ok", format);
+    assert.equal(spans[0].metadata.errorType, undefined, format);
+  }
+});
 
-  test(`excluded browser fetches do not enter the capture failure path in ${entry}`, async () => {
-    const { imported, removeTempDir } = await importBrowserPackage(entry);
-    try {
-      const response = { headers: new globalThis.Headers(), status: 200 };
-      const context = createCaptureContext(() => { throw new Error("unexpected capture"); });
-      const failures = [];
-      const wrapped = imported.createLogBrewBrowserFetch(context, {
-        captureTargets: [],
-        fetchImpl: async () => response,
-        onCaptureError: (error) => failures.push(error),
-        randomValues: (length) => fillBytes(length, 0x88)
-      });
+test("overlapping browser fetches keep outcomes, path templates, and start context after teardown", async () => {
+  const packages = await loadBrowserPackage();
+  for (const [format, imported] of Object.entries(packages)) {
+    const first = deferredFetch();
+    const second = deferredFetch();
+    const response = { headers: new globalThis.Headers(), status: 200 };
+    const networkError = new TypeError("network unavailable");
+    const captureError = new Error("capture closed");
+    const attempts = [];
+    const failures = [];
+    let closed = false;
+    const context = createCaptureContext((_id, _timestamp, attributes) => {
+      attempts.push(attributes);
+      if (closed) {
+        throw captureError;
+      }
+    });
+    const originalFetch = (input) => (input === "/api/first/123" ? first.promise : second.promise);
+    context.browserWindow.fetch = originalFetch;
+    const instrumentation = imported.installLogBrewBrowserFetchInstrumentation(context, {
+      flushOnCapture: false,
+      onCaptureError: (error) => failures.push(error),
+      randomValues: (length) => fillBytes(length, 0x88),
+      resourcePathTemplate({ path }) {
+        return path.replace(/\/\d+$/u, "/:id");
+      }
+    });
+    assert.notEqual(context.browserWindow.fetch, originalFetch, format);
+    const firstResult = context.browserWindow.fetch("/api/first/123");
+    const secondTraceId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const secondSpanId = "bbbbbbbbbbbbbbbb";
+    context.traceContext = { traceId: secondTraceId, spanId: secondSpanId };
+    const secondResult = context.browserWindow.fetch("/api/second/456");
+    context.traceContext = { traceId: "cccccccccccccccccccccccccccccccc", spanId: "dddddddddddddddd" };
+    instrumentation.uninstall();
+    instrumentation.uninstall();
+    assert.equal(context.browserWindow.fetch, originalFetch, format);
+    closed = true;
 
-      assert.equal(await wrapped("/api/orders"), response);
-      assert.deepEqual(failures, []);
-    } finally {
-      await removeTempDir();
-    }
-  });
-}
+    const failed = assert.rejects(secondResult, (error) => error === networkError);
+    second.reject(networkError);
+    await failed;
+    first.resolve(response);
+    assert.equal(await firstResult, response, format);
+    assert.equal(attempts.length, 2, format);
+    assert.equal(attempts[0].name, "browser.fetch GET /api/second/:id", format);
+    assert.equal(attempts[0].traceId, secondTraceId, format);
+    assert.equal(attempts[0].parentSpanId, secondSpanId, format);
+    assert.equal(attempts[0].metadata.errorType, "TypeError", format);
+    assert.equal(attempts[1].name, "browser.fetch GET /api/first/:id", format);
+    assert.equal(attempts[1].traceId, TRACE_ID, format);
+    assert.equal(attempts[1].parentSpanId, PARENT_SPAN_ID, format);
+    assert.equal(attempts[1].status, "ok", format);
+    assert.equal(attempts[1].metadata.errorType, undefined, format);
+    assert.deepEqual(failures, [captureError, captureError], format);
+  }
+});
+
+test("excluded browser fetches do not enter the capture failure path", async () => {
+  const packages = await loadBrowserPackage();
+  for (const [format, imported] of Object.entries(packages)) {
+    const response = { headers: new globalThis.Headers(), status: 200 };
+    const context = createCaptureContext(() => { throw new Error("unexpected capture"); });
+    const failures = [];
+    const wrapped = imported.createLogBrewBrowserFetch(context, {
+      captureTargets: [],
+      fetchImpl: async () => response,
+      onCaptureError: (error) => failures.push(error),
+      randomValues: (length) => fillBytes(length, 0x88)
+    });
+
+    assert.equal(await wrapped("/api/orders"), response, format);
+    assert.deepEqual(failures, [], format);
+  }
+});
 
 function createCaptureContext(span, flush = async () => ({ statusCode: 202 })) {
   return {

@@ -1,33 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdtemp, mkdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { importBrowserPackage } from "./support.mjs";
 
 const CLIENT_KEY = "LOGBREW_BROWSER_KEY";
 const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 const PARENT_SPAN_ID = "00f067aa0ba902b7";
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(__dirname, "../../..");
-
-async function importBrowserPackage() {
-  const tempDir = await mkdtemp(join(tmpdir(), "logbrew-browser-interaction-test-"));
-  await mkdir(join(tempDir, "node_modules", "@logbrew"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-js"), join(tempDir, "node_modules", "@logbrew", "sdk"), {
-    recursive: true
-  });
-  await cp(resolve(repoRoot, "js/logbrew-browser"), join(tempDir, "node_modules", "@logbrew", "browser"), {
-    recursive: true
-  });
-  const imported = await import(pathToFileURL(join(tempDir, "node_modules", "@logbrew", "browser", "index.js")));
-  return {
-    imported,
-    async removeTempDir() {
-      await rm(tempDir, { force: true, recursive: true });
-    }
-  };
-}
 
 test("installed browser interaction timing capture emits sanitized trace-linked spans", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();
@@ -150,110 +127,84 @@ test("installed browser interaction timing capture emits sanitized trace-linked 
   }
 });
 
-test("installed browser interaction timing instrumentation prefers long animation frames when supported", async () => {
+test("installed browser interaction timing instrumentation selects observer entry types and stops on uninstall", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();
   const {
     installLogBrewBrowser,
     installLogBrewBrowserInteractionTimingInstrumentation
   } = imported;
+  const cases = [
+    {
+      bytes: [0xaa, 0xbb],
+      emitted: [createClickEventTimingEntry(), createLongAnimationFrameEntry(), createLongTaskEntry()],
+      expectedObserved: [
+        { buffered: true, durationThreshold: 40, type: "event" },
+        { buffered: true, type: "long-animation-frame" }
+      ],
+      expectedSecondEntryType: "long-animation-frame",
+      expectedSecondName: "browser.long_animation_frame /editor",
+      expectedSpanIds: ["aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"],
+      href: "https://app.example.test/editor?sample=private#timeline",
+      now: "2026-07-04T16:02:00.000Z",
+      pathTemplate: "/editor",
+      supportedEntryTypes: ["event", "long-animation-frame", "longtask"]
+    },
+    {
+      bytes: [0x11, 0x22],
+      emitted: [createClickEventTimingEntry(), createLongTaskEntry(), { entryType: "resource", name: "ignored" }],
+      expectedObserved: [
+        { buffered: true, durationThreshold: 40, type: "event" },
+        { buffered: true, type: "longtask" }
+      ],
+      expectedSecondEntryType: "longtask",
+      expectedSecondName: "browser.long_task /checkout",
+      expectedSpanIds: ["1111111111111111", "2222222222222222"],
+      href: "https://app.example.test/checkout?sample=private#pay",
+      now: "2026-07-04T16:01:00.000Z",
+      pathTemplate: "/checkout",
+      supportedEntryTypes: undefined
+    }
+  ];
   try {
-    const browserWindow = createFakeBrowserWindow("https://app.example.test/editor?sample=private#timeline");
-    const context = installLogBrewBrowser({
-      browserWindow,
-      capturePageViews: false,
-      clientKey: CLIENT_KEY,
-      flushOnCapture: false,
-      transport: {
-        async send() {
-          return { statusCode: 202 };
+    for (const entry of cases) {
+      const browserWindow = createFakeBrowserWindow(entry.href);
+      const context = installLogBrewBrowser({
+        browserWindow,
+        capturePageViews: false,
+        clientKey: CLIENT_KEY,
+        flushOnCapture: false,
+        transport: {
+          async send() {
+            return { statusCode: 202 };
+          }
         }
-      }
-    });
-    const fakeObserver = createFakePerformanceObserver(["event", "long-animation-frame", "longtask"]);
+      });
+      const fakeObserver = createFakePerformanceObserver(entry.supportedEntryTypes);
+      const instrumentation = installLogBrewBrowserInteractionTimingInstrumentation(context, {
+        flushOnCapture: false,
+        interactionPathTemplate: entry.pathTemplate,
+        now: () => entry.now,
+        performanceObserver: fakeObserver.PerformanceObserver,
+        randomValues: sequenceRandomValues(entry.bytes.map((byte) => fillBytes(8, byte)))
+      });
 
-    const instrumentation = installLogBrewBrowserInteractionTimingInstrumentation(context, {
-      flushOnCapture: false,
-      interactionPathTemplate: "/editor",
-      now: () => "2026-07-04T16:02:00.000Z",
-      performanceObserver: fakeObserver.PerformanceObserver,
-      randomValues: sequenceRandomValues([
-        fillBytes(8, 0xaa),
-        fillBytes(8, 0xbb)
-      ])
-    });
+      assert.deepEqual(fakeObserver.observedOptions(), entry.expectedObserved);
+      fakeObserver.emit(entry.emitted);
+      instrumentation.uninstall();
+      assert.equal(fakeObserver.disconnectedCount(), 2);
+      fakeObserver.emit([createClickEventTimingEntry()]);
 
-    assert.deepEqual(fakeObserver.observedOptions(), [
-      { buffered: true, durationThreshold: 40, type: "event" },
-      { buffered: true, type: "long-animation-frame" }
-    ]);
-    fakeObserver.emit([createClickEventTimingEntry(), createLongAnimationFrameEntry(), createLongTaskEntry()]);
-    instrumentation.uninstall();
-
-    const payload = JSON.parse(context.previewJson());
-    const spans = payload.events.filter((event) => event.type === "span");
-    assert.equal(spans.length, 2);
-    assert.equal(spans[0].attributes.name, "browser.interaction click /editor");
-    assert.equal(spans[0].attributes.spanId, "aaaaaaaaaaaaaaaa");
-    assert.equal(spans[1].attributes.name, "browser.long_animation_frame /editor");
-    assert.equal(spans[1].attributes.spanId, "bbbbbbbbbbbbbbbb");
-    assert.equal(spans[1].attributes.metadata.entryType, "long-animation-frame");
-    assert.equal(JSON.stringify(payload).includes("sample=private"), false);
-    assert.equal(JSON.stringify(payload).includes("renderCheckout"), false);
-  } finally {
-    await removeTempDir();
-  }
-});
-
-test("installed browser interaction timing instrumentation observes event and longtask entries and disconnects", async () => {
-  const { imported, removeTempDir } = await importBrowserPackage();
-  const {
-    installLogBrewBrowser,
-    installLogBrewBrowserInteractionTimingInstrumentation
-  } = imported;
-  try {
-    assert.equal(typeof installLogBrewBrowserInteractionTimingInstrumentation, "function");
-    const browserWindow = createFakeBrowserWindow("https://app.example.test/checkout?sample=private#pay");
-    const context = installLogBrewBrowser({
-      browserWindow,
-      capturePageViews: false,
-      clientKey: CLIENT_KEY,
-      flushOnCapture: false,
-      transport: {
-        async send() {
-          return { statusCode: 202 };
-        }
-      }
-    });
-    const fakeObserver = createFakePerformanceObserver();
-
-    const instrumentation = installLogBrewBrowserInteractionTimingInstrumentation(context, {
-      flushOnCapture: false,
-      interactionPathTemplate: "/checkout",
-      now: () => "2026-07-04T16:01:00.000Z",
-      performanceObserver: fakeObserver.PerformanceObserver,
-      randomValues: sequenceRandomValues([
-        fillBytes(8, 0x11),
-        fillBytes(8, 0x22)
-      ])
-    });
-
-    assert.deepEqual(fakeObserver.observedOptions(), [
-      { buffered: true, durationThreshold: 40, type: "event" },
-      { buffered: true, type: "longtask" }
-    ]);
-    fakeObserver.emit([createClickEventTimingEntry(), createLongTaskEntry(), { entryType: "resource", name: "ignored" }]);
-    instrumentation.uninstall();
-    assert.equal(fakeObserver.disconnectedCount(), 2);
-    fakeObserver.emit([createClickEventTimingEntry()]);
-
-    const payload = JSON.parse(context.previewJson());
-    const spans = payload.events.filter((event) => event.type === "span");
-    assert.equal(spans.length, 2);
-    assert.equal(spans[0].attributes.name, "browser.interaction click /checkout");
-    assert.equal(spans[0].attributes.spanId, "1111111111111111");
-    assert.equal(spans[1].attributes.name, "browser.long_task /checkout");
-    assert.equal(spans[1].attributes.spanId, "2222222222222222");
-    assert.equal(JSON.stringify(payload).includes("sample=private"), false);
+      const payload = JSON.parse(context.previewJson());
+      const spans = payload.events.filter((event) => event.type === "span");
+      assert.equal(spans.length, 2);
+      assert.equal(spans[0].attributes.name, `browser.interaction click ${entry.pathTemplate}`);
+      assert.equal(spans[0].attributes.spanId, entry.expectedSpanIds[0]);
+      assert.equal(spans[1].attributes.name, entry.expectedSecondName);
+      assert.equal(spans[1].attributes.spanId, entry.expectedSpanIds[1]);
+      assert.equal(spans[1].attributes.metadata.entryType, entry.expectedSecondEntryType);
+      assert.equal(JSON.stringify(payload).includes("sample=private"), false);
+      assert.equal(JSON.stringify(payload).includes("renderCheckout"), false);
+    }
   } finally {
     await removeTempDir();
   }

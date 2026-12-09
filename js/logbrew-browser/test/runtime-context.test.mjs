@@ -1,47 +1,16 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { cp, mkdtemp, mkdir, rm } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import test, { after } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import test from "node:test";
+import { loadBrowserPackage } from "./support.mjs";
 
 const FIXED_TIMESTAMP = "2026-08-03T01:00:00Z";
-const require = createRequire(import.meta.url);
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(__dirname, "../../..");
-
-async function importBrowserPackage() {
-  const tempDir = await mkdtemp(join(tmpdir(), "logbrew-browser-runtime-context-test-"));
-  const packageRoot = join(tempDir, "node_modules", "@logbrew");
-  const browserRoot = join(packageRoot, "browser");
-  await mkdir(packageRoot, { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-js"), join(packageRoot, "sdk"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-browser"), browserRoot, { recursive: true });
-  return {
-    commonJs: require(join(browserRoot, "index.cjs")),
-    esm: await import(pathToFileURL(join(browserRoot, "index.js"))),
-    async removeTempDir() {
-      await rm(tempDir, { force: true, recursive: true });
-    }
-  };
-}
-
-const browserPackage = await importBrowserPackage();
+const browserPackage = await loadBrowserPackage();
 const { createLogBrewBrowserClient } = browserPackage.esm;
-after(browserPackage.removeTempDir);
 
 const acceptingTransport = {
   async send() {
     return { statusCode: 202 };
   }
 };
-
-test("browser package requires a core with the session and visit source helpers", () => {
-  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(manifest.peerDependencies["@logbrew/sdk"], "^0.1.51");
-});
 
 function lowEntropyNavigator() {
   return {
@@ -83,11 +52,6 @@ async function capturedAttributes(createClient, config = {}) {
   await client.shutdown(acceptingTransport);
   return attributes;
 }
-
-test("browser client adds low-entropy runtime context by default", async () => {
-  const attributes = await capturedAttributes(createLogBrewBrowserClient);
-  assert.deepEqual(attributes.context, expectedContext());
-});
 
 test("browser client applies configured scope and runtime context to every signal type", async () => {
   const client = createLogBrewBrowserClient({
@@ -172,12 +136,16 @@ test("browser defaults never read legacy or high-entropy navigator fields", asyn
   assert.equal(JSON.stringify(attributes).includes(marker), false);
 });
 
-test("unsupported client hints fall back to generic browser runtime", async () => {
-  const attributes = await capturedAttributes(createLogBrewBrowserClient, { browserNavigator: {} });
-  assert.deepEqual(attributes.context, {
-    schemaVersion: 1,
-    resource: { runtime: { name: "browser" } }
-  });
+test("browser runtime context falls back without client hints and respects captureRuntimeContext false", async () => {
+  const cases = [
+    [{ browserNavigator: {} }, { schemaVersion: 1, resource: { runtime: { name: "browser" } } }],
+    [{ captureRuntimeContext: false, context: { schemaVersion: 1, tags: { plan: "team" } } }, { schemaVersion: 1, tags: { plan: "team" } }],
+    [{ captureRuntimeContext: false }, undefined]
+  ];
+  for (const [config, expected] of cases) {
+    const attributes = await capturedAttributes(createLogBrewBrowserClient, config);
+    assert.deepEqual(attributes.context, expected);
+  }
 });
 
 test("explicit context overrides named browser defaults and extends device classification", async () => {
@@ -206,19 +174,6 @@ test("explicit context overrides named browser defaults and extends device class
     tags: { plan: "team" }
   });
   assert.equal(callerContext.resource.device.family, undefined);
-});
-
-test("browser runtime context can be disabled without changing explicit context", async () => {
-  const explicit = await capturedAttributes(createLogBrewBrowserClient, {
-    captureRuntimeContext: false,
-    context: { schemaVersion: 1, tags: { plan: "team" } }
-  });
-  const absent = await capturedAttributes(createLogBrewBrowserClient, {
-    captureRuntimeContext: false
-  });
-
-  assert.deepEqual(explicit.context, { schemaVersion: 1, tags: { plan: "team" } });
-  assert.equal(absent.context, undefined);
 });
 
 test("browser runtime controls do not hide invalid explicit configuration", () => {

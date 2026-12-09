@@ -1,32 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdtemp, mkdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { importBrowserPackage, loadBrowserPackage } from "./support.mjs";
 
 const CLIENT_KEY = "LOGBREW_BROWSER_KEY";
 const ENDPOINT = "http://127.0.0.1:4318/api/telemetry/ingest/browser-beacon";
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(__dirname, "../../..");
-
-async function importBrowserPackage() {
-  const tempDir = await mkdtemp(join(tmpdir(), "logbrew-browser-beacon-test-"));
-  await mkdir(join(tempDir, "node_modules", "@logbrew"), { recursive: true });
-  await cp(resolve(repoRoot, "js/logbrew-js"), join(tempDir, "node_modules", "@logbrew", "sdk"), {
-    recursive: true
-  });
-  await cp(resolve(repoRoot, "js/logbrew-browser"), join(tempDir, "node_modules", "@logbrew", "browser"), {
-    recursive: true
-  });
-  const imported = await import(pathToFileURL(join(tempDir, "node_modules", "@logbrew", "browser", "index.js")));
-  return {
-    imported,
-    async removeTempDir() {
-      await rm(tempDir, { force: true, recursive: true });
-    }
-  };
-}
 
 test("beacon transport queues a headerless browser beacon envelope with the client key only in the body", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();
@@ -54,18 +31,19 @@ test("beacon transport queues a headerless browser beacon envelope with the clie
 });
 
 test("browser fetch transport reads Retry-After (seconds or GMT date) and a bounded 429 code", async () => {
-  const { imported, removeTempDir } = await importBrowserPackage();
-  try {
-    const cases = [
-      [{ "retry-after": "30" }, JSON.stringify({ code: "rate_limited" }), { retryAfterMs: 30_000, errorCode: "rate_limited" }],
-      [{ "retry-after": new Date(Date.now() + 60_000).toUTCString() }, "", {}],
-      [{ "retry-after": "Wed, 21 Oct 2015 07:28:00 GMT" }, "", { retryAfterMs: 0 }],
-      [{ "retry-after": "5, 6" }, JSON.stringify({ code: "usage_limit_exceeded" }), { errorCode: "usage_limit_exceeded" }],
-      [{}, JSON.stringify({ code: "rate_limited", pad: "x".repeat(5000) }), {}],
-      [{}, JSON.stringify({ code: "private detail" }), {}]
-    ];
+  const packages = await loadBrowserPackage();
+  const cases = [
+    [{ "retry-after": "30" }, JSON.stringify({ code: "rate_limited" }), { retryAfterMs: 30_000, errorCode: "rate_limited" }],
+    [{ "retry-after": new Date(Date.now() + 60_000).toUTCString() }, "", {}],
+    [{ "retry-after": "Wed, 21 Oct 2015 07:28:00 GMT" }, "", { retryAfterMs: 0 }],
+    [{ "retry-after": "5, 6" }, JSON.stringify({ code: "usage_limit_exceeded" }), { errorCode: "usage_limit_exceeded" }],
+    [{}, JSON.stringify({ code: "rate_limited", pad: "x".repeat(5000) }), {}],
+    [{}, JSON.stringify({ code: "private detail" }), {}]
+  ];
+  for (const [format, browser] of Object.entries(packages)) {
+    assert.equal(typeof browser.createFetchTransport({ endpoint: ENDPOINT }).send, "function", format);
     for (const [headers, body, expected] of cases) {
-      const transport = imported.createFetchTransport({
+      const transport = browser.createFetchTransport({
         endpoint: ENDPOINT,
         fetchImpl: async () => ({
           headers: new globalThis.Headers({ ...headers, "content-length": String(body.length) }),
@@ -75,13 +53,11 @@ test("browser fetch transport reads Retry-After (seconds or GMT date) and a boun
       });
       const result = await transport.send(CLIENT_KEY, "{}");
       if (headers["retry-after"]?.endsWith("GMT") && expected.retryAfterMs === undefined) {
-        assert.ok(result.retryAfterMs > 50_000 && result.retryAfterMs <= 60_000);
+        assert.ok(result.retryAfterMs > 50_000 && result.retryAfterMs <= 60_000, format);
         delete result.retryAfterMs;
       }
-      assert.deepEqual(result, { statusCode: 429, attempts: 1, ...expected });
+      assert.deepEqual(result, { statusCode: 429, attempts: 1, ...expected }, format);
     }
-  } finally {
-    await removeTempDir();
   }
 });
 
