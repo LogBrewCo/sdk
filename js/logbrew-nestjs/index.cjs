@@ -313,7 +313,6 @@ function interceptRequest(options, defaultTransport, executionContext) {
 }
 
 /**
- * Guards run before interceptors, so the hook can read the user an authentication guard put on the request.
  * @param {LogBrewNestOptions} options
  * @param {InterceptedRequest} intercepted
  * @returns {void}

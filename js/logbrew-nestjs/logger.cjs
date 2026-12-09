@@ -184,7 +184,6 @@ function recordEntry(runtime, level, entry, metadata) {
   const { context, message, sequence } = entry;
   const timestamp = runtime.now();
   const id = runtime.idFactory(level, message, context, sequence);
-  // An error the interceptor already sent as an issue stays a log line, so one failure makes one issue.
   if ((level === "error" || level === "critical") && options.captureErrorsAsIssues !== false && !wasReportedError(message)) {
     client.issue(id, timestamp, {
       title: `${context === undefined || context === "" ? logger : context} ${level === "critical" ? "critical" : "error"}`,
