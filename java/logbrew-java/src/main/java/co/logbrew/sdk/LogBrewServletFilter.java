@@ -28,9 +28,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * stay with this request, then records one request span and one
  * {@code http.server.duration} metric. Asynchronous requests finish at completion and reuse
  * the same trace during redispatch. An exception that escapes the chain also records one
- * correlated, type-only issue with bounded structured frames. The filter does not capture
- * exception messages, raw stack text, request bodies, response bodies, arbitrary headers,
- * cookies, query strings, full URLs, baggage, or tracestate.</p>
+ * correlated, type-only issue with bounded structured frames. Every event of the request
+ * carries its visit source (see {@link LogBrewTrace#setRequestSource(String, String)}): the
+ * {@code utm_source}, {@code utm_medium}, and {@code utm_campaign} query values and the host
+ * name of an outside {@code Referer}. The filter does not capture exception messages, raw
+ * stack text, request bodies, response bodies, other headers or query values, cookies, full
+ * URLs, baggage, or tracestate.</p>
  */
 public final class LogBrewServletFilter implements Filter {
     /**
@@ -47,6 +50,7 @@ public final class LogBrewServletFilter implements Filter {
     static final String EXCEPTION_CAPTURED_ATTRIBUTE = "co.logbrew.issueExceptionCaptured";
 
     private static final String TRACEPARENT_HEADER = "traceparent";
+    private static final String REFERER_HEADER = "Referer";
     private static final String DEFAULT_EVENT_ID_PREFIX = "servlet_request";
     private static final String REQUEST_STATE_ATTRIBUTE = "co.logbrew.servletRequestState";
     private static final AtomicLong nextFilterNumber = new AtomicLong();
@@ -144,6 +148,11 @@ public final class LogBrewServletFilter implements Filter {
             this.request = request;
             this.response = response;
             traceContext = traceContextFromIncomingHeader(request.getHeader(TRACEPARENT_HEADER));
+            try {
+                scope.source(RequestSource.tags(request.getServerName(), request.getQueryString(), request.getHeader(REFERER_HEADER)));
+            } catch (RuntimeException ignored) {
+                // A request whose source cannot be read keeps its other telemetry.
+            }
         }
 
         private void recordPrincipalUser(HttpServletRequest httpRequest) {

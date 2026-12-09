@@ -483,7 +483,7 @@ LogBrewClient logBrewClient() {
 }
 ```
 
-The auto-configuration does not create clients from properties, load ingest config, patch servlet containers, or capture request bodies, arbitrary headers, cookies, query strings, full URLs, baggage, or tracestate. Set `logbrew.servlet.enabled=false` to disable both request integrations, `logbrew.servlet.capture-exceptions=false` to keep request spans/metrics but disable controller exception issues, `logbrew.servlet.event-id-prefix` to change event IDs, `logbrew.servlet.order` to tune filter order, and `logbrew.servlet.user-from-principal=true` to send the signed-in user (see [Request User and Breadcrumbs](#request-user-and-breadcrumbs)).
+The auto-configuration does not create clients from properties, load ingest config, patch servlet containers, or capture request bodies, cookies, full URLs, baggage, tracestate, or headers and query values other than the visit source (see [Campaign Attribution](#campaign-attribution)). Set `logbrew.servlet.enabled=false` to disable both request integrations, `logbrew.servlet.capture-exceptions=false` to keep request spans/metrics but disable controller exception issues, `logbrew.servlet.event-id-prefix` to change event IDs, `logbrew.servlet.order` to tune filter order, and `logbrew.servlet.user-from-principal=true` to send the signed-in user (see [Request User and Breadcrumbs](#request-user-and-breadcrumbs)).
 
 For non-Boot Jakarta Servlet apps, register `LogBrewServletFilter` yourself. For Boot apps that want a fully custom registration, set `logbrew.servlet.enabled=false` before registering your own filter:
 
@@ -532,6 +532,12 @@ Each request also keeps the breadcrumbs that led up to an error, and its issues 
 - Your own steps, added with `LogBrewTrace.addBreadcrumb(IssueBreadcrumb.create(timestamp, "checkout").message("payment submitted"))`.
 
 A request keeps its newest 64 breadcrumbs and marks the issue `breadcrumbsTruncated` when older ones were dropped. Work handed to another thread with `LogBrewTrace.wrapCurrent(...)` shares the request's user and breadcrumbs. An issue that sets its own breadcrumbs keeps only those.
+
+## Campaign Attribution
+
+`LogBrewServletFilter` records where each visit came from. It reads `utm_source`, `utm_medium`, and `utm_campaign` from the request URL and the host name of the `Referer` header, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the request span and metric and on every issue and log of that request. It reads no other query value and no referrer path, and it skips values longer than 100 characters. Tags you set on an event or the client win over these.
+
+LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` properties, so you can compare sign-ups by campaign or referring site. Outside the servlet filter, call `LogBrewTrace.setRequestSource(requestUrl, referer)` inside the request's active trace.
 
 ## Dependency Spans
 
@@ -1152,7 +1158,7 @@ The `examples` directory contains copyable snippets for creating a client, confi
 - `LogBrewOpenTelemetry` copies valid app-owned OpenTelemetry span context into LogBrew child trace context when only OpenTelemetry API jars are present; `LogBrewOpenTelemetrySdk` exposes an app-owned `spanExporter` or `spanProcessor` when the app also uses `opentelemetry-sdk-trace`.
 - `LogBrewHttpClientTracing` wraps app-owned Java 11 `HttpClient.send(...)` and `sendAsync(...)` calls with one W3C `traceparent` and one privacy-bounded `http.client` span.
 - `IssueAttributes.fromThrowable(...)` and the typed issue builders produce bounded exception identity, mechanism/handled state, structured frames, and caller-owned breadcrumbs without automatic exception messages or raw stacks.
-- `LogBrewTrace.setUser(...)` and `LogBrewTrace.addBreadcrumb(...)` attach an opaque user and ordered breadcrumbs to the active request; Logback and JUL records inside the request become breadcrumbs as message templates.
+- `LogBrewTrace.setUser(...)`, `LogBrewTrace.setRequestSource(...)`, and `LogBrewTrace.addBreadcrumb(...)` attach an opaque user, the visit source tags, and ordered breadcrumbs to the active request; Logback and JUL records inside the request become breadcrumbs as message templates.
 - `LogBrewSpringHttpTracing` and `LogBrewSpringWebClientTracing` add privacy-bounded outbound spans to app-owned Spring HTTP clients without global hooks; Boot auto-configuration instruments matching builder/template beans once and honors `logbrew.http-client.enabled=false`.
 - `LogBrewServletFilter` activates request-local trace context for Jakarta Servlet/Spring Boot handlers, emits one request span plus one duration metric, and records typed diagnostics only when an exception escapes.
 - `LogBrewSpringBootAutoConfiguration` registers that filter only when Spring Boot, Jakarta Servlet, and an app-owned `LogBrewClient` bean are present.

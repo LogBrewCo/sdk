@@ -1,5 +1,7 @@
 package co.logbrew.sdk;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -62,6 +64,35 @@ public final class LogBrewTrace {
             return false;
         }
         active.scope.user(user);
+        return true;
+    }
+
+    /**
+     * Records where the active request came from, so every later log, issue, span, and metric
+     * of the request carries the {@code utm_source}, {@code utm_medium}, {@code utm_campaign},
+     * and {@code referrer_domain} tags it has.
+     *
+     * <p>It reads only those 3 query values of {@code requestUrl} and the host name of the
+     * {@code referer} header when that host is not the request's own, and skips values over 100
+     * characters. Tags the app sets win. {@link LogBrewServletFilter} calls it for you. It
+     * returns {@code false} outside an active trace or when the request has no visit source.</p>
+     */
+    public static boolean setRequestSource(String requestUrl, String referer) {
+        Active active = CURRENT.get();
+        if (active == null || requestUrl == null) {
+            return false;
+        }
+        URI url;
+        try {
+            url = new URI(requestUrl.trim());
+        } catch (URISyntaxException error) {
+            return false;
+        }
+        Map<String, String> tags = RequestSource.tags(url.getHost(), url.getRawQuery(), referer);
+        if (tags.isEmpty()) {
+            return false;
+        }
+        active.scope.source(tags);
         return true;
     }
 

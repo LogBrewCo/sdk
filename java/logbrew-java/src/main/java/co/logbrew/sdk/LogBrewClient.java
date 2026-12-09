@@ -621,6 +621,9 @@ public final class LogBrewClient {
             }
         }
         TelemetryContext mergedContext = TelemetryContext.merge(ambientContext, eventContext);
+        if (active != null) {
+            mergedContext = TelemetryContext.withRequestTags(mergedContext, active.scope.source());
+        }
         if (mergedContext != null) {
             attributes.put("context", mergedContext.asMap());
         }

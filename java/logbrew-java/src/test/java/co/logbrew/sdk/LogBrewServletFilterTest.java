@@ -43,6 +43,7 @@ public final class LogBrewServletFilterTest {
         testServletFilterRethrowsAndRecordsUnhandledIssue();
         testRequestUserAndBreadcrumbsStayWithTheirRequest();
         testPrincipalUserIsOptInAndSetUserReplacesIt();
+        testRequestEventsCarryTheVisitSourceOnly();
         testServletFilterDoesNotInventIssueForStatusOnlyServerError();
         testAsyncCompletionCapturesFinalStatus();
         testAsyncErrorWaitsForCompletionAndKeepsPrivacy(false);
@@ -197,6 +198,59 @@ public final class LogBrewServletFilterTest {
         assertOccurrences(payload, "\"id\": \"user_42\"", 3, "the first request's issue, span, and metric carry the principal");
         assertOccurrences(payload, "\"id\": \"acct_9\"", 3, "setUser replaces the principal for the second request");
         testsRun++;
+    }
+
+    private void testRequestEventsCarryTheVisitSourceOnly() throws Exception {
+        LogBrewClient client = sampleClient();
+        LogBrewServletFilter filter = new LogBrewServletFilter(client);
+        String longValue = "a".repeat(101);
+        String[][] visits = {
+            {"utm_source=newsletter&utm_medium=email&utm_campaign=spring%20sale&coupon=private-value",
+                "https://Forum.example.org/thread/42?ref=private-ref"},
+            {"utm_source=" + longValue, "http://shop.example.com/pricing"},
+            {null, "https://" + longValue + ".example.org/"},
+        };
+        for (int index = 0; index < visits.length; index++) {
+            String[] visit = visits[index];
+            String logId = "evt_log_source_" + index;
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/signup");
+            request.setServerName("shop.example.com");
+            request.setQueryString(visit[0]);
+            request.addHeader("Referer", visit[1]);
+            failRequest(filter, request, (servletRequest, servletResponse) -> client.log(
+                logId,
+                "2026-06-02T10:00:02Z",
+                LogAttributes.create("signup started", "info")
+                    .context(TelemetryContext.builder().tag("utm_medium", "app-owned").build())
+            ));
+        }
+
+        String payload = client.previewJson();
+        assertOccurrences(payload, "\"utm_source\": \"newsletter\"", 4, "the first request's log, issue, span, and metric carry the source");
+        assertOccurrences(payload, "\"utm_campaign\": \"spring sale\"", 4, "the campaign is decoded");
+        assertOccurrences(payload, "\"referrer_domain\": \"forum.example.org\"", 4, "only the referrer host is kept");
+        assertOccurrences(payload, "\"utm_medium\": \"email\"", 3, "tags the app sets win");
+        assertOccurrences(payload, "\"utm_medium\": \"app-owned\"", 3, "each request's log keeps its own tag");
+        assertOccurrences(payload, "\"utm_source\"", 4, "a value over 100 characters is skipped");
+        assertOccurrences(payload, "\"referrer_domain\"", 4, "an own-site or overlong referrer is skipped");
+        assertNotContains(payload, "private-value");
+        assertNotContains(payload, "private-ref");
+        assertNotContains(payload, "thread");
+        assertTrue(!LogBrewTrace.setRequestSource("https://shop.example.com/?utm_source=x", null), "outside a request it does nothing");
+        testsRun++;
+    }
+
+    private static void failRequest(LogBrewServletFilter filter, MockHttpServletRequest request, ThrowingChain handler)
+        throws Exception {
+        try {
+            filter.doFilter(request, new MockHttpServletResponse(), chain((servletRequest, servletResponse) -> {
+                handler.run(servletRequest, servletResponse);
+                throw new IllegalStateException("signup failed");
+            }));
+            throw new AssertionError("expected servlet filter to rethrow request failure");
+        } catch (IllegalStateException expected) {
+            // The filter reports the escaped failure as an issue.
+        }
     }
 
     private static void failPrincipalRequest(LogBrewServletFilter filter, ThrowingChain handler) throws Exception {

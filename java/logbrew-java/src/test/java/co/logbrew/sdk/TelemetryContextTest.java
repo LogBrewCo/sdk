@@ -23,6 +23,7 @@ public final class TelemetryContextTest {
         testActiveTraceAutomaticallyCorrelatesNonSpanSignals();
         testRequestTelemetryPromotesExactContextAcrossSignals();
         testConcurrentContextCaptureRemainsBoundedAndDeterministic();
+        testRequestTagsStayUnderOwnTagsAndTheTagLimit();
         System.out.println("java telemetry context tests ok (" + testsRun + " tests)");
     }
 
@@ -382,6 +383,33 @@ public final class TelemetryContextTest {
             cursor += needle.length();
         }
         return total;
+    }
+
+    private void testRequestTagsStayUnderOwnTagsAndTheTagLimit() {
+        Map<String, String> source = new LinkedHashMap<>();
+        source.put("utm_source", "newsletter");
+        source.put("utm_medium", "email");
+        source.put("referrer_domain", "forum.example.org");
+        Map<String, String> own = new LinkedHashMap<>();
+        own.put("utm_medium", "app-owned");
+        for (int index = 1; index < 31; index++) {
+            own.put("tag" + index, "value");
+        }
+        Map<?, ?> tags = (Map<?, ?>) TelemetryContext.withRequestTags(
+            TelemetryContext.builder().tags(own).build(),
+            source
+        ).asMap().get("tags");
+
+        assertEquals(32, tags.size(), "request tags fill only the room left under the limit");
+        assertEquals("newsletter", tags.get("utm_source"), "the first request tag fits");
+        assertEquals("app-owned", tags.get("utm_medium"), "the context's own tag wins");
+        assertEquals(Boolean.FALSE, tags.containsKey("referrer_domain"), "a request tag past the limit is dropped");
+        assertEquals(
+            Map.of("utm_source", "newsletter"),
+            TelemetryContext.withRequestTags(null, Map.of("utm_source", "newsletter")).asMap().get("tags"),
+            "a request without context gets the request tags"
+        );
+        testsRun++;
     }
 
     private static void assertError(Runnable callback, String message) {

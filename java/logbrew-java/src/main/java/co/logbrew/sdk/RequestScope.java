@@ -2,12 +2,13 @@ package co.logbrew.sdk;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The user and breadcrumbs of one request or unit of traced work, shared by every thread
+ * The user, visit source, and breadcrumbs of one request or unit of traced work, shared by every thread
  * that runs inside its trace scope.
  */
 final class RequestScope {
@@ -18,6 +19,7 @@ final class RequestScope {
     private final Deque<Map<String, Object>> breadcrumbs = new ArrayDeque<>();
     private boolean breadcrumbsTruncated;
     private TelemetryContext user;
+    private Map<String, String> source = Collections.emptyMap();
 
     synchronized void user(TelemetryContext value) {
         user = value;
@@ -25,6 +27,14 @@ final class RequestScope {
 
     synchronized TelemetryContext user() {
         return user;
+    }
+
+    synchronized void source(Map<String, String> tags) {
+        source = tags;
+    }
+
+    synchronized Map<String, String> source() {
+        return source;
     }
 
     synchronized void addBreadcrumb(Map<String, Object> breadcrumb) {

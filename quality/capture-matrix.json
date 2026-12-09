@@ -427,7 +427,7 @@
       "inputs": "6b319a1349edc9268b37154435c9dbf8797ec1f28265a164c6f6cb261bdd6cc6"
     },
     "java/logbrew-java": {
-      "share": 91.7,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
@@ -438,7 +438,7 @@
         "metrics": "sent",
         "user": "sent",
         "session": "n/a",
-        "source": "missing",
+        "source": "sent",
         "release": "sent",
         "environment": "sent",
         "service": "sent"
@@ -446,9 +446,7 @@
       "not_applicable": {
         "session": "a server request has no client session"
       },
-      "missing": [
-        "source"
-      ],
+      "missing": [],
       "events": {
         "issue": 1,
         "log": 2,
@@ -457,7 +455,7 @@
       },
       "method": "Spring Boot 4 web app (embedded Tomcat) with Spring Security signing in the user from an X-Forwarded-User header, the auto-registered LogBrewServletFilter with logbrew.servlet.user-from-principal=true and LogBrewSpringExceptionResolver, the LogBrewLogbackAppender on an SLF4J logger, an auto-instrumented RestTemplate, an automatic HttpTransport client with the documented service and deployment context, and a W3C traceparent; one request that succeeds and one whose RestTemplate payment call gets a 503 and throws",
       "probe": "tools/capture-matrix/probes/java/logbrew-java",
-      "inputs": "29559d8232cc60d4fcebba189577bed670dc8deee41840cba8a885c85dfced57"
+      "inputs": "d13d4f7775c6719a2b24a88e4abe666f90964ad32f9725826e7a0ea0c4f26f11"
     },
     "js/logbrew-amqplib": {
       "share": 100.0,

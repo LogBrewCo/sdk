@@ -116,6 +116,12 @@ final class TelemetryValues {
         return new SdkException("validation_error", message);
     }
 
+    /** Returns the trimmed value when it has 1 to {@code maximumCodePoints} characters and no control characters. */
+    static String boundedOrNull(String value, int maximumCodePoints) {
+        String normalized = normalize(value);
+        return validString(normalized, maximumCodePoints) ? normalized : null;
+    }
+
     private static String normalize(String value) {
         return value == null ? "" : value.trim();
     }
