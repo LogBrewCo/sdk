@@ -13,6 +13,9 @@ python/logbrew_fastapi/dist/
 python/logbrew_fastapi/src/*.egg-info/
 python/logbrew_django/build/
 python/logbrew_flask/build/
+python/llama_index_observability_logbrew/build/
+python/llama_index_observability_logbrew/dist/
+python/llama_index_observability_logbrew/src/*.egg-info/
 python/logbrew_django/dist/
 python/logbrew_django/src/*.egg-info/
 php/logbrew-php/vendor/

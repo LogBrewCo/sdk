@@ -272,6 +272,7 @@ updates:
       - /python/logbrew_django
       - /python/logbrew_fastapi
       - /python/logbrew_flask
+      - /python/llama_index_observability_logbrew
       - /python/logbrew_py
     schedule:
       interval: daily

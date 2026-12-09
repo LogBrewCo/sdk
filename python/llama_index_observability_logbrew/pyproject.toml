@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llama-index-observability-logbrew"
+version = "0.1.0"
+description = "LlamaIndex instrumentation that sends agent, query, model, and tool traces, token counts, and errors to LogBrew."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+  { name = "LogBrew" }
+]
+keywords = ["llama-index", "llamaindex", "logbrew", "instrumentation", "agents", "rag", "llm", "observability", "error-tracking", "monitoring", "tracing"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: System :: Logging",
+  "Topic :: System :: Monitoring",
+  "Typing :: Typed"
+]
+dependencies = [
+  "llama-index-core>=0.14.0,<0.15",
+  "llama-index-instrumentation>=0.4.3,<1",
+  "llama-index-workflows>=2.16.0,<3",
+  "logbrew-sdk>=0.1.31,<0.2.0",
+  "typing-extensions>=4.12"
+]
+
+[project.urls]
+Homepage = "https://logbrew.co"
+Documentation = "https://github.com/LogBrewCo/sdk/tree/main/python/llama_index_observability_logbrew"
+Repository = "https://github.com/LogBrewCo/sdk"
+Issues = "https://github.com/LogBrewCo/sdk/issues"
+
+[tool.llamahub]
+contains_example = false
+import_path = "llama_index.observability.logbrew"
+
+[tool.ruff]
+required-version = "==0.17.5"
+# The package lives in the llama_index namespace package, which has no __init__.py files.
+namespace-packages = ["src/llama_index", "src/llama_index/observability"]
+target-version = "py310"
+line-length = 120
+preview = true
+
+[tool.ruff.lint]
+select = ["ALL"]
+# Ruff declares D203/D211 and D212/D213 mutually exclusive. Keep D211/D212.
+# Its formatter owns trailing commas; Ruff documents COM812 as conflicting.
+ignore = ["COM812", "D203", "D213"]
+
+[tool.ruff.lint.per-file-ignores]
+# The tests run with stdlib unittest, including Python -O, so they keep unittest assertions.
+# PT009/PT027 recommend pytest style, not stronger runtime validation:
+# https://docs.astral.sh/ruff/rules/pytest-unittest-assertion/
+# https://docs.astral.sh/ruff/rules/pytest-unittest-raises-assertion/
+"tests/test_handler.py" = ["PT009", "PT027"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["llama_index.observability.logbrew"]
+namespaces = true
+
+[tool.setuptools.package-data]
+"llama_index.observability.logbrew" = ["py.typed"]

@@ -34,7 +34,8 @@ var (
 			"real_user_react_", "check_js_", "jsr_",
 		},
 		"python": {
-			"check_fastapi_", "check_flask_", "check_django_", "real_user_fastapi_", "real_user_flask_",
+			"check_fastapi_", "check_flask_", "check_django_", "check_llama_index_", "real_user_fastapi_",
+			"real_user_flask_",
 			"real_user_django_",
 		},
 		"c":     {"real_user_native_release_public_"},

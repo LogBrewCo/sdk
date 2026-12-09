@@ -573,6 +573,10 @@ jobs:
         if: ${{ needs.changed-areas.outputs.python == 'true' }}
         run: bash scripts/check_django_package.sh
 
+      - name: Run LlamaIndex package checks
+        if: ${{ needs.changed-areas.outputs.python == 'true' }}
+        run: bash scripts/check_llama_index_package.sh
+
       - name: Run Python real-user smoke test
         if: ${{ needs.changed-areas.outputs.python == 'true' }}
         run: bash scripts/real_user_python_smoke.sh

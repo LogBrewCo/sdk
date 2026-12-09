@@ -254,11 +254,14 @@ cleanup_build_artifacts() {
     python/logbrew_django/build \
     python/logbrew_django/dist \
     python/logbrew_django/src/logbrew_django.egg-info \
+    python/llama_index_observability_logbrew/build \
+    python/llama_index_observability_logbrew/dist \
+    python/llama_index_observability_logbrew/src/llama_index_observability_logbrew.egg-info \
     swift/logbrew-swift/.build
   rm -rf c/logbrew-c/build c/logbrew-c/examples/build
   rm -rf cpp/logbrew-cpp/build cpp/logbrew-cpp/examples/build
   rm -rf objc/logbrew-objc/build objc/logbrew-objc/examples/build
-  find scripts tests python/logbrew_py python/logbrew_fastapi python/logbrew_flask python/logbrew_django -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+  find scripts tests python/logbrew_py python/logbrew_fastapi python/logbrew_flask python/logbrew_django python/llama_index_observability_logbrew -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
   find js -maxdepth 2 -type f -path 'js/logbrew-*/*.tgz' -delete 2>/dev/null || true
   find dotnet/logbrew-dotnet -type d \( -name bin -o -name obj \) -prune -exec rm -rf {} + 2>/dev/null || true
   find unity/logbrew-unity -type d \( -name bin -o -name obj \) -prune -exec rm -rf {} + 2>/dev/null || true
@@ -687,7 +690,7 @@ run_shell_step "bash scripts/real_user_packagist_public_smoke.sh"
 mark_step_complete
 
 begin_next_step "Python package build checks"
-run_shell_step "cd python/logbrew_py && python3 -m build && python3 -m twine check 'dist/*' && cd ../logbrew_fastapi && python3 -m build && python3 -m twine check 'dist/*' && cd ../logbrew_flask && python3 -m build && python3 -m twine check 'dist/*' && cd ../logbrew_django && python3 -m build && python3 -m twine check 'dist/*'"
+run_shell_step "cd python/logbrew_py && python3 -m build && python3 -m twine check 'dist/*' && cd ../logbrew_fastapi && python3 -m build && python3 -m twine check 'dist/*' && cd ../logbrew_flask && python3 -m build && python3 -m twine check 'dist/*' && cd ../logbrew_django && python3 -m build && python3 -m twine check 'dist/*' && cd ../llama_index_observability_logbrew && python3 -m build && python3 -m twine check 'dist/*'"
 mark_step_complete
 
 begin_next_step "Objective-C package checks"
