@@ -581,6 +581,10 @@ jobs:
         if: ${{ needs.changed-areas.outputs.python == 'true' }}
         run: bash scripts/check_langchain_package.sh
 
+      - name: Check Python package versions against PyPI
+        if: ${{ needs.changed-areas.outputs.python == 'true' }}
+        run: bash scripts/check_python_published_versions.sh
+
       - name: Run Python real-user smoke test
         if: ${{ needs.changed-areas.outputs.python == 'true' }}
         run: bash scripts/real_user_python_smoke.sh

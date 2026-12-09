@@ -91,6 +91,8 @@ func checkPythonArtifacts(command string, values map[string]*string, versions, p
 			err = release.checkIdentity(value("manifest"), versions, *values["source-commit"])
 		case "normalize-sdist":
 			err = normalizeSdists(paths, epoch)
+		case "check-published":
+			err = release.checkPublished(value("directory"))
 		default:
 			err = release.resolvePublic(value("manifest"), value("directory"), value("output-directory"),
 				value("public-manifest"), value("reconciliation"))
@@ -535,30 +537,12 @@ func (release pythonRelease) resolvePublic(manifestPath, built, outputDirectory,
 		for _, kind := range pythonKinds {
 			name := candidate.artifact(version, kind)
 			registry := files[name]
-			body, err := fetchPython(release.transport, registry[1], maxPythonArtifactBytes, 60*time.Second)
+			body, publicContent, err := release.publicArtifact(candidate, built, name, kind, registry)
 			if err != nil {
-				return publicMismatch(candidate.id, name, "download: "+err.Error())
-			}
-			if sha256Hex(body) != registry[0] {
-				return publicMismatch(candidate.id, name, "sha256 differs from digests.sha256")
+				return err
 			}
 			if os.WriteFile(temporary+"/"+candidate.directory+"/"+name, body, 0o666) != nil {
 				return publicMismatch(candidate.id, name, "cannot write")
-			}
-			builtData, err := readArtifact(built + "/" + candidate.directory + "/" + name)
-			builtContent := ""
-			if err == nil {
-				builtContent, err = archiveContentSHA256(builtData, kind)
-			}
-			if err != nil {
-				return publicMismatch(candidate.id, name, "source build unreadable")
-			}
-			publicContent, err := archiveContentSHA256(body, kind)
-			if err != nil {
-				return publicMismatch(candidate.id, name, "public archive unreadable")
-			}
-			if builtContent != publicContent {
-				return publicMismatch(candidate.id, name, "contentSha256 differs from the source build")
 			}
 			state := "existing"
 			if registry[0] == manifest["packages"].([]any)[index].(map[string]any)[kind].(map[string]any)["sha256"] {
@@ -581,6 +565,68 @@ func (release pythonRelease) resolvePublic(manifestPath, built, outputDirectory,
 			"packages": records}, "")
 	}
 	return err
+}
+
+// publicArtifact downloads one public PyPI file, checks its digest, and
+// requires the archive contents of the same file in the source build.
+func (release pythonRelease) publicArtifact(candidate pythonPackage, built, name, kind string, registry [2]string,
+) ([]byte, string, error) {
+	body, err := fetchPython(release.transport, registry[1], maxPythonArtifactBytes, 60*time.Second)
+	if err != nil {
+		return nil, "", publicMismatch(candidate.id, name, "download: "+err.Error())
+	}
+	if sha256Hex(body) != registry[0] {
+		return nil, "", publicMismatch(candidate.id, name, "sha256 differs from digests.sha256")
+	}
+	builtData, err := readArtifact(built + "/" + candidate.directory + "/" + name)
+	builtContent := ""
+	if err == nil {
+		builtContent, err = archiveContentSHA256(builtData, kind)
+	}
+	if err != nil {
+		return nil, "", publicMismatch(candidate.id, name, "source build unreadable")
+	}
+	publicContent, err := archiveContentSHA256(body, kind)
+	if err != nil {
+		return nil, "", publicMismatch(candidate.id, name, "public archive unreadable")
+	}
+	if builtContent != publicContent {
+		return nil, "", publicMismatch(candidate.id, name, "contentSha256 differs from the source build")
+	}
+	return body, publicContent, nil
+}
+
+// checkPublished compares each package version that PyPI already has with the
+// source build, the way resolvePublic does in a release run, so a change to a
+// package's files fails before it merges without a new version. Each version
+// comes from the one wheel built in DIRECTORY/<package directory>; a version
+// that PyPI does not have passes.
+func (release pythonRelease) checkPublished(built string) error {
+	for _, candidate := range release.catalog {
+		suffix := "-py3-none-any.whl"
+		wheels, _ := filepath.Glob(built + "/" + candidate.directory + "/" + candidate.prefix + "-*" + suffix)
+		version := ""
+		if len(wheels) == 1 {
+			version = strings.TrimSuffix(strings.TrimPrefix(filepath.Base(wheels[0]), candidate.prefix+"-"), suffix)
+		}
+		if !nugetPlanVersion.MatchString(version) {
+			return publicMismatch(candidate.id, candidate.directory, "needs exactly one source-built wheel")
+		}
+		files, err := release.publicFiles(candidate, version)
+		if errors.Is(err, publicMismatch(candidate.id, version, "PyPI metadata: HTTP 404")) {
+			continue
+		}
+		for _, kind := range pythonKinds {
+			if err == nil {
+				name := candidate.artifact(version, kind)
+				_, _, err = release.publicArtifact(candidate, built, name, kind, files[name])
+			}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // publicFiles reads a release's PyPI metadata and returns each expected
