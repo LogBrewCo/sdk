@@ -671,10 +671,10 @@ func TestPythonCheckPublished(t *testing.T) {
 	runPython(t, registry, exitFailure, "public artifact verification failed: logbrew-sdk "+
 		"logbrew_sdk-1.2.3-py3-none-any.whl contentSha256 differs from the source build",
 		"check-published", "--directory", root)
-	if err := os.Remove(filepath.Join(root, "logbrew_flask", "logbrew_flask-1.2.3-py3-none-any.whl")); err != nil {
+	if err := os.Remove(filepath.Join(root, "logbrew_py", sdk.artifact(pythonVersion, "wheel"))); err != nil {
 		t.Fatal(err)
 	}
-	runPython(t, registry, exitFailure, "public artifact verification failed: logbrew-flask logbrew_flask "+
+	runPython(t, registry, exitFailure, "public artifact verification failed: logbrew-sdk logbrew_py "+
 		"needs exactly one source-built wheel", "check-published", "--directory", root)
 }
 
