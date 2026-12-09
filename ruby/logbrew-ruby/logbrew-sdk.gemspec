@@ -18,4 +18,5 @@ Gem::Specification.new("logbrew-sdk", LogBrew::VERSION) do |spec|
     "examples/Makefile"
   ]
   spec.require_paths = ["lib"]
+  spec.add_dependency "logger"
 end
