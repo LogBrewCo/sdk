@@ -2,8 +2,10 @@
 
 /**
  * @import { IssueBreadcrumbLevel } from "./index.cjs"
+ * @import { CaptureClient } from "./capture-support.cjs"
  * @typedef {"debug" | "error" | "info" | "log" | "warn"} ConsoleMethod
  * @typedef {Readonly<{ type: "debug", category: string, level: IssueBreadcrumbLevel, message?: string }>} LogBreadcrumb
+ * @typedef {Readonly<{ breadcrumbProvider: unknown, addBreadcrumb: (breadcrumb: unknown, timestamp?: unknown) => unknown }>} BreadcrumbTarget
  */
 
 const MAX_MESSAGE_LENGTH = 512;
@@ -30,6 +32,8 @@ const LOG_LEVELS = new Map([
 ]);
 /** @type {WeakSet<object>} */
 const consoleWatchers = new WeakSet();
+/** @type {WeakSet<object>} */
+const capturingClients = new WeakSet();
 
 /**
  * @param {unknown} value
@@ -47,8 +51,6 @@ function boundedText(value, limit) {
 }
 
 /**
- * Keeps only the first argument when it is a string, or an error's name, so values passed after a template never
- * reach a breadcrumb.
  * @param {readonly unknown[]} args
  * @returns {string}
  */
@@ -67,7 +69,7 @@ function consoleTemplate(args) {
  */
 function consoleBreadcrumb(method, args) {
   const message = boundedText(consoleTemplate(args), MAX_MESSAGE_LENGTH);
-  return message === "" ? undefined : { type: "debug", category: "console", level: CONSOLE_LEVELS.get(method) ?? "info", message };
+  return message === "" ? undefined : { category: "console", level: CONSOLE_LEVELS.get(method) ?? "info", message, type: "debug" };
 }
 
 /**
@@ -77,11 +79,39 @@ function consoleBreadcrumb(method, args) {
 function logBreadcrumb({ level, logger, message }) {
   const name = typeof logger === "string" && LOGGER_NAME_PATTERN.test(logger) ? logger : "app";
   const text = boundedText(message, MAX_MESSAGE_LENGTH);
-  return { type: "debug", category: `log.${name}`, level: LOG_LEVELS.get(level) ?? "info", ...(text === "" ? {} : { message: text }) };
+  return { category: `log.${name}`, level: LOG_LEVELS.get(level) ?? "info", type: "debug", ...(text === "" ? {} : { message: text }) };
 }
 
 /**
- * Marks a client whose console calls browser breadcrumbs already record, so console capture adds no second one.
+ * @param {BreadcrumbTarget} client
+ * @param {Readonly<Record<string, unknown>>} log
+ * @param {unknown} timestamp
+ * @returns {void}
+ */
+function keepLogBreadcrumb(client, log, timestamp) {
+  if (client.breadcrumbProvider === undefined && !capturingClients.has(client)) {
+    client.addBreadcrumb(logBreadcrumb(log), timestamp);
+  }
+}
+
+/**
+ * @param {CaptureClient} client
+ * @param {Readonly<Parameters<CaptureClient["log"]>>} log
+ * @returns {void}
+ */
+function logWithoutBreadcrumb(client, log) {
+  const nested = capturingClients.has(client);
+  capturingClients.add(client);
+  try {
+    client.log(...log);
+  } finally {
+    if (!nested) {
+      capturingClients.delete(client);
+    }
+  }
+}
+
+/**
  * @param {object} client
  * @param {boolean} watching
  * @returns {void}
@@ -102,4 +132,4 @@ function watchesConsole(client) {
   return consoleWatchers.has(client);
 }
 
-module.exports = { CONSOLE_LEVELS, boundedText, consoleBreadcrumb, logBreadcrumb, watchConsole, watchesConsole };
+module.exports = { CONSOLE_LEVELS, boundedText, consoleBreadcrumb, keepLogBreadcrumb, logWithoutBreadcrumb, watchConsole, watchesConsole };

@@ -1,13 +1,14 @@
 const { captureSettings, settledFlush } = require("./capture-support.cjs");
-const { LOG_WITHOUT_BREADCRUMB, LogBrewClient } = require("./client.cjs");
+const { LogBrewClient } = require("./client.cjs");
 const { CONSOLE_METHODS, logAttributesFromConsoleArgs } = require("./console-arguments.cjs");
-const { consoleBreadcrumb, watchesConsole } = require("./log-breadcrumbs.cjs");
+const { consoleBreadcrumb, logWithoutBreadcrumb, watchesConsole } = require("./log-breadcrumbs.cjs");
 const { NULL_VALUE } = require("./null-value.cjs");
 const { SdkError } = require("./sdk-error.cjs");
 const { isObjectValue, isTruthy } = require("./validation.cjs");
 
 /**
  * @import { ConsoleMethodName } from "./index.cjs"
+ * @import { BreadcrumbCaptureClient } from "./capture-support.cjs"
  * @typedef {(this: unknown, ...args: readonly unknown[]) => void} ConsoleMethod
  */
 
@@ -68,7 +69,7 @@ function consoleMethod(original, record) {
 class ConsoleCapture {
   /**
    * @param {Readonly<Record<string, unknown>>} config
-   * @param {LogBrewClient} client
+   * @param {BreadcrumbCaptureClient} client
    * @param {object} targetConsole
    */
   constructor(config, client, targetConsole) {
@@ -112,18 +113,7 @@ class ConsoleCapture {
     }
     const { settings } = this;
     try {
-      this.captured += 1;
-      const timestamp = settings.timestamp();
-      this.client[LOG_WITHOUT_BREADCRUMB](
-        `${String(settings.eventIdPrefix)}_${this.captured}`,
-        timestamp,
-        logAttributesFromConsoleArgs(method, args, {
-          includeErrorStack: settings.includeErrorStack,
-          logger: settings.logger,
-          metadata: settings.metadata
-        })
-      );
-      this.recordBreadcrumb(method, args, timestamp);
+      this.capture(method, args);
       if (settings.flushOnEvent && isTruthy(settings.transport)) {
         this.pendingFlush = settledFlush(this.client.flush(settings.transport), settings.onError);
       }
@@ -133,8 +123,27 @@ class ConsoleCapture {
   }
 
   /**
-   * Skips the breadcrumb when browser breadcrumbs already record this console, or when the client's breadcrumb
-   * provider owns the trail, as `@logbrew/node` does with its own console breadcrumbs.
+   * @param {ConsoleMethodName} method
+   * @param {readonly unknown[]} args
+   * @returns {void}
+   */
+  capture(method, args) {
+    const { settings } = this;
+    this.captured += 1;
+    const timestamp = settings.timestamp();
+    logWithoutBreadcrumb(this.client, [
+      `${String(settings.eventIdPrefix)}_${this.captured}`,
+      timestamp,
+      logAttributesFromConsoleArgs(method, args, {
+        includeErrorStack: settings.includeErrorStack,
+        logger: settings.logger,
+        metadata: settings.metadata
+      })
+    ]);
+    this.recordBreadcrumb(method, args, timestamp);
+  }
+
+  /**
    * @param {ConsoleMethodName} method
    * @param {readonly unknown[]} args
    * @param {unknown} timestamp
