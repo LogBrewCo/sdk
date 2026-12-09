@@ -405,6 +405,7 @@ $request = LogBrewHttpRequestTelemetry::start(
     'https://shop.example/checkout/:cart_id?coupon=sample#review',
     $_SERVER['HTTP_TRACEPARENT'] ?? null
 );
+$request->setRequestSource($_SERVER['QUERY_STRING'] ?? null, $_SERVER['HTTP_REFERER'] ?? null, $_SERVER['HTTP_HOST'] ?? null);
 $logger = new LogBrewPsrLogger($client, loggerName: 'checkout');
 
 $scope = $request->activate();
@@ -443,6 +444,10 @@ $outgoingHeaders = $request->outgoingHeaders();
 The request span and the `http.server.duration` metric carry the request trace in `context`, also when you finish them after the request scope is closed. `LogBrewHttpRequestTelemetry::start(...)` continues valid incoming W3C `traceparent` values and falls back to a local root trace when propagation is missing or malformed, so bad upstream headers do not interrupt request handling. `LogBrewTrace::current()` returns the active request trace. The core client promotes it into first-class typed context on every signal, including direct client calls; `LogBrewPsrLogger` and `LogBrewMonologHandler` also retain compatibility trace metadata, and app metadata cannot spoof those correlation fields.
 
 For a copyable service example, run `php vendor/logbrew/sdk/examples/http_trace_correlation.php` or `make run-http-trace-correlation` from `vendor/logbrew/sdk/examples`.
+
+### Campaign Attribution
+
+`$request->setRequestSource(...)` records where the visit came from. It reads `utm_source`, `utm_medium`, and `utm_campaign` from the query string and the host name of the `Referer` header, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the request span and metric and on every issue and log of that request trace. It reads no other query value and no referrer path, and it skips values longer than 100 characters. Tags you set in the client context, the active context, or on an event win over these. The Symfony bundle calls it for you. LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` properties, so you can compare sign-ups by campaign or referring site.
 
 ### Request Breadcrumbs
 
@@ -835,7 +840,7 @@ final class LogBrewContextProvider
 
 The provider context and continued trace stay active while the main request runs, so application logs, captured issues, request spans, and request metrics share the same correlation. Provider failures are reported through the optional error callback and never change the application response. Do not return email addresses, cookies, authorization data, concrete paths, or arbitrary request attributes.
 
-Automatic request telemetry records only the method, bounded Symfony route name, status, duration, typed PHP/framework/service/release/environment identity, and normalized trace identifiers. It does not record concrete paths, query strings, request or response bodies, arbitrary headers, or the raw `traceparent` value. Automatic exception issues include a first-class exception type, `symfony.kernel_exception` mechanism with `handled: false`, up to 32 newest-first basename-only frames with safe function/module identity, and a hashed type/route/file grouping key. Arguments, locals, source text, and absolute paths are never captured; exception messages and raw trace text remain off unless explicitly enabled. The handler excludes Symfony's `request`, `event`, `doctrine`, and `deprecation` channels to avoid duplicating framework exception reports or copying Symfony's formatted exception message. Application-authored log messages and primitive context remain under the application's control.
+Automatic request telemetry records only the method, bounded Symfony route name, status, duration, typed PHP/framework/service/release/environment identity, and normalized trace identifiers. It does not record concrete paths, query strings, request or response bodies, arbitrary headers, or the raw `traceparent` value, apart from the visit source tags in Campaign Attribution. Automatic exception issues include a first-class exception type, `symfony.kernel_exception` mechanism with `handled: false`, up to 32 newest-first basename-only frames with safe function/module identity, and a hashed type/route/file grouping key. Arguments, locals, source text, and absolute paths are never captured; exception messages and raw trace text remain off unless explicitly enabled. The handler excludes Symfony's `request`, `event`, `doctrine`, and `deprecation` channels to avoid duplicating framework exception reports or copying Symfony's formatted exception message. Application-authored log messages and primitive context remain under the application's control.
 
 ### Symfony Messenger correlation
 

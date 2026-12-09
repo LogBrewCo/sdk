@@ -445,10 +445,10 @@ final class LogBrewClient
         if ($activeTrace !== null) {
             $ambientContext = TelemetryContext::withTrace($ambientContext, $activeTrace);
         }
-        $mergedContext = TelemetryContext::merge(
+        $mergedContext = LogBrewTrace::withRequestSource(TelemetryContext::merge(
             TelemetryContext::merge($this->context, $ambientContext),
             $eventContext
-        );
+        ));
         if ($mergedContext !== null) {
             $attributes['context'] = $mergedContext->toArray();
         }

@@ -244,6 +244,11 @@ final class SymfonyTelemetry
                 $routeTemplate,
                 $incomingTraceparent
             );
+            $request->setRequestSource(
+                $symfonyRequest?->getQueryString(),
+                $symfonyRequest?->headers->get('referer'),
+                $symfonyRequest?->headers->get('host')
+            );
 
             $contextScope = $this->activateProvidedContext($symfonyRequest);
             try {

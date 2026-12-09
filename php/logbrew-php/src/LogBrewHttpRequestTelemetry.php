@@ -11,6 +11,8 @@ namespace LogBrew;
  */
 final class LogBrewHttpRequestTelemetry
 {
+    private const CAMPAIGN_KEYS = ['utm_source', 'utm_medium', 'utm_campaign'];
+
     private readonly int $startedAtNs;
     private bool $finished = false;
 
@@ -50,6 +52,36 @@ final class LogBrewHttpRequestTelemetry
         LogBrewTraceContext $trace
     ): self {
         return new self($client, self::normalizeMethod($method), self::normalizeRouteTemplate($routeTemplate), $trace);
+    }
+
+    /**
+     * Record where the request came from on every event of its trace, the request span included:
+     * the utm_source, utm_medium, and utm_campaign query values and the host name of a Referer
+     * header from another site, as tags. Reads no other query value and no referrer path, and
+     * skips values over 100 characters. Tags the app sets win. Returns false when the request has
+     * no visit source.
+     */
+    public function setRequestSource(?string $queryString, ?string $referer, ?string $host): bool
+    {
+        $values = [];
+        foreach (explode('&', $queryString ?? '') as $pair) {
+            [$key, $value] = array_pad(explode('=', $pair, 2), 2, '');
+            $key = urldecode($key);
+            if (in_array($key, self::CAMPAIGN_KEYS, true) && !array_key_exists($key, $values)) {
+                $values[$key] = urldecode($value);
+            }
+        }
+        $tags = array_filter(array_map(self::sourceValue(...), $values), static fn (?string $value): bool => $value !== null);
+        $referrer = parse_url($referer ?? '');
+        if (is_array($referrer) && in_array(strtolower($referrer['scheme'] ?? ''), ['http', 'https'], true)) {
+            $domain = self::sourceValue(strtolower($referrer['host'] ?? ''));
+            $requestHost = parse_url('http://' . ($host ?? ''), PHP_URL_HOST);
+            if ($domain !== null && $domain !== strtolower(is_string($requestHost) ? $requestHost : '')) {
+                $tags['referrer_domain'] = $domain;
+            }
+        }
+        LogBrewTrace::recordRequestSource($this->trace->traceId, $tags);
+        return $tags !== [];
     }
 
     /**
@@ -190,6 +222,12 @@ final class LogBrewHttpRequestTelemetry
         }
 
         return $trimmed;
+    }
+
+    private static function sourceValue(string $value): ?string
+    {
+        $trimmed = trim($value);
+        return preg_match('/\A\P{Cc}{1,100}\z/u', $trimmed) === 1 ? $trimmed : null;
     }
 
     private static function requireStatusCode(int $statusCode): void
