@@ -63,6 +63,38 @@ public final class TelemetryContext {
         return TelemetryValues.immutableMap(value);
     }
 
+    /**
+     * Adds request tags under the context's own tags, which win, and only while the context
+     * stays within the 32-tag limit.
+     */
+    static TelemetryContext withRequestTags(TelemetryContext context, Map<String, String> requestTags) {
+        if (requestTags.isEmpty()) {
+            return context;
+        }
+        Map<?, ?> own = context == null ? null : section(context, "tags");
+        Map<Object, Object> tags = new LinkedHashMap<>();
+        int room = TelemetryValues.MAX_TAGS - (own == null ? 0 : own.size());
+        for (Map.Entry<String, String> tag : requestTags.entrySet()) {
+            if (room > 0 && (own == null || !own.containsKey(tag.getKey()))) {
+                tags.put(tag.getKey(), tag.getValue());
+                room--;
+            }
+        }
+        if (tags.isEmpty()) {
+            return context;
+        }
+        if (own != null) {
+            tags.putAll(own);
+        }
+        Map<String, Object> merged = new LinkedHashMap<>();
+        merged.put("schemaVersion", Integer.valueOf(1));
+        if (context != null) {
+            merged.putAll(context.value);
+        }
+        merged.put("tags", tags);
+        return new TelemetryContext(merged);
+    }
+
     static TelemetryContext withTrace(TelemetryContext base, LogBrewTraceContext trace) {
         Objects.requireNonNull(trace, "trace");
         return merge(base, builder().trace(trace).build());

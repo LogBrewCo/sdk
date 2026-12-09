@@ -120,9 +120,11 @@ public class Probe {
         ((Logger) LOG).addAppender(appender);
         String base = "http://127.0.0.1:" + context.getEnvironment().getProperty("local.server.port");
         HttpClient http = HttpClient.newHttpClient();
-        for (String path : new String[] {"/checkout/cart-1", "/fail/cart-2"}) {
+        String campaign = "?utm_source=newsletter&utm_medium=email&utm_campaign=spring";
+        for (String path : new String[] {"/checkout/cart-1" + campaign, "/fail/cart-2"}) {
             HttpRequest request = HttpRequest.newBuilder(URI.create(base + path))
                 .header("traceparent", TRACEPARENT)
+                .header("Referer", "https://news.example.org/issue/12")
                 .header("X-Forwarded-User", "user_123")
                 .build();
             System.out.println(path + " -> " + http.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
