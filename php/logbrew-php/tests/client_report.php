@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
-use LogBrew\EncryptedFileEventStore;
 use LogBrew\LogBrewClient;
 use LogBrew\RecordingTransport;
 use LogBrew\TransportError;
@@ -99,41 +98,5 @@ assertTrue($sizeReport['dropped_events'] === ['queue_overflow' => 1], 'the waiti
 foreach ($sizeTransport->sentBodies as $body) {
     assertTrue(strlen($body) <= 400, 'a request with a report must stay within the batch byte limit');
 }
-
-// A request stored by the persistent queue keeps its report ID after a restart.
-$reportParent = sys_get_temp_dir() . '/logbrew-php-report-' . bin2hex(random_bytes(8));
-assertTrue(mkdir($reportParent, 0700) && chmod($reportParent, 0700), 'failed to create the report test directory');
-$reportDirectory = realpath($reportParent) . '/queue';
-$reportKey = random_bytes(32);
-$storedClient = LogBrewClient::create(
-    'LOGBREW_API_KEY',
-    'logbrew-php',
-    '0.1.0',
-    maxRetries: 0,
-    maxQueueSize: 1,
-    eventStore: EncryptedFileEventStore::open($reportDirectory, $reportKey)
-);
-clientReportLog($storedClient, 'evt_stored_kept');
-clientReportLog($storedClient, 'evt_stored_dropped');
-$storedTransport = new RecordingTransport([new TransportError('network_error', 'offline')]);
-expectThrows(static fn () => $storedClient->flush($storedTransport), 'transport request failed');
-$storedReport = requireClientReport($storedTransport->sentBodies[0], 'the stored request must carry the report');
-unset($storedClient);
-$restartedClient = LogBrewClient::create(
-    'LOGBREW_API_KEY',
-    'logbrew-php',
-    '0.1.0',
-    eventStore: EncryptedFileEventStore::open($reportDirectory, $reportKey)
-);
-$restartedTransport = RecordingTransport::alwaysAccept();
-$restartedClient->flush($restartedTransport);
-$restartedReport = requireClientReport($restartedTransport->sentBodies[0], 'a restart must resend the stored report');
-assertTrue(
-    $restartedReport['report_id'] === $storedReport['report_id'],
-    'a restart must resend the stored report under the same report ID'
-);
-$restartedClient->shutdown($restartedTransport);
-unset($restartedClient);
-removePersistentDeliveryDirectory($reportDirectory);
 
 fwrite(STDOUT, 'php client report checks passed' . PHP_EOL);

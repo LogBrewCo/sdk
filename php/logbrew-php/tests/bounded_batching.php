@@ -238,6 +238,7 @@ assertTrue($shutdownClient->pendingEvents() === 2, 'failed shutdown must reopen 
 $shutdownRecoveryTransport = RecordingTransport::alwaysAccept();
 $shutdownResponse = $shutdownClient->shutdown($shutdownRecoveryTransport);
 assertTrue($shutdownResponse->batches === 2, 'recovered shutdown must preserve the failed batch boundary');
+assertTrue($shutdownClient->pendingEvents() === 0 && $shutdownClient->pendingEventBytes() === 0, 'recovered shutdown must clear queued events and bytes');
 assertTrue(
     array_map('boundedBatchingEventIds', $shutdownRecoveryTransport->sentBodies) === [
         ['evt_shutdown_original'],

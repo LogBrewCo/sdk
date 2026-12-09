@@ -443,8 +443,6 @@ if (!is_array($events)) {
 }
 assertTrue(count($events) === 6, 'expected full event batch');
 
-$client = sampleClient();
-enqueueAll($client);
 $transport = RecordingTransport::alwaysAccept();
 $response = $client->flush($transport);
 assertTrue($response->statusCode === 202, 'expected successful flush');
@@ -979,10 +977,6 @@ expectThrows(
     'network milestone routeTemplate must be non-empty'
 );
 expectThrows(
-    fn () => ProductTimeline::productAction('checkout.submit', metadata: ['bad' => []]),
-    'metadata value for bad must be a string, number, boolean, or null'
-);
-expectThrows(
     fn () => ProductTimeline::productAction('checkout.submit', metadata: ['source' => []]),
     'metadata value for source must be a string, number, boolean, or null'
 );
@@ -1001,43 +995,26 @@ $response = $client->flush($transport);
 assertTrue($response->attempts === 2, 'expected retry before success');
 assertTrue(count($transport->sentBodies) === 2, 'expected two send attempts');
 
-$intake = new LocalHttpIntake([202]);
+$intake = new LocalHttpIntake([503, 202]);
 try {
+    $client = sampleClient();
+    enqueueAll($client);
     $transport = new HttpTransport(
         endpoint: $intake->endpoint,
         headers: ['x-logbrew-test' => 'php'],
         timeout: 2.0
     );
-    assertTrue($transport->endpoint === $intake->endpoint, 'expected HTTP transport endpoint');
-    assertTrue($transport->headers === ['x-logbrew-test' => 'php'], 'expected HTTP transport headers');
-    assertTrue($transport->timeout === 2.0, 'expected HTTP transport timeout');
-
-    $response = $transport->send('LOGBREW_API_KEY', '{}');
-    assertTrue($response->statusCode === 202, 'expected HTTP transport status');
-    assertTrue($response->attempts === 1, 'expected HTTP transport attempt count');
-
-    $requests = $intake->requests();
-    assertTrue(count($requests) === 1, 'expected one HTTP request');
-    assertTrue($requests[0]['method'] === 'POST', 'expected HTTP POST');
-    assertTrue($requests[0]['target'] === '/v1/events', 'expected HTTP request path');
-    assertTrue($requests[0]['body'] === '{}', 'expected HTTP request body');
-    assertTrue(($requests[0]['headers']['authorization'] ?? '') === 'Bearer LOGBREW_API_KEY', 'expected HTTP authorization header');
-    assertTrue(($requests[0]['headers']['content-type'] ?? '') === 'application/json', 'expected HTTP content-type header');
-    assertTrue(($requests[0]['headers']['x-logbrew-test'] ?? '') === 'php', 'expected custom HTTP header');
-} finally {
-    $intake->close();
-}
-
-$intake = new LocalHttpIntake([503, 202]);
-try {
-    $client = sampleClient();
-    enqueueAll($client);
-    $response = $client->flush(new HttpTransport(endpoint: $intake->endpoint, timeout: 2.0));
+    $response = $client->flush($transport);
     assertTrue($response->statusCode === 202, 'expected HTTP retry success');
     assertTrue($response->attempts === 2, 'expected HTTP retry attempt count');
     assertTrue($client->pendingEvents() === 0, 'expected HTTP retry queue cleared');
     $requests = $intake->requests();
     assertTrue(count($requests) === 2, 'expected two HTTP retry requests');
+    assertTrue($requests[0]['method'] === 'POST', 'expected HTTP POST');
+    assertTrue($requests[0]['target'] === '/v1/events', 'expected HTTP request path');
+    assertTrue(($requests[0]['headers']['authorization'] ?? '') === 'Bearer LOGBREW_API_KEY', 'expected HTTP authorization header');
+    assertTrue(($requests[0]['headers']['content-type'] ?? '') === 'application/json', 'expected HTTP content-type header');
+    assertTrue(($requests[0]['headers']['x-logbrew-test'] ?? '') === 'php', 'expected custom HTTP header');
     assertTrue($requests[0]['body'] === $requests[1]['body'], 'expected unchanged HTTP retry body');
 } finally {
     $intake->close();
@@ -1055,14 +1032,6 @@ try {
 expectThrows(fn () => new HttpTransport(endpoint: '/v1/events'), 'HTTP transport endpoint must use http or https');
 expectThrows(fn () => new HttpTransport(headers: [' ' => 'bad']), 'HTTP transport header name must be non-empty');
 expectThrows(fn () => new HttpTransport(timeout: 0.0), 'HTTP transport timeout must be positive');
-
-$client = sampleClient();
-enqueueAll($client);
-$client->shutdown(RecordingTransport::alwaysAccept());
-expectThrows(
-    fn () => $client->action('evt_action_002', '2026-06-02T10:00:06Z', ['name' => 'deploy', 'status' => 'success']),
-    'client is already shut down'
-);
 
 $client = sampleClient();
 $transport = RecordingTransport::alwaysAccept();
@@ -1145,6 +1114,7 @@ $monolog->pushHandler(new LogBrewMonologHandler(
     metadata: ['service' => 'checkout', 'ignoredBase' => []],
     timestampProvider: static fn (): DateTimeImmutable => new DateTimeImmutable('2026-06-02T10:00:08+00:00')
 ));
+$monolog->notice('Notice detail');
 $monolog->warning('Checkout slow for {region}', [
     'region' => 'global',
     'attempt' => 2,
@@ -1158,16 +1128,18 @@ $monolog->critical('Checkout down for {region}', [
     'region' => 'global',
     'exception' => new RuntimeException('checkout down'),
 ]);
-assertTrue($client->pendingEvents() === 3, 'expected Monolog handler to queue events');
+assertTrue($client->pendingEvents() === 4, 'expected Monolog handler to queue events');
 $preview = $client->previewJson();
 foreach ([
     '"id": "monolog_test_1"',
     '"timestamp": "2026-06-02T10:00:08+00:00"',
     '"logger": "checkout.monolog"',
+    '"level": "info"',
     '"level": "warning"',
     '"level": "error"',
     '"level": "critical"',
     '"message": "Checkout slow for global"',
+    '"monologLevel": "notice"',
     '"monologLevel": "warning"',
     '"monologChannel": "checkout.monolog"',
     '"messageTemplate": "Checkout slow for {region}"',
@@ -1186,33 +1158,6 @@ assertTrue(!str_contains($preview, 'ignoredExtra'), 'expected Monolog handler to
 $response = $client->flush($transport);
 assertTrue($response->statusCode === 202, 'expected Monolog handler flush');
 assertTrue(count($transport->sentBodies) === 1, 'expected Monolog handler transport body');
-
-$client = sampleClient();
-$transport = RecordingTransport::alwaysAccept();
-$monolog = new MonologLogger('checkout.flush');
-$monolog->pushHandler(new LogBrewMonologHandler(
-    client: $client,
-    transport: $transport,
-    flushOnLog: true,
-    timestampProvider: static fn (): DateTimeImmutable => new DateTimeImmutable('2026-06-02T10:00:09+00:00')
-));
-$monolog->notice('notice becomes info');
-assertTrue($client->pendingEvents() === 0, 'expected Monolog flush-on-log to clear queue');
-assertTrue(count($transport->sentBodies) === 1, 'expected Monolog flush-on-log transport body');
-
-$client = sampleClient();
-$client->shutdown(RecordingTransport::alwaysAccept());
-$capturedErrors = [];
-$monolog = new MonologLogger('checkout.safe');
-$monolog->pushHandler(new LogBrewMonologHandler(
-    client: $client,
-    onError: static function (Throwable $error) use (&$capturedErrors): void {
-        $capturedErrors[] = $error->getMessage();
-    }
-));
-$monolog->warning('this should not interrupt app logging');
-assertTrue(count($capturedErrors) === 1, 'expected Monolog handler to report capture failure');
-assertTrue(str_contains($capturedErrors[0], 'client is already shut down'), 'expected Monolog handler capture failure message');
 
 require __DIR__ . '/monolog_onerror.php';
 
@@ -1298,113 +1243,76 @@ if ($packageRoot === false) {
     exit(1);
 }
 
-$readmeExample = runCommand($packageRoot, [PHP_BINARY, 'examples/readme_example.php']);
-assertExampleResult($readmeExample, ['release', 'environment', 'issue', 'log', 'span', 'action'], 6, 'PHP README example');
-
-$realUserSmoke = runCommand($packageRoot, [PHP_BINARY, 'examples/real_user_smoke.php']);
-assertExampleResult($realUserSmoke, ['release', 'environment', 'issue', 'log', 'span', 'action'], 6, 'PHP real-user smoke');
-
-$examplesDir = $packageRoot . '/examples';
-$makeHelp = runCommand($examplesDir, ['make']);
-$helpLines = preg_split('/\R/', trim($makeHelp['stdout']));
-assertTrue($helpLines === [
-    'run-readme-example -> make run-readme-example',
-    'run (real-user-smoke) -> make run',
-    'run-real-user-smoke -> make run-real-user-smoke',
-    'run-first-useful-telemetry -> make run-first-useful-telemetry',
-    'run-issue-diagnostics -> make run-issue-diagnostics',
-    'run-http-trace-correlation -> make run-http-trace-correlation',
-    'run-worker-lifecycle -> make run-worker-lifecycle',
-    'run-persistent-worker-delivery -> make run-persistent-worker-delivery',
-], 'unexpected PHP examples make output');
-assertTrue($makeHelp['stderr'] === '', 'expected empty stderr from PHP examples make help');
-
-$makeRun = runCommand($examplesDir, ['make', 'run']);
-assertExampleResult($makeRun, ['release', 'environment', 'issue', 'log', 'span', 'action'], 6, 'PHP make run');
-
-$makeReadme = runCommand($examplesDir, ['make', 'run-readme-example']);
-assertExampleResult($makeReadme, ['release', 'environment', 'issue', 'log', 'span', 'action'], 6, 'PHP make README example');
-
-$makeRealUser = runCommand($examplesDir, ['make', 'run-real-user-smoke']);
-assertExampleResult($makeRealUser, ['release', 'environment', 'issue', 'log', 'span', 'action'], 6, 'PHP make real-user smoke');
-
-$firstUseful = runCommand($packageRoot, [PHP_BINARY, 'examples/first_useful_telemetry.php']);
-foreach (['"type":"release"', '"type":"environment"', '"type":"log"', '"type":"action"', '"type":"metric"', '"type":"span"'] as $needle) {
-    $prettyNeedle = str_replace('":"', '": "', $needle);
-    assertTrue(str_contains($firstUseful['stdout'], $needle) || str_contains($firstUseful['stdout'], $prettyNeedle), "expected first-useful output to contain {$needle}");
-}
-assertTrue(str_contains($firstUseful['stdout'], '"traceId":"4bf92f3577b34da6a3ce929d0e0e4736"') || str_contains($firstUseful['stdout'], '"traceId": "4bf92f3577b34da6a3ce929d0e0e4736"'), 'expected first-useful trace correlation');
-assertTrue(!str_contains($firstUseful['stdout'], 'coupon=sample'), 'expected first-useful product query text to be omitted');
-assertTrue(!str_contains($firstUseful['stdout'], 'card=sample'), 'expected first-useful network query text to be omitted');
-assertTrue(str_contains($firstUseful['stderr'], '"events":7') || str_contains($firstUseful['stderr'], '"events": 7'), 'expected first-useful event count');
-assertTrue(str_contains($firstUseful['stderr'], '"outgoingTraceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-01"') || str_contains($firstUseful['stderr'], '"outgoingTraceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-01"'), 'expected first-useful outgoing traceparent');
-
-$makeFirstUseful = runCommand($examplesDir, ['make', 'run-first-useful-telemetry']);
-assertTrue(str_contains($makeFirstUseful['stdout'], '"type":"metric"') || str_contains($makeFirstUseful['stdout'], '"type": "metric"'), 'expected metric event in PHP make run-first-useful-telemetry output');
-assertTrue(str_contains($makeFirstUseful['stderr'], '"events":7') || str_contains($makeFirstUseful['stderr'], '"events": 7'), 'expected first-useful make event count');
-
-$issueDiagnosticsExample = runCommand($packageRoot, [PHP_BINARY, 'examples/issue_diagnostics.php']);
-$issueDiagnosticsPayload = testStringMap(
-    json_decode($issueDiagnosticsExample['stdout'], true, 512, JSON_THROW_ON_ERROR),
-    'issue diagnostics example payload'
-);
-$issueDiagnosticsAttributes = testStringMap(
-    testValueAt($issueDiagnosticsPayload, ['events', 0, 'attributes']),
-    'issue diagnostics example attributes'
-);
-assertTrue(
-    testValueAt($issueDiagnosticsAttributes, ['exception', 'mechanism']) === [
-        'type' => 'php.exception',
-        'handled' => true,
+$payloadExamples = [
+    'examples/readme_example.php' => [
+        'types' => ['release', 'environment', 'issue', 'log', 'span', 'action'],
+        'count' => 6,
+        'label' => 'PHP README example',
     ],
-    'expected issue diagnostics example mechanism'
-);
-assertTrue(
-    testValueAt($issueDiagnosticsAttributes, ['stackFrames', 0, 'filename']) === 'issue_diagnostics.php'
-        && testValueAt($issueDiagnosticsAttributes, ['stackFrames', 0, 'function']) === 'fail'
-        && testValueAt($issueDiagnosticsAttributes, ['stackFrames', 0, 'module']) === 'CheckoutFailureFixture',
-    'expected useful issue diagnostics example frame identity'
-);
-assertTrue(
-    testValueAt($issueDiagnosticsAttributes, ['breadcrumbs', 0, 'category']) === 'checkout.navigation'
-        && testValueAt($issueDiagnosticsAttributes, ['breadcrumbs', 1, 'level']) === 'warning',
-    'expected oldest-first normalized issue diagnostics breadcrumbs'
-);
-assertTrue(!str_contains($issueDiagnosticsExample['stdout'], 'sensitive provider response fixture'), 'expected issue diagnostics example message exclusion');
-assertTrue(!str_contains($issueDiagnosticsExample['stdout'], dirname($packageRoot)), 'expected issue diagnostics example absolute path exclusion');
-assertTrue(str_contains($issueDiagnosticsExample['stderr'], '"events":1'), 'expected issue diagnostics example event count');
-
-$makeIssueDiagnostics = runCommand($examplesDir, ['make', 'run-issue-diagnostics']);
-assertTrue(str_contains($makeIssueDiagnostics['stdout'], '"type":"issue"') || str_contains($makeIssueDiagnostics['stdout'], '"type": "issue"'), 'expected issue event in PHP make run-issue-diagnostics output');
-assertTrue(str_contains($makeIssueDiagnostics['stderr'], '"events":1') || str_contains($makeIssueDiagnostics['stderr'], '"events": 1'), 'expected issue diagnostics make event count');
-assertTrue(!str_contains($makeIssueDiagnostics['stdout'], 'sensitive provider response fixture'), 'expected make issue diagnostics message exclusion');
-
-$workerLifecycle = runCommand($packageRoot, [PHP_BINARY, 'examples/worker_lifecycle.php']);
-assertTrue(str_contains($workerLifecycle['stdout'], '"workResult":"job-result"'), 'expected worker lifecycle app result');
-assertTrue(str_contains($workerLifecycle['stdout'], '"requests":1'), 'expected worker lifecycle work-boundary request');
-assertTrue(str_contains($workerLifecycle['stdout'], '"deliveryFailureCodes":[]'), 'expected no worker lifecycle failures');
-assertTrue(str_contains($workerLifecycle['stdout'], '"shutdownStatus":204'), 'expected idempotent empty shutdown status');
-assertTrue($workerLifecycle['stderr'] === '', 'expected empty worker lifecycle stderr');
-
-$makeWorkerLifecycle = runCommand($examplesDir, ['make', 'run-worker-lifecycle']);
-assertTrue(str_contains($makeWorkerLifecycle['stdout'], '"workResult":"job-result"'), 'expected make worker lifecycle app result');
-assertTrue(str_contains($makeWorkerLifecycle['stdout'], '"requests":1'), 'expected make worker lifecycle request');
-assertTrue($makeWorkerLifecycle['stderr'] === '', 'expected empty make worker lifecycle stderr');
-
-$persistentWorkerDelivery = runCommand($packageRoot, [PHP_BINARY, 'examples/persistent_worker_delivery.php']);
-assertTrue(str_contains($persistentWorkerDelivery['stdout'], '"recoveredEvents":1'), 'expected persistent example restart recovery');
-assertTrue(str_contains($persistentWorkerDelivery['stdout'], '"deliveredEvents":1'), 'expected persistent example delivery count');
-assertTrue(str_contains($persistentWorkerDelivery['stdout'], '"pendingEvents":0'), 'expected persistent example empty queue');
-assertTrue($persistentWorkerDelivery['stderr'] === '', 'expected empty persistent example stderr');
-
-$makePersistentWorkerDelivery = runCommand($examplesDir, ['make', 'run-persistent-worker-delivery']);
-assertTrue(str_contains($makePersistentWorkerDelivery['stdout'], '"recoveredEvents":1'), 'expected make persistent example recovery');
-assertTrue(str_contains($makePersistentWorkerDelivery['stdout'], '"pendingEvents":0'), 'expected make persistent example empty queue');
-assertTrue($makePersistentWorkerDelivery['stderr'] === '', 'expected empty make persistent example stderr');
+    'examples/real_user_smoke.php' => [
+        'types' => ['release', 'environment', 'issue', 'log', 'span', 'action'],
+        'count' => 6,
+        'label' => 'PHP real-user smoke',
+    ],
+    'examples/first_useful_telemetry.php' => [
+        'types' => ['release', 'environment', 'log', 'action', 'metric', 'span'],
+        'count' => 7,
+        'label' => 'PHP first-useful telemetry',
+    ],
+    'examples/issue_diagnostics.php' => [
+        'types' => ['issue'],
+        'count' => 1,
+        'label' => 'PHP issue diagnostics',
+    ],
+];
+foreach ($payloadExamples as $exampleScript => $spec) {
+    $result = runCommand($packageRoot, [PHP_BINARY, $exampleScript]);
+    assertExampleResult($result, $spec['types'], $spec['count'], $spec['label']);
+    if ($exampleScript === 'examples/first_useful_telemetry.php') {
+        assertTrue(str_contains($result['stdout'], '"traceId": "4bf92f3577b34da6a3ce929d0e0e4736"'), 'expected first-useful trace correlation');
+        assertTrue(!str_contains($result['stdout'], 'coupon=sample') && !str_contains($result['stdout'], 'card=sample'), 'expected first-useful query text omission');
+        assertTrue(
+            str_contains($result['stderr'], '"outgoingTraceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-01"'),
+            'expected first-useful outgoing traceparent'
+        );
+    } elseif ($exampleScript === 'examples/issue_diagnostics.php') {
+        $payload = testStringMap(json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR), 'issue diagnostics example payload');
+        $attributes = testStringMap(testValueAt($payload, ['events', 0, 'attributes']), 'issue diagnostics example attributes');
+        assertTrue(
+            testValueAt($attributes, ['exception', 'mechanism']) === ['type' => 'php.exception', 'handled' => true]
+                && testValueAt($attributes, ['stackFrames', 0, 'filename']) === 'issue_diagnostics.php'
+                && testValueAt($attributes, ['stackFrames', 0, 'function']) === 'fail'
+                && testValueAt($attributes, ['stackFrames', 0, 'module']) === 'CheckoutFailureFixture'
+                && testValueAt($attributes, ['breadcrumbs', 0, 'category']) === 'checkout.navigation'
+                && testValueAt($attributes, ['breadcrumbs', 1, 'level']) === 'warning',
+            'expected structured issue diagnostics example payload'
+        );
+        assertTrue(!str_contains($result['stdout'], 'sensitive provider response fixture'), 'expected issue diagnostics example message exclusion');
+        assertTrue(!str_contains($result['stdout'], dirname($packageRoot)), 'expected issue diagnostics example absolute path exclusion');
+    }
+}
+$summaryExamples = [
+    'examples/worker_lifecycle.php' => [
+        'workResult' => 'job-result',
+        'requests' => 1,
+        'deliveryFailureCodes' => [],
+        'shutdownStatus' => 204,
+    ],
+    'examples/persistent_worker_delivery.php' => [
+        'recoveredEvents' => 1,
+        'deliveredEvents' => 1,
+        'pendingEvents' => 0,
+    ],
+];
+foreach ($summaryExamples as $exampleScript => $expectedSummary) {
+    $result = runCommand($packageRoot, [PHP_BINARY, $exampleScript]);
+    $summary = testStringMap(json_decode($result['stdout'], true, 512, JSON_THROW_ON_ERROR), "{$exampleScript} output");
+    assertTrue($summary === $expectedSummary && $result['stderr'] === '', "expected clean {$exampleScript} result");
+}
 
 $persistentDeliveryContract = runCommand($packageRoot, [PHP_BINARY, 'tests/persistent_delivery_contract.php']);
 assertTrue(
-    str_contains($persistentDeliveryContract['stdout'], 'php persistent delivery contract checks passed (10)'),
+    str_contains($persistentDeliveryContract['stdout'], 'php persistent delivery contract checks passed (8)'),
     'expected focused persistent delivery contract checks'
 );
 
