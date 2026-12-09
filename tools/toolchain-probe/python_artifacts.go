@@ -62,7 +62,8 @@ func pythonCatalog() ([]pythonPackage, error) {
 	for _, entry := range catalog.RepoWide {
 		for _, candidate := range catalog.PyPI {
 			if entry[0] == "pypi" && entry[1] == candidate.Name {
-				packages = append(packages, pythonPackage{candidate.Name, path.Base(candidate.Dir), candidate.Package})
+				packages = append(packages, pythonPackage{candidate.Name, path.Base(candidate.Dir),
+					strings.ReplaceAll(candidate.Name, "-", "_")})
 			}
 		}
 	}

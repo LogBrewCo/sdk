@@ -162,11 +162,12 @@ func TestRegistryPublicationChecks(t *testing.T) {
 		t.Fatalf("registry npm packages = %q, release catalog = %q", registryNPM, catalogNPM)
 	}
 	responses := map[string][]registryReply{
-		"https://pypi.org/pypi/logbrew-sdk/json":            ok(`{"info": {"version": "0.1.0"}}`),
-		"https://pypi.org/pypi/logbrew-flask/json":          ok(`{"releases": {"v0.1.0": []}}`),
-		"https://pypi.org/pypi/logbrew-fastapi/json":        ok(`{"releases": {"0.1.0": []}}`),
-		"https://pypi.org/pypi/logbrew-django/json":         ok(`{"releases": {"0.1.0": []}}`),
-		"https://rubygems.org/api/v1/gems/logbrew-sdk.json": ok(`{"version": "` + catalog.RubyGems + `"}`),
+		"https://pypi.org/pypi/logbrew-sdk/json":                       ok(`{"info": {"version": "0.1.0"}}`),
+		"https://pypi.org/pypi/logbrew-flask/json":                     ok(`{"releases": {"v0.1.0": []}}`),
+		"https://pypi.org/pypi/logbrew-fastapi/json":                   ok(`{"releases": {"0.1.0": []}}`),
+		"https://pypi.org/pypi/logbrew-django/json":                    ok(`{"releases": {"0.1.0": []}}`),
+		"https://pypi.org/pypi/llama-index-observability-logbrew/json": ok(`{"releases": {"0.1.0": []}}`),
+		"https://rubygems.org/api/v1/gems/logbrew-sdk.json":            ok(`{"version": "` + catalog.RubyGems + `"}`),
 		"https://repo.packagist.org/p2/logbrew/sdk.json": ok(`{"packages": {"logbrew/sdk": [1, {"version": 2},
 			{"version": "` + catalog.Packagist + `"}]}}`),
 		cratesLogBrew: ok("{\"vers\": \"" + catalog.Rust + "\"}\r\n{\"vers\": \"9\", \"yanked\": true}\x1cjunk"),

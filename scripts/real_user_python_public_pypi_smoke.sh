@@ -50,7 +50,7 @@ if [[ -n "$manifest_path" && ${#legacy_args[@]} -gt 0 ]]; then
 fi
 
 if [[ -n "$manifest_path" ]]; then
-    IFS=$'\t' read -r sdk_version fastapi_version flask_version django_version < <(
+    IFS=$'\t' read -r sdk_version fastapi_version flask_version django_version llama_index_version < <(
         python3 - "$manifest_path" <<'PY'
 import json
 import sys
@@ -63,6 +63,7 @@ print(
     versions["logbrew-fastapi"],
     versions["logbrew-flask"],
     versions["logbrew-django"],
+    versions["llama-index-observability-logbrew"],
     sep="\t",
 )
 PY
@@ -72,6 +73,8 @@ else
     fastapi_version="${legacy_args[1]:-${LOGBREW_PYPI_FASTAPI_VERSION:-0.1.10}}"
     django_version="${legacy_args[2]:-${LOGBREW_PYPI_DJANGO_VERSION:-0.1.6}}"
     flask_version="${legacy_args[3]:-${LOGBREW_PYPI_FLASK_VERSION:-0.1.5}}"
+    # The default versions predate the LlamaIndex package, so only a manifest checks it.
+    llama_index_version=""
 fi
 
 IFS=$'\t' read -r sdk_arq_extra sdk_dramatiq_extra fastapi_celery_extra < <(python3 - "$sdk_version" "$fastapi_version" <<'PY'
@@ -113,6 +116,7 @@ on_error() {
         "$tmp_dir/logbrew-fastapi.show.txt" \
         "$tmp_dir/logbrew-flask.show.txt" \
         "$tmp_dir/logbrew-django.show.txt" \
+        "$tmp_dir/llama-index-observability-logbrew.show.txt" \
         "$tmp_dir/receipt-install.err" \
         "$tmp_dir/receipt-replay-install.err" \
         "$tmp_dir/public-install.err" \
@@ -163,7 +167,7 @@ replay_local_wheels_with_pip() {
     shift 2
     run_bounded_command "$tmp_dir/${output_prefix}-uninstall.out" "$tmp_dir/${output_prefix}-uninstall.err" \
         "$python_bin" -m pip uninstall -y \
-        logbrew-sdk logbrew-fastapi logbrew-flask logbrew-django
+        logbrew-sdk logbrew-fastapi logbrew-flask logbrew-django llama-index-observability-logbrew
     run_bounded_command "$tmp_dir/${output_prefix}-install.out" "$tmp_dir/${output_prefix}-install.err" \
         "$python_bin" -m pip install --disable-pip-version-check --no-cache-dir \
         --no-index --timeout 5 --retries 0 --only-binary=:all: "$@"
@@ -267,6 +271,7 @@ EXPECTED_PACKAGES = (
     ("logbrew-fastapi", "logbrew_fastapi", "logbrew_fastapi"),
     ("logbrew-flask", "logbrew_flask", "logbrew_flask"),
     ("logbrew-django", "logbrew_django", "logbrew_django"),
+    ("llama-index-observability-logbrew", "llama_index_observability_logbrew", "llama_index_observability_logbrew"),
 )
 VERSION = re.compile(r"[0-9]+(?:\.[0-9]+){2}(?:[-+][0-9A-Za-z][0-9A-Za-z.-]*)?")
 DIGEST = re.compile(r"[0-9a-f]{64}")
@@ -384,6 +389,9 @@ python -m pip show logbrew-sdk > "$tmp_dir/logbrew-sdk.show.txt"
 python -m pip show logbrew-fastapi > "$tmp_dir/logbrew-fastapi.show.txt"
 python -m pip show logbrew-flask > "$tmp_dir/logbrew-flask.show.txt"
 python -m pip show logbrew-django > "$tmp_dir/logbrew-django.show.txt"
+if [[ -n "$llama_index_version" ]]; then
+    python -m pip show llama-index-observability-logbrew > "$tmp_dir/llama-index-observability-logbrew.show.txt"
+fi
 python -m pip list --format=json > "$tmp_dir/pip-list.json"
 python -m pip freeze > "$tmp_dir/pip-freeze.txt"
 
@@ -391,6 +399,7 @@ export EXPECTED_LOGBREW_SDK_VERSION="$sdk_version"
 export EXPECTED_LOGBREW_FASTAPI_VERSION="$fastapi_version"
 export EXPECTED_LOGBREW_FLASK_VERSION="$flask_version"
 export EXPECTED_LOGBREW_DJANGO_VERSION="$django_version"
+export EXPECTED_LLAMA_INDEX_OBSERVABILITY_LOGBREW_VERSION="$llama_index_version"
 export EXPECTED_LOGBREW_SDK_ARQ_EXTRA="$sdk_arq_extra"
 export EXPECTED_LOGBREW_SDK_DRAMATIQ_EXTRA="$sdk_dramatiq_extra"
 export EXPECTED_LOGBREW_FASTAPI_CELERY_EXTRA="$fastapi_celery_extra"
@@ -439,6 +448,29 @@ versions = {
     "logbrew-django": require_distribution_version("logbrew-django", django_version),
     "rq": rq.__version__,
 }
+llama_index_version = os.environ["EXPECTED_LLAMA_INDEX_OBSERVABILITY_LOGBREW_VERSION"]
+llama_index_spans: list[str] = []
+if llama_index_version:
+    from llama_index.core.llms import MockLLM
+    from llama_index.observability.logbrew import instrument_llama_index
+
+    versions["llama-index-observability-logbrew"] = require_distribution_version(
+        "llama-index-observability-logbrew", llama_index_version
+    )
+    llama_index_client = LogBrewClient.create(
+        api_key="LOGBREW_API_KEY",
+        transport=RecordingTransport.always_accept(),
+        automatic_delivery=False,
+        capture_runtime_context=False,
+        breadcrumbs=False,
+    )
+    instrument_llama_index(llama_index_client)
+    MockLLM().complete("prompt")
+    llama_index_spans = [
+        event["attributes"]["name"] for event in llama_index_client.events if event["type"] == "span"
+    ]
+    if not any(name.startswith("text_completion ") for name in llama_index_spans):
+        raise AssertionError(f"expected a LlamaIndex completion span, got {llama_index_spans}")
 sdk_requirements = metadata.requires("logbrew-sdk") or []
 if os.environ["EXPECTED_LOGBREW_SDK_ARQ_EXTRA"] == "1":
     import arq
@@ -648,6 +680,7 @@ print(
             "flask_status": flask_response.status_code,
             "flask_recorded_bodies": len(flask_transport.sent_bodies),
             "django_config_type": type(django_config).__name__,
+            "llama_index_spans": llama_index_spans,
         },
         sort_keys=True,
     )

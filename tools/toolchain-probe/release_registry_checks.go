@@ -48,7 +48,7 @@ var (
 			"Check out release ref", "Build Python distributions", "Create Python release manifest",
 			"Verify packed Python distributions", "Upload Python release manifest", "Publish logbrew-sdk to PyPI",
 			"Publish logbrew-fastapi to PyPI", "Publish logbrew-flask to PyPI", "Publish logbrew-django to PyPI",
-			"Verify public PyPI packages", "=failure Verify public PyPI installs",
+			"Publish llama-index-observability-logbrew to PyPI", "Verify public PyPI packages", "=failure Verify public PyPI installs",
 		}},
 		"nuget": {"NuGet package / NuGet package", "PyPI packages", "Verify public NuGet package", []string{
 			"Check out release ref", "Bind immutable release source", "Check out protected release control",
