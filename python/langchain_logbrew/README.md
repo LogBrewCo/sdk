@@ -68,7 +68,6 @@ fallback, and other middleware inside it have finished.
 | --- | --- | --- |
 | `agent_name` | `None` | Names the agent in span names and in `gen_ai.agent.name`. |
 | `capture_errors` | `True` | Sends model and tool exceptions as LogBrew issues. Spans still get the `error` status when it is off. |
-| `span_id_factory` | random | Makes span IDs. Use it for fixed IDs in tests. |
 
 ## How errors work
 
