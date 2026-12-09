@@ -1177,7 +1177,7 @@
       },
       "method": "LogBrewClient with HttpTransport and instrument_llama_index; inside a request trace from an incoming traceparent with set_logbrew_user, a LlamaIndex query engine over a vector index (mock embeddings and model) and a FunctionAgent whose tool raises, which the agent handles",
       "probe": "tools/capture-matrix/probes/python/llama_index_observability_logbrew",
-      "inputs": "86693222f46556796af4d8ed0b251df664380b310fd87b2de0d4cde93e10f4f4"
+      "inputs": "979f5990013f4535ce89c77b2a905a67ab91e43b43bb0c187abcf3174c74fe64"
     },
     "python/logbrew_django": {
       "share": 100.0,
