@@ -3,7 +3,7 @@ truststore==0.10.5
 arq==0.28.0
 dramatiq==2.2.1
 fakeredis==2.41.0
-rq==3.0.0
+rq==3.0.1
 httpx==0.29.0
 httpx2==2.14.0
 aiohttp==3.14.5
