@@ -87,7 +87,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
             .await
     });
     tokio::task::spawn_blocking(move || -> std::io::Result<()> {
-        get_with_traceparent(address, "/checkout/cart-1")?;
+        get_with_traceparent(
+            address,
+            "/checkout/cart-1?utm_source=newsletter&utm_medium=email&utm_campaign=spring",
+        )?;
         get_with_traceparent(address, "/fail/cart-2")
     })
     .await??;
@@ -132,7 +135,7 @@ fn get_with_traceparent(address: SocketAddr, path: &str) -> std::io::Result<()> 
     let mut stream = TcpStream::connect(address)?;
     write!(
         stream,
-        "GET {path} HTTP/1.1\r\nhost: {address}\r\ntraceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01\r\nconnection: close\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nhost: {address}\r\nreferer: https://news.example.org/issue/12\r\ntraceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01\r\nconnection: close\r\n\r\n"
     )?;
     let mut response = String::new();
     stream.read_to_string(&mut response)?;

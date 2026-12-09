@@ -1,19 +1,23 @@
 use crate::breadcrumb_scope::{self, RequestBreadcrumbs};
 use crate::http_fields::{duration_millis, normalize_method, sanitize_route_template};
 use crate::issue_diagnostics::{error_type_name, require_exception_type};
+use crate::request_source::with_request_source;
 use crate::telemetry_context::merge_captured_contexts;
 use crate::{
     HttpClientSpan, HttpRequestTelemetry, HttpRequestTelemetryEvents, IssueBreadcrumb, IssueEvent,
     IssueException, IssueExceptionMechanism, Metadata, SdkError, SharedLogBrewClient,
     TelemetryContext, TelemetryNamedVersion, TelemetryResource, TelemetryTraceContext, Traceparent,
-    activate_telemetry_context, merge_telemetry_contexts, require_non_empty,
+    activate_telemetry_context, merge_telemetry_contexts, request_source_tags, require_non_empty,
 };
+use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
 use core::any::type_name;
 use core::fmt;
 use core::future::poll_fn;
 use core::pin::Pin;
 use core::task::{Context, Poll};
+use http_types::header::{HOST, REFERER};
+use http_types::uri::Authority;
 use http_types::{HeaderValue, Request, Response};
 use serde_json::Value;
 use std::time::Instant;
@@ -58,6 +62,10 @@ impl TowerRequestIds {
 }
 
 /// Tower `Layer` that scopes handler events to a request and queues its span and duration metric.
+///
+/// Every event of the request carries its visit source (see [`request_source_tags`]): the
+/// `utm_source`, `utm_medium`, and `utm_campaign` query values and the host name of an outside
+/// `Referer` header. Tags set in [`Self::with_context`], a scoped context, or the event win.
 #[derive(Clone)]
 pub struct TowerRequestTelemetryLayer<R, I, T> {
     client: SharedLogBrewClient,
@@ -381,7 +389,7 @@ where
             duration_ms: None,
             error_type: None,
             metadata: self.metadata.clone(),
-            context: self.context.clone(),
+            context: with_request_source(self.context.clone(), request_source(&req)),
         };
         let timestamp = (self.timestamp)();
         let client = Arc::clone(&self.client);
@@ -591,6 +599,16 @@ fn request_events(
         telemetry = telemetry.with_incoming_traceparent(traceparent);
     }
     telemetry.build()
+}
+
+fn request_source<ReqBody>(req: &Request<ReqBody>) -> BTreeMap<String, String> {
+    let header = |name| {
+        req.headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+    };
+    let host = header(HOST).or_else(|| req.uri().authority().map(Authority::as_str));
+    request_source_tags(req.uri().query(), host, header(REFERER))
 }
 
 fn poll_with_context<F>(

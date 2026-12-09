@@ -63,6 +63,7 @@ mod opentelemetry_exporter;
 
 mod operation_tracing;
 mod product_timeline;
+mod request_source;
 mod telemetry_context;
 
 #[cfg(feature = "tower")]
@@ -116,6 +117,7 @@ pub use opentelemetry_exporter::{
 };
 pub use operation_tracing::{DependencyOperationKind, DependencyOperationSpan};
 pub use product_timeline::{NetworkMilestoneTimeline, ProductActionTimeline, ProductTimeline};
+pub use request_source::request_source_tags;
 use serde::{Deserialize, Serialize};
 pub use serde_json::Value as MetadataValue;
 use serde_json::{Map, Value};
