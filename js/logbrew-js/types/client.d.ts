@@ -54,6 +54,7 @@ declare class LogBrewClient {
   public issue(id: string, timestamp: string, attributes: IssueAttributes): void;
   /** Capture once and report queue admission. Custom issue overrides run once and return unavailable. */
   public issueWithAdmission(id: string, timestamp: string, attributes: IssueAttributes): IssueAdmission;
+  /** Queue a log and keep it as a `log.<logger>` breadcrumb for the next issue. */
   public log(id: string, timestamp: string, attributes: LogAttributes): void;
   public span(id: string, timestamp: string, attributes: SpanAttributes): void;
   public action(id: string, timestamp: string, attributes: ActionAttributes): void;

@@ -92,6 +92,7 @@
     "issue-stack-frames.cjs",
     "issue-stack-text.cjs",
     "issue-text.cjs",
+    "log-breadcrumbs.cjs",
     "log-context.cjs",
     "opentelemetry.cjs",
     "opentelemetry-bridge.cjs",

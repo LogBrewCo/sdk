@@ -48,12 +48,14 @@ function createClient(options = {}) {
 }
 
 /**
+ * Queues a log without keeping its breadcrumb, so every fatal issue here has the same size as the probed one.
  * @param {LogBrewClient} client
  * @param {string} id
  * @returns {void}
  */
 function log(client, id) {
   client.log(id, TIMESTAMP, { level: "info", message: "queued" });
+  client.clearBreadcrumbs();
 }
 
 /**

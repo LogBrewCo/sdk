@@ -1,13 +1,13 @@
 const { captureSettings, settledFlush } = require("./capture-support.cjs");
-const { LogBrewClient } = require("./client.cjs");
+const { LOG_WITHOUT_BREADCRUMB, LogBrewClient } = require("./client.cjs");
 const { CONSOLE_METHODS, logAttributesFromConsoleArgs } = require("./console-arguments.cjs");
+const { consoleBreadcrumb, watchesConsole } = require("./log-breadcrumbs.cjs");
 const { NULL_VALUE } = require("./null-value.cjs");
 const { SdkError } = require("./sdk-error.cjs");
 const { isObjectValue, isTruthy } = require("./validation.cjs");
 
 /**
  * @import { ConsoleMethodName } from "./index.cjs"
- * @import { CaptureClient } from "./capture-support.cjs"
  * @typedef {(this: unknown, ...args: readonly unknown[]) => void} ConsoleMethod
  */
 
@@ -68,12 +68,13 @@ function consoleMethod(original, record) {
 class ConsoleCapture {
   /**
    * @param {Readonly<Record<string, unknown>>} config
-   * @param {CaptureClient} client
+   * @param {LogBrewClient} client
    * @param {object} targetConsole
    */
   constructor(config, client, targetConsole) {
     this.client = client;
     this.targetConsole = targetConsole;
+    this.breadcrumbs = config["breadcrumbs"] !== false;
     this.settings = captureSettings(config, "flushOnCapture", "console");
     this.levels = normalizeConsoleLevels(config["levels"]);
     /** @type {Map<ConsoleMethodName, unknown>} */
@@ -112,20 +113,38 @@ class ConsoleCapture {
     const { settings } = this;
     try {
       this.captured += 1;
-      this.client.log(
+      const timestamp = settings.timestamp();
+      this.client[LOG_WITHOUT_BREADCRUMB](
         `${String(settings.eventIdPrefix)}_${this.captured}`,
-        settings.timestamp(),
+        timestamp,
         logAttributesFromConsoleArgs(method, args, {
           includeErrorStack: settings.includeErrorStack,
           logger: settings.logger,
           metadata: settings.metadata
         })
       );
+      this.recordBreadcrumb(method, args, timestamp);
       if (settings.flushOnEvent && isTruthy(settings.transport)) {
         this.pendingFlush = settledFlush(this.client.flush(settings.transport), settings.onError);
       }
     } catch (error) {
       settings.onError(error);
+    }
+  }
+
+  /**
+   * Skips the breadcrumb when browser breadcrumbs already record this console, or when the client's breadcrumb
+   * provider owns the trail, as `@logbrew/node` does with its own console breadcrumbs.
+   * @param {ConsoleMethodName} method
+   * @param {readonly unknown[]} args
+   * @param {unknown} timestamp
+   * @returns {void}
+   */
+  recordBreadcrumb(method, args, timestamp) {
+    const { client } = this;
+    const breadcrumb = consoleBreadcrumb(method, args);
+    if (this.breadcrumbs && breadcrumb !== undefined && client.breadcrumbProvider === undefined && !watchesConsole(client)) {
+      client.addBreadcrumb(breadcrumb, timestamp);
     }
   }
 
