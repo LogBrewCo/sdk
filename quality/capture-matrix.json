@@ -1078,7 +1078,7 @@
       "inputs": "b9076de7c3f0c589897527199a052a6e1dfb5fcc8abc69c4076d13c90d18b323"
     },
     "php/logbrew-php": {
-      "share": 91.7,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
@@ -1089,7 +1089,7 @@
         "metrics": "sent",
         "user": "sent",
         "session": "n/a",
-        "source": "missing",
+        "source": "sent",
         "release": "sent",
         "environment": "sent",
         "service": "sent"
@@ -1097,18 +1097,16 @@
       "not_applicable": {
         "session": "a server request has no client session"
       },
-      "missing": [
-        "source"
-      ],
+      "missing": [],
       "events": {
         "issue": 1,
         "log": 3,
         "metric": 2,
         "span": 2
       },
-      "method": "Plain PHP request handling under the PHP built-in server: per request, LogBrewHttpRequestTelemetry from the incoming traceparent, the documented client context for service, environment, and release, LogBrewTelemetry with the request user, LogBrewPsrLogger, an issue from IssueDiagnostics::fromThrowable for the thrown error, finishSpanAndMetric, and shutdown through HttpTransport; one request that succeeds and one that throws; the package's framework bridges are Symfony and Laravel, and plain PHP has no framework that catches errors, so the documented helpers are the capture path",
+      "method": "Plain PHP request handling under the PHP built-in server: per request, LogBrewHttpRequestTelemetry from the incoming traceparent with setRequestSource from the query string, Referer, and Host, the documented client context for service, environment, and release, LogBrewTelemetry with the request user, LogBrewPsrLogger, an issue from IssueDiagnostics::fromThrowable for the thrown error, finishSpanAndMetric, and shutdown through HttpTransport; one request that succeeds and one that throws; the package's framework bridges are Symfony and Laravel, and plain PHP has no framework that catches errors, so the documented helpers are the capture path",
       "probe": "tools/capture-matrix/probes/php/logbrew-php",
-      "inputs": "258e61167bd25f6b2ed60db364e388a201ef83cd6c979af03b4a284cd357b434"
+      "inputs": "0be87ae2d2965b880a372fb7c1419b329378b37ae28107c383cd5e3038bcbad3"
     },
     "python/langchain_logbrew": {
       "share": 90.9,
