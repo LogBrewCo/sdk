@@ -533,7 +533,7 @@ const durablePublicationFailures = [
     }
   ];
 
-test("persistent admission retains events after post-publication cleanup failures", (t) => {
+test("persistent admission retains events after post-publication file removal failures", (t) => {
   for (const scenario of durablePublicationFailures) {
     const parent = temporaryParent(t);
     const state = { appendFsyncs: 0, armed: false, injected: 0 };
