@@ -307,6 +307,20 @@ function patchNavigation(browserWindow, add) {
 /**
  * @param {BrowserWindow} browserWindow
  * @param {BreadcrumbClient} client
+ * @param {AddBreadcrumb} add
+ * @returns {Restore[]}
+ */
+function patchWatchedConsole(browserWindow, client, add) {
+  const restores = patchConsole(browserWindow.console ?? globalThis.console, add);
+  watchConsole(client, true);
+  return [...restores, () => {
+    watchConsole(client, false);
+  }];
+}
+
+/**
+ * @param {BrowserWindow} browserWindow
+ * @param {BreadcrumbClient} client
  * @param {BrowserBreadcrumbOptions} [options]
  * @returns {Restore}
  */
@@ -332,11 +346,7 @@ function installBrowserBreadcrumbs(browserWindow, client, {
   /** @type {Restore[]} */
   const restores = [];
   if (captureConsole) {
-    restores.push(...patchConsole(browserWindow.console ?? globalThis.console, add));
-    watchConsole(client, true);
-    restores.push(() => {
-      watchConsole(client, false);
-    });
+    restores.push(...patchWatchedConsole(browserWindow, client, add));
   }
   if (network) {
     restores.push(...patchFetch(browserWindow, add, ignored), ...patchXhr(browserWindow, add, ignored));

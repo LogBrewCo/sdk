@@ -3,12 +3,14 @@ const { NULL_VALUE } = require("./null-value.cjs");
 
 /**
  * @import { Metadata } from "./index.cjs"
+ * @import { BreadcrumbTarget } from "./log-breadcrumbs.cjs"
  * @typedef {(reason: unknown) => void} ErrorHandler
  * @typedef {Readonly<{
  *   log: (id: string, timestamp: unknown, attributes: Readonly<Record<string, unknown>>) => void,
  *   flush: (transport: unknown) => Promise<unknown>,
  *   pendingEvents: () => number
  * }>} CaptureClient
+ * @typedef {CaptureClient & BreadcrumbTarget} BreadcrumbCaptureClient
  * @typedef {{
  *   transport: unknown,
  *   flushOnEvent: boolean,
