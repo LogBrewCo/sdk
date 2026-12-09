@@ -87,6 +87,12 @@ For browser React apps, prefer a browser-scoped public key through `clientKey`. 
 
 After `captureReactRouterNavigation()` or the React Router hooks record a route span, every later event from the client, such as an error, action, or log, carries that route's `traceId` and `spanId` in `context.trace`.
 
+## Campaign Attribution
+
+`createLogBrewReactClient()` records where a visit came from. On the first page of a browser tab session, it reads `utm_source`, `utm_medium`, and `utm_campaign` from the page URL and the host name of the referring site, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on every event of that session. Later pages in the same tab keep the first values, and `installLogBrewBrowser()` reads the same values, so both packages report 1 source for the visit.
+
+The client reads nothing else from the URL or the referrer. Tags that you set in `context.tags` win. Set `captureAttribution: false` to turn this off. A client that you create during a server render has no browser window and adds no tags.
+
 ## Read Events Back
 
 A successful send shows that LogBrew accepted the request. It does not show

@@ -1,5 +1,6 @@
 const React = require("react");
 const {
+  addBrowserAttributionContext,
   createIssueAttributesFromError,
   createLogBrewSession,
   createTraceparent,
@@ -17,11 +18,12 @@ const navigationTraces = new WeakMap();
 
 function createLogBrewReactClient({
   apiKey,
+  captureAttribution = true,
   clientKey,
   context,
   eventFilter,
   sdkName = "logbrew-react",
-  sdkVersion = "0.1.8",
+  sdkVersion = "0.1.9",
   maxQueueSize,
   maxRetries = 2,
   onEventDropped,
@@ -37,7 +39,7 @@ function createLogBrewReactClient({
     : createLogBrewSession({ storage: defaultSessionStorage() });
   const client = LogBrewClient.create({
     apiKey: authKey,
-    context,
+    context: captureAttribution === false ? context : addBrowserAttributionContext(context, globalThis.window),
     eventFilter,
     maxQueueSize,
     maxRetries,

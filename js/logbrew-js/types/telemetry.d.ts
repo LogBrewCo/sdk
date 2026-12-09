@@ -54,6 +54,16 @@ type TelemetryContext = {
   tags?: Record<string, string>;
 };
 
+/**
+ * Add where the browser tab session came from to `context.tags`: `utm_source`, `utm_medium`, and
+ * `utm_campaign` from the landing URL and `referrer_domain` from an outside referring site. The first
+ * page of the session sets them in `sessionStorage`; later pages keep them. Tags in `context` win.
+ */
+declare function addBrowserAttributionContext(
+  context: TelemetryContext | undefined,
+  browserWindow: unknown
+): TelemetryContext | undefined;
+
 /** Canonical user-facing severity categories accepted by LogBrew. */
 type Severity = "info" | "warning" | "error" | "critical";
 
@@ -169,3 +179,4 @@ export type {
   TelemetrySubjectContext,
   TelemetryTraceContext
 };
+export { addBrowserAttributionContext };

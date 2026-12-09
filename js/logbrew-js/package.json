@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/sdk",
-  "version": "0.1.50",
+  "version": "0.1.51",
   "description": "Public LogBrew JavaScript SDK for building, validating, and flushing event batches.",
   "type": "module",
   "main": "./index.cjs",
@@ -43,6 +43,7 @@
   },
   "files": [
     "index.cjs",
+    "attribution.cjs",
     "browser-breadcrumbs.cjs",
     "core.cjs",
     "capture-support.cjs",

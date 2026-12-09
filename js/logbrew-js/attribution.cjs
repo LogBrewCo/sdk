@@ -1,7 +1,11 @@
-import { callMethod, isRecord, readField } from "./values.js";
+"use strict";
+
+const { propertyOf } = require("./error-details.cjs");
+const { callStorage } = require("./session.cjs");
+const { isRecord } = require("./validation.cjs");
 
 /**
- * @import { TelemetryContext } from "@logbrew/sdk"
+ * @import { TelemetryContext } from "./index.cjs"
  */
 
 const SESSION_ITEM = "logbrew.attribution.v1";
@@ -60,20 +64,7 @@ function parseUrl(value) {
  */
 function safeProperty(value, key) {
   try {
-    return readField(value, key);
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * @param {unknown} storage
- * @returns {string | undefined}
- */
-function savedText(storage) {
-  try {
-    const text = callMethod(storage, "getItem", [SESSION_ITEM]);
-    return typeof text === "string" ? text : undefined;
+    return propertyOf(value, key);
   } catch {
     return undefined;
   }
@@ -100,8 +91,8 @@ function savedTags(saved) {
  * @returns {Record<string, string> | undefined}
  */
 function readSaved(storage) {
-  const text = savedText(storage);
-  if (text === undefined) {
+  const text = callStorage(storage, "getItem", [SESSION_ITEM]);
+  if (typeof text !== "string") {
     return undefined;
   }
   try {
@@ -132,7 +123,7 @@ function isOutsideReferrer(referrer, location) {
 function landingTags(browserWindow) {
   /** @type {Record<string, string>} */
   const tags = {};
-  const location = parseUrl(readField(safeProperty(browserWindow, "location"), "href"));
+  const location = parseUrl(safeProperty(safeProperty(browserWindow, "location"), "href"));
   for (const key of CAMPAIGN_KEYS) {
     const value = cleanValue(location?.searchParams.get(key));
     if (value !== undefined) {
@@ -157,11 +148,7 @@ function browserAttributionTags(browserWindow) {
     return saved;
   }
   const tags = landingTags(browserWindow);
-  try {
-    callMethod(storage, "setItem", [SESSION_ITEM, JSON.stringify(tags)]);
-  } catch {
-    return tags;
-  }
+  callStorage(storage, "setItem", [SESSION_ITEM, JSON.stringify(tags)]);
   return tags;
 }
 
@@ -170,7 +157,7 @@ function browserAttributionTags(browserWindow) {
  * @param {Readonly<Record<string, string>>} tags
  * @returns {TelemetryContext | undefined}
  */
-function addBrowserAttributionContext(context, tags) {
+function addTags(context, tags) {
   if (Object.keys(tags).length === NO_TAGS) {
     return context;
   }
@@ -178,12 +165,23 @@ function addBrowserAttributionContext(context, tags) {
     return { schemaVersion: CONTEXT_SCHEMA_VERSION, tags };
   }
   if (!isRecord(context)
-    || readField(context, "schemaVersion") !== CONTEXT_SCHEMA_VERSION
-    || (readField(context, "tags") !== undefined && !isRecord(readField(context, "tags")))) {
+    || context.schemaVersion !== CONTEXT_SCHEMA_VERSION
+    || (context.tags !== undefined && !isRecord(context.tags))) {
     return context;
   }
   const merged = { ...tags, ...context.tags };
   return Object.keys(merged).length > MAX_CONTEXT_TAGS ? context : { ...context, tags: merged };
 }
 
-export { addBrowserAttributionContext, browserAttributionTags };
+/**
+ * Adds where the browser tab session came from to a context: the landing URL's campaign values and
+ * the referring site's host name, kept from the first page of the session. App tags win.
+ * @param {TelemetryContext | undefined} context
+ * @param {unknown} browserWindow
+ * @returns {TelemetryContext | undefined}
+ */
+function addBrowserAttributionContext(context, browserWindow) {
+  return addTags(context, browserAttributionTags(browserWindow));
+}
+
+module.exports = { addBrowserAttributionContext };

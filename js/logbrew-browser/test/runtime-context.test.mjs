@@ -38,9 +38,9 @@ const acceptingTransport = {
   }
 };
 
-test("browser package requires a core with the session helper", () => {
+test("browser package requires a core with the session and visit source helpers", () => {
   const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(manifest.peerDependencies["@logbrew/sdk"], "^0.1.48");
+  assert.equal(manifest.peerDependencies["@logbrew/sdk"], "^0.1.51");
 });
 
 function lowEntropyNavigator() {

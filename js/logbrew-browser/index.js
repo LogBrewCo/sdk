@@ -1,5 +1,6 @@
 /* @ts-self-types="./index.d.ts" */
 import {
+  addBrowserAttributionContext,
   LogBrewClient,
   PRODUCT_ANALYTICS_SCHEMA_VERSION,
   RecordingTransport,
@@ -12,7 +13,6 @@ import {
 import { transportResponse } from "./rate-limit-response.js";
 import { createAnonymousSubject } from "./anonymous-subject.js";
 import { createBeaconTransport } from "./beacon-transport.js";
-import { addBrowserAttributionContext, browserAttributionTags } from "./attribution.js";
 import { addBrowserRuntimeContext } from "./runtime-context.js";
 import {
   captureBrowserFetchSpan,
@@ -93,7 +93,7 @@ const DEFAULT_SDK_NAME = "logbrew-browser";
 const CLIENT_REPORT_STORE = Symbol.for("@logbrew/sdk.clientReportStore");
 const CONTEXT_PROVIDER = Symbol.for("@logbrew/sdk.contextProvider");
 const CONTEXT_SCHEMA_VERSION = 1;
-const DEFAULT_SDK_VERSION = "0.1.28";
+const DEFAULT_SDK_VERSION = "0.1.29";
 const DEFAULT_ENDPOINT = "https://api.logbrew.co/v1/events";
 const DEFAULT_MAX_KEEPALIVE_BODY_BYTES = 64 * 1024;
 const MAX_PRODUCT_ANALYTICS_SURFACE_LENGTH = 256;
@@ -218,7 +218,7 @@ export function installLogBrewBrowser(options = {}) {
     ...options,
     context: options.captureAttribution === false
       ? options.context
-      : addBrowserAttributionContext(options.context, browserAttributionTags(browserWindow)),
+      : addBrowserAttributionContext(options.context, browserWindow),
     browserNavigator: options.browserNavigator ?? browserWindow.navigator,
     [CLIENT_REPORT_STORE]: options.persistOffline
       ? createBrowserClientReportStore(sessionStorageOf(browserWindow), options.persistOffline.storageKey)

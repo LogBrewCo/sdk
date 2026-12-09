@@ -5,6 +5,7 @@ import type {
   RecordingTransport,
   SdkError,
   TransportError,
+  addBrowserAttributionContext,
   createBaggage,
   createIssueAttributesFromError,
   createLogBrewOpenTelemetrySpanExporter,
@@ -36,6 +37,7 @@ import type {
 declare const sdk: {
   PRODUCT_ANALYTICS_KINDS: typeof PRODUCT_ANALYTICS_KINDS;
   PRODUCT_ANALYTICS_SCHEMA_VERSION: typeof PRODUCT_ANALYTICS_SCHEMA_VERSION;
+  addBrowserAttributionContext: typeof addBrowserAttributionContext;
   createBaggage: typeof createBaggage;
   createIssueAttributesFromError: typeof createIssueAttributesFromError;
   createLogBrewOpenTelemetrySpanExporter: typeof createLogBrewOpenTelemetrySpanExporter;
@@ -137,6 +139,7 @@ export type {
 export {
   PRODUCT_ANALYTICS_KINDS,
   PRODUCT_ANALYTICS_SCHEMA_VERSION,
+  addBrowserAttributionContext,
   createBaggage,
   createIssueAttributesFromError,
   createLogBrewOpenTelemetrySpanExporter,

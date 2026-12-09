@@ -3,6 +3,7 @@ import sdk from "./index.cjs";
 export const {
   PRODUCT_ANALYTICS_KINDS,
   PRODUCT_ANALYTICS_SCHEMA_VERSION,
+  addBrowserAttributionContext,
   createBaggage,
   createIssueAttributesFromError,
   createNetworkMilestoneAttributes,
