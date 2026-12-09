@@ -66,7 +66,8 @@ for (const [format, browser] of Object.entries(packages)) {
     };
     assert.deepEqual(eventTags(context), [expected, expected]);
     assert.equal(context.client.previewJson().includes("a@b.test"), false);
-    assert.equal(context.client.previewJson().includes("4821"), false);
+    assert.equal(context.client.previewJson().includes("gardens"), false);
+    assert.equal(context.client.previewJson().includes("page=2"), false);
   });
 
   test(`${format}: later pages in the tab session keep the first touch`, () => {
