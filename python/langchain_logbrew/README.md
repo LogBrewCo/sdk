@@ -1,0 +1,100 @@
+# langchain-logbrew
+
+LangChain agent middleware for [LogBrew](https://logbrew.co) error tracking and tracing.
+Add one middleware to `create_agent` and every agent run shows up in LogBrew as a trace:
+
+- one `invoke_agent` span for the run
+- one `chat` span per model call, with the provider, model, input and output tokens, and finish reason
+- one `execute_tool` span per tool call, with the tool name and call ID
+- one issue, with the stack trace, for each model or tool exception, linked to the run's trace
+
+The middleware never sends prompts, model output, or tool arguments.
+Span metadata uses the OpenTelemetry GenAI names (`gen_ai.request.model`,
+`gen_ai.usage.input_tokens`, and so on).
+
+LogBrew has a free plan that needs no card.
+
+## Install
+
+```bash
+python3 -m pip install langchain-logbrew
+```
+
+`langchain-logbrew` needs Python 3.10 or newer, `langchain` 1.0 or newer, and
+`logbrew-sdk`.
+
+## Use
+
+Create a LogBrew project, then put its server ingest key in
+`LOGBREW_SERVER_API_KEY`. Any LangChain chat model works; this example uses
+`langchain-anthropic`.
+
+```python
+from langchain.agents import create_agent
+from langchain_core.tools import tool
+from logbrew_sdk import HttpTransport, LogBrewClient
+
+from langchain_logbrew import LogBrewMiddleware
+
+client = LogBrewClient.create(transport=HttpTransport())
+
+
+@tool
+def lookup_order(order_id: str) -> str:
+    """Look up an order."""
+    return f"order {order_id} shipped"
+
+
+agent = create_agent(
+    "anthropic:claude-sonnet-4-5",
+    tools=[lookup_order],
+    middleware=[LogBrewMiddleware(client, agent_name="support")],
+)
+
+agent.invoke({"messages": [{"role": "user", "content": "Where is order 42?"}]})
+client.shutdown()
+```
+
+The client sends events in the background. Call `client.shutdown()` before a
+short script or job exits, so the last events reach LogBrew.
+
+Put `LogBrewMiddleware` first in the `middleware` list. LangChain runs the first
+middleware as the outermost layer, so LogBrew records each call after the retry,
+fallback, and other middleware inside it have finished.
+
+## Options
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `agent_name` | `None` | Names the agent in span names and in `gen_ai.agent.name`. |
+| `capture_errors` | `True` | Sends model and tool exceptions as LogBrew issues. Spans still get the `error` status when it is off. |
+
+## How errors work
+
+When a model or tool raises an exception, the middleware marks that span and the
+run's `invoke_agent` span as `error`, sends an issue with the stack trace, and
+raises the same exception again. Your agent behaves the same with or without
+LogBrew.
+
+A tool that returns an error message (a `ToolMessage` with the `error` status)
+marks its span as `error` and sends no issue, because the agent can still
+recover from it.
+
+## Join a request trace
+
+Inside a request traced by a LogBrew framework package, such as `logbrew-flask`,
+`logbrew-fastapi`, or `logbrew-django`, the agent run becomes a child of that
+request. Logs and errors that your tools report through LogBrew during a call
+carry the call's trace and span IDs.
+
+## Read the data
+
+Read the traces and issues in the LogBrew dashboard, or with the CLI:
+
+```bash
+logbrew read traces --project '<project_id>' --service '<service_name>' --json
+logbrew read issues --project '<project_id>' --service '<service_name>' --json
+```
+
+Any AI agent can read them through the LogBrew MCP server at
+`https://logbrew.co/mcp`.

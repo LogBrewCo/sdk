@@ -78,6 +78,7 @@ tests/test_release_metadata.py	*	ihas	user-token
 .github/workflows/**	*	ihas	signing keys
 quality/tool-matrix.toml	credential	re	^(?:uses|commands) = \[(?i:.*"rubygems/configure-rubygems-credentials")
 python/llama_index_observability_logbrew/tests/test_handler.py	secret	line	ORDER_ID = "ord_secret_77"
+python/langchain_logbrew/tests/test_middleware.py	customer	line	CARD_MESSAGE = "customer card 4111 1111 1111 1111"
 quality/tool-matrix.toml	restore	re	^(?:uses|commands) = \[(?i:.*"dotnet restore")
 quality/tool-matrix.toml	credential,restore	re	^(?:uses|commands) = \[(?i:.*"rubygems/configure-rubygems-credentials".*"dotnet restore"|.*"dotnet restore".*"rubygems/configure-rubygems-credentials")
 quality/tool-matrix.toml	token	has	endpoints, options, tokens, and intake status sequences

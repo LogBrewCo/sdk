@@ -21,6 +21,8 @@ DEFAULT_PATHS = (
     ROOT / "python" / "logbrew_django" / "examples",
     ROOT / "python" / "llama_index_observability_logbrew" / "src",
     ROOT / "python" / "llama_index_observability_logbrew" / "tests",
+    ROOT / "python" / "langchain_logbrew" / "src",
+    ROOT / "python" / "langchain_logbrew" / "tests",
     ROOT / "apps" / "huggingface",
     ROOT / "apps" / "open-webui",
     ROOT / "apps" / "dify",

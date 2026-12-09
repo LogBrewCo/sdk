@@ -57,7 +57,14 @@ RUFF_CACHE_DIR="$cache_dir/ruff" "$tool_ruff" check \
   RUFF_CACHE_DIR="$cache_dir/ruff" "$tool_ruff" format --check src tests
 )
 
-MYPYPATH="$repo_root/python/logbrew_py/src:$repo_root/python/logbrew_py/tests:$repo_root/python/logbrew_fastapi/src:$repo_root/python/logbrew_fastapi/tests:$repo_root/python/logbrew_flask/src:$repo_root/python/logbrew_django/src:$repo_root/python/logbrew_django/tests:$repo_root/python/llama_index_observability_logbrew/src" "$tool_python" -m mypy \
+# The LangChain middleware uses the same all-rules policy as Flask.
+(
+  cd "$repo_root/python/langchain_logbrew"
+  RUFF_CACHE_DIR="$cache_dir/ruff" "$tool_ruff" check src tests
+  RUFF_CACHE_DIR="$cache_dir/ruff" "$tool_ruff" format --check src tests
+)
+
+MYPYPATH="$repo_root/python/logbrew_py/src:$repo_root/python/logbrew_py/tests:$repo_root/python/logbrew_fastapi/src:$repo_root/python/logbrew_fastapi/tests:$repo_root/python/logbrew_flask/src:$repo_root/python/logbrew_django/src:$repo_root/python/logbrew_django/tests:$repo_root/python/llama_index_observability_logbrew/src:$repo_root/python/langchain_logbrew/src" "$tool_python" -m mypy \
   --strict \
   --python-version 3.10 \
   --explicit-package-bases \
@@ -76,6 +83,8 @@ MYPYPATH="$repo_root/python/logbrew_py/src:$repo_root/python/logbrew_py/tests:$r
   python/logbrew_django/tests \
   python/llama_index_observability_logbrew/src \
   python/llama_index_observability_logbrew/tests \
+  python/langchain_logbrew/src \
+  python/langchain_logbrew/tests \
   scripts/check_python_sources.py
 
 # The capture matrix tool reads TOML with the standard library, which needs Python 3.11.

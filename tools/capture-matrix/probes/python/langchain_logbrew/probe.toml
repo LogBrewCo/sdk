@@ -1,0 +1,8 @@
+family = "python"
+method = "LangChain create_agent with LogBrewMiddleware first in the middleware list on a LogBrewClient with HttpTransport, a fake tool-calling chat model in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises"
+run = ["{work}/venv/bin/python", "-I", "probe.py"]
+inputs = ["python/langchain_logbrew", "python/logbrew_py"]
+
+[not_applicable]
+session = "an agent run has no client session"
+source = "an agent run handles no inbound HTTP request; the Django, Flask, and FastAPI packages record the visit source"

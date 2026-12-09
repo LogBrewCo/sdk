@@ -1120,6 +1120,39 @@
       "probe": "tools/capture-matrix/probes/php/logbrew-php",
       "inputs": "258e61167bd25f6b2ed60db364e388a201ef83cd6c979af03b4a284cd357b434"
     },
+    "python/langchain_logbrew": {
+      "share": 90.9,
+      "signals": {
+        "errors": "sent",
+        "stack": "sent",
+        "breadcrumbs": "sent",
+        "logs": "sent",
+        "requests": "sent",
+        "traces": "sent",
+        "metrics": "missing",
+        "user": "sent",
+        "session": "n/a",
+        "source": "n/a",
+        "release": "sent",
+        "environment": "sent",
+        "service": "sent"
+      },
+      "not_applicable": {
+        "session": "an agent run has no client session",
+        "source": "an agent run handles no inbound HTTP request; the Django, Flask, and FastAPI packages record the visit source"
+      },
+      "missing": [
+        "metrics"
+      ],
+      "events": {
+        "issue": 1,
+        "log": 2,
+        "span": 7
+      },
+      "method": "LangChain create_agent with LogBrewMiddleware first in the middleware list on a LogBrewClient with HttpTransport, a fake tool-calling chat model in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises",
+      "probe": "tools/capture-matrix/probes/python/langchain_logbrew",
+      "inputs": "44eb14716244270dca29ee197166430c0ab5d5eebf680f633b0c98d1a585c1ae"
+    },
     "python/llama_index_observability_logbrew": {
       "share": 72.7,
       "signals": {
@@ -1183,7 +1216,7 @@
       },
       "method": "Django 5.2 project with LogBrewDjangoMiddleware first, configure_logbrew with an HttpTransport and capture_request_metrics, LogBrewLoggingHandler on the app logger, and a later middleware that calls set_logbrew_user; one request that succeeds and one that raises, through Django's test client and WSGI handler",
       "probe": "tools/capture-matrix/probes/python/logbrew_django",
-      "inputs": "81fc2e95d7d8451978bbca97f22bdf91f25aa714db8cdeb21c4475cbb0ca21d7"
+      "inputs": "ef8a73b62d2d38d857f3f42b062263f7c6a2b971a05810803b19be84bb3f717c"
     },
     "python/logbrew_fastapi": {
       "share": 100.0,
@@ -1214,7 +1247,7 @@
       },
       "method": "FastAPI app with init_logbrew, an HttpTransport, capture_request_metrics, the returned logging handler on the app logger, and set_logbrew_user in a dependency; one request that succeeds and one that raises, through Starlette's TestClient with the app lifespan",
       "probe": "tools/capture-matrix/probes/python/logbrew_fastapi",
-      "inputs": "09cce2e9b2b3aefedc42348bc204f732d35bb0e6418dc1a828039829ba808fa9"
+      "inputs": "32e0556dadf114b0b013d4a5289c64b8c991945235e955ac42ea71c374386934"
     },
     "python/logbrew_flask": {
       "share": 100.0,
@@ -1245,7 +1278,7 @@
       },
       "method": "Flask 3 app with init_logbrew, an HttpTransport, capture_request_metrics, LogBrewLoggingHandler on app.logger, and set_logbrew_user in a before_request hook; one request that succeeds and one that raises, through Werkzeug's test client",
       "probe": "tools/capture-matrix/probes/python/logbrew_flask",
-      "inputs": "773e5d4140c9eb6600f46086624b31aedc1c098fa701e08c4fabe284fc0fdc5a"
+      "inputs": "f3c16f500bef7e9412a3f343383eb96510c26b0aec31a87cef54bf96de3ac2c4"
     },
     "python/logbrew_py": {
       "share": 100.0,
@@ -1276,7 +1309,7 @@
       },
       "method": "LogBrewClient with HttpTransport and a documented session context, LogBrewLoggingHandler on a stdlib logger, use_logbrew_trace from an incoming traceparent with set_logbrew_user, a span from span_attributes_from_trace_context, an explicit metric, and an issue from create_issue_attributes_from_exception for a raised error; the core has no framework hooks, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/python/logbrew_py",
-      "inputs": "26c65da9a2bec4bc7fe314fdc4123791bc5f90c98194f4d478cc2f5c9f210bda"
+      "inputs": "2cb9a73bbeb86a48968a132812a0a821e88737bac86ba22352ef4177c176c956"
     },
     "ruby/logbrew-ruby": {
       "share": 91.7,
