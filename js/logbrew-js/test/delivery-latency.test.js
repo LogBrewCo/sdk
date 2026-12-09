@@ -66,29 +66,28 @@ async function firstSendOrDeadline(firstSend) {
   }
 }
 
-await test("a single event is delivered within about one second by default", async () => {
+/**
+ * @param {readonly TimedSend[]} sends
+ * @param {number} capturedAt
+ * @returns {void}
+ */
+function assertSingleBurstWindow(sends, capturedAt) {
+  assert.equal(sends.length, ONE_REQUEST, "the default interval must deliver the burst within 1.5 s");
+  const [first] = sends;
+  assert.ok(first !== undefined && first.at - capturedAt >= MIN_BATCH_WINDOW_MS, "the burst still waits for its batch window");
+  assert.deepEqual(sends.map(({ events }) => events), [BURST_SIZE]);
+}
+
+await test("a burst inside the default delivery window goes out as one request after about one second", async () => {
   const transport = timedTransport();
   const client = createClient(transport);
   const capturedAt = performance.now();
-  client.log("evt_log_001", timestamp, { level: "info", message: "checkout ready" });
-
-  await firstSendOrDeadline(transport.firstSend);
-
-  assert.equal(transport.sends.length, ONE_REQUEST, "the default interval must deliver one event within 1.5 s");
-  const [first] = transport.sends;
-  assert.ok(first !== undefined && first.at - capturedAt >= MIN_BATCH_WINDOW_MS, "the first event still waits for its batch window");
-  await client.shutdown();
-});
-
-await test("a burst inside the delivery window still goes out as one request", async () => {
-  const transport = timedTransport();
-  const client = createClient(transport);
   for (const index of Array.from({ length: BURST_SIZE }).keys()) {
     client.log(`evt_log_${index}`, timestamp, { level: "info", message: "burst" });
   }
 
   await firstSendOrDeadline(transport.firstSend);
 
-  assert.deepEqual(transport.sends.map(({ events }) => events), [BURST_SIZE]);
+  assertSingleBurstWindow(transport.sends, capturedAt);
   await client.shutdown();
 });

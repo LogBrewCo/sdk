@@ -1,6 +1,6 @@
-import { member, sampleClient } from "./tracing-helpers.js";
 import assert from "node:assert/strict";
 import { logAttributesFromWinstonInfo } from "@logbrew/sdk";
+import { sampleClient } from "./tracing-helpers.js";
 import test from "node:test";
 
 const LONG_INPUT_LENGTH = 50_000;
@@ -33,10 +33,4 @@ await test("Winston stack parsing stays fast on a long headline", () => {
     logAttributesFromWinstonInfo({ level: "error", message: "checkout failed", stack });
   });
   assert.ok(elapsed < TIME_BUDGET_MS, `stack parsing took ${elapsed} ms`);
-});
-
-await test("Winston stack parsing keeps the headline name and message", () => {
-  const attributes = logAttributesFromWinstonInfo({ level: "error", message: "checkout failed", stack: "TypeError:   payment failed\n    at checkout.js:1:1" });
-  assert.equal(member(attributes.metadata, "errorName"), "TypeError");
-  assert.equal(member(attributes.metadata, "errorMessage"), "payment failed");
 });

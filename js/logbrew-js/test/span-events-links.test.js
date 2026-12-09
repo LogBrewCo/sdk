@@ -72,54 +72,59 @@ function unsafeSpanEvents() {
   ];
 }
 
-await test("negative span duration fails validation", () => {
+await test("span validation rejects negative duration and oversized events or links", () => {
   const client = sampleClient();
-  assert.throws(
-    () => {
-      client.span("evt_span_001", TIMESTAMP, {
-        durationMs: NEGATIVE_DURATION_MS,
-        name: "GET /health",
-        spanId: "span_001",
-        status: "ok",
-        traceId: "trace_001"
-      });
-    },
-    /span durationMs must be non-negative/u
-  );
+  /** @type {readonly (readonly [() => void, RegExp])[]} */
+  const cases = [
+    [
+      () => {
+        client.span("evt_span_001", TIMESTAMP, {
+          durationMs: NEGATIVE_DURATION_MS,
+          name: "GET /health",
+          spanId: "span_001",
+          status: "ok",
+          traceId: "trace_001"
+        });
+      },
+      /span durationMs must be non-negative/u
+    ],
+    [
+      () => {
+        client.span("evt_span_many_events", TIMESTAMP, {
+          events: Array.from({ length: OVER_LIMIT }, (_entry, index) => ({ name: `step.${index}` })),
+          name: "GET /health",
+          spanId: "span_001",
+          status: "ok",
+          traceId: "trace_001"
+        });
+      },
+      /span events must contain at most 8 entries/u
+    ],
+    [
+      () => {
+        client.span("evt_span_many_links", TIMESTAMP, {
+          links: Array.from({ length: OVER_LIMIT }, (_entry, index) => ({
+            spanId: LINKED_SPAN_ID,
+            traceId: String(index + NEXT).padStart(TRACE_ID_LENGTH, "0")
+          })),
+          name: "queue publish email.welcome",
+          spanId: SPAN_ID,
+          status: "ok",
+          traceId: TRACE_ID
+        });
+      },
+      /span links must contain at most 8 entries/u
+    ]
+  ];
+  for (const [run, pattern] of cases) {
+    assert.throws(run, pattern);
+  }
 });
 
-await test("span events serialize bounded primitive metadata", () => {
+await test("span events and links serialize bounded primitive metadata", () => {
   const attributes = spanAttributesOfFirstEvent({
     durationMs: QUERY_DURATION_MS,
     events: unsafeSpanEvents(),
-    metadata: { service: "checkout" },
-    name: "postgresql SELECT orders.select_by_id",
-    spanId: "span_001",
-    status: "error",
-    traceId: "trace_001"
-  });
-
-  assert.deepEqual(field(attributes, "events"), EXPECTED_SPAN_EVENTS);
-});
-
-await test("too many span events fail validation", () => {
-  const client = sampleClient();
-  assert.throws(
-    () => {
-      client.span("evt_span_many_events", TIMESTAMP, {
-        events: Array.from({ length: OVER_LIMIT }, (_entry, index) => ({ name: `step.${index}` })),
-        name: "GET /health",
-        spanId: "span_001",
-        status: "ok",
-        traceId: "trace_001"
-      });
-    },
-    /span events must contain at most 8 entries/u
-  );
-});
-
-await test("span links serialize bounded primitive metadata", () => {
-  const attributes = spanAttributesOfFirstEvent({
     links: [
       {
         metadata: {
@@ -132,12 +137,14 @@ await test("span links serialize bounded primitive metadata", () => {
         traceId: LINKED_TRACE_ID
       }
     ],
-    name: "queue publish email.welcome",
+    metadata: { service: "checkout" },
+    name: "postgresql SELECT orders.select_by_id",
     spanId: SPAN_ID,
-    status: "ok",
+    status: "error",
     traceId: TRACE_ID
   });
 
+  assert.deepEqual(field(attributes, "events"), EXPECTED_SPAN_EVENTS);
   assert.deepEqual(field(attributes, "links"), [
     {
       metadata: {
@@ -151,85 +158,34 @@ await test("span links serialize bounded primitive metadata", () => {
   ]);
 });
 
-await test("too many span links fail validation", () => {
-  const client = sampleClient();
-  assert.throws(
-    () => {
-      client.span("evt_span_many_links", TIMESTAMP, {
-        links: Array.from({ length: OVER_LIMIT }, (_entry, index) => ({
-          spanId: LINKED_SPAN_ID,
-          traceId: String(index + NEXT).padStart(TRACE_ID_LENGTH, "0")
-        })),
-        name: "queue publish email.welcome",
-        spanId: SPAN_ID,
-        status: "ok",
-        traceId: TRACE_ID
-      });
-    },
-    /span links must contain at most 8 entries/u
-  );
-});
-
-await test("traceparent span helper preserves safe span events", () => {
-  const span = callUnchecked(spanAttributesFromTraceparent, [
-    TRACEPARENT,
+const TRACEPARENT_SPAN_INPUT = {
+  events: [
     {
-      events: [
-        {
-          metadata: {
-            hit: false,
-            ignored: { nested: true },
-            system: "redis"
-          },
-          name: "cache.lookup"
-        }
-      ],
-      name: "GET /orders/:id",
-      spanId: SPAN_ID,
-      status: "ok"
-    }
-  ]);
-
-  assert.deepEqual(field(span, "events"), [
-    {
-      metadata: {
-        hit: false,
-        system: "redis"
-      },
+      metadata: { hit: false, ignored: { nested: true }, system: "redis" },
       name: "cache.lookup"
     }
-  ]);
-});
-
-await test("traceparent span helper preserves safe span links", () => {
-  const span = callUnchecked(spanAttributesFromTraceparent, [
-    TRACEPARENT,
+  ],
+  links: [
     {
-      links: [
-        {
-          metadata: {
-            ignoredNested: { nope: true },
-            relation: "batch_item"
-          },
-          sampled: false,
-          spanId: LINKED_SPAN_ID,
-          traceId: LINKED_TRACE_ID
-        }
-      ],
-      name: "queue publish email.welcome",
-      spanId: SPAN_ID,
-      status: "ok"
-    }
-  ]);
-
-  assert.deepEqual(field(span, "links"), [
-    {
-      metadata: {
-        relation: "batch_item"
-      },
+      metadata: { ignoredNested: { nope: true }, relation: "batch_item" },
       sampled: false,
       spanId: LINKED_SPAN_ID,
       traceId: LINKED_TRACE_ID
     }
-  ]);
+  ],
+  name: "GET /orders/:id",
+  spanId: SPAN_ID,
+  status: "ok"
+};
+
+await test("traceparent span helper preserves safe span events and links", () => {
+  const span = callUnchecked(spanAttributesFromTraceparent, [TRACEPARENT, TRACEPARENT_SPAN_INPUT]);
+
+  assert.deepEqual(field(span, "events"), [{ metadata: { hit: false, system: "redis" }, name: "cache.lookup" }]);
+  assert.deepEqual(field(span, "links"), [{
+    metadata: { relation: "batch_item" },
+    sampled: false,
+    spanId: LINKED_SPAN_ID,
+    traceId: LINKED_TRACE_ID
+  }]);
 });

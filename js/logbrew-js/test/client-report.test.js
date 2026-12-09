@@ -53,23 +53,30 @@ function heldTransport(record, released) {
 }
 
 /**
- * @param {string} name
  * @param {() => TransportError | Readonly<{ statusCode: number }>} failure
  * @returns {Promise<void>}
  */
-async function retryKeepsPendingReport(name, failure) {
-  await test(`drop counts stay pending after ${name} and the resent body reports them once`, async () => {
-    const client = overflowingClient(ONE);
-    const transport = new RecordingTransport([failure(), ACCEPTED, ACCEPTED]);
+async function retryKeepsPendingReport(failure) {
+  const client = overflowingClient(ONE);
+  const transport = new RecordingTransport([failure(), ACCEPTED, ACCEPTED]);
 
-    await assert.rejects(client.flush(transport));
-    await client.flush(transport);
-    log(client, "evt_log_003");
-    await client.flush(transport);
+  await assert.rejects(client.flush(transport));
+  await client.flush(transport);
+  log(client, "evt_log_003");
+  await client.flush(transport);
 
-    assert.equal(transport.sentBodies[SECOND], transport.sentBodies[FIRST]);
-    assert.deepEqual(reports(transport), [overflow(ONE), overflow(ONE), undefined]);
-  });
+  assert.equal(transport.sentBodies[SECOND], transport.sentBodies[FIRST]);
+  assert.deepEqual(reports(transport), [overflow(ONE), overflow(ONE), undefined]);
+}
+
+/**
+ * @param {RecordingTransport} transport
+ * @returns {void}
+ */
+function assertNoClientReport(transport) {
+  const body = parseJson(String(transport.lastBody()));
+  assert.ok(isRecord(body));
+  assert.deepEqual(Object.keys(body), ["sdk", "events"]);
 }
 
 /**
@@ -86,7 +93,30 @@ async function flushThreeBatches(client, transport) {
   await client.flush(transport);
 }
 
+/**
+ * @returns {Promise<void>}
+ */
+async function assertCleanBatchHasNoReport() {
+  const cleanClient = createClient();
+  log(cleanClient, "evt_log_clean");
+  const cleanTransport = RecordingTransport.alwaysAccept();
+  await cleanClient.flush(cleanTransport);
+  assertNoClientReport(cleanTransport);
+}
+
+/**
+ * @param {LogBrewClient} client
+ * @param {RecordingTransport} transport
+ * @returns {void}
+ */
+function assertClearedDropReport(client, transport) {
+  assert.deepEqual(reports(transport), [{ dropped_events: { event_too_large: 1, queue_overflow: 2 } }, undefined]);
+  assertNoClientReport(transport);
+  assert.equal(client.deliveryHealth().droppedByReason.queue_overflow, TWO);
+}
+
 await test("drop counts ride in the next batch and clear after a 2xx", async () => {
+  await assertCleanBatchHasNoReport();
   const client = createClient({ maxQueueSize: 1 });
   logAll(client, ["evt_log_001", "evt_log_002", "evt_log_003"]);
   logOversized(client);
@@ -95,23 +125,14 @@ await test("drop counts ride in the next batch and clear after a 2xx", async () 
   await client.flush(transport);
   log(client, "evt_log_004");
   await client.flush(transport);
-
-  assert.deepEqual(reports(transport), [{ dropped_events: { event_too_large: 1, queue_overflow: 2 } }, undefined]);
-  assert.equal(client.deliveryHealth().droppedByReason.queue_overflow, TWO);
+  assertClearedDropReport(client, transport);
 });
 
-await test("a batch without drops carries no client report", async () => {
-  const client = createClient();
-  log(client, "evt_log_001");
-  const transport = RecordingTransport.alwaysAccept();
-  await client.flush(transport);
-  const body = parseJson(String(transport.lastBody()));
-  assert.ok(isRecord(body));
-  assert.deepEqual(Object.keys(body), ["sdk", "events"]);
+await test("drop counts stay pending after transport failures and the resent body reports them once", async () => {
+  /** @type {readonly (() => TransportError | Readonly<{ statusCode: number }>)[]} */
+  const failures = [() => UNAVAILABLE, () => TransportError.network("offline")];
+  await Promise.all(failures.map(async (failure) => retryKeepsPendingReport(failure)));
 });
-
-await retryKeepsPendingReport("a 5xx", () => UNAVAILABLE);
-await retryKeepsPendingReport("a network error", () => TransportError.network("offline"));
 
 /**
  * @returns {{ readonly bodies: readonly unknown[], readonly release: AbortController, readonly transport: Transport }}

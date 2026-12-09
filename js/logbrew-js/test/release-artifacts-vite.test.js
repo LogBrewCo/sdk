@@ -110,24 +110,30 @@ await test("Vite release-artifact plugin can dry-run a hosted upload after manif
   });
 });
 
-await test("Vite hosted release-artifact upload requires project identity", () => {
-  assert.throws(
-    () => createLogBrewViteReleaseArtifactsPlugin({ ...IDENTITY, minifiedPathPrefix: CDN_PREFIX, upload: HOSTED_DRY_RUN }),
-    /hosted upload requires projectId/u
-  );
-});
-
-await test("Vite release-artifact upload rejects unsafe hosted endpoints before build output changes", () => {
-  assert.throws(pluginWithUpload({ ...HOSTED_DRY_RUN, endpoint: `${HOSTED_ENDPOINT}?marker=hidden#fragment` }), /must use https:\/\/api\.logbrew\.co/u);
-});
-
-await test("Vite release-artifact upload validates bounded retry settings", () => {
-  assert.throws(pluginWithUpload({ ...HOSTED_DRY_RUN, maxRetries: 11 }), /maxRetries must be an integer from 0 to 10/u);
-});
-
-await test("Vite release-artifact upload rejects unknown settings", () => {
-  const upload = { ...HOSTED_DRY_RUN, retryDelaySeconds: 1 };
-  assert.throws(pluginWithUpload(upload), /unknown upload option retryDelaySeconds/u);
+await test("Vite release-artifact upload rejects invalid configuration", () => {
+  const unknownUpload = { ...HOSTED_DRY_RUN, retryDelaySeconds: 1 };
+  /** @type {readonly (readonly [() => LogBrewViteReleaseArtifactsPlugin, RegExp])[]} */
+  const cases = [
+    [
+      () => createLogBrewViteReleaseArtifactsPlugin({ ...IDENTITY, minifiedPathPrefix: CDN_PREFIX, upload: HOSTED_DRY_RUN }),
+      /hosted upload requires projectId/u
+    ],
+    [
+      pluginWithUpload({ ...HOSTED_DRY_RUN, endpoint: `${HOSTED_ENDPOINT}?marker=hidden#fragment` }),
+      /must use https:\/\/api\.logbrew\.co/u
+    ],
+    [
+      pluginWithUpload({ ...HOSTED_DRY_RUN, maxRetries: 11 }),
+      /maxRetries must be an integer from 0 to 10/u
+    ],
+    [
+      pluginWithUpload(unknownUpload),
+      /unknown upload option retryDelaySeconds/u
+    ]
+  ];
+  for (const [createPlugin, pattern] of cases) {
+    assert.throws(createPlugin, pattern);
+  }
 });
 
 await test("Vite release-artifact upload failure exposes only a bounded status", async () => {

@@ -80,7 +80,11 @@ function assertStablePrivateJson(health) {
 function dropAcrossClockRegression(client, setNow) {
   client.log("evt_kept_clock", "2026-06-02T10:00:00Z", { level: "info", message: "kept" });
   client.log("evt_drop_clock_1", "2026-06-02T10:00:01Z", { level: "info", message: "drop" });
-  assert.equal(client.deliveryHealth().lastDroppedAtUnixMs, FIRST_CLOCK_MS);
+  const firstDrop = client.deliveryHealth();
+  assert.equal(firstDrop.droppedEvents, ONE);
+  assert.equal(firstDrop.lastDropReason, "queue_overflow");
+  assert.deepEqual(firstDrop.droppedByReason, { event_too_large: 0, evicted_for_fatal: 0, queue_bytes_overflow: 0, queue_overflow: 1 });
+  assert.equal(firstDrop.lastDroppedAtUnixMs, FIRST_CLOCK_MS);
 
   setNow(REGRESSED_CLOCK_MS);
   client.log("evt_drop_clock_2", "2026-06-02T10:00:02Z", { level: "info", message: "drop again" });
@@ -111,18 +115,6 @@ await test("delivery health snapshot reports exact retry acceptance with stable 
   const [firstBody, secondBody] = bodies;
   assert.equal(firstBody, secondBody);
   assertStablePrivateJson(health);
-});
-
-await test("delivery health snapshot reports bounded queue drops by stable reason", () => {
-  const client = sampleClient({ maxQueueSize: 1 });
-  client.log("evt_kept_001", "2026-06-02T10:00:00Z", { level: "info", message: "kept" });
-  client.log("evt_dropped_001", "2026-06-02T10:00:01Z", { level: "info", message: "dropped" });
-
-  const health = client.deliveryHealth();
-  assert.equal(health.droppedEvents, ONE);
-  assert.equal(health.lastDropReason, "queue_overflow");
-  assert.deepEqual(health.droppedByReason, { event_too_large: 0, evicted_for_fatal: 0, queue_bytes_overflow: 0, queue_overflow: 1 });
-  assert.equal(health.lastDroppedAtUnixMs > NONE, true);
 });
 
 await test("delivery health timestamps do not move backward when the wall clock regresses", async () => {

@@ -34,16 +34,10 @@ function assertDrainedWithoutTimer(client, timers) {
   assert.equal(hasActiveTimer(timers), false);
 }
 
-await test("previewJson contains all supported event types", () => {
+await test("previewJson and flush deliver all supported event types and clear the queue", async () => {
   const client = sampleClient();
   enqueueAll(client);
-  const payload = parseJson(client.previewJson());
-  assertEventTypes(payload);
-});
-
-await test("flush success clears the queue", async () => {
-  const client = sampleClient();
-  enqueueAll(client);
+  assertEventTypes(parseJson(client.previewJson()));
   const transport = RecordingTransport.alwaysAccept();
 
   const response = await client.flush(transport);
@@ -51,7 +45,7 @@ await test("flush success clears the queue", async () => {
   assert.equal(response.statusCode, STATUS_ACCEPTED);
   assert.equal(response.attempts, ONE_ATTEMPT);
   assert.equal(client.pendingEvents(), NO_EVENTS);
-  assert.match(transport.lastBody() ?? "", /"events"/u);
+  assertEventTypes(parseJson(transport.lastBody() ?? ""));
 });
 
 await test("manual flush clears backoff armed while it waited behind automatic delivery", async () => withFakeTimers(async (timers) => {
