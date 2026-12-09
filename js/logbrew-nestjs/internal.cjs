@@ -152,6 +152,28 @@ function statusCodeClass(statusCode) {
   return `${String(Math.floor(statusCode / STATUS_CLASS_SIZE))}xx`;
 }
 
+// Errors the interceptor sent as issues. Nest's ExceptionsHandler then logs the same error object.
+/** @type {WeakSet<object>} */
+const reportedErrors = new WeakSet();
+
+/**
+ * @param {unknown} error
+ * @returns {void}
+ */
+function markReportedError(error) {
+  if (typeof error === "object" && error !== null) {
+    reportedErrors.add(error);
+  }
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function wasReportedError(value) {
+  return typeof value === "object" && value !== null && reportedErrors.has(value);
+}
+
 /**
  * @param {Readonly<LogBrewTraceContext> | undefined} trace
  * @returns {Metadata}
@@ -246,10 +268,12 @@ module.exports = {
   getStatusCodeText,
   getTraceparentHeader,
   isClientError,
+  markReportedError,
   readEnvApiKey,
   readEnvServerApiKey,
   readField,
   slugify,
   statusCodeClass,
-  traceMetadata
+  traceMetadata,
+  wasReportedError
 };

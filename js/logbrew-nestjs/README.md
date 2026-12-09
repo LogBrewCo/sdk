@@ -143,6 +143,8 @@ export class AppController {
 
 The interceptor uses Nest's HTTP `ExecutionContext`, adds `request.logbrew` before the route handler runs, captures successful request completion, and captures thrown route errors with RxJS `catchError` before rethrowing them to Nest's normal exception handling path.
 
+A server error becomes an issue titled with the method and route template, for example `GET /orders/:orderId failed`. The issue carries the error type, an unhandled `nestjs.interceptor` mechanism, structured stack frames, and the bounded `Error.cause` and `AggregateError` chain. Exception-chain messages are redacted. The issue omits raw stack text and query strings.
+
 Errors with a 4xx `status` or `statusCode`, such as `NotFoundException` or a `BadRequestException` from a validation pipe, are not issues: they describe the request, not a failure in your app. Nest still sends its normal error response, and the request span records the 4xx status once the response is sent. Set `captureClientErrors: true` to report them as issues too.
 
 Use `serverApiKey` directly for local server examples, or set `LOGBREW_SERVER_API_KEY` in your server environment and omit it. `apiKey` and `LOGBREW_API_KEY` are still accepted for compatibility with the lower-level JavaScript SDK.
@@ -195,7 +197,16 @@ The trace context contains only normalized W3C IDs plus sampled state. The inter
 
 ### Request User
 
-Inside a request, call `request.logbrew.setUser(id)` once you know who made it, for example in a guard after authentication. Every later event of that request carries `context.subject`. Use an opaque app-owned ID, not an email address or name; pass `{ kind: "anonymous" }` for visitors who have not signed in. The ID never reaches another request.
+Nest runs guards before interceptors, so `request.logbrew` does not exist yet inside a guard. Pass a `user` hook to read the user that your authentication guard put on the request. The hook runs once per request, after the guards. It returns an opaque app-owned ID, `{ id, kind }`, or nothing for an unknown visitor:
+
+```ts
+app.useGlobalInterceptors(new LogBrewInterceptor({
+  serverApiKey: "LOGBREW_SERVER_API_KEY",
+  user: (request) => request.user?.accountId
+}));
+```
+
+In a pipe, a controller, or a later interceptor, call `request.logbrew.setUser(id)` instead. That call wins over the hook. Every later event of that request carries `context.subject`. Use an opaque app-owned ID, not an email address or name. Pass `{ kind: "anonymous" }` for visitors who have not signed in. The ID never reaches another request. When the hook throws or returns an invalid ID, the request is still captured without a user, and `onCaptureError` receives the error.
 
 ## Request Duration Metrics
 
@@ -248,7 +259,7 @@ app.useGlobalInterceptors(new LogBrewInterceptor({
 await app.listen(3000);
 ```
 
-The logger implements the Nest logger shape (`log`, `warn`, `error`, `debug`, `verbose`, `fatal`, and `setLogLevels`). It forwards to `baseLogger` first so existing console/file behavior stays app-owned, then captures LogBrew `log` events for `log`/`warn`/`debug`/`verbose` and `issue` events for `error`/`fatal`. Error and fatal calls keep the message and error type when available, but omit stack text, request headers, query strings, bodies, raw `traceparent`, and arbitrary object payloads.
+The logger implements the Nest logger shape (`log`, `warn`, `error`, `debug`, `verbose`, `fatal`, and `setLogLevels`). It forwards to `baseLogger` first so existing console/file behavior stays app-owned, then captures LogBrew `log` events for `log`/`warn`/`debug`/`verbose` and `issue` events for `error`/`fatal`. Error and fatal calls keep the message and error type when available, but omit stack text, request headers, query strings, bodies, raw `traceparent`, and arbitrary object payloads. An error that the interceptor already sent as an issue, such as the one Nest's `ExceptionsHandler` logs next, becomes an `error` log, so one failure makes one issue. Each logger line is also kept as a breadcrumb for the next issue of the same request.
 
 When the logger shares a client with `LogBrewInterceptor`, request completion flushes captured logger events without shutting down the shared app-owned client. If you use the logger outside a request path, call `await logger.flush()` during graceful shutdown or set `flushOnCapture: true` for small standalone scripts. The logger also uses the Node fetch transport by default when `transport` is omitted.
 

@@ -1,10 +1,12 @@
 "use strict";
 
-const { slugify, traceMetadata } = require("./internal.cjs");
-const { createNodeFetchTransport, getActiveLogBrewTrace } = require("@logbrew/node");
+const { slugify, traceMetadata, wasReportedError } = require("./internal.cjs");
+const { addLogBrewBreadcrumb, createNodeFetchTransport, getActiveLogBrewTrace } = require("@logbrew/node");
 
 const NO_EVENTS = 0;
 const SEQUENCE_STEP = 1;
+const FIRST_CHARACTER = 0;
+const MAX_BREADCRUMB_MESSAGE_LENGTH = 512;
 
 /**
  * @import { LogBrewTraceContext } from "@logbrew/node"
@@ -182,7 +184,8 @@ function recordEntry(runtime, level, entry, metadata) {
   const { context, message, sequence } = entry;
   const timestamp = runtime.now();
   const id = runtime.idFactory(level, message, context, sequence);
-  if ((level === "error" || level === "critical") && options.captureErrorsAsIssues !== false) {
+  // An error the interceptor already sent as an issue stays a log line, so one failure makes one issue.
+  if ((level === "error" || level === "critical") && options.captureErrorsAsIssues !== false && !wasReportedError(message)) {
     client.issue(id, timestamp, {
       title: `${context === undefined || context === "" ? logger : context} ${level === "critical" ? "critical" : "error"}`,
 
@@ -213,6 +216,13 @@ function capture(runtime, entry) {
     const { context, message } = entry;
     const metadata = loggerMetadata({ context, logger: runtime.logger, message, trace: getActiveLogBrewTrace() });
     recordEntry(runtime, level, { ...entry, sequence }, metadata);
+    addLogBrewBreadcrumb({
+      type: "debug",
+
+      category: "log.nestjs",
+      level,
+      message: [...messageText(message)].slice(FIRST_CHARACTER, MAX_BREADCRUMB_MESSAGE_LENGTH).join("")
+    });
     if (runtime.options.flushOnCapture === true) {
       void runtime.state.track(async () => runtime.client.flush(runtime.transport));
     }
