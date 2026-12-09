@@ -25,6 +25,9 @@ final class LogBrewTrace
 
     private static bool $breadcrumbsTruncated = false;
 
+    /** @var array{traceId: string, tags: array<string, string>}|null */
+    private static ?array $requestSource = null;
+
     private function __construct()
     {
     }
@@ -86,6 +89,36 @@ final class LogBrewTrace
         }
 
         return $copied;
+    }
+
+    /**
+     * Keep the visit source of the newest request, which replaces any earlier one.
+     *
+     * @internal
+     * @param array<string, string> $tags
+     */
+    public static function recordRequestSource(string $traceId, array $tags): void
+    {
+        self::$requestSource = ['traceId' => $traceId, 'tags' => $tags];
+    }
+
+    /**
+     * Add the visit source of the context's request trace under the context, so tags the app sets win.
+     *
+     * @internal
+     */
+    public static function withRequestSource(?TelemetryContext $context): ?TelemetryContext
+    {
+        $source = self::$requestSource;
+        $trace = $context?->toArray()['trace'] ?? null;
+        if ($source === null || $source['tags'] === [] || !is_array($trace) || ($trace['traceId'] ?? null) !== $source['traceId']) {
+            return $context;
+        }
+        try {
+            return TelemetryContext::merge(TelemetryContext::create()->withTags($source['tags'])->build(), $context);
+        } catch (SdkError) {
+            return $context;
+        }
     }
 
     /** @internal */

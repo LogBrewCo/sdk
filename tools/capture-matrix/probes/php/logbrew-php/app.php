@@ -34,6 +34,7 @@ $request = LogBrewHttpRequestTelemetry::start(
     $failing ? '/fail/:cart_id' : '/checkout/:cart_id',
     $_SERVER['HTTP_TRACEPARENT'] ?? null
 );
+$request->setRequestSource($_SERVER['QUERY_STRING'] ?? null, $_SERVER['HTTP_REFERER'] ?? null, $_SERVER['HTTP_HOST'] ?? null);
 $status = 200;
 $userScope = LogBrewTelemetry::activateContext(TelemetryContext::create()->withSubject('user_123', 'user')->build());
 $traceScope = $request->activate();

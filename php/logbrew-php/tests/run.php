@@ -1419,5 +1419,6 @@ require __DIR__ . '/persistent_client_report.php';
 require __DIR__ . '/symfony_integration.php';
 require __DIR__ . '/symfony_messenger.php';
 require __DIR__ . '/telemetry_context.php';
+require __DIR__ . '/request_source.php';
 
 fwrite(STDOUT, "php sdk checks passed\n");
