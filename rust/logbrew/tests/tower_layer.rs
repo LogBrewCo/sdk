@@ -15,7 +15,7 @@ use core::fmt;
 use logbrew::{
     LogBrewClient, LogEvent, TelemetryContext, TelemetryNamedVersion, TelemetryResource,
     TowerHttpClientSpanLayer, TowerRequestIds, TowerRequestTelemetryLayer,
-    current_telemetry_context,
+    current_telemetry_context, request_source_tags,
 };
 use serde_json::Value;
 use std::sync::Mutex;
@@ -430,4 +430,126 @@ async fn tracing_error_issues_carry_only_their_own_request_breadcrumbs() {
     }
     assert_eq!(issues[2]["title"], "failed outside every request");
     assert!(issues[2].get("breadcrumbs").is_none());
+}
+
+#[tokio::test]
+async fn tower_request_events_carry_the_visit_source_only() {
+    let client = Arc::new(Mutex::new(sample_client()));
+    let long = "a".repeat(101);
+    let visits = [
+        (
+            "/signup?utm_source=newsletter&utm_medium=email&utm_campaign=spring%20sale&coupon=private-value".to_owned(),
+            "https://Forum.example.org/thread/42?ref=private-ref".to_owned(),
+        ),
+        (
+            format!("/signup?utm_source={long}"),
+            "http://shop.example.com:8080/pricing".to_owned(),
+        ),
+        ("/signup".to_owned(), format!("https://{long}.example.org/")),
+    ];
+    for (uri, referer) in visits {
+        let handler_client = Arc::clone(&client);
+        let service = service_fn(move |_request: Request<Body>| {
+            let call_client = Arc::clone(&handler_client);
+            async move {
+                call_client
+                    .lock()
+                    .unwrap()
+                    .log(
+                        "evt_tower_source_log",
+                        "2026-06-02T10:00:01Z",
+                        LogEvent::new("signup started", "info").with_context(
+                            TelemetryContext::new().with_tag("utm_medium", "app-owned"),
+                        ),
+                    )
+                    .unwrap();
+                Ok::<_, Infallible>(Response::new(Body::empty()))
+            }
+        });
+        let request = Request::builder()
+            .uri(uri)
+            .header("host", "shop.example.com")
+            .header("referer", referer)
+            .body(Body::empty())
+            .unwrap();
+        drop(
+            request_layer(Arc::clone(&client))
+                .layer(service)
+                .oneshot(request)
+                .await
+                .unwrap(),
+        );
+    }
+
+    let payload = preview(&client);
+    let events = payload["events"].as_array().unwrap();
+    assert_eq!(
+        events.len(),
+        9,
+        "each request queues a log, span, and metric"
+    );
+    let tags: Vec<Value> = events
+        .iter()
+        .map(|event| event["attributes"]["context"]["tags"].clone())
+        .collect();
+    let source = serde_json::json!({
+        "utm_source": "newsletter",
+        "utm_medium": "email",
+        "utm_campaign": "spring sale",
+        "referrer_domain": "forum.example.org",
+    });
+    let mut first_log = source.clone();
+    first_log["utm_medium"] = Value::from("app-owned");
+    let own_tag = serde_json::json!({"utm_medium": "app-owned"});
+    assert_eq!(
+        tags,
+        [
+            first_log,
+            source.clone(),
+            source,
+            own_tag.clone(),
+            Value::Null,
+            Value::Null,
+            own_tag,
+            Value::Null,
+            Value::Null,
+        ],
+        "only the campaign request's log, span, and metric carry its source, and its log keeps its own tag"
+    );
+    assert_omits(
+        &payload,
+        &["private-value", "private-ref", "thread", "coupon"],
+    );
+}
+
+#[test]
+fn request_source_tags_read_only_the_campaign_and_an_outside_referrer() {
+    let tags = request_source_tags(
+        Some(
+            "utm_source=a+b&utm_source=second&utm_medium=%ZZ&utm_medium=email&utm_campaign=%20&x=1",
+        ),
+        Some("Shop.example.com:443"),
+        Some("HTTPS://user@[::1]:8443/path"),
+    );
+    assert_eq!(
+        tags.into_iter().collect::<Vec<_>>(),
+        [
+            ("referrer_domain".to_owned(), "::1".to_owned()),
+            ("utm_medium".to_owned(), "email".to_owned()),
+            ("utm_source".to_owned(), "a b".to_owned()),
+        ],
+    );
+    assert!(
+        request_source_tags(
+            None,
+            Some("shop.example.com"),
+            Some("https://SHOP.example.com/x")
+        )
+        .is_empty(),
+        "an own-site referrer is not a source"
+    );
+    assert!(
+        request_source_tags(None, None, Some("android-app://com.example/")).is_empty(),
+        "only web referrers count"
+    );
 }

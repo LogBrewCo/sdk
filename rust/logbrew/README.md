@@ -366,6 +366,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `HttpRequestTelemetry` strips query strings and hash fragments from route templates, normalizes HTTP methods, adds primitive metadata such as `routeTemplate`, `method`, `statusCode`, and `statusCodeClass`, treats valid incoming W3C `traceparent` values as parent context, and falls back to the explicit app trace ID when propagation is missing or malformed. Its span and optional metric receive the same typed service/framework and effective trace/span/parent/sampled context, so either signal can lead an investigator to the exact request. It does not create backend setup state, inspect account sessions, capture arbitrary headers, or read request/response bodies.
 
+## Campaign Attribution
+
+`TowerRequestTelemetryLayer` records where each visit came from. It reads `utm_source`, `utm_medium`, and `utm_campaign` from the request URL and the host name of the `Referer` header, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the request span and metric and on every issue and log of that request. It reads no other query value and no referrer path, and it skips values longer than 100 characters. Tags you set on the layer, in a scoped context, or on an event win over these.
+
+LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` properties, so you can compare sign-ups by campaign or referring site. Without the Tower layer, pass the raw query, the `Host` header, and the `Referer` header to `request_source_tags(...)` and add the result to the request's scoped context with `TelemetryContext::new().with_tags(...)`.
+
 ## Outbound HTTP Client Spans
 
 Use `HttpClientSpan` when your Rust app owns the HTTP client call and wants one correlated outbound span plus one W3C propagation header. The dependency-free helper does not patch `reqwest`, `ureq`, Hyper, or global clients; your code sets the returned `traceparent` header on the request it already owns. If your app already uses `ureq` or `reqwest`, opt into the matching feature for a typed helper that still keeps the client app-owned.

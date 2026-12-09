@@ -15,7 +15,7 @@ pub const TELEMETRY_CONTEXT_SCHEMA_VERSION: u8 = 1;
 const MAX_CONTEXT_STRING_CHARS: usize = 256;
 const MAX_CONTEXT_ID_CHARS: usize = 200;
 const MAX_TAG_KEY_CHARS: usize = 64;
-const MAX_TAGS: usize = 32;
+pub(crate) const MAX_TAGS: usize = 32;
 const ZERO_TRACE_ID: &str = "00000000000000000000000000000000";
 const ZERO_SPAN_ID: &str = "0000000000000000";
 
