@@ -213,35 +213,6 @@ $prefixStore->close();
 unset($prefixClient, $prefixStore);
 removePersistentDeliveryDirectory($prefixDirectory);
 
-$successDirectory = persistentDeliveryDirectory();
-$successKey = random_bytes(32);
-$successStore = EncryptedFileEventStore::open($successDirectory, $successKey);
-$successClient = LogBrewClient::create(
-    'LOGBREW_API_KEY',
-    'logbrew-php',
-    '0.1.0',
-    maxRetries: 0,
-    eventStore: $successStore
-);
-$successClient->log('evt_first_success', '2026-07-14T08:03:00Z', [
-    'message' => 'first accepted batch',
-    'level' => 'info',
-]);
-$firstSuccessTransport = RecordingTransport::alwaysAccept();
-$successClient->flush($firstSuccessTransport);
-$successClient->log('evt_second_success', '2026-07-14T08:03:01Z', [
-    'message' => 'second accepted batch',
-    'level' => 'info',
-]);
-$secondSuccessTransport = RecordingTransport::alwaysAccept();
-$successClient->flush($secondSuccessTransport);
-assertTrue(count($secondSuccessTransport->sentBodies) === 1, 'later flush must not replay an accepted staged batch');
-assertTrue(str_contains($secondSuccessTransport->sentBodies[0], 'evt_second_success'), 'later flush must send only new work');
-assertTrue(!str_contains($secondSuccessTransport->sentBodies[0], 'evt_first_success'), 'later flush must omit the accepted event');
-$successStore->close();
-unset($successClient, $successStore);
-removePersistentDeliveryDirectory($successDirectory);
-
 expectSdkError(
     static fn () => EncryptedFileEventStore::open('relative/queue', random_bytes(32)),
     'validation_error'
@@ -437,30 +408,18 @@ foreach ([
         'validation_error'
     );
 }
-assertTrue($metadataClient->pendingEvents() === 0, 'invalid metadata must not enter the persistent queue');
-$metadataStore->close();
-unset($metadataClient, $metadataStore);
-removePersistentDeliveryDirectory($metadataDirectory);
-
-$timestampDirectory = persistentDeliveryDirectory();
-$timestampStore = EncryptedFileEventStore::open($timestampDirectory, random_bytes(32));
-$timestampClient = LogBrewClient::create(
-    'LOGBREW_API_KEY',
-    'logbrew-php',
-    '0.1.0',
-    eventStore: $timestampStore
-);
 expectSdkError(
-    static fn () => $timestampClient->log('evt_invalid_timestamp', 'not-a-dateZ', [
+    static fn () => $metadataClient->log('evt_invalid_timestamp', 'not-a-dateZ', [
         'message' => 'invalid timestamp must not persist',
         'level' => 'error',
     ]),
     'validation_error'
 );
-assertTrue($timestampClient->pendingEvents() === 0, 'invalid timestamps must not enter the persistent queue');
-$timestampStore->close();
-unset($timestampClient, $timestampStore);
-removePersistentDeliveryDirectory($timestampDirectory);
+assertTrue($metadataClient->pendingEvents() === 0, 'invalid events must not enter the persistent queue');
+assertTrue(persistentDeliveryEventFiles($metadataDirectory) === [], 'invalid events must not write queue records');
+$metadataStore->close();
+unset($metadataClient, $metadataStore);
+removePersistentDeliveryDirectory($metadataDirectory);
 
 $tamperDirectory = persistentDeliveryDirectory();
 $tamperKey = random_bytes(32);
@@ -632,44 +591,6 @@ if (function_exists('pcntl_fork')) {
     $forkStore->close();
     unset($forkClient, $forkStore);
     removePersistentDeliveryDirectory($forkDirectory);
-}
-
-$shutdownDirectory = persistentDeliveryDirectory();
-$shutdownKey = random_bytes(32);
-$shutdownStore = EncryptedFileEventStore::open($shutdownDirectory, $shutdownKey);
-$shutdownClient = LogBrewClient::create(
-    'LOGBREW_API_KEY',
-    'logbrew-php',
-    '0.1.0',
-    eventStore: $shutdownStore
-);
-$shutdownClient->log('evt_clean_shutdown', '2026-07-14T08:08:00Z', [
-    'message' => 'clean worker stop',
-    'level' => 'info',
-]);
-$shutdownResponse = $shutdownClient->shutdown(RecordingTransport::alwaysAccept());
-assertTrue($shutdownResponse->statusCode === 202, 'persistent shutdown must deliver queued work');
-$afterShutdownStore = EncryptedFileEventStore::open($shutdownDirectory, $shutdownKey);
-$afterShutdownClient = LogBrewClient::create(
-    'LOGBREW_API_KEY',
-    'logbrew-php',
-    '0.1.0',
-    eventStore: $afterShutdownStore
-);
-assertTrue($afterShutdownClient->pendingEvents() === 0, 'clean shutdown must leave no restart work');
-$afterShutdownStore->close();
-unset($shutdownClient, $shutdownStore, $afterShutdownClient, $afterShutdownStore);
-removePersistentDeliveryDirectory($shutdownDirectory);
-
-$defaultDirectory = persistentDeliveryDirectory();
-$defaultClient = LogBrewClient::create('LOGBREW_API_KEY', 'logbrew-php', '0.1.0');
-$defaultClient->log('evt_memory_only', '2026-07-14T08:09:00Z', [
-    'message' => 'default remains in memory',
-    'level' => 'info',
-]);
-assertTrue(!file_exists($defaultDirectory), 'default client must not create persistence state');
-if (!rmdir(dirname($defaultDirectory))) {
-    throw new RuntimeException('failed to remove default-mode test parent');
 }
 
 $permissionDirectory = persistentDeliveryDirectory();

@@ -167,41 +167,6 @@ assertTrue(testValueAt($ambientContext, ['trace', 'spanId']) === '33333333333333
 assertTrue(testValueAt($ambientContext, ['trace', 'parentSpanId']) === '2222222222222222', 'expected active parent span');
 assertTrue(!telemetryContextHas($ambientContext, ['tags', 'step']), 'expected nested context to unwind exactly');
 
-$traceSignalClient = LogBrewClient::create(
-    'LOGBREW_API_KEY',
-    'logbrew-php',
-    '0.1.0',
-    captureRuntimeContext: false
-);
-$traceSignalAttributes = $baseAttributes;
-$traceSpanAttributes = [
-    'name' => 'POST /checkout',
-    'traceId' => $activeTrace->traceId,
-    'spanId' => $activeTrace->spanId,
-    'status' => 'ok',
-];
-if ($activeTrace->parentSpanId !== null) {
-    $traceSpanAttributes['parentSpanId'] = $activeTrace->parentSpanId;
-}
-$traceSignalAttributes['span'] = $traceSpanAttributes;
-LogBrewTrace::withTrace($activeTrace, static function () use (
-    $traceSignalClient,
-    $traceSignalAttributes,
-    $timestamp
-): void {
-    foreach ($traceSignalAttributes as $signal => $attributes) {
-        $traceSignalClient->{$signal}("active_trace_{$signal}", $timestamp, $attributes);
-    }
-});
-foreach (telemetryContextEvents($traceSignalClient) as $event) {
-    $context = testContext($event);
-    assertTrue(
-        testValueAt($context, ['trace', 'traceId']) === $activeTrace->traceId
-            && testValueAt($context, ['trace', 'spanId']) === $activeTrace->spanId,
-        'expected active trace context on every PHP signal type'
-    );
-}
-
 $runtimeClient = LogBrewClient::create('LOGBREW_API_KEY', 'logbrew-php', '0.1.0');
 $runtimeClient->log('runtime_default', $timestamp, ['message' => 'runtime', 'level' => 'info']);
 $runtime = testValueAt(

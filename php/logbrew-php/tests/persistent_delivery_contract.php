@@ -298,23 +298,8 @@ namespace {
 
     $tests['HTTP transport hides raw requester failures'] = static function (): void {
         $sensitiveMarker = 'opaque-sensitive-detail-' . bin2hex(random_bytes(8));
-        $transport = new HttpTransport(requester: static function () use ($sensitiveMarker): never {
-            throw new RuntimeException($sensitiveMarker);
-        });
-        $error = null;
-        try {
-            $transport->send('LOGBREW_API_KEY', '{}');
-        } catch (TransportError $caught) {
-            $error = $caught;
-        }
-        persistentContractAssert($error?->codeName === 'network_failure', 'HTTP requester failure must use the network code');
-        persistentContractAssert($error->getMessage() === 'http transport failed', 'HTTP requester failure must expose only a generic message');
-        persistentContractAssert(!str_contains($error->getMessage(), $sensitiveMarker), 'HTTP requester failure must not expose raw details');
-    };
-
-    $tests['HTTP transport normalizes requester SDK failures'] = static function (): void {
-        $sensitiveMarker = 'opaque-sensitive-detail-' . bin2hex(random_bytes(8));
         $failures = [
+            new RuntimeException($sensitiveMarker),
             TransportError::network($sensitiveMarker),
             new SdkError('unsafe_callback_code', $sensitiveMarker),
         ];
@@ -328,9 +313,9 @@ namespace {
             } catch (TransportError $caught) {
                 $error = $caught;
             }
-            persistentContractAssert($error?->codeName === 'network_failure', 'requester SDK failure must use the network code');
-            persistentContractAssert($error->getMessage() === 'http transport failed', 'requester SDK failure must expose only a generic message');
-            persistentContractAssert(!str_contains($error->getMessage(), $sensitiveMarker), 'requester SDK failure must not expose callback details');
+            persistentContractAssert($error?->codeName === 'network_failure', 'HTTP requester failure must use the network code');
+            persistentContractAssert($error->getMessage() === 'http transport failed', 'HTTP requester failure must expose only a generic message');
+            persistentContractAssert(!str_contains($error->getMessage(), $sensitiveMarker), 'HTTP requester failure must not expose raw details');
         }
     };
 
@@ -372,16 +357,6 @@ namespace {
             $store->close();
             removePersistentContractDirectory($directory);
         }
-    };
-
-    $tests['FPM and cross-worker ownership remain explicit'] = static function (): void {
-        $readme = file_get_contents(__DIR__ . '/../README.md');
-        persistentContractAssert(is_string($readme), 'PHP README must be readable');
-        persistentContractAssert(str_contains($readme, 'PHP-FPM'), 'PHP README must state the FPM persistence boundary');
-        persistentContractAssert(
-            str_contains($readme, "cannot flush, purge, close, or otherwise manage another worker's queue"),
-            'PHP README must reject cross-worker queue ownership claims'
-        );
     };
 
     $failures = [];

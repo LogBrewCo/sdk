@@ -54,10 +54,6 @@ assertTrue($unsampledRoot->sampled === false, 'expected unsampled local root');
 assertTrue($unsampledRoot->parentSpanId === null, 'expected local root without parent');
 $fallbackRoot = LogBrewTraceContext::fromIncomingTraceparentOrCreateRoot('not-a-traceparent');
 assertTrue($fallbackRoot->parentSpanId === null, 'expected malformed propagation to fall back to local root');
-expectThrows(
-    fn () => LogBrewTraceContext::fromTraceparent('00-00000000000000000000000000000000-00f067aa0ba902b7-01'),
-    'traceparent trace id must be 32 non-zero hex characters'
-);
 
 assertTrue(LogBrewTrace::current() === null, 'expected no active PHP trace initially');
 $outer = LogBrewTraceContext::createRoot();

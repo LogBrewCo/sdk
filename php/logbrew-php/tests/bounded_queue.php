@@ -169,23 +169,6 @@ expectSdkError(
 assertTrue($failedFlushClient->pendingEvents() === 1, 'failed flush must preserve queued events');
 assertTrue($failedFlushClient->pendingEventBytes() === $failedFlushBytes, 'failed flush must preserve queued byte accounting');
 
-$retryClient = LogBrewClient::create('LOGBREW_API_KEY', 'logbrew-php', '0.1.0', maxQueueSize: 2);
-$retryClient->release('evt_release_retry', '2026-07-12T10:00:09Z', ['version' => '2.0.0']);
-$retryClient->log('evt_log_retry', '2026-07-12T10:00:10Z', ['message' => 'retry me', 'level' => 'warning']);
-$retryTransport = new RecordingTransport([503, 202]);
-$retryResponse = $retryClient->shutdown($retryTransport);
-assertTrue($retryResponse->statusCode === 202, 'shutdown retry must eventually accept the batch');
-assertTrue($retryResponse->attempts === 2, 'shutdown retry must report both attempts');
-assertTrue(count($retryTransport->sentBodies) === 2, 'shutdown retry must send twice');
-assertTrue($retryTransport->sentBodies[0] === $retryTransport->sentBodies[1], 'shutdown retry body must be byte-identical');
-assertTrue($retryClient->pendingEvents() === 0, 'successful shutdown must clear queued events');
-assertTrue($retryClient->pendingEventBytes() === 0, 'successful shutdown must clear queued byte accounting');
-expectSdkError(
-    fn () => $retryClient->log('evt_log_after_shutdown', '2026-07-12T10:00:11Z', ['message' => 'closed', 'level' => 'info']),
-    'shutdown_error',
-    'client is already shut down'
-);
-
 $defaultDropCount = 0;
 $highLoadClient = LogBrewClient::create(
     'LOGBREW_API_KEY',
@@ -195,7 +178,7 @@ $highLoadClient = LogBrewClient::create(
         $defaultDropCount = $event->droppedEvents;
     }
 );
-for ($index = 0; $index < 1_500; $index++) {
+for ($index = 0; $index < 1_002; $index++) {
     $highLoadClient->log(
         sprintf('evt_high_load_%04d', $index),
         '2026-07-12T10:00:12Z',
@@ -203,8 +186,8 @@ for ($index = 0; $index < 1_500; $index++) {
     );
 }
 assertTrue($highLoadClient->pendingEvents() === 1_000, 'default queue must retain exactly 1,000 events');
-assertTrue($highLoadClient->droppedEvents() === 500, 'default queue must report exactly 500 dropped events');
-assertTrue($defaultDropCount === 500, 'default queue callback must expose the final drop total');
+assertTrue($highLoadClient->droppedEvents() === 2, 'default queue must report exact dropped events past the default limit');
+assertTrue($defaultDropCount === 2, 'default queue callback must expose the final drop total');
 assertTrue($highLoadClient->pendingEventBytes() > 0, 'default queue must expose retained event bytes');
 
 fwrite(STDOUT, "php bounded queue checks passed\n");

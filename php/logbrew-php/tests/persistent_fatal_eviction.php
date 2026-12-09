@@ -97,6 +97,11 @@ assertTrue(
     str_contains($reopenedTransport->sentBodies[0], 'evt_stored_crash') && !str_contains($reopenedTransport->sentBodies[0], 'evt_stored_1'),
     'the recovered crash report must be delivered without the evicted event'
 );
+assertTrue(
+    requireClientReport($reopenedTransport->sentBodies[0], 'the next request must carry a client report')['dropped_events']
+        === ['evicted_for_fatal' => 1, 'queue_overflow' => 1],
+    'the client report must count the persistent eviction and overflow across restart'
+);
 assertTrue(persistentDeliveryEventFiles($evictDirectory) === [], 'delivery must remove the stored events');
 unset($reopenedClient, $reopenedStore);
 removePersistentDeliveryDirectory($evictDirectory);
@@ -172,22 +177,5 @@ assertTrue(
 $bytesReopenedClient->shutdown(RecordingTransport::alwaysAccept());
 unset($bytesReopenedClient, $bytesReopenedStore);
 removePersistentDeliveryDirectory($bytesDirectory);
-
-// LogBrew counts each eviction from the persistent queue in the next request.
-$reportDirectory = persistentDeliveryDirectory();
-$reportStore = EncryptedFileEventStore::open($reportDirectory, random_bytes(32));
-$reportNotices = [];
-$reportClient = persistentEvictionClient($reportStore, $reportNotices, ['maxQueueSize' => 1]);
-persistentEvictionLog($reportClient, 'evt_report_1');
-$reportClient->issue('evt_report_crash', '2026-07-16T10:03:00Z', ['title' => 'App crashed', 'level' => 'fatal']);
-$reportTransport = RecordingTransport::alwaysAccept();
-$reportClient->shutdown($reportTransport);
-assertTrue(
-    requireClientReport($reportTransport->sentBodies[0], 'the next request must carry a client report')['dropped_events']
-        === ['evicted_for_fatal' => 1],
-    'the client report must count the persistent eviction'
-);
-unset($reportClient, $reportStore);
-removePersistentDeliveryDirectory($reportDirectory);
 
 fwrite(STDOUT, 'php persistent fatal eviction checks passed' . PHP_EOL);

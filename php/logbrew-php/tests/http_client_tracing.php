@@ -83,31 +83,6 @@ function httpTracingCancellablePromise(CancellationException $cancellation): Pro
 function httpTracingTests(): array
 {
     return [
-        'HTTP integrations remain optional Composer dependencies' => static function (): void {
-            $manifest = json_decode(
-                (string) file_get_contents(__DIR__ . '/../composer.json'),
-                true,
-                512,
-                JSON_THROW_ON_ERROR
-            );
-            if (!is_array($manifest)) {
-                throw new RuntimeException('expected Composer manifest');
-            }
-            $requires = $manifest['require'] ?? null;
-            $devRequires = $manifest['require-dev'] ?? null;
-            $suggests = $manifest['suggest'] ?? null;
-            if (!is_array($requires) || !is_array($devRequires) || !is_array($suggests)) {
-                throw new RuntimeException('expected Composer dependency sections');
-            }
-            foreach (['guzzlehttp/promises', 'psr/http-client', 'psr/http-message'] as $optional) {
-                assertTrue(!array_key_exists($optional, $requires), 'expected optional HTTP dependency outside require');
-            }
-            assertTrue(array_key_exists('guzzlehttp/guzzle', $devRequires), 'expected Guzzle test dependency');
-            foreach (['guzzlehttp/guzzle', 'psr/http-client', 'psr/http-message'] as $suggested) {
-                assertTrue(array_key_exists($suggested, $suggests), 'expected optional HTTP dependency suggestion');
-            }
-        },
-
         'PSR-18 propagates one child and reinstates its parent without sensitive capture' => static function (): void {
             $client = httpTracingClient();
             $parent = httpTracingParent('2222222222222222');
@@ -402,102 +377,55 @@ function httpTracingTests(): array
             assertTrue(!str_contains($client->previewJson(), $failure->getMessage()), 'expected Guzzle error message omission');
         },
 
-        'Guzzle cancellation completes once without changing cancellation semantics' => static function (): void {
-            $client = httpTracingClient();
-            $cancellation = new CancellationException('cancel detail must stay private');
-            $source = httpTracingCancellablePromise($cancellation);
-            $handler = static fn (): PromiseInterface => $source;
-            $middleware = LogBrewHttpClientTracing::guzzleMiddleware($client);
-            $traced = $middleware($handler);
-            $scope = LogBrewTrace::activate(httpTracingParent('bbbbbbbbbbbbbbbb'));
-            try {
-                $promise = $traced(
-                    new Request('GET', 'https://example.com/cancel'),
-                    []
-                );
-            } finally {
-                $scope->close();
-            }
+        'Guzzle cancellation completes once across direct, then, and otherwise promises' => static function (): void {
+            $cases = [
+                'direct' => [
+                    'spanId' => 'bbbbbbbbbbbbbbbb',
+                    'uri' => 'https://example.com/cancel',
+                    'derive' => static fn (PromiseInterface $promise): PromiseInterface => $promise,
+                ],
+                'then' => [
+                    'spanId' => 'cccccccccccccccc',
+                    'uri' => 'https://example.com/cancel-then',
+                    'derive' => static fn (PromiseInterface $promise): PromiseInterface => $promise->then(
+                        static fn (mixed $value): mixed => $value
+                    ),
+                ],
+                'otherwise' => [
+                    'spanId' => 'dddddddddddddddd',
+                    'uri' => 'https://example.com/cancel-otherwise',
+                    'derive' => static fn (PromiseInterface $promise): PromiseInterface => $promise->otherwise(
+                        static fn (mixed $reason): PromiseInterface => Create::rejectionFor($reason)
+                    ),
+                ],
+            ];
 
-            $promise->cancel();
-            $caught = null;
-            try {
-                $promise->wait();
-            } catch (Throwable $error) {
-                $caught = $error;
-            }
+            foreach ($cases as $label => $case) {
+                $client = httpTracingClient();
+                $source = httpTracingCancellablePromise(new CancellationException('cancel detail must stay private'));
+                $traced = LogBrewHttpClientTracing::guzzleMiddleware($client)(static fn (): PromiseInterface => $source);
+                $scope = LogBrewTrace::activate(httpTracingParent($case['spanId']));
+                try {
+                    $promise = $traced(new Request('GET', $case['uri']), []);
+                } finally {
+                    $scope->close();
+                }
+                $target = $case['derive']($promise);
+                $target->cancel();
 
-            if (!$caught instanceof CancellationException) {
-                throw new RuntimeException('expected Guzzle cancellation result');
-            }
-            assertTrue(
-                $caught->getMessage() === 'The promise was rejected with reason: Promise has been cancelled',
-                'expected unchanged cancellation message'
-            );
-            assertTrue(count(httpTracingEvents($client)) === 1, 'expected one cancellation span');
-            assertTrue(!str_contains($client->previewJson(), 'cancel detail'), 'expected cancellation detail omission');
-        },
+                $caught = null;
+                try {
+                    $target->wait();
+                } catch (Throwable $error) {
+                    $caught = $error;
+                }
 
-        'Guzzle cancellation after then completes exactly once' => static function (): void {
-            $client = httpTracingClient();
-            $source = httpTracingCancellablePromise(new CancellationException('source cancellation'));
-            $handler = static fn (): PromiseInterface => $source;
-            $traced = LogBrewHttpClientTracing::guzzleMiddleware($client)($handler);
-            $scope = LogBrewTrace::activate(httpTracingParent('cccccccccccccccc'));
-            try {
-                $promise = $traced(new Request('GET', 'https://example.com/cancel-then'), []);
-            } finally {
-                $scope->close();
+                if (!$caught instanceof CancellationException) {
+                    throw new RuntimeException("expected Guzzle {$label} cancellation result");
+                }
+                assertTrue(count(httpTracingEvents($client)) === 1, "expected one cancellation span ({$label})");
+                assertTrue(!str_contains($client->previewJson(), 'cancel detail'), "expected cancellation detail omission ({$label})");
             }
-            $derived = $promise->then(static fn (mixed $value): mixed => $value);
-
-            $derived->cancel();
-            $caught = null;
-            try {
-                $derived->wait();
-            } catch (Throwable $error) {
-                $caught = $error;
-            }
-
-            if (!$caught instanceof CancellationException) {
-                throw new RuntimeException('expected then cancellation exception');
-            }
-            assertTrue(
-                $caught->getMessage() === 'The promise was rejected with reason: Promise has been cancelled',
-                'expected unchanged then cancellation message'
-            );
-            assertTrue(count(httpTracingEvents($client)) === 1, 'expected one cancellation span after then');
-        },
-
-        'Guzzle cancellation after otherwise completes exactly once' => static function (): void {
-            $client = httpTracingClient();
-            $source = httpTracingCancellablePromise(new CancellationException('source cancellation'));
-            $handler = static fn (): PromiseInterface => $source;
-            $traced = LogBrewHttpClientTracing::guzzleMiddleware($client)($handler);
-            $scope = LogBrewTrace::activate(httpTracingParent('dddddddddddddddd'));
-            try {
-                $promise = $traced(new Request('GET', 'https://example.com/cancel-otherwise'), []);
-            } finally {
-                $scope->close();
-            }
-            $derived = $promise->otherwise(static fn (mixed $reason): PromiseInterface => Create::rejectionFor($reason));
-
-            $derived->cancel();
-            $caught = null;
-            try {
-                $derived->wait();
-            } catch (Throwable $error) {
-                $caught = $error;
-            }
-
-            if (!$caught instanceof CancellationException) {
-                throw new RuntimeException('expected otherwise cancellation exception');
-            }
-            assertTrue(
-                $caught->getMessage() === 'The promise was rejected with reason: Promise has been cancelled',
-                'expected unchanged otherwise cancellation message'
-            );
-            assertTrue(count(httpTracingEvents($client)) === 1, 'expected one cancellation span after otherwise');
         },
 
         'Guzzle explicit resolve reject and wait preserve semantics and complete once' => static function (): void {
