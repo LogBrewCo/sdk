@@ -59,6 +59,7 @@ class PythonPublicPyPISmokeTests(unittest.TestCase):
             "logbrew-fastapi",
             "logbrew-flask",
             "logbrew-django",
+            "llama-index-observability-logbrew",
         ):
             self.assertIn(package, body)
 
@@ -112,6 +113,9 @@ class PythonPublicPyPISmokeTests(unittest.TestCase):
             '"otel_exporter_result"',
             '"flask_status"',
             '"flask_recorded_bodies"',
+            '"llama_index_spans"',
+            "instrument_llama_index",
+            "MockLLM().complete",
         ):
             self.assertIn(expected, body)
 

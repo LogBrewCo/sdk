@@ -57,6 +57,7 @@ repo_wide = [
   ["pypi", "logbrew-fastapi", "python/logbrew_fastapi/pyproject.toml"],
   ["pypi", "logbrew-flask", "python/logbrew_flask/pyproject.toml"],
   ["pypi", "logbrew-django", "python/logbrew_django/pyproject.toml"],
+  ["pypi", "llama-index-observability-logbrew", "python/llama_index_observability_logbrew/pyproject.toml"],
   ["crates", "logbrew", "rust/logbrew/Cargo.toml"],
   ["rubygems", "logbrew-sdk", "ruby/logbrew-ruby/logbrew-sdk.gemspec"],
   ["nuget", "LogBrew", "dotnet/logbrew-dotnet/src/LogBrew/LogBrew.csproj"],
@@ -102,11 +103,29 @@ id = "LogBrew.OpenTelemetry"
 version = "0.1.1"
 version_output = "otel_version"
 
+# Each PyPI package's source lives at DIR/src/PACKAGE, with dots as directory
+# separators; examples = true requires PACKAGE.examples to run.
+[[pypi]]
+dir = "python/llama_index_observability_logbrew"
+name = "llama-index-observability-logbrew"
+version = "0.1.0"
+package = "llama_index.observability.logbrew"
+description = "LlamaIndex instrumentation"
+requires_python = ">=3.10"
+dependencies = [
+  "llama-index-core",
+  "llama-index-instrumentation",
+  "llama-index-workflows",
+  "logbrew-sdk>=0.1.31,<0.2.0",
+  "typing-extensions",
+]
+
 [[pypi]]
 dir = "python/logbrew_django"
 name = "logbrew-django"
 version = "0.1.13"
 package = "logbrew_django"
+examples = true
 description = "Django integration"
 requires_python = ">=3.10"
 dependencies = ["Django", "logbrew-sdk>=0.1.31,<0.2.0"]
@@ -116,6 +135,7 @@ dir = "python/logbrew_fastapi"
 name = "logbrew-fastapi"
 version = "0.1.15"
 package = "logbrew_fastapi"
+examples = true
 description = "FastAPI integration"
 requires_python = ">=3.10"
 dependencies = ["fastapi", "logbrew-sdk>=0.1.31,<0.2.0"]
@@ -126,6 +146,7 @@ dir = "python/logbrew_flask"
 name = "logbrew-flask"
 version = "0.1.10"
 package = "logbrew_flask"
+examples = true
 description = "Flask integration"
 requires_python = ">=3.10"
 dependencies = ["Flask", "logbrew-sdk>=0.1.31,<0.2.0"]
@@ -135,6 +156,7 @@ dir = "python/logbrew_py"
 name = "logbrew-sdk"
 version = "0.1.31"
 package = "logbrew_sdk"
+examples = true
 description = "Public LogBrew Python SDK"
 requires_python = ">=3.10"
 dependencies = [

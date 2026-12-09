@@ -80,6 +80,7 @@ type pypiRelease struct {
 	Description          string              `toml:"description"`
 	RequiresPython       string              `toml:"requires_python"`
 	Dependencies         []string            `toml:"dependencies"`
+	Examples             bool                `toml:"examples"`
 }
 
 func loadReleaseCatalog(text string) (releaseCatalog, error) {
@@ -596,7 +597,7 @@ func (check *metadataCheck) rust() {
 }
 
 func (check *metadataCheck) python() {
-	matches, _ := filepath.Glob(filepath.Join(check.root, "python", "logbrew_*", "pyproject.toml"))
+	matches, _ := filepath.Glob(filepath.Join(check.root, "python", "*", "pyproject.toml"))
 	actual, expected := []string{}, []string{}
 	for _, match := range matches {
 		relative, _ := filepath.Rel(check.root, filepath.Dir(match))
@@ -645,8 +646,11 @@ func (check *metadataCheck) pythonPackage(release pypiRelease) {
 	for _, pair := range [][2]string{{"Homepage", websiteURL}, {"Documentation", docsURL}, {"Repository", sdkRepoURL}} {
 		check.equal(location, "project.urls."+pair[0], field(project, "urls", pair[0]), pair[1])
 	}
-	source := release.Dir + "/src/" + release.Package
-	check.requirePaths(source+"/py.typed", source+"/examples/__main__.py")
+	source := release.Dir + "/src/" + strings.ReplaceAll(release.Package, ".", "/")
+	check.requirePaths(source + "/py.typed")
+	if release.Examples {
+		check.requirePaths(source + "/examples/__main__.py")
+	}
 }
 
 func (check *metadataCheck) goModules() {
