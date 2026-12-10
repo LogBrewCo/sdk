@@ -19,6 +19,8 @@ const TWO = 2;
 const START_MS = 100;
 const END_MS = 125;
 const DURATION_MS = 25;
+const LONG_UNDERSCORE_COUNT = 50_000;
+const MAX_LINEAR_SLUG_MS = 1000;
 const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 const PARENT_SPAN_ID = "00f067aa0ba902b7";
 const SPAN_ID = "b7ad6b7169203331";
@@ -192,4 +194,12 @@ void test("fails open on malformed W3C headers and transport failures, and suppo
   assert.match(res.headers.get("traceparent") ?? "", /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/u);
   assert.throws(() => createLogBrewHonoClient({}), /configuration_error|serverApiKey/u);
   assert.equal(createRequestEvent({ method: "POST", path: "/s", routePath: "/s/:id", statusCode: OK }).attributes.name === "POST /s/:id" && createErrorEvent(new Error("boom"), { method: "DELETE", path: "/i/9", routePath: "/i/:id" }).attributes.title === "DELETE /i/:id failed", true);
+});
+
+void test("slugifies long repeated underscores in linear time without backtracking", () => {
+  const underscores = "_".repeat(LONG_UNDERSCORE_COUNT);
+  const startMs = performance.now();
+  const event = createErrorEvent(new Error(`${underscores}timeout${underscores}!`), { method: "GET", path: `/${underscores}`, routePath: "/health" });
+  const elapsedMs = performance.now() - startMs;
+  assert.equal(event.id === "evt_hono_error_get_timeout" && elapsedMs < MAX_LINEAR_SLUG_MS, true);
 });

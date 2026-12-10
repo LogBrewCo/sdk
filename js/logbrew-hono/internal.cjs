@@ -20,6 +20,10 @@ const STATUS_BUCKET = 100;
 const ESCAPE_CODE = 27;
 const OPEN_BRACKET_CODE = 91;
 const SGR_END_CODE = 109;
+const DIGIT_ZERO_CODE = 48;
+const DIGIT_NINE_CODE = 57;
+const LOWER_A_CODE = 97;
+const LOWER_Z_CODE = 122;
 
 /**
  * @param {unknown} value
@@ -196,11 +200,30 @@ function createOutgoingTraceHeaders(trace, tracestate) {
 }
 
 /**
+ * @param {string} character
+ * @returns {boolean}
+ */
+function isAsciiSlugChar(character) {
+  const code = character.codePointAt(ZERO) ?? ZERO;
+  return (code >= DIGIT_ZERO_CODE && code <= DIGIT_NINE_CODE) || (code >= LOWER_A_CODE && code <= LOWER_Z_CODE);
+}
+
+/**
  * @param {string} value
  * @returns {string}
  */
 function slugify(value) {
-  return value.toLowerCase().replaceAll(/[^\da-z]+/gu, "_").replaceAll(/^_+|_+$/gu, "") || "event";
+  let output = "";
+  let separator = "";
+  for (const character of value.toLowerCase()) {
+    if (isAsciiSlugChar(character)) {
+      output += `${separator}${character}`;
+      separator = "";
+    } else if (output !== "") {
+      separator = "_";
+    }
+  }
+  return output || "event";
 }
 
 /**
