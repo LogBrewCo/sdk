@@ -2,7 +2,7 @@
 gradio[mcp]==6.33.0
 # Floors keep the Space builder's preinstalled packages from staying on versions with known advisories.
 certifi>=2026.11.20
-httpcore2>=2.17.0
-httpx2>=2.17.0
+httpcore2>=2.17.1
+httpx2>=2.17.1
 orjson>=3.13.0
 pillow>=13.0.0
