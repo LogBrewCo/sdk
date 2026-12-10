@@ -23,6 +23,7 @@ SOURCE_REPOSITORY = "https://github.com/LogBrewCo/observability"
 SOURCE_RAW_BASE = "https://raw.githubusercontent.com/LogBrewCo/observability"
 SOURCE_SKILL_RELATIVE = "plugins/logbrew/skills/instrument-app"
 SOURCE_SKILL_NAME = "instrument-app"
+TANSTACK_INTENT_KEYWORD = "tanstack-intent"
 SKILL_NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 COMMIT_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 MARKDOWN_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
@@ -38,6 +39,7 @@ class BundleSpec:
     skill_name: str
     skill_dir: str
     package_name: str
+    intent_skill_dir: str = ""
 
 
 BUNDLES: tuple[BundleSpec, ...] = (
@@ -51,11 +53,30 @@ BUNDLES: tuple[BundleSpec, ...] = (
     ),
     BundleSpec(
         ecosystem="npm",
+        package="@logbrew/sdk",
+        manifest="js/logbrew-js/package.json",
+        skill_name="logbrew-sdk",
+        skill_dir="js/logbrew-js/.agents/skills/logbrew-sdk",
+        package_name="",
+        intent_skill_dir="js/logbrew-js/skills/logbrew-sdk",
+    ),
+    BundleSpec(
+        ecosystem="npm",
+        package="@logbrew/node",
+        manifest="js/logbrew-node/package.json",
+        skill_name="logbrew-node",
+        skill_dir="js/logbrew-node/.agents/skills/logbrew-node",
+        package_name="",
+        intent_skill_dir="js/logbrew-node/skills/logbrew-node",
+    ),
+    BundleSpec(
+        ecosystem="npm",
         package="@logbrew/next",
         manifest="js/logbrew-next/package.json",
         skill_name="logbrew-next",
         skill_dir="js/logbrew-next/.agents/skills/logbrew-next",
         package_name="",
+        intent_skill_dir="js/logbrew-next/skills/logbrew-next",
     ),
 )
 
@@ -101,10 +122,47 @@ def replace_frontmatter_name(text: str, expected_name: str, target_name: str, la
     return ("---\n" + "\n".join(updated_lines) + text[end:]).encode("utf-8")
 
 
-def validate_skill_metadata(skill_dir: Path, expected_name: str, label: str) -> None:
+def _validate_skill_dir_path(
+    skill_dir: Path,
+    expected_name: str,
+    label: str,
+    *,
+    require_agents_prefix: bool,
+) -> None:
     parts = skill_dir.parts
-    if len(parts) < 3 or parts[-3] != ".agents" or parts[-2] != "skills" or parts[-1] != expected_name:
-        raise ValueError(f"{label}: skill directory must end with .agents/skills/{expected_name}")
+    if require_agents_prefix:
+        if len(parts) < 3 or parts[-3] != ".agents" or parts[-2] != "skills" or parts[-1] != expected_name:
+            raise ValueError(f"{label}: skill directory must end with .agents/skills/{expected_name}")
+        return
+    has_agents_parent = len(parts) >= 3 and parts[-3] == ".agents"
+    if len(parts) < 2 or parts[-2] != "skills" or parts[-1] != expected_name or has_agents_parent:
+        raise ValueError(f"{label}: skill directory must end with skills/{expected_name}")
+
+
+def _validate_skill_links(skill_dir: Path, label: str) -> None:
+    skill_root = skill_dir.resolve()
+    for md_file in sorted(skill_dir.rglob("*.md")):
+        md_text = md_file.read_text(encoding="utf-8")
+        for target in MARKDOWN_LINK_RE.findall(md_text):
+            if target.startswith("#") or EXTERNAL_SCHEME_RE.match(target):
+                continue
+            target_path = (md_file.parent / target.split("#", 1)[0]).resolve()
+            try:
+                target_path.relative_to(skill_root)
+            except ValueError as error:
+                raise ValueError(f"{label}: link escapes skill directory: {target}") from error
+            if not target_path.is_file():
+                raise ValueError(f"{label}: broken relative link in {md_file.name}: {target}")
+
+
+def validate_skill_metadata(
+    skill_dir: Path,
+    expected_name: str,
+    label: str,
+    *,
+    require_agents_prefix: bool = True,
+) -> None:
+    _validate_skill_dir_path(skill_dir, expected_name, label, require_agents_prefix=require_agents_prefix)
     skill_md = skill_dir / "SKILL.md"
     if not skill_md.is_file():
         raise ValueError(f"{label}: missing SKILL.md")
@@ -122,19 +180,7 @@ def validate_skill_metadata(skill_dir: Path, expected_name: str, label: str) -> 
         raise ValueError(f"{label}/SKILL.md: missing required 'description' field")
     if len(description) > MAX_DESCRIPTION_LEN:
         raise ValueError(f"{label}/SKILL.md: 'description' exceeds {MAX_DESCRIPTION_LEN} characters")
-    skill_root = skill_dir.resolve()
-    for md_file in sorted(skill_dir.rglob("*.md")):
-        md_text = md_file.read_text(encoding="utf-8")
-        for target in MARKDOWN_LINK_RE.findall(md_text):
-            if target.startswith("#") or EXTERNAL_SCHEME_RE.match(target):
-                continue
-            target_path = (md_file.parent / target.split("#", 1)[0]).resolve()
-            try:
-                target_path.relative_to(skill_root)
-            except ValueError as error:
-                raise ValueError(f"{label}: link escapes skill directory: {target}") from error
-            if not target_path.is_file():
-                raise ValueError(f"{label}: broken relative link in {md_file.name}: {target}")
+    _validate_skill_links(skill_dir, label)
 
 
 def read_skill_files(skill_dir: Path) -> dict[str, bytes]:
@@ -166,6 +212,41 @@ def render_bundle(source_files: dict[str, bytes], target_name: str) -> dict[str,
     return rendered
 
 
+def _validate_npm_manifest(raw_json: object, spec: BundleSpec) -> None:
+    if not isinstance(raw_json, dict):
+        raise ValueError(f"{spec.manifest}: manifest must be a JSON object")
+    files_field = raw_json.get("files")
+    if not isinstance(files_field, list) or not all(isinstance(item, str) for item in files_field):
+        raise ValueError(f"{spec.manifest}: missing string array 'files'")
+    allowed_agents_entries = {
+        ".agents",
+        ".agents/",
+        ".agents/skills",
+        ".agents/skills/",
+        f".agents/skills/{spec.skill_name}",
+        f".agents/skills/{spec.skill_name}/",
+    }
+    if not any(entry in allowed_agents_entries for entry in files_field):
+        raise ValueError(f"{spec.manifest}: 'files' must include '.agents/skills' to ship the bundled skill")
+    if not spec.intent_skill_dir:
+        return
+    allowed_intent_entries = {
+        "skills",
+        "skills/",
+        f"skills/{spec.skill_name}",
+        f"skills/{spec.skill_name}/",
+    }
+    if not any(entry in allowed_intent_entries for entry in files_field):
+        raise ValueError(f"{spec.manifest}: 'files' must include 'skills' to ship the TanStack Intent skill")
+    keywords_field = raw_json.get("keywords")
+    if not isinstance(keywords_field, list) or not all(isinstance(item, str) for item in keywords_field):
+        raise ValueError(f"{spec.manifest}: missing string array 'keywords'")
+    if TANSTACK_INTENT_KEYWORD not in keywords_field:
+        raise ValueError(
+            f"{spec.manifest}: 'keywords' must include '{TANSTACK_INTENT_KEYWORD}' for TanStack Intent indexing"
+        )
+
+
 def validate_package_manifest(repo_root: Path, spec: BundleSpec, skill_files: list[str]) -> None:
     manifest_path = repo_root / spec.manifest
     if not manifest_path.is_file():
@@ -183,22 +264,7 @@ def validate_package_manifest(repo_root: Path, spec: BundleSpec, skill_files: li
             if not any(fnmatch.fnmatchcase(package_rel, pattern) for pattern in patterns):
                 raise ValueError(f"{spec.manifest}: package-data does not include {package_rel}")
     elif spec.ecosystem == "npm":
-        raw_json: object = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if not isinstance(raw_json, dict):
-            raise ValueError(f"{spec.manifest}: manifest must be a JSON object")
-        files_field = raw_json.get("files")
-        if not isinstance(files_field, list) or not all(isinstance(item, str) for item in files_field):
-            raise ValueError(f"{spec.manifest}: missing string array 'files'")
-        allowed_entries = {
-            ".agents",
-            ".agents/",
-            ".agents/skills",
-            ".agents/skills/",
-            f".agents/skills/{spec.skill_name}",
-            f".agents/skills/{spec.skill_name}/",
-        }
-        if not any(entry in allowed_entries for entry in files_field):
-            raise ValueError(f"{spec.manifest}: 'files' must include '.agents/skills' to ship the bundled skill")
+        _validate_npm_manifest(json.loads(manifest_path.read_text(encoding="utf-8")), spec)
     else:
         raise ValueError(f"unsupported ecosystem: {spec.ecosystem}")
 
@@ -258,6 +324,16 @@ def as_object_dict(value: object, label: str) -> dict[str, object]:
     return out
 
 
+def _write_skill_dir(target_dir: Path, rendered: dict[str, bytes]) -> None:
+    skills_parent = target_dir.parent
+    if skills_parent.exists():
+        shutil.rmtree(skills_parent)
+    for rel, content in sorted(rendered.items()):
+        dest = target_dir / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(content)
+
+
 def write_bundles(repo_root: Path, source_repo: Path, explicit_commit: str | None) -> None:
     source_skill_dir = source_repo / SOURCE_SKILL_RELATIVE
     source_files = read_skill_files(source_skill_dir)
@@ -268,25 +344,29 @@ def write_bundles(repo_root: Path, source_repo: Path, explicit_commit: str | Non
     for spec in BUNDLES:
         rendered = render_bundle(source_files, spec.skill_name)
         target_dir = repo_root / spec.skill_dir
-        skills_parent = target_dir.parent
-        if skills_parent.exists():
-            shutil.rmtree(skills_parent)
-        for rel, content in sorted(rendered.items()):
-            dest = target_dir / rel
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(content)
+        _write_skill_dir(target_dir, rendered)
         validate_skill_metadata(target_dir, spec.skill_name, spec.skill_dir)
+        if spec.intent_skill_dir:
+            intent_dir = repo_root / spec.intent_skill_dir
+            _write_skill_dir(intent_dir, rendered)
+            validate_skill_metadata(
+                intent_dir,
+                spec.skill_name,
+                spec.intent_skill_dir,
+                require_agents_prefix=False,
+            )
         validate_package_manifest(repo_root, spec, sorted(rendered))
-        bundle_records.append(
-            {
-                "ecosystem": spec.ecosystem,
-                "package": spec.package,
-                "manifest": spec.manifest,
-                "skillName": spec.skill_name,
-                "skillDir": spec.skill_dir,
-                "files": {rel: sha256_bytes(data) for rel, data in sorted(rendered.items())},
-            }
-        )
+        record: dict[str, object] = {
+            "ecosystem": spec.ecosystem,
+            "package": spec.package,
+            "manifest": spec.manifest,
+            "skillName": spec.skill_name,
+            "skillDir": spec.skill_dir,
+        }
+        if spec.intent_skill_dir:
+            record["intentSkillDir"] = spec.intent_skill_dir
+        record["files"] = {rel: sha256_bytes(data) for rel, data in sorted(rendered.items())}
+        bundle_records.append(record)
 
     manifest_payload: dict[str, object] = {
         "schemaVersion": 1,
@@ -363,7 +443,8 @@ def _parse_bundle_records(raw_bundles: object) -> tuple[dict[str, dict[str, obje
 
 
 def _check_bundle_files(
-    spec: BundleSpec,
+    skill_rel: str,
+    skill_name: str,
     actual_files: dict[str, bytes],
     declared_files: dict[str, str],
     source_files: dict[str, str],
@@ -372,23 +453,61 @@ def _check_bundle_files(
     for rel, actual_bytes in sorted(actual_files.items()):
         actual_digest = sha256_bytes(actual_bytes)
         if actual_digest != declared_files[rel]:
-            failures.append(f"{spec.skill_dir}/{rel}: digest drifted from {MANIFEST_RELATIVE}")
+            failures.append(f"{skill_rel}/{rel}: digest drifted from {MANIFEST_RELATIVE}")
         if rel == "SKILL.md":
             try:
                 canonical_bytes = replace_frontmatter_name(
                     actual_bytes.decode("utf-8"),
-                    spec.skill_name,
+                    skill_name,
                     SOURCE_SKILL_NAME,
-                    f"{spec.skill_dir}/SKILL.md",
+                    f"{skill_rel}/SKILL.md",
                 )
             except (UnicodeDecodeError, ValueError) as error:
                 failures.append(str(error))
                 continue
             if sha256_bytes(canonical_bytes) != source_files[rel]:
-                failures.append(f"{spec.skill_dir}/SKILL.md: body or metadata drifted from canonical source digest")
+                failures.append(f"{skill_rel}/SKILL.md: body or metadata drifted from canonical source digest")
         elif actual_digest != source_files[rel]:
-            failures.append(f"{spec.skill_dir}/{rel}: content drifted from canonical source digest")
+            failures.append(f"{skill_rel}/{rel}: content drifted from canonical source digest")
     return failures
+
+
+def _check_skill_directory(
+    repo_root: Path,
+    skill_rel: str,
+    skill_name: str,
+    declared_files: dict[str, str],
+    source_files: dict[str, str],
+    *,
+    require_agents_prefix: bool,
+) -> tuple[list[str], list[str]]:
+    failures: list[str] = []
+    skill_dir = repo_root / skill_rel
+    skills_parent = skill_dir.parent
+    if not skills_parent.is_dir():
+        return [f"missing skills directory: {skills_parent.relative_to(repo_root).as_posix()}"], []
+
+    parent_rel = skills_parent.relative_to(repo_root).as_posix()
+    sibling_entries = sorted(entry.name for entry in skills_parent.iterdir())
+    if sibling_entries != [skill_name]:
+        failures.append(f"{parent_rel}: expected only [{skill_name}], found {sibling_entries}")
+
+    try:
+        actual_files = read_skill_files(skill_dir)
+    except ValueError as error:
+        return [*failures, str(error)], []
+
+    if set(actual_files) != set(declared_files):
+        missing = sorted(set(declared_files) - set(actual_files))
+        extra = sorted(set(actual_files) - set(declared_files))
+        return [*failures, f"{skill_rel}: file inventory drifted (missing={missing}, extra={extra})"], []
+
+    failures.extend(_check_bundle_files(skill_rel, skill_name, actual_files, declared_files, source_files))
+    try:
+        validate_skill_metadata(skill_dir, skill_name, skill_rel, require_agents_prefix=require_agents_prefix)
+    except ValueError as error:
+        failures.append(str(error))
+    return failures, sorted(actual_files)
 
 
 def _check_single_bundle(
@@ -407,6 +526,11 @@ def _check_single_bundle(
         )
         if record.get(field_name) != expected_val
     ]
+    if spec.intent_skill_dir:
+        if record.get("intentSkillDir") != spec.intent_skill_dir:
+            failures.append(f"{MANIFEST_RELATIVE}: {spec.package}.intentSkillDir must be {spec.intent_skill_dir!r}")
+    elif "intentSkillDir" in record:
+        failures.append(f"{MANIFEST_RELATIVE}: {spec.package}.intentSkillDir is not expected")
     try:
         declared_files = as_str_dict(record.get("files"), f"{MANIFEST_RELATIVE}.{spec.package}.files")
     except ValueError as error:
@@ -414,32 +538,30 @@ def _check_single_bundle(
     if set(declared_files) != set(source_files):
         return [*failures, f"{MANIFEST_RELATIVE}: {spec.package} file list differs from source.files"]
 
-    skill_dir = repo_root / spec.skill_dir
-    skills_parent = skill_dir.parent
-    if not skills_parent.is_dir():
-        return [*failures, f"missing skills directory: {skills_parent.relative_to(repo_root).as_posix()}"]
-
-    parent_rel = skills_parent.relative_to(repo_root).as_posix()
-    sibling_entries = sorted(entry.name for entry in skills_parent.iterdir())
-    if sibling_entries != [spec.skill_name]:
-        failures.append(f"{parent_rel}: expected only [{spec.skill_name}], found {sibling_entries}")
-
-    try:
-        actual_files = read_skill_files(skill_dir)
-    except ValueError as error:
-        return [*failures, str(error)]
-
-    if set(actual_files) != set(declared_files):
-        missing = sorted(set(declared_files) - set(actual_files))
-        extra = sorted(set(actual_files) - set(declared_files))
-        return [*failures, f"{spec.skill_dir}: file inventory drifted (missing={missing}, extra={extra})"]
-
-    failures.extend(_check_bundle_files(spec, actual_files, declared_files, source_files))
-    try:
-        validate_skill_metadata(skill_dir, spec.skill_name, spec.skill_dir)
-        validate_package_manifest(repo_root, spec, sorted(actual_files))
-    except ValueError as error:
-        failures.append(str(error))
+    dir_failures, actual_file_names = _check_skill_directory(
+        repo_root,
+        spec.skill_dir,
+        spec.skill_name,
+        declared_files,
+        source_files,
+        require_agents_prefix=True,
+    )
+    failures.extend(dir_failures)
+    if spec.intent_skill_dir:
+        intent_failures, _ = _check_skill_directory(
+            repo_root,
+            spec.intent_skill_dir,
+            spec.skill_name,
+            declared_files,
+            source_files,
+            require_agents_prefix=False,
+        )
+        failures.extend(intent_failures)
+    if actual_file_names:
+        try:
+            validate_package_manifest(repo_root, spec, actual_file_names)
+        except ValueError as error:
+            failures.append(str(error))
     return failures
 
 
