@@ -151,3 +151,25 @@ await test("generated stack frames omit PII-like function labels", () => {
   ]);
   assert.doesNotMatch(JSON.stringify(attributes), /hidden@example\.test/u);
 });
+
+await test("createIssueAttributesFromError strips Windows file URL stack paths to basename", () => {
+  const error = new Error("Windows ESM stack");
+  error.stack = [
+    "Error: Windows ESM stack",
+    "    at checkout (file:///C:/workspace/app/src/pay.js:42:10)",
+    "    at charge (file://localhost/D:/workspace/app/src/charge.mjs?cache=1#frag:7:3)",
+    "    at refund (FILE:///C%3A/workspace/app/src/refund.js:9:4)",
+    "    at settle (/C:/workspace/app/src/settle.js:11:2)",
+    "    at render (/assets/app.js:15:6)"
+  ].join("\n");
+
+  const attributes = createIssueAttributesFromError(error);
+  assert.deepEqual(attributes.stackFrames, [
+    { column: 10, filename: "pay.js", function: "checkout", line: 42 },
+    { column: 3, filename: "charge.mjs", function: "charge", line: 7 },
+    { column: 4, filename: "refund.js", function: "refund", line: 9 },
+    { column: 2, filename: "settle.js", function: "settle", line: 11 },
+    { column: 6, filename: "/assets/app.js", function: "render", line: 15 }
+  ]);
+  assert.doesNotMatch(JSON.stringify(attributes), /workspace|C:|D:|C%3A|cache=1|frag/u);
+});

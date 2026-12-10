@@ -1,12 +1,5 @@
 const { SdkError } = require("./sdk-error.cjs");
-const {
-  ZERO_SPAN_ID,
-  ZERO_TRACE_ID,
-  isRecord,
-  requireSpanId,
-  requireTraceFlags,
-  requireTraceId
-} = require("./validation.cjs");
+const { ZERO_SPAN_ID, ZERO_TRACE_ID, isRecord, requireSpanId, requireTraceFlags, requireTraceId } = require("./validation.cjs");
 
 /**
  * @import { BaggageEntry, TraceparentContext, TracestateEntry } from "./index.cjs"
@@ -26,6 +19,7 @@ const SAMPLED_FLAG_REMAINDER = 1;
 const KEY_START = 0;
 const SEPARATOR_WIDTH = 1;
 const NO_PROPERTIES = 0;
+const EMPTY_ENTRY_COUNT = 0;
 const TRACEPARENT_PATTERN =
   /^(?<version>[0-9a-fA-F]{2})-(?<traceId>[0-9a-fA-F]{32})-(?<parentSpanId>[0-9a-fA-F]{16})-(?<traceFlags>[0-9a-fA-F]{2})$/u;
 const TRACESTATE_SIMPLE_KEY_PATTERN = /^[a-z0-9][a-z0-9_\-*/]{0,255}$/u;
@@ -79,31 +73,25 @@ function parseTraceparent(traceparent) {
   const traceFlags = String(parts["traceFlags"]).toLowerCase();
   rejectInvalidTraceparent(version, traceId, parentSpanId);
   const sampled = Number.parseInt(traceFlags, HEX_RADIX) % SAMPLED_FLAG_DIVISOR === SAMPLED_FLAG_REMAINDER;
-  return {
-    version,
-
-    traceId,
-
-    parentSpanId,
-    traceFlags,
-
-    sampled
-  };
+  return { parentSpanId, sampled, traceFlags, traceId, version };
 }
 
 /**
- * @param {Readonly<{ traceId?: unknown, spanId?: unknown, traceFlags?: unknown }>} input
+ * @param {unknown} input
  * @returns {string}
  */
-function createTraceparent({ traceId, spanId, traceFlags = DEFAULT_TRACE_FLAGS }) {
-  const validTraceId = requireTraceId(traceId);
-  const validSpanId = requireSpanId("spanId", spanId);
-  const validTraceFlags = requireTraceFlags(traceFlags);
+function createTraceparent(input) {
+  if (!isRecord(input)) {
+    throw new SdkError("validation_error", "traceparent input must be an object");
+  }
+  const validTraceId = requireTraceId(input["traceId"]);
+  const validSpanId = requireSpanId("spanId", input["spanId"]);
+  const validTraceFlags = requireTraceFlags(input["traceFlags"] === undefined ? DEFAULT_TRACE_FLAGS : input["traceFlags"]);
   return `00-${validTraceId.toLowerCase()}-${validSpanId.toLowerCase()}-${validTraceFlags.toLowerCase()}`;
 }
 
 /**
- * @param {Readonly<{ traceId?: unknown, spanId?: unknown, traceFlags?: unknown }>} input
+ * @param {unknown} input
  * @returns {{ traceparent: string }}
  */
 function createTraceparentHeaders(input) {
@@ -119,15 +107,24 @@ function serializeTracestate(entries) {
 }
 
 /**
+ * @param {string} value
+ * @returns {string}
+ */
+function encodeBaggageValue(value) {
+  try {
+    return encodeURIComponent(value);
+  } catch {
+    throw new SdkError("validation_error", "baggage value must be valid UTF-16 text");
+  }
+}
+
+/**
  * @param {readonly ReadonlyBaggageEntry[]} entries
  * @returns {string}
  */
 function serializeBaggage(entries) {
   return entries
-    .map((entry) => {
-      const properties = entry.properties === undefined ? "" : `;${entry.properties.join(";")}`;
-      return `${entry.key}=${encodeURIComponent(entry.value)}${properties}`;
-    })
+    .map((entry) => `${entry.key}=${encodeBaggageValue(entry.value)}${entry.properties === undefined ? "" : `;${entry.properties.join(";")}`}`)
     .join(",");
 }
 
@@ -287,13 +284,15 @@ function normalizeBaggageEntries(entries) {
 
 /**
  * @param {string} header
+ * @param {string} label
  * @returns {string[]}
  */
-function headerEntries(header) {
-  return header
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter((entry) => entry !== "");
+function headerEntries(header, label) {
+  const entries = header.split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");
+  if (entries.length === EMPTY_ENTRY_COUNT) {
+    throw new SdkError("validation_error", `${label} must be non-empty`);
+  }
+  return entries;
 }
 
 /**
@@ -305,14 +304,14 @@ function parseTracestate(tracestate) {
     throw new SdkError("validation_error", "tracestate must be non-empty");
   }
   return normalizeTracestateEntries(
-    headerEntries(tracestate).map((entry) => {
+    headerEntries(tracestate, "tracestate").map((entry) => {
       const separator = entry.indexOf("=");
       if (separator <= KEY_START) {
         throw new SdkError("validation_error", "tracestate entries must use key=value");
       }
       return {
         key: entry.slice(KEY_START, separator).trim(),
-        value: entry.slice(separator + SEPARATOR_WIDTH).trim()
+        value: entry.slice(separator + SEPARATOR_WIDTH)
       };
     })
   );
@@ -331,12 +330,7 @@ function parseBaggageEntry(entry) {
   const key = pair.slice(KEY_START, separator).trim();
   const value = decodeBaggageValue(pair.slice(separator + SEPARATOR_WIDTH).trim());
   const properties = rawProperties.map((property) => property.trim()).filter((property) => property !== "");
-  return {
-    key,
-    value,
-
-    properties
-  };
+  return { key, properties, value };
 }
 
 /**
@@ -347,7 +341,7 @@ function parseBaggage(baggage) {
   if (typeof baggage !== "string" || baggage.trim() === "") {
     throw new SdkError("validation_error", "baggage must be non-empty");
   }
-  return normalizeBaggageEntries(headerEntries(baggage).map((entry) => parseBaggageEntry(entry)));
+  return normalizeBaggageEntries(headerEntries(baggage, "baggage").map((entry) => parseBaggageEntry(entry)));
 }
 
 /**

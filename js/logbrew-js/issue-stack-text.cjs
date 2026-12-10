@@ -7,11 +7,11 @@ const NO_OFFSET = 0;
 const MIN_FRAME_COORDINATE = 1;
 const LAST_CONTROL_CHARACTER = 31;
 const DELETE_CHARACTER = 127;
-const FILE_URL_PREFIX = "file://";
+const FILE_URL_PREFIX_PATTERN = /^file:\/\/(?:localhost)?/iu;
 const SAFE_DEBUG_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const FRAME_COORDINATE_PATTERN = /^(?:0|[1-9][0-9]*)$/u;
 const TRAILING_SLASHES_PATTERN = /\/+$/u;
-const LOCAL_ABSOLUTE_PATH_PATTERN = /(?:^|\s)(?:\/(?:Users|home|private|tmp|var|Volumes)\/|[A-Za-z]:[\\/])/u;
+const LOCAL_ABSOLUTE_PATH_PATTERN = /(?:^|\s)(?:\/(?:Users|home|private|tmp|var|Volumes)\/|\/?[A-Za-z](?::|%3[Aa])[\\/])/u;
 
 /**
  * @param {string} value
@@ -54,7 +54,7 @@ function sanitizeFrameFilename(value) {
     return "";
   }
   const withoutQuery = beforeFirst(beforeFirst(trimmed, "?"), "#");
-  const filename = withoutQuery.startsWith(FILE_URL_PREFIX) ? withoutQuery.slice(FILE_URL_PREFIX.length) : withoutQuery;
+  const filename = withoutQuery.replace(FILE_URL_PREFIX_PATTERN, "");
   return LOCAL_ABSOLUTE_PATH_PATTERN.test(filename) ? basename(filename) : filename;
 }
 
