@@ -215,7 +215,7 @@ add_text() {
 # Tracked Markdown is limited to user documentation: READMEs, licenses,
 # changelogs, security and contributing guides, and published skill files.
 check_markdown() {
-  local paths allowed='(^|/)(README|LICENSE|CHANGELOG|SECURITY|CONTRIBUTING)\.md$|^plugins/[^/]+/skills/[^/]+/(SKILL\.md|references/[^/]+\.md)$|/\.agents/skills/[^/]+/(SKILL\.md|references/[^/]+\.md)$'
+  local paths allowed='(^|/)(README|LICENSE|CHANGELOG|SECURITY|CONTRIBUTING)\.md$|^([^./][^/]*/)+(\.agents/)?skills/[^/]+/(SKILL\.md|references/[^/]+\.md)$'
   if [[ -n "${1:-}" ]]; then
     paths="$(git ls-tree -r --name-only "$1")" || fail "cannot list the tree"
   else
