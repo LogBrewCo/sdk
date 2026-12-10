@@ -6,9 +6,11 @@ import os
 import shlex
 import subprocess
 import tempfile
+import threading
 import unittest
 import warnings
 import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 
@@ -249,6 +251,126 @@ class MavenCentralPublicSmokeTests(unittest.TestCase):
             self.assertIn(expected, body)
 
         self.assertNotIn("includeGroup('co.logbrew')", body)
+
+    def test_metadata_prefers_mirror_and_falls_back_to_central_when_mirror_lags(self) -> None:
+        mirror_hits: list[str] = []
+        central_hits: list[str] = []
+
+        def make_server(
+            versions_by_artifact: dict[str, list[str]],
+            hits: list[str],
+            *,
+            status_code: int = 200,
+        ) -> tuple[ThreadingHTTPServer, str]:
+            class Handler(BaseHTTPRequestHandler):
+                def do_GET(self) -> None:
+                    hits.append(self.path)
+                    if status_code != 200:
+                        self.send_response(status_code)
+                        self.end_headers()
+                        return
+                    for artifact, versions in versions_by_artifact.items():
+                        if self.path == f"/co/logbrew/{artifact}/maven-metadata.xml":
+                            items = "".join(f"<version>{v}</version>" for v in versions)
+                            payload = f"<metadata><versioning><versions>{items}</versions></versioning></metadata>".encode()
+                            self.send_response(200)
+                            self.send_header("Content-Type", "application/xml")
+                            self.send_header("Content-Length", str(len(payload)))
+                            self.end_headers()
+                            self.wfile.write(payload)
+                            return
+                    self.send_response(404)
+                    self.end_headers()
+
+                def log_message(self, format: str, *args: object) -> None:
+                    return
+
+            server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            return server, f"http://127.0.0.1:{server.server_port}"
+
+        def run_smoke(mirror_url: str, central_url: str, java_v: str, kotlin_v: str, okhttp_v: str) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+            with tempfile.TemporaryDirectory() as raw_tmp:
+                tmp = Path(raw_tmp)
+                fake_bin = tmp / "bin"
+                fake_bin.mkdir()
+                repo_log = tmp / "gradle-repo.log"
+                fake_gradle = fake_bin / "gradle"
+                fake_gradle.write_text(
+                    "#!/usr/bin/env bash\n"
+                    f"printf '%s\\n' \"$LOGBREW_MAVEN_REPOSITORY_UNDER_TEST\" >> {shlex.quote(str(repo_log))}\n"
+                    "case \"$*\" in\n"
+                    "  *dependencyInsight*logbrew-sdk*) printf 'co.logbrew:logbrew-sdk:%s\\n' \"$LOGBREW_MAVEN_JAVA_VERSION_UNDER_TEST\" ;;\n"
+                    "  *dependencyInsight*logbrew-kotlin-okhttp*) printf 'co.logbrew:logbrew-kotlin-okhttp:%s\\n' \"$LOGBREW_MAVEN_KOTLIN_OKHTTP_VERSION_UNDER_TEST\" ;;\n"
+                    "  *dependencyInsight*logbrew-kotlin*) printf 'co.logbrew:logbrew-kotlin:%s\\n' \"$LOGBREW_MAVEN_KOTLIN_VERSION_UNDER_TEST\" ;;\n"
+                    "  *run*)\n"
+                    "    case \"$PWD\" in\n"
+                    "      *java-public-maven-app) printf 'flush-status=202\\n' ;;\n"
+                    "      *kotlin-public-maven-app) printf 'kotlin-status=202\\n' ;;\n"
+                    "      *okhttp-public-maven-app) printf 'okhttp-route=GET /api/orders/{order_id}\\n' ;;\n"
+                    "    esac ;;\n"
+                    "esac\n",
+                    encoding="utf-8",
+                )
+                fake_gradle.chmod(0o700)
+                env = {
+                    **os.environ,
+                    "PATH": f"{fake_bin}{os.pathsep}{os.environ['PATH']}",
+                    "LOGBREW_MAVEN_MIRROR_URL": mirror_url,
+                    "LOGBREW_MAVEN_CENTRAL_URL": central_url,
+                }
+                result = subprocess.run(
+                    ["bash", str(SCRIPT), java_v, kotlin_v, okhttp_v],
+                    cwd=ROOT,
+                    env=env,
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+                repos = repo_log.read_text(encoding="utf-8").splitlines() if repo_log.exists() else []
+                return result, repos
+
+        # Case 1: mirror lists all versions; Maven Central returns 429 and is never called.
+        mirror_1, mirror_1_url = make_server(
+            {"logbrew-sdk": ["0.1.8"], "logbrew-kotlin": ["0.2.2"], "logbrew-kotlin-okhttp": ["0.2.2"]},
+            mirror_hits,
+        )
+        central_429, central_429_url = make_server({}, central_hits, status_code=429)
+        try:
+            result, repos = run_smoke(mirror_1_url, central_429_url, "0.1.8", "0.2.2", "0.2.2")
+        finally:
+            mirror_1.shutdown()
+            mirror_1.server_close()
+            central_429.shutdown()
+            central_429.server_close()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(central_hits, [])
+        self.assertEqual(len(mirror_hits), 3)
+        self.assertEqual(set(repos), {mirror_1_url})
+
+        # Case 2: mirror lags behind a new Kotlin release; falls back to Maven Central.
+        mirror_hits.clear()
+        central_hits.clear()
+        mirror_2, mirror_2_url = make_server(
+            {"logbrew-sdk": ["0.1.8"], "logbrew-kotlin": ["0.2.2"], "logbrew-kotlin-okhttp": ["0.2.3"]},
+            mirror_hits,
+        )
+        central_2, central_2_url = make_server(
+            {"logbrew-sdk": ["0.1.8"], "logbrew-kotlin": ["0.2.2", "0.2.3"], "logbrew-kotlin-okhttp": ["0.2.3"]},
+            central_hits,
+        )
+        try:
+            result, repos = run_smoke(mirror_2_url, central_2_url, "0.1.8", "0.2.3", "0.2.3")
+        finally:
+            mirror_2.shutdown()
+            mirror_2.server_close()
+            central_2.shutdown()
+            central_2.server_close()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(central_hits, ["/co/logbrew/logbrew-kotlin/maven-metadata.xml"])
+        self.assertEqual(set(repos), {central_2_url})
 
 
 if __name__ == "__main__":

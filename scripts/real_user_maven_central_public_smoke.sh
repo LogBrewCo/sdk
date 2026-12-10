@@ -4,7 +4,8 @@ set -Eeuo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$repo_root/scripts/native_verifier.sh"
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/logbrew-maven-central-public.XXXXXX")"
-central_url="https://repo.maven.apache.org/maven2"
+mirror_url="${LOGBREW_MAVEN_MIRROR_URL-https://maven-central.storage-download.googleapis.com/maven2}"
+central_url="${LOGBREW_MAVEN_CENTRAL_URL:-https://repo.maven.apache.org/maven2}"
 receipt_mode="${LOGBREW_RELEASE_RECEIPT_MODE:-0}"
 release_plan_path=""
 bundle_path=""
@@ -174,25 +175,48 @@ PY
 )"
 fi
 
+check_maven_metadata() {
+    local artifact="$1"
+    local expected_version="$2"
+    local output_file="$3"
+    local mirror_file="$tmp_dir/${artifact}-mirror-metadata.xml"
+
+    if [[ -n "$mirror_url" ]] &&
+        curl -fsSL --retry 2 --retry-delay 2 --retry-max-time 30 \
+            "$mirror_url/co/logbrew/$artifact/maven-metadata.xml" > "$mirror_file" 2>/dev/null &&
+        grep -q "<version>$expected_version</version>" "$mirror_file"; then
+        mv "$mirror_file" "$output_file"
+        return 0
+    fi
+    rm -f "$mirror_file"
+    all_artifacts_in_mirror=0
+    curl -fsSL --retry 8 --retry-delay 15 --retry-max-time 300 \
+        "$central_url/co/logbrew/$artifact/maven-metadata.xml" > "$output_file"
+    grep -q "<version>$expected_version</version>" "$output_file"
+}
+
+all_artifacts_in_mirror=1
+if [[ -z "$bundle_path" ]] && artifact_selected "logbrew-sdk"; then
+    check_maven_metadata "logbrew-sdk" "$java_version" "$tmp_dir/logbrew-sdk-metadata.xml"
+fi
+if [[ -z "$bundle_path" ]] && artifact_selected "logbrew-kotlin"; then
+    check_maven_metadata "logbrew-kotlin" "$kotlin_version" "$tmp_dir/logbrew-kotlin-metadata.xml"
+fi
+if [[ -z "$bundle_path" ]] && artifact_selected "logbrew-kotlin-okhttp"; then
+    check_maven_metadata "logbrew-kotlin-okhttp" "$okhttp_version" "$tmp_dir/logbrew-kotlin-okhttp-metadata.xml"
+fi
+
+if [[ -z "$bundle_path" && "$all_artifacts_in_mirror" == "1" && -n "$mirror_url" ]]; then
+    repository_url="$mirror_url"
+fi
+
 export LOGBREW_MAVEN_JAVA_VERSION_UNDER_TEST="$java_version"
 export LOGBREW_MAVEN_KOTLIN_VERSION_UNDER_TEST="$kotlin_version"
 export LOGBREW_MAVEN_KOTLIN_OKHTTP_VERSION_UNDER_TEST="$okhttp_version"
 export LOGBREW_MAVEN_KOTLIN_STDLIB_VERSION_UNDER_TEST="$kotlin_stdlib_version"
 export LOGBREW_MAVEN_REPOSITORY_UNDER_TEST="$repository_url"
+export LOGBREW_MAVEN_MIRROR_UNDER_TEST="$mirror_url"
 export LOGBREW_MAVEN_SELECTED_MODULES="$selected_modules_csv"
-
-if [[ -z "$bundle_path" ]] && artifact_selected "logbrew-sdk"; then
-    curl -fsSL --retry 8 --retry-delay 15 --retry-max-time 300 "$central_url/co/logbrew/logbrew-sdk/maven-metadata.xml" > "$tmp_dir/logbrew-sdk-metadata.xml"
-    grep -q "<version>$java_version</version>" "$tmp_dir/logbrew-sdk-metadata.xml"
-fi
-if [[ -z "$bundle_path" ]] && artifact_selected "logbrew-kotlin"; then
-    curl -fsSL --retry 8 --retry-delay 15 --retry-max-time 300 "$central_url/co/logbrew/logbrew-kotlin/maven-metadata.xml" > "$tmp_dir/logbrew-kotlin-metadata.xml"
-    grep -q "<version>$kotlin_version</version>" "$tmp_dir/logbrew-kotlin-metadata.xml"
-fi
-if [[ -z "$bundle_path" ]] && artifact_selected "logbrew-kotlin-okhttp"; then
-    curl -fsSL --retry 8 --retry-delay 15 --retry-max-time 300 "$central_url/co/logbrew/logbrew-kotlin-okhttp/maven-metadata.xml" > "$tmp_dir/logbrew-kotlin-okhttp-metadata.xml"
-    grep -q "<version>$okhttp_version</version>" "$tmp_dir/logbrew-kotlin-okhttp-metadata.xml"
-fi
 
 run_gradle() {
     local app_dir="$1"
@@ -206,12 +230,16 @@ run_gradle() {
 write_gradle_settings() {
     local app_dir="$1"
     local app_name="$2"
+    local mirror_block=""
+    if [[ -n "$mirror_url" ]]; then
+        mirror_block=$'        maven {\n            url = uri(System.getenv(\'LOGBREW_MAVEN_MIRROR_UNDER_TEST\'))\n        }\n'
+    fi
 
     cat > "$app_dir/settings.gradle" <<EOF
 pluginManagement {
     repositories {
         gradlePluginPortal()
-        mavenCentral()
+${mirror_block}        mavenCentral()
     }
 }
 
@@ -229,7 +257,7 @@ dependencyResolutionManagement {
                 selectedLogBrewArtifacts.each { artifact -> includeModule('co.logbrew', artifact) }
             }
         }
-        mavenCentral()
+${mirror_block}        mavenCentral()
     }
 }
 
