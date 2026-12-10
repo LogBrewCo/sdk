@@ -50,6 +50,7 @@ stack for the framework your app already owns:
 ```bash
 npm install @logbrew/sdk @logbrew/node @logbrew/express express
 npm install @logbrew/sdk @logbrew/node @logbrew/fastify fastify
+npm install @logbrew/sdk @logbrew/node @logbrew/hono hono
 npm install @logbrew/sdk @logbrew/node @logbrew/nestjs @nestjs/common @nestjs/core @nestjs/platform-express reflect-metadata rxjs
 npm install @logbrew/sdk @logbrew/node @logbrew/next next react react-dom
 ```
@@ -65,6 +66,7 @@ npm install @logbrew/sdk @logbrew/node @logbrew/next next react react-dom
 | Amazon SQS | [`@logbrew/aws-sqs`](js/logbrew-aws-sqs) | Explicit SQS send/receive/process trace correlation |
 | Express | [`@logbrew/express`](js/logbrew-express) | Express request/error middleware |
 | Fastify | [`@logbrew/fastify`](js/logbrew-fastify) | Fastify request/error hooks and opt-in existing application-log capture |
+| Hono | [`@logbrew/hono`](js/logbrew-hono) | Hono v5 request spans, unhandled exception capture, W3C trace propagation, and correlated request logs |
 | NestJS | [`@logbrew/nestjs`](js/logbrew-nestjs) | NestJS interceptor capture |
 | Angular | [`@logbrew/angular`](js/logbrew-angular) | Angular providers, injection helpers, optional error capture |
 | Vue | [`@logbrew/vue`](js/logbrew-vue) | Vue plugin/composable capture |

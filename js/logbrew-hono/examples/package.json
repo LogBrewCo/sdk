@@ -1,0 +1,8 @@
+{
+  "name": "@logbrew/hono-examples",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "readme-example": "node ./readme-example.mjs"
+  }
+}

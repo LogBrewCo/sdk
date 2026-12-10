@@ -177,6 +177,7 @@ jobs:
             js/logbrew-aws-sqs
             js/logbrew-express
             js/logbrew-fastify
+            js/logbrew-hono
             js/logbrew-nestjs
             js/logbrew-angular
             js/logbrew-vue
