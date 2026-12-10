@@ -1,4 +1,4 @@
-family = "js_hono"
+family = "js"
 method = "Hono 5 app with the documented middleware, correlated request logging, request metrics, and request user; one request that succeeds and one that throws"
 run = ["node", "probe.mjs"]
 inputs = ["js/logbrew-hono", "js/logbrew-node", "js/logbrew-js"]

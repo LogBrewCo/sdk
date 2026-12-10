@@ -702,7 +702,7 @@
       },
       "method": "Hono 5 app with the documented middleware, correlated request logging, request metrics, and request user; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-hono",
-      "inputs": "62120a9071ef5829459ec9839d21412b70a4d1287b8ad06507a4303a191f2896"
+      "inputs": "0c700083149e7cf94ecd183515703af33e8c3d1afb09c507c52995756cfa6ef4"
     },
     "js/logbrew-js": {
       "share": 100.0,
