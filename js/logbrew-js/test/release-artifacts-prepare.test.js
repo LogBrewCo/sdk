@@ -147,15 +147,65 @@ async function assertBlockedWithoutWrites(build, expected) {
   assert.equal(await readText(mapPath(build)), originalMap);
 }
 
+/**
+ * @param {string} minified
+ * @param {unknown} sourceMap
+ * @returns {void}
+ */
+function assertPreparedIndexedFiles(minified, sourceMap) {
+  const debugId = DEBUG_ID_RE.exec(minified)?.groups?.["debugId"] ?? "";
+  assert.match(debugId, /^[0-9a-f-]{36}$/u);
+  assert.deepEqual(
+    {
+      debugId: pick(sourceMap, "debug_id"),
+      offset: pick(sourceMap, "sections.0.offset"),
+      sectionMappings: pick(sourceMap, "sections.0.map.mappings"),
+      sectionSources: pick(sourceMap, "sections.0.map.sources"),
+      sectionSourcesContent: pick(sourceMap, "sections.0.map.sourcesContent")
+    },
+    {
+      debugId,
+      offset: { column: 135, line: 1 },
+      sectionMappings: "AAAA",
+      sectionSources: ["src/main.js"],
+      sectionSourcesContent: undefined
+    }
+  );
+}
+
+await test("prepare-js injects Debug IDs, shifts offsets, and strips source content in indexed source maps", async () => {
+  await withBuild(async (build) => {
+    const regular = await readJson(mapPath(build));
+    const indexMap = { file: "app.js", sections: [{ map: regular, offset: { column: 135, line: 0 } }], sources: [], version: 3 };
+    await writeFile(mapPath(build), `${JSON.stringify(indexMap)}\n`, "utf8");
+    const result = await runCli(prepareArgs(build, true));
+    assertPreparedPlan(succeeded(result));
+    assertExcludes(result.stdout, ["source-fixture-marker", build.root]);
+    assertPreparedIndexedFiles(await readText(jsPath(build)), await readJson(mapPath(build)));
+    await assertSecondRunUnchanged(build);
+  });
+});
+
+/**
+ * @param {Build} build
+ * @param {unknown} sourceMap
+ * @param {string} expected
+ * @returns {Promise<void>}
+ */
+async function assertBlockedMap(build, sourceMap, expected) {
+  await writeFile(mapPath(build), `${JSON.stringify(sourceMap)}\n`, "utf8");
+  await assertBlockedWithoutWrites(build, expected);
+}
+
 await test("prepare-js leaves unsupported source transformations unchanged", async () => {
   await withBuild(async (build) => {
     const regular = await readJson(mapPath(build));
     const originalJs = await readText(jsPath(build));
-    const indexMap = { file: "app.js", sections: [{ map: regular, offset: { column: 0, line: 0 } }], version: 3 };
-    await writeFile(mapPath(build), `${JSON.stringify(indexMap)}\n`, "utf8");
-    await assertBlockedWithoutWrites(build, "mappings must be a non-empty string");
+    const externalSectionMap = { file: "app.js", sections: [{ offset: { column: 0, line: 0 }, url: "section.js.map" }], version: 3 };
+    await assertBlockedMap(build, externalSectionMap, "external url are not supported");
+    assert.ok(typeof regular === "object" && regular !== null);
+    await assertBlockedMap(build, { ...regular, mappings: "" }, "mappings must be a non-empty string");
     await writeFile(jsPath(build), `/* license */\n"use strict";\n${originalJs}`, "utf8");
-    await writeFile(mapPath(build), `${JSON.stringify(regular)}\n`, "utf8");
-    await assertBlockedWithoutWrites(build, "cannot precede a script directive");
+    await assertBlockedMap(build, regular, "cannot precede a script directive");
   });
 });

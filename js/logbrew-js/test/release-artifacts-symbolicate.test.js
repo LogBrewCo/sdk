@@ -133,6 +133,47 @@ await test("symbolicate-js resolves bundler-style source context under an explic
   });
 });
 
+await test("symbolicate-js resolves an indexed source map with column offsets", async () => {
+  await withBuild(async (build) => {
+    const regular = await readJson(mapPath(build));
+    assert.ok(typeof regular === "object" && regular !== null);
+    const indexMap = {
+      file: "app.js",
+      sections: [
+        { map: { mappings: "AAAA", names: [], sources: ["turbopack:///[project]/src/preamble.js"], version: 3 }, offset: { column: 0, line: 0 } },
+        { map: { ...regular, sources: ["turbopack:///[project]/src/main.js"] }, offset: { column: 25, line: 0 } }
+      ],
+      sources: [],
+      version: 3
+    };
+    await writeFile(mapPath(build), `${JSON.stringify(indexMap)}\n`, "utf8");
+    await prepareBuild(build, true);
+    const result = await runWithManifest(build, "symbolicate-js", [
+      "--stack-frame",
+      `at checkout (${CDN_PREFIX}/assets/app.js:2:26)`,
+      "--source-root",
+      build.appRoot,
+      "--context-lines",
+      "0"
+    ]);
+    const report = succeeded(result);
+    assert.deepEqual(
+      {
+        contextSource: pick(report, "sourceContext.source"),
+        original: pick(report, "original"),
+        status: pick(report, "status"),
+        text: pick(report, "sourceContext.lines.0.text")
+      },
+      {
+        contextSource: "src/main.js",
+        original: { column: 1, line: 1, source: "turbopack:///[project]/src/main.js" },
+        status: "resolved",
+        text: SOURCE_LINE
+      }
+    );
+  });
+});
+
 await test("symbolicate-js blocks source maps that still expose local source paths", async () => {
   await withBuild(async (build) => {
     await prepareBuild(build, false);

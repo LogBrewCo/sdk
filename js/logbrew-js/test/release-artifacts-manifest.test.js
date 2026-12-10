@@ -11,6 +11,7 @@ import {
   parseJson,
   pick,
   prepareBuild,
+  readJson,
   runCli,
   succeeded,
   withBuild
@@ -86,6 +87,25 @@ await test("manifest-js blocks embedded sourcesContent until the build is stripp
     const manifest = parseJson(result.stdout);
     assert.equal(pick(manifest, "validation.status"), "blocked");
     assert.match(joinedErrors(manifest), /source map contains sourcesContent/u);
+  });
+});
+
+await test("manifest-js validates indexed source maps across sections", async () => {
+  await withBuild(async (build) => {
+    const regular = await readJson(mapPath(build));
+    const indexMap = {
+      file: "app.js",
+      sections: [{ map: regular, offset: { column: 10, line: 0 } }],
+      sources: [],
+      version: 3
+    };
+    await writeFile(mapPath(build), `${JSON.stringify(indexMap)}\n`, "utf8");
+    const blocked = await runCli(manifestArgs(build, ["--minified-path-prefix", CDN_PREFIX]));
+    assert.equal(blocked.status, EXIT_BLOCKED);
+    assert.match(joinedErrors(parseJson(blocked.stdout)), /source map contains sourcesContent/u);
+    await prepareBuild(build, true);
+    const ready = succeeded(await runCli(manifestArgs(build, ["--project-id", PROJECT_ID, "--minified-path-prefix", CDN_PREFIX])));
+    assertReadyManifest(ready);
   });
 });
 
