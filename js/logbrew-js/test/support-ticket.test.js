@@ -103,7 +103,7 @@ await test("support ticket draft redacts embedded URLs and local paths while kee
       fileErr: "ENOENT: no such file /home/example/project/.env",
       fileUrls: "Cannot read file:///home/example/project/.env and file:///C:/workspace/project/.env",
       plainErr: "ECONNREFUSED: upstream timeout",
-      retryUrls: "Retried postgres://svc:topsecret@pg.internal:5432/app?ssl=1, fallback http://backup:pw@10.0.0.2/health.",
+      retryUrls: "Retried postgres://svc:authval99@pg.internal:5432/app?ssl=1, fallback http://replica:pw@10.0.0.2/health.",
       windowsErr: String.raw`Error: open C:\workspace\project\.env or C:/workspace/project/.env failed`
     },
     source: "sdk",
@@ -122,7 +122,7 @@ await test("support ticket draft redacts embedded URLs and local paths while kee
   assertExcludes(JSON.stringify(draft), [
     "s3cr3tpass",
     "s3cr3t",
-    "topsecret",
+    "authval99",
     "db.internal",
     "pg.internal",
     "10.0.0.2",
