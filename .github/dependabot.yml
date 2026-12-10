@@ -298,8 +298,7 @@ updates:
   # The uv updater pins an updated package for every Python version that a
   # universal lockfile covers, so it cannot update a package that dropped
   # Python 3.10 there. The Python 3.10 lockfile resolves for Python 3.10 only
-  # and has its own directory. Its .python-version makes the updater skip
-  # releases that need a later Python.
+  # and has its own directory.
   - package-ecosystem: uv
     directories:
       - /scripts/lockfiles/python
@@ -313,3 +312,10 @@ updates:
     groups:
       uv:
         patterns: ["*"]
+    ignore:
+      # httpx2 2.15 and later require Python 3.11. Dependabot's uv updater picks
+      # the newest PyPI release without filtering by Requires-Python, so uv pip
+      # compile --python-version=3.10 fails in /scripts/lockfiles/python-3.10.
+      # Remove this when Python 3.10 support ends.
+      - dependency-name: httpx2
+        versions: [">= 2.15"]
