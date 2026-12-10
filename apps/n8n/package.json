@@ -40,7 +40,7 @@
     ]
   },
   "devDependencies": {
-    "@n8n/node-cli": "1.5.1",
+    "@n8n/node-cli": "1.5.2",
     "@types/bun": "1.4.5",
     "@types/node": "26.6.11",
     "eslint": "10.16.0",
