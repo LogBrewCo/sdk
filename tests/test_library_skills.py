@@ -15,8 +15,15 @@ COPIED_PATHS = (
     "quality/library-skills.json",
     "python/logbrew_fastapi/pyproject.toml",
     "python/logbrew_fastapi/src/logbrew_fastapi/.agents",
+    "js/logbrew-js/package.json",
+    "js/logbrew-js/.agents",
+    "js/logbrew-js/skills",
+    "js/logbrew-node/package.json",
+    "js/logbrew-node/.agents",
+    "js/logbrew-node/skills",
     "js/logbrew-next/package.json",
     "js/logbrew-next/.agents",
+    "js/logbrew-next/skills",
 )
 
 
@@ -80,6 +87,14 @@ class LibrarySkillsTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("digest drifted", result.stderr)
 
+            intent_edited = tmp_path / "intent-edited"
+            copy_sdk_fixture(intent_edited)
+            intent_md = intent_edited / "js/logbrew-js/skills/logbrew-sdk/SKILL.md"
+            intent_md.write_text(intent_md.read_text(encoding="utf-8") + "\nIntent drifted.\n", encoding="utf-8")
+            result = run_sync("--check", "--repo-root", str(intent_edited))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("js/logbrew-js/skills/logbrew-sdk/SKILL.md: digest drifted", result.stderr)
+
             extra = tmp_path / "extra"
             copy_sdk_fixture(extra)
             (extra / "python/logbrew_fastapi/src/logbrew_fastapi/.agents/skills/logbrew-fastapi/extra.md").write_text(
@@ -90,15 +105,26 @@ class LibrarySkillsTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("file inventory drifted", result.stderr)
 
-            omitted = tmp_path / "omitted"
-            copy_sdk_fixture(omitted)
-            pkg_json = omitted / "js/logbrew-next/package.json"
-            manifest_obj = json.loads(pkg_json.read_text(encoding="utf-8"))
-            manifest_obj["files"] = [item for item in manifest_obj["files"] if item != ".agents/skills"]
-            pkg_json.write_text(json.dumps(manifest_obj, indent=2) + "\n", encoding="utf-8")
-            result = run_sync("--check", "--repo-root", str(omitted))
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("must include '.agents/skills'", result.stderr)
+            for case_dir, pkg_rel, field, removed, expected_err in (
+                ("omitted", "js/logbrew-next/package.json", "files", ".agents/skills", "must include '.agents/skills'"),
+                ("omitted-skills", "js/logbrew-node/package.json", "files", "skills", "must include 'skills'"),
+                (
+                    "omitted-keyword",
+                    "js/logbrew-js/package.json",
+                    "keywords",
+                    "tanstack-intent",
+                    "must include 'tanstack-intent'",
+                ),
+            ):
+                mutated = tmp_path / case_dir
+                copy_sdk_fixture(mutated)
+                pkg_json = mutated / pkg_rel
+                manifest_obj = json.loads(pkg_json.read_text(encoding="utf-8"))
+                manifest_obj[field] = [item for item in manifest_obj[field] if item != removed]
+                pkg_json.write_text(json.dumps(manifest_obj, indent=2) + "\n", encoding="utf-8")
+                result = run_sync("--check", "--repo-root", str(mutated))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(expected_err, result.stderr)
 
             drifted_source = write_canonical_source(tmp_path / "source", extra_line="\nUpdated upstream.\n")
             clean = tmp_path / "clean"
@@ -116,6 +142,8 @@ class LibrarySkillsTests(unittest.TestCase):
 
             (sdk_copy / "js/logbrew-next/.agents/skills/stale").mkdir(parents=True, exist_ok=True)
             (sdk_copy / "js/logbrew-next/.agents/skills/stale/SKILL.md").write_text("stale\n", encoding="utf-8")
+            (sdk_copy / "js/logbrew-js/skills/stale").mkdir(parents=True, exist_ok=True)
+            (sdk_copy / "js/logbrew-js/skills/stale/SKILL.md").write_text("stale\n", encoding="utf-8")
 
             first = run_sync(
                 "--write",
@@ -147,6 +175,11 @@ class LibrarySkillsTests(unittest.TestCase):
             checked = run_sync("--check", "--repo-root", str(sdk_copy), "--source-repo", str(source_copy))
             self.assertEqual(checked.returncode, 0, checked.stderr)
             self.assertFalse((sdk_copy / "js/logbrew-next/.agents/skills/stale").exists())
+            self.assertFalse((sdk_copy / "js/logbrew-js/skills/stale").exists())
+            self.assertEqual(
+                (sdk_copy / "js/logbrew-js/.agents/skills/logbrew-sdk/SKILL.md").read_bytes(),
+                (sdk_copy / "js/logbrew-js/skills/logbrew-sdk/SKILL.md").read_bytes(),
+            )
 
 
 if __name__ == "__main__":

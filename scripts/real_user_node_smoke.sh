@@ -59,6 +59,12 @@ grep -q '^package/examples/index.mjs$' "$tmp_dir/node-tarball.txt"
 grep -q '^package/examples/package.json$' "$tmp_dir/node-tarball.txt"
 grep -q '^package/examples/readme-example.mjs$' "$tmp_dir/node-tarball.txt"
 grep -q '^package/examples/real-user-smoke.mjs$' "$tmp_dir/node-tarball.txt"
+grep -q '^package/.agents/skills/logbrew-node/SKILL.md$' "$tmp_dir/node-tarball.txt"
+grep -q '^package/.agents/skills/logbrew-node/references/frameworks.md$' "$tmp_dir/node-tarball.txt"
+grep -q '^package/.agents/skills/logbrew-node/references/logging-rules.md$' "$tmp_dir/node-tarball.txt"
+grep -q '^package/skills/logbrew-node/SKILL.md$' "$tmp_dir/node-tarball.txt"
+grep -q '^package/skills/logbrew-node/references/frameworks.md$' "$tmp_dir/node-tarball.txt"
+grep -q '^package/skills/logbrew-node/references/logging-rules.md$' "$tmp_dir/node-tarball.txt"
 if grep -q '^package/test/' "$tmp_dir/node-tarball.txt"; then
   echo "@logbrew/node must not ship its tests" >&2
   exit 1
