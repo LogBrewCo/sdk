@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "repository": "https://github.com/LogBrewCo/observability",
+    "commit": "66511d2aac64e66deea45761e12ed3aa2efcf074",
+    "skill": "plugins/logbrew/skills/instrument-app",
+    "files": {
+      "SKILL.md": "80b0926d3e1db2c928492d1474b54d25a29f789a962b7f537ffb81b2de999cae",
+      "references/frameworks.md": "8ade19d8772d501b7ef55a716ec853d1558faed967b43ca22af2effa0eda670a",
+      "references/logging-rules.md": "d7999f88d3bed9dea5406aa8cf2f70edbd2e694f57b5e3764fdf659a6f83c0f2"
+    }
+  },
+  "bundles": [
+    {
+      "ecosystem": "python",
+      "package": "logbrew-fastapi",
+      "manifest": "python/logbrew_fastapi/pyproject.toml",
+      "skillName": "logbrew-fastapi",
+      "skillDir": "python/logbrew_fastapi/src/logbrew_fastapi/.agents/skills/logbrew-fastapi",
+      "files": {
+        "SKILL.md": "902723e4d3f7fbed37bfd8268a9803b4197712cb8d35052a380d59042ac80e06",
+        "references/frameworks.md": "8ade19d8772d501b7ef55a716ec853d1558faed967b43ca22af2effa0eda670a",
+        "references/logging-rules.md": "d7999f88d3bed9dea5406aa8cf2f70edbd2e694f57b5e3764fdf659a6f83c0f2"
+      }
+    },
+    {
+      "ecosystem": "npm",
+      "package": "@logbrew/next",
+      "manifest": "js/logbrew-next/package.json",
+      "skillName": "logbrew-next",
+      "skillDir": "js/logbrew-next/.agents/skills/logbrew-next",
+      "files": {
+        "SKILL.md": "516c72366f9382088c8d1655238007b1ab72a00487831fa97a695d57b2b6c021",
+        "references/frameworks.md": "8ade19d8772d501b7ef55a716ec853d1558faed967b43ca22af2effa0eda670a",
+        "references/logging-rules.md": "d7999f88d3bed9dea5406aa8cf2f70edbd2e694f57b5e3764fdf659a6f83c0f2"
+      }
+    }
+  ]
+}
