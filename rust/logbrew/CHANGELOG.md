@@ -1,0 +1,71 @@
+# Changelog
+
+User-visible changes to the `logbrew` Rust crate.
+
+## 0.2.3
+
+- Record visit source tags on `TowerRequestTelemetryLayer` request spans, metrics, error issues, and handler logs. The layer captures `utm_source`, `utm_medium`, `utm_campaign`, and external `Referer` hosts.
+- Add `request_source_tags` for servers that do not use the Tower layer.
+- Include `CHANGELOG.md` in the published crate.
+
+## 0.2.2
+
+- Add tracing callsite stack frames and per-request breadcrumbs to error issues produced by `LogBrewTracingLayer::with_error_issues`.
+- Target `reqwest` 0.13 in the `reqwest` feature. Add the `reqwest-0-12` feature with `capture_reqwest_0_12_send` and `Reqwest012CaptureError` for `reqwest` 0.12.
+- Read `LOGBREW_SERVER_API_KEY` when code does not pass an API key.
+- Resume paused automatic delivery with backoff probes after authentication, quota, or rejection pauses clear.
+- Skip `DEBUG` and `TRACE` events in `LogBrewTracingLayer` by default. Call `with_max_level` to opt in.
+- Update optional OpenTelemetry dependencies to `opentelemetry` 0.33, `opentelemetry_sdk` 0.33, and `tracing-opentelemetry` 0.34.
+- Point crate documentation metadata to `https://docs.logbrew.co`.
+
+## 0.2.1
+
+- Add runnable documentation examples on public items.
+- Enable all features in `docs.rs` metadata and add `rust-version`, `homepage`, and `documentation` fields to `Cargo.toml`.
+
+## 0.2.0
+
+- Wait out short rate-limit responses instead of pausing automatic delivery.
+- Move SDK contract documentation into `README.md`.
+
+## 0.1.9
+
+- Add event read-back steps to `README.md`.
+
+## 0.1.8
+
+- Reduce single-event automatic delivery latency to about one second.
+
+## 0.1.7
+
+- Add opt-in error issue capture to `LogBrewTracingLayer`.
+
+## 0.1.6
+
+- Preserve captured tracing event identity across the tracing bridge.
+
+## 0.1.5
+
+- Correlate `TowerRequestTelemetryLayer` handler telemetry with the active request trace.
+
+## 0.1.4
+
+- Add bounded exception-chain fields on typed issue diagnostics.
+
+## 0.1.3
+
+- Add bounded descriptions to `MetricEvent`.
+- Add shared `TelemetryContext` scopes and typed issue diagnostics, including `IssueException`, `IssueStackFrame`, `IssueBreadcrumb`, and `IssueBreadcrumbBuffer`.
+
+## 0.1.2
+
+- Update default ingest endpoints and improve delivery reliability.
+
+## 0.1.1
+
+- Add optional `opentelemetry-exporter`, `tracing`, `tracing-opentelemetry`, `tower`, `hyper`, `reqwest`, and `http` features.
+- Add outbound HTTP and dependency span helpers.
+
+## 0.1.0
+
+- Publish the initial `logbrew` Rust SDK for LogBrew event batches, local validation, and transport delivery.
