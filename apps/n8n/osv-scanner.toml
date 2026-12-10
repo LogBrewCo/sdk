@@ -56,3 +56,18 @@ reason = "minimatch 10.2.6 has no fixed 10.x release, and @oclif/core, typescrip
 id = "GHSA-c859-jr93-m5j4"
 effectiveUntil = 2027-02-26T00:00:00Z
 reason = "minimatch 10.2.6 has no fixed 10.x release (the fix is in 11.0.8), and @oclif/core, typescript-eslint, ts-morph, and glob require ^10. The advisory is in minimatch.escape(); lint matches only glob patterns from this repository's own configuration."
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+effectiveUntil = 2027-02-26T00:00:00Z
+reason = "css-what 7.0.0 comes only through @n8n/eslint-plugin-community-nodes and css-select 6.0.0, and css-what 7 has no fixed release (the fix is in ESM-only 8.1.0, which needs css-select 7). The icon-contrast rule parses selectors only from this package's SVG icons inside a catch block during n8n-node lint, and those SVG icons contain no style tags."
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+effectiveUntil = 2027-02-26T00:00:00Z
+reason = "css-what 7.0.0 comes only through @n8n/eslint-plugin-community-nodes and css-select 6.0.0, and css-what 7 has no fixed release (the fix is in ESM-only 8.1.0, which needs css-select 7). css-select never calls stringify() or emits CSS into a stylesheet, and this package's SVG icons contain no style tags."
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+effectiveUntil = 2027-02-26T00:00:00Z
+reason = "css-what 7.0.0 comes only through @n8n/eslint-plugin-community-nodes and css-select 6.0.0, and css-what 7 has no fixed release (the fix is in ESM-only 8.1.0, which needs css-select 7). The advisory affects stringify(), which css-select never imports or calls, and this package's SVG icons contain no style tags."
