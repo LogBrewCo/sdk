@@ -169,6 +169,9 @@ jobs:
         run: |
           "${LOGBREW_TOOLCHAIN_PROBE_BIN:?}" release-metadata .
 
+      - name: Check bundled Library Skills
+        run: python3 scripts/sync_library_skills.py --check --upstream
+
       - name: Check GitHub release safety
         env:
           GH_TOKEN: ${{ github.token }}

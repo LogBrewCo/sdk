@@ -796,7 +796,7 @@
       },
       "method": "Next.js 16 App Router production build (next build, next start) with the documented instrumentation onRequestError hook with its user hook, wrapped Route Handlers with request metrics and the request user, and Pino capture from @logbrew/node; one route that succeeds, one that throws, and one server component that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-next",
-      "inputs": "6aa22e14d9cc96b841cdb90a9f1008964f3e70b77237544e1b4432c9b7589b6c"
+      "inputs": "eb10af3c5d60347d9652ceb530608adb8c7588b2bc0bde656e13784ec63a61ce"
     },
     "js/logbrew-node": {
       "share": 100.0,
@@ -1229,7 +1229,7 @@
       },
       "method": "FastAPI app with init_logbrew, an HttpTransport, capture_request_metrics, the returned logging handler on the app logger, and set_logbrew_user in a dependency; one request that succeeds and one that raises, through Starlette's TestClient with the app lifespan",
       "probe": "tools/capture-matrix/probes/python/logbrew_fastapi",
-      "inputs": "32e0556dadf114b0b013d4a5289c64b8c991945235e955ac42ea71c374386934"
+      "inputs": "e5007d947c07f16a04a148c3b025d5a2c761de11418de3733d89e9d066106868"
     },
     "python/logbrew_flask": {
       "share": 100.0,

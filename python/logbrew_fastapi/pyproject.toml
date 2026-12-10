@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "logbrew-fastapi"
-version = "0.1.15"
+version = "0.1.16"
 description = "FastAPI integration for capturing LogBrew request spans and exceptions."
 readme = "README.md"
 license = "MIT"
@@ -47,4 +47,8 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-logbrew_fastapi = ["py.typed"]
+logbrew_fastapi = [
+  "py.typed",
+  ".agents/skills/logbrew-fastapi/SKILL.md",
+  ".agents/skills/logbrew-fastapi/references/*.md",
+]
