@@ -1131,7 +1131,7 @@ test("React Native global XHR captures axios-style app requests and skips SDK in
     });
 
     const okXhr = new globalObject.XMLHttpRequest();
-    okXhr.open("GET", "https://api.example.test/v1/orders/42?secret=hidden", true);
+    okXhr.open("GET", "https://api.example.test/v1/orders/42?private=hidden", true);
     let okSettled = false;
     okXhr.onloadend = () => {
       okSettled = true;
@@ -1165,7 +1165,7 @@ test("React Native global XHR captures axios-style app requests and skips SDK in
         { name: "GET /v1/orders/:id", routeTemplate: "/v1/orders/:id", status: "error", statusCode: 0 }
       ]
     );
-    assert.equal(JSON.stringify(capturedBeforeFlush).includes("secret=hidden"), false);
+    assert.equal(JSON.stringify(capturedBeforeFlush).includes("private=hidden"), false);
 
     const flushResult = await client.flush();
     assert.equal(flushResult.statusCode, 202);
