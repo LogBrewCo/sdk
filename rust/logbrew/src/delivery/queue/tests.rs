@@ -32,6 +32,8 @@ fn failed_acknowledgement_keeps_the_queue_unchanged() {
         last_sequence: 3,
         event_count: 2,
         body: Vec::new(),
+        #[cfg(feature = "persistence")]
+        disk_sequences: Vec::new(),
     };
 
     let error = queue

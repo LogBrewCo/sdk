@@ -37,6 +37,7 @@
 //! No feature is enabled by default.
 //!
 //! - `http`: the blocking `HttpTransport` and outbound spans for `ureq` calls.
+//! - `persistence`: bounded disk-backed offline event queueing across restarts.
 //! - `reqwest`: outbound spans for `reqwest` 0.13 calls.
 //! - `reqwest-0-12`: outbound spans for `reqwest` 0.12 calls.
 //! - `hyper`: outbound spans for Hyper or any client built on `http::Request`.
@@ -85,6 +86,8 @@ use core::any::Any;
 use core::error::Error;
 use core::fmt;
 use core::time::Duration;
+#[cfg(feature = "persistence")]
+pub use delivery::DiskQueueConfig;
 pub use delivery::{
     AutomaticDeliveryConfig, ClientBuilder, DEFAULT_AUTOMATIC_DELIVERY_INTERVAL,
     DEFAULT_AUTOMATIC_DELIVERY_THRESHOLD, DEFAULT_AUTOMATIC_RETRY_BASE_DELAY,

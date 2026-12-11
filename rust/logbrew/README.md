@@ -12,6 +12,7 @@ Public Rust SDK for creating LogBrew event batches, typed issue diagnostics, loc
 cargo add logbrew
 cargo add logbrew --features http
 cargo add logbrew --features hyper
+cargo add logbrew --features persistence
 cargo add logbrew --features tower
 cargo add logbrew --features tracing
 cargo add logbrew --features tracing-opentelemetry
@@ -238,6 +239,33 @@ Admission returns `event_too_large` or `queue_full` without changing retained wo
 `delivery_health()` returns a content-free `DeliveryHealthSnapshot` with bounded queue and delivery counters. It never includes event data, event identifiers, API keys, endpoints, request bytes, transport errors, or status text. Cloned clients coordinate through the same queue, so they can safely capture while another clone performs transport I/O; only one flush or shutdown may run at a time.
 
 Custom `Transport` implementations should return `TransportResponse::new(status_code)`. Constructing the response through this helper keeps custom transports compatible with client-owned delivery totals.
+
+## Durable Disk Queue
+
+Enable the optional `persistence` feature to back the bounded delivery queue with owner-only files on disk (`0700` directory and `0600` file permissions on Unix). Buffered events survive client drops, crashes, network outages, and process restarts, then flush in FIFO order when transport recovers.
+
+```rust
+use logbrew::{DiskQueueConfig, LogBrewClient, LogEvent};
+
+let mut client = LogBrewClient::builder("checkout-service", "1.2.3")
+    .api_key("LOGBREW_API_KEY")
+    .disk_queue(
+        DiskQueueConfig::new("/var/lib/checkout/logbrew-queue")
+            .with_max_events(500)
+            .with_max_bytes(2 * 1024 * 1024),
+    )
+    .build()?;
+client.log(
+    "evt_log_001",
+    "2026-06-02T10:00:00Z",
+    LogEvent::new("worker started", "info"),
+)?;
+# Ok::<(), logbrew::SdkError>(())
+```
+
+Before capture returns, the client validates, redacts, serializes, and checksums each event, syncs it to a temporary file, and renames it atomically into the queue directory. The client never writes API keys to disk. On acknowledgement, the client writes an atomic acknowledgement marker before it deletes event files, so a crash during file deletion replays zero acknowledged events on restart.
+
+One client owns each queue directory at a time, and a second live owner fails with `persistence_in_use`. If the previous owner process crashes, the restarted process detects the dead owner and reclaims the directory at once instead of waiting out a stale lease window. During recovery, the client removes truncated, tampered, and leftover temporary files, counts discarded event records in `delivery_health().dropped_events`, and replays every valid event in order. When you pair `disk_queue` with `build_with_owned_transport`, the automatic worker starts on open if recovered events are waiting on disk.
 
 ## Automatic Delivery
 

@@ -1,4 +1,6 @@
 mod automatic;
+#[cfg(feature = "persistence")]
+mod disk_queue;
 mod queue;
 
 #[cfg(test)]
@@ -16,6 +18,10 @@ use automatic::{AutomaticDelivery, AutomaticHealth};
 use core::fmt;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use core::time::Duration;
+#[cfg(feature = "persistence")]
+pub use disk_queue::DiskQueueConfig;
+#[cfg(feature = "persistence")]
+use disk_queue::{DiskQueue, DiskQueueLimits};
 use queue::{DeliveryQueue, FrozenPrefix, QueueAdmissionError, REQUEST_SUFFIX, serialize_bounded};
 use serde_json::{Map, Value};
 use std::env;
@@ -219,12 +225,15 @@ pub struct ClientBuilder {
     max_request_body_bytes: usize,
     context: Option<TelemetryContext>,
     capture_runtime_context: bool,
+    #[cfg(feature = "persistence")]
+    disk_queue: Option<DiskQueueConfig>,
 }
 
 impl fmt::Debug for ClientBuilder {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ClientBuilder")
+        let mut builder = f.debug_struct("ClientBuilder");
+        let _fields = builder
             .field("sdk_name", &self.sdk_name)
             .field("sdk_version", &self.sdk_version)
             .field("max_retries", &self.max_retries)
@@ -233,8 +242,10 @@ impl fmt::Debug for ClientBuilder {
             .field("max_batch_events", &self.max_batch_events)
             .field("max_request_body_bytes", &self.max_request_body_bytes)
             .field("has_context", &self.context.is_some())
-            .field("capture_runtime_context", &self.capture_runtime_context)
-            .finish_non_exhaustive()
+            .field("capture_runtime_context", &self.capture_runtime_context);
+        #[cfg(feature = "persistence")]
+        let _disk_field = builder.field("has_disk_queue", &self.disk_queue.is_some());
+        builder.finish_non_exhaustive()
     }
 }
 
@@ -285,8 +296,12 @@ impl ClientBuilder {
         let api_key = resolve_server_api_key(self.api_key)?;
         require_non_empty("sdk name", &self.sdk_name)?;
         require_non_empty("sdk version", &self.sdk_version)?;
-        validate_limit("max_queue_events", self.max_queue_events)?;
-        validate_limit("max_queue_bytes", self.max_queue_bytes)?;
+        let (max_queue_events, max_queue_bytes) = effective_queue_limits(
+            self.max_queue_events,
+            self.max_queue_bytes,
+            #[cfg(feature = "persistence")]
+            self.disk_queue.as_ref(),
+        )?;
         validate_limit("max_batch_events", self.max_batch_events)?;
         validate_limit("max_request_body_bytes", self.max_request_body_bytes)?;
         let sdk = SdkInfo {
@@ -311,15 +326,32 @@ impl ClientBuilder {
                 "max_request_body_bytes is too small for the SDK batch envelope",
             ));
         }
-        let max_event_bytes = self
-            .max_queue_bytes
-            .min(self.max_request_body_bytes.saturating_sub(envelope_bytes));
+        let max_event_bytes =
+            max_queue_bytes.min(self.max_request_body_bytes.saturating_sub(envelope_bytes));
         let runtime_context = self
             .capture_runtime_context
             .then(TelemetryContext::runtime_defaults);
         let context = merge_captured_contexts([runtime_context, self.context])?;
+        #[cfg(feature = "persistence")]
+        let state = build_client_state(
+            max_queue_events,
+            max_queue_bytes,
+            self.disk_queue.as_ref(),
+            DiskQueueLimits {
+                events: max_queue_events,
+                bytes: max_queue_bytes,
+                event_bytes: max_event_bytes,
+                batch_events: self.max_batch_events,
+                request_body_bytes: self.max_request_body_bytes,
+            },
+            &request_prefix,
+        )?;
+        #[cfg(not(feature = "persistence"))]
+        let state = ClientState::new(max_queue_events, max_queue_bytes);
+        #[cfg(feature = "persistence")]
+        let recovered_pending = state.queue.len();
 
-        Ok(LogBrewClient {
+        let client = LogBrewClient {
             inner: Arc::new(ClientInner {
                 sdk,
                 api_key,
@@ -331,12 +363,18 @@ impl ClientBuilder {
                 context,
                 automatic,
                 client_owners: AtomicUsize::new(1),
-                state: Mutex::new(ClientState::new(
-                    self.max_queue_events,
-                    self.max_queue_bytes,
-                )),
+                state: Mutex::new(state),
             }),
-        })
+        };
+        #[cfg(feature = "persistence")]
+        if recovered_pending > 0
+            && let Some(automatic_delivery) = client.inner.automatic.as_ref()
+            && let Err(error) = automatic_delivery.notify_retained(&client.inner, recovered_pending)
+        {
+            drop(error);
+            client.inner.record_automatic_state_failure();
+        }
+        Ok(client)
     }
 
     /// Build a client with an explicit owned transport and optional automatic worker.
@@ -394,6 +432,27 @@ impl ClientBuilder {
     #[inline]
     pub fn context(mut self, context: TelemetryContext) -> Self {
         self.context = Some(context);
+        self
+    }
+
+    #[cfg(feature = "persistence")]
+    /// Enable durable disk-backed queueing in a dedicated owner-only directory.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use logbrew::{DiskQueueConfig, LogBrewClient};
+    ///
+    /// let client = LogBrewClient::builder("checkout-service", "1.2.3")
+    ///     .api_key("LOGBREW_API_KEY")
+    ///     .disk_queue(DiskQueueConfig::new("/var/lib/checkout/logbrew-queue"))
+    ///     .build()?;
+    /// # Ok::<(), logbrew::SdkError>(())
+    /// ```
+    #[must_use]
+    #[inline]
+    pub fn disk_queue(mut self, config: DiskQueueConfig) -> Self {
+        self.disk_queue = Some(config);
         self
     }
 
@@ -569,6 +628,8 @@ impl LogBrewClient {
             max_request_body_bytes: DEFAULT_MAX_REQUEST_BODY_BYTES,
             context: None,
             capture_runtime_context: true,
+            #[cfg(feature = "persistence")]
+            disk_queue: None,
         }
     }
 
@@ -926,29 +987,7 @@ impl LogBrewClient {
             }
         };
 
-        let pending_events = {
-            let mut state = self.lock_state()?;
-            state.require_open_for_capture()?;
-            match state.queue.push(event_bytes) {
-                Ok(()) => {
-                    state.last_outcome = DeliveryOutcome::Queued;
-                    state.last_code = DeliveryCodeCategory::None;
-                    state.queue.len()
-                }
-                Err(QueueAdmissionError::Full) => {
-                    state.record_drop(DeliveryCodeCategory::QueueFull);
-                    return Err(SdkError::new("queue_full", "delivery queue is full"));
-                }
-                Err(QueueAdmissionError::Unavailable) => {
-                    state.record_drop(DeliveryCodeCategory::State);
-                    drop(state);
-                    return Err(SdkError::new(
-                        "queue_unavailable",
-                        "delivery queue could not retain the event",
-                    ));
-                }
-            }
-        };
+        let pending_events = self.lock_state()?.admit_event(event_bytes)?;
         if let Some(automatic) = self.inner.automatic.as_ref()
             && let Err(error) = automatic.notify_retained(&self.inner, pending_events)
         {
@@ -1137,6 +1176,11 @@ impl ClientInner {
                 "delivery prefix acknowledgement did not match",
             ));
         }
+        let _acknowledged_bytes = state.queue.validate_acknowledge(prefix)?;
+        #[cfg(feature = "persistence")]
+        if let Some(disk) = state.disk_queue.as_mut() {
+            disk.acknowledge(prefix.disk_sequences())?;
+        }
         state.queue.acknowledge(prefix)?;
         state.frozen_prefix = None;
         drop(state);
@@ -1225,6 +1269,10 @@ impl ClientInner {
                 state.closing = false;
                 let outcome = if close_on_success {
                     state.closed = true;
+                    #[cfg(feature = "persistence")]
+                    if let Some(mut disk) = state.disk_queue.take() {
+                        disk.close();
+                    }
                     Some(DeliveryOutcome::Closed)
                 } else {
                     (response.accepted_events > 0).then_some(DeliveryOutcome::Delivered)
@@ -1297,9 +1345,14 @@ impl ClientInner {
                     });
                 }
                 Err(error) => {
+                    let category = if error.code == "serialization_error" {
+                        DeliveryCodeCategory::Serialization
+                    } else {
+                        DeliveryCodeCategory::State
+                    };
                     return DeliveryResult::Failed(DeliveryFailure {
                         error,
-                        category: DeliveryCodeCategory::Serialization,
+                        category,
                         totals,
                     });
                 }
@@ -1347,6 +1400,12 @@ impl ClientInner {
             self.max_batch_events,
             self.max_request_body_bytes,
         )?;
+        #[cfg(feature = "persistence")]
+        if let Some(ref frozen) = prefix
+            && let Some(disk) = state.disk_queue.as_ref()
+        {
+            disk.persist_prefix(frozen)?;
+        }
         state.frozen_prefix.clone_from(&prefix);
         drop(state);
         Ok(prefix)
@@ -1378,6 +1437,8 @@ impl ClientInner {
 #[derive(Debug)]
 struct ClientState {
     queue: DeliveryQueue,
+    #[cfg(feature = "persistence")]
+    disk_queue: Option<DiskQueue>,
     frozen_prefix: Option<Arc<FrozenPrefix>>,
     closing: bool,
     closed: bool,
@@ -1400,6 +1461,59 @@ impl ClientState {
             .saturating_add(u64::try_from(totals.accepted_events).unwrap_or(u64::MAX));
     }
 
+    fn admit_event(&mut self, event_bytes: Vec<u8>) -> Result<usize, SdkError> {
+        self.require_open_for_capture()?;
+        match self.queue.check_admission(event_bytes.len()) {
+            Ok(()) => {}
+            Err(QueueAdmissionError::Full) => {
+                self.record_drop(DeliveryCodeCategory::QueueFull);
+                return Err(SdkError::new("queue_full", "delivery queue is full"));
+            }
+            Err(QueueAdmissionError::Unavailable) => {
+                self.record_drop(DeliveryCodeCategory::State);
+                return Err(SdkError::new(
+                    "queue_unavailable",
+                    "delivery queue could not retain the event",
+                ));
+            }
+        }
+        #[cfg(feature = "persistence")]
+        let push_result = if let Some(disk) = self.disk_queue.as_mut() {
+            let disk_sequence = match disk.append(&event_bytes) {
+                Ok(sequence) => sequence,
+                Err(error) => {
+                    self.record_drop(DeliveryCodeCategory::State);
+                    return Err(error);
+                }
+            };
+            self.queue
+                .push_with_disk_sequence(disk_sequence, event_bytes)
+        } else {
+            self.queue.push(event_bytes)
+        };
+        #[cfg(not(feature = "persistence"))]
+        let push_result = self.queue.push(event_bytes);
+
+        match push_result {
+            Ok(()) => {
+                self.last_outcome = DeliveryOutcome::Queued;
+                self.last_code = DeliveryCodeCategory::None;
+                Ok(self.queue.len())
+            }
+            Err(QueueAdmissionError::Full) => {
+                self.record_drop(DeliveryCodeCategory::QueueFull);
+                Err(SdkError::new("queue_full", "delivery queue is full"))
+            }
+            Err(QueueAdmissionError::Unavailable) => {
+                self.record_drop(DeliveryCodeCategory::State);
+                Err(SdkError::new(
+                    "queue_unavailable",
+                    "delivery queue could not retain the event",
+                ))
+            }
+        }
+    }
+
     fn begin_delivery(&mut self, close_on_success: bool) -> Result<(), SdkError> {
         self.require_open_for_capture()?;
         if self.delivery_in_flight {
@@ -1412,6 +1526,35 @@ impl ClientState {
         self.closing = close_on_success;
         self.rate_limit_wait = RateLimitWait::NotLimited;
         Ok(())
+    }
+
+    #[cfg(feature = "persistence")]
+    fn from_disk(
+        queue: DeliveryQueue,
+        disk_queue: DiskQueue,
+        frozen_prefix: Option<FrozenPrefix>,
+        discarded_events: u64,
+    ) -> Self {
+        let (last_outcome, last_code) = if discarded_events > 0 {
+            (DeliveryOutcome::Dropped, DeliveryCodeCategory::State)
+        } else {
+            (DeliveryOutcome::Idle, DeliveryCodeCategory::None)
+        };
+        Self {
+            queue,
+            disk_queue: Some(disk_queue),
+            frozen_prefix: frozen_prefix.map(Arc::new),
+            closing: false,
+            closed: false,
+            delivery_in_flight: false,
+            dropped_events: discarded_events,
+            attempts: 0,
+            batches: 0,
+            accepted_events: 0,
+            last_outcome,
+            last_code,
+            rate_limit_wait: RateLimitWait::NotLimited,
+        }
     }
 
     fn health_snapshot(&self, automatic: AutomaticHealth) -> DeliveryHealthSnapshot {
@@ -1438,6 +1581,8 @@ impl ClientState {
     const fn new(max_queue_events: usize, max_queue_bytes: usize) -> Self {
         Self {
             queue: DeliveryQueue::new(max_queue_events, max_queue_bytes),
+            #[cfg(feature = "persistence")]
+            disk_queue: None,
             frozen_prefix: None,
             closing: false,
             closed: false,
@@ -1511,6 +1656,47 @@ struct DeliveryFailure {
     error: SdkError,
     category: DeliveryCodeCategory,
     totals: DeliveryTotals,
+}
+
+#[cfg(feature = "persistence")]
+fn build_client_state(
+    max_queue_events: usize,
+    max_queue_bytes: usize,
+    disk_config: Option<&DiskQueueConfig>,
+    disk_limits: DiskQueueLimits,
+    request_prefix: &[u8],
+) -> Result<ClientState, SdkError> {
+    if let Some(config) = disk_config {
+        let (disk_queue, recovered) =
+            DiskQueue::open(&config.directory, disk_limits, request_prefix)?;
+        let queue =
+            DeliveryQueue::from_recovered(max_queue_events, max_queue_bytes, recovered.events);
+        return Ok(ClientState::from_disk(
+            queue,
+            disk_queue,
+            recovered.frozen_prefix,
+            recovered.discarded_events,
+        ));
+    }
+    Ok(ClientState::new(max_queue_events, max_queue_bytes))
+}
+
+fn effective_queue_limits(
+    max_queue_events: usize,
+    max_queue_bytes: usize,
+    #[cfg(feature = "persistence")] disk_config: Option<&DiskQueueConfig>,
+) -> Result<(usize, usize), SdkError> {
+    validate_limit("max_queue_events", max_queue_events)?;
+    validate_limit("max_queue_bytes", max_queue_bytes)?;
+    #[cfg(feature = "persistence")]
+    if let Some(config) = disk_config {
+        let events = config.max_events.unwrap_or(max_queue_events);
+        let bytes = config.max_bytes.unwrap_or(max_queue_bytes);
+        validate_limit("disk_queue.max_events", events)?;
+        validate_limit("disk_queue.max_bytes", bytes)?;
+        return Ok((events, bytes));
+    }
+    Ok((max_queue_events, max_queue_bytes))
 }
 
 fn validate_automatic_config(config: AutomaticDeliveryConfig) -> Result<(), SdkError> {
