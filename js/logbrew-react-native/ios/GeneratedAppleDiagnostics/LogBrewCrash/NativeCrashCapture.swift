@@ -13,6 +13,11 @@ public final class NativeCrashCapture: NSObject, @unchecked Sendable {
     let ownerProcessID: Int32
     let ownerNonce = UUID()
     let lock = NSLock()
+    private let diagnosticLaunch: NativeDiagnosticLaunch?
+    var diagnostics: NativeDiagnosticStore?
+    #if os(iOS) && canImport(MetricKit)
+        private var observer: NativeDiagnosticObserver?
+    #endif
 
     var store: (any CrashReportStoring)?
     var hangStore: (any HangIncidentStoring)?
@@ -29,6 +34,7 @@ public final class NativeCrashCapture: NSObject, @unchecked Sendable {
         self.configuration = configuration
         driver = KSCrashEngineDriver()
         ownership = .shared
+        diagnosticLaunch = nil
         self.processIDProvider = processIDProvider
         ownerProcessID = processIDProvider()
         super.init()
@@ -39,10 +45,12 @@ public final class NativeCrashCapture: NSObject, @unchecked Sendable {
         driver: any CrashEngineDriving,
         ownership: ProcessCrashCaptureOwnership,
         processIDProvider: @escaping @Sendable () -> Int32 = { getpid() },
+        diagnosticLaunch: NativeDiagnosticLaunch? = nil,
     ) {
         self.configuration = configuration
         self.driver = driver
         self.ownership = ownership
+        self.diagnosticLaunch = diagnosticLaunch
         self.processIDProvider = processIDProvider
         ownerProcessID = processIDProvider()
         super.init()
@@ -83,6 +91,7 @@ public final class NativeCrashCapture: NSObject, @unchecked Sendable {
                 ),
             )
             try storageLease.verify()
+            try installDiagnostics(reports: installedStore, hangStore: preparedHang?.store)
             store = installedStore
             hangStore = preparedHang?.store
             hangRuntime = preparedHang?.runtime
@@ -96,6 +105,17 @@ public final class NativeCrashCapture: NSObject, @unchecked Sendable {
             lifecycle = .failed
             lastOutcome = .failed
             throw NativeCrashError(.engineInstallFailed)
+        }
+    }
+
+    /// Waits up to 30 seconds after installation for a diagnosis of the previous foreground exit.
+    @nonobjc
+    public func waitForPendingDiagnostics() async throws {
+        while try lock.withLock({
+            try verifyProcessLocked()
+            return lifecycle == .installed && diagnostics?.waiting == true
+        }) {
+            try await Task.sleep(nanoseconds: 100_000_000)
         }
     }
 
@@ -190,6 +210,10 @@ public final class NativeCrashCapture: NSObject, @unchecked Sendable {
         guard !replaying else {
             throw NativeCrashError(.replayBusy)
         }
+        try diagnostics?.setPhase(.cleanExit)
+        #if os(iOS) && canImport(MetricKit)
+            observer = nil
+        #endif
         hangRuntime?.stop()
         lifecycle = .stopped
     }
@@ -212,6 +236,7 @@ public final class NativeCrashCapture: NSObject, @unchecked Sendable {
             throw NativeCrashError(.reportDeletionFailed)
         }
         try hangStore?.purge()
+        try diagnostics?.purge()
         lastOutcome = .purged
     }
 
@@ -231,6 +256,30 @@ public final class NativeCrashCapture: NSObject, @unchecked Sendable {
 }
 
 extension NativeCrashCapture {
+    func recordPhase(_ phase: NativeAppPhase) throws {
+        try updateDiagnostics { try $0.setPhase(phase) }
+    }
+
+    func recordDiagnostics(_ values: [NativeDiagnostic], now: DispatchTime = .now()) throws {
+        try updateDiagnostics { try $0.receive(values, now: now) }
+    }
+
+    private func updateDiagnostics(_ update: (NativeDiagnosticStore) throws -> Void) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        try verifyProcessLocked()
+        guard let diagnostics, lifecycle != .stopped else {
+            return
+        }
+        do {
+            try verifyStorageLocked()
+            try update(diagnostics)
+        } catch {
+            lastOutcome = .failed
+            throw error
+        }
+    }
+
     func verifyStorageLocked() throws {
         guard let storageLease else {
             throw NativeCrashError(.notInstalled)
@@ -246,6 +295,29 @@ extension NativeCrashCapture {
 }
 
 private extension NativeCrashCapture {
+    func installDiagnostics(reports: any CrashReportStoring, hangStore: (any HangIncidentStoring)?) throws {
+        var launch = diagnosticLaunch
+        #if os(iOS) && canImport(MetricKit)
+            if driver is KSCrashEngineDriver {
+                launch = NativeDiagnosticObserver.launch()
+            }
+        #endif
+        guard let launch else {
+            return
+        }
+        diagnostics = try NativeDiagnosticStore(
+            configuration: configuration,
+            launch: launch,
+            reports: reports,
+            hang: try? hangStore?.read(),
+        )
+        #if os(iOS) && canImport(MetricKit)
+            if diagnosticLaunch == nil {
+                observer = NativeDiagnosticObserver(capture: self)
+            }
+        #endif
+    }
+
     func prepareHangWatchdog() throws -> PreparedHangWatchdog? {
         guard let watchdog = configuration.hangWatchdog,
               let identity = configuration.artifactIdentity

@@ -78,6 +78,7 @@ final class FakeCrashEngineDriver: CrashEngineDriving {
 }
 
 final class FakeCrashReportStore: CrashReportStoring {
+    var previousExit = PreviousExit.unexplained
     var reports: [Int64: [String: Any]]
     var ignoresDeleteAll = false
     var ignoresDeleteReport = false

@@ -11,6 +11,11 @@ public enum NativeCrashMechanism: Int, Sendable {
     case memoryTermination
     case deadlock
     case unknown
+    case foregroundTermination
+    case watchdog
+    case metricKitCrash
+    case cpuException
+    case diskWriteException
 
     public var name: String {
         switch self {
@@ -28,6 +33,16 @@ public enum NativeCrashMechanism: Int, Sendable {
             "deadlock"
         case .unknown:
             "unknown"
+        case .foregroundTermination:
+            "foreground_termination"
+        case .watchdog:
+            "watchdog"
+        case .metricKitCrash:
+            "metrickit_crash"
+        case .cpuException:
+            "cpu_exception"
+        case .diskWriteException:
+            "disk_write_exception"
         }
     }
 }
@@ -233,6 +248,8 @@ public final class NativeCrashRecord: NSObject, @unchecked Sendable {
     }
 
     private var issueAttributes: IssueAttributes {
+        let exception = issueException
+        let diagnostic = source.diagnosticKind
         var metadata: Metadata = [
             "crash.mechanism": .string(mechanism.name),
             "crash.replayed": .bool(true),
@@ -249,17 +266,23 @@ public final class NativeCrashRecord: NSObject, @unchecked Sendable {
         if let breadcrumbState {
             metadata["crash.breadcrumbs"] = .string(breadcrumbState.rawValue)
         }
-        if let hangState {
-            metadata["crash.handled"] = .bool(hangState == .recovered)
+        if hangState != nil || diagnostic != nil {
+            metadata["crash.handled"] = .bool(exception.mechanism?.handled == true)
         }
         if let hangDurationMs {
             metadata["durationMs"] = .double(hangDurationMs)
         }
+        if case let .diagnostic(kind, bytesWritten) = source {
+            metadata["crash.source"] = .string(kind.source)
+            if let bytesWritten {
+                metadata["bytesWritten"] = .double(Double(bytesWritten))
+            }
+        }
         return IssueAttributes(
-            title: hangState == nil ? "Native application crash" : "Native application hang",
-            level: hangState == .recovered ? .error : .fatal,
-            exception: issueException,
-            exceptionChain: nativeCrashExceptionChain(for: issueException),
+            title: diagnostic?.title ?? (hangState == nil ? "Native application crash" : "Native application hang"),
+            level: exception.mechanism?.handled == true ? .error : .fatal,
+            exception: exception,
+            exceptionChain: nativeCrashExceptionChain(for: exception),
             breadcrumbs: breadcrumbs,
             breadcrumbsTruncated: breadcrumbsTruncated,
             evidence: impact.map { IssueDiagnosticEvidence(impact: $0) },
@@ -291,10 +314,10 @@ public final class NativeCrashRecord: NSObject, @unchecked Sendable {
 
     private var issueException: IssueException {
         IssueException(
-            type: hangState == nil ? "AppleNativeCrash" : "AppleNativeHang",
+            type: source.diagnosticKind?.exceptionType ?? (hangState == nil ? "AppleNativeCrash" : "AppleNativeHang"),
             mechanism: IssueExceptionMechanism(
                 type: mechanism.name,
-                handled: hangState == .recovered,
+                handled: source.diagnosticKind.map { !$0.isFatal } ?? (hangState == .recovered),
             ),
         )
     }
@@ -324,6 +347,7 @@ public final class NativeCrashRecord: NSObject, @unchecked Sendable {
 enum NativeCrashRecordSource: Equatable {
     case engine(reportID: Int64)
     case hang(eventID: String)
+    case diagnostic(NativeDiagnosticKind, bytesWritten: UInt64?)
 }
 
 private enum ExistingEvent {

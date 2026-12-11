@@ -26,7 +26,12 @@ protocol CrashEngineDriving: AnyObject {
     func setUserInfo(_ value: String?, forKey key: String)
 }
 
+enum PreviousExit {
+    case expected, memoryPressure, unexplained
+}
+
 protocol CrashReportStoring: AnyObject {
+    var previousExit: PreviousExit { get }
     var reportIDs: [Int64] { get }
     func report(for id: Int64) -> [String: Any]?
     func deleteReport(with id: Int64)
@@ -82,12 +87,10 @@ final class KSCrashEngineDriver: CrashEngineDriving {
         }
         engineConfiguration.monitors = monitors
         engineConfiguration.userInfoJSON = configuration.artifactIdentity?.crashUserInfoJSON
-        engineConfiguration.deadlockWatchdogInterval = 0
         engineConfiguration.enableQueueNameSearch = configuration.includesQueueNames
         engineConfiguration.enableMemoryIntrospection = configuration.includesMemory
         engineConfiguration.addConsoleLogToReport = configuration.includesConsoleLog
         engineConfiguration.printPreviousLogOnStartup = false
-        engineConfiguration.enableSigTermMonitoring = false
 
         do {
             try KSCrash.shared.install(with: engineConfiguration)
@@ -110,6 +113,17 @@ private final class KSCrashReportStoreAdapter: CrashReportStoring {
 
     init(store: CrashReportStore) {
         self.store = store
+    }
+
+    var previousExit: PreviousExit {
+        switch KSCrash.shared.previousTerminationReason {
+        case .clean, .reboot, .lowBattery, .osUpgrade, .appUpgrade:
+            .expected
+        case .memoryLimit, .memoryPressure:
+            .memoryPressure
+        default:
+            .unexplained
+        }
     }
 
     var reportIDs: [Int64] {

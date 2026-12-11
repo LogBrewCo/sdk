@@ -60,7 +60,9 @@ extension NativeCrashCapture {
         if hangItem?.isDiscarded == true || engineItem?.isDiscarded == true {
             return .discarded
         }
-        return oldestRecord(in: [hangItem, engineItem])
+        let diagnostic = try diagnostics?.records(ownerNonce: ownerNonce)
+            .min(by: NativeCrashRecord.occursBefore)
+        return oldestRecord(in: [hangItem, engineItem, diagnostic.map(NativeCrashReplayItem.record)])
     }
 
     func acknowledge(_ record: NativeCrashRecord) throws {
@@ -75,6 +77,11 @@ extension NativeCrashCapture {
             try acknowledgeEngineRecord(record, reportID: reportID, store: store)
         case let .hang(eventID):
             try acknowledgeHangRecord(record, eventID: eventID)
+        case .diagnostic:
+            guard let diagnostics else {
+                throw NativeCrashError(.reportChanged)
+            }
+            try diagnostics.acknowledge(record)
         }
         acknowledged += 1
         lastOutcome = .acknowledged
@@ -87,7 +94,7 @@ extension NativeCrashCapture {
         try verifyStorageLocked()
         let reportIDs = try validatedReportIDs(in: store)
 
-        var records: [NativeCrashRecord] = []
+        var records = try diagnostics?.records(ownerNonce: ownerNonce) ?? []
         if let incident = try hangStore?.read() {
             try records.append(incident.makeRecord(ownerNonce: ownerNonce))
         }
@@ -107,7 +114,8 @@ extension NativeCrashCapture {
         }
         try verifyStorageLocked()
         let reportIDs = try validatedReportIDs(in: store)
-        return try reportIDs.count + ((hangStore?.read()) == nil ? 0 : 1)
+        let diagnosticsCount = try diagnostics?.count() ?? 0
+        return try reportIDs.count + diagnosticsCount + ((hangStore?.read()) == nil ? 0 : 1)
     }
 
     func failReplay() {
@@ -330,9 +338,9 @@ private extension NativeCrashRecordSource {
         switch (self, other) {
         case let (.engine(lhsReportID), .engine(rhsReportID)):
             lhsReportID < rhsReportID
-        case (.engine, .hang):
+        case (.engine, .hang), (.engine, .diagnostic), (.hang, .diagnostic):
             true
-        case (.hang, .engine), (.hang, .hang):
+        case (.hang, .engine), (.hang, .hang), (.diagnostic, _):
             false
         }
     }
