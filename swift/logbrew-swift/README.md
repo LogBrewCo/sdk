@@ -584,7 +584,7 @@ Enable durable delivery on the client before replay when a failed request must s
 
 Capture is process-wide and intentionally single-owner because fatal signal and Mach exception handlers cannot be safely stacked. Installation is idempotent for the owning object, but ownership cannot be transferred or the KSCrash handler uninstalled until process restart, and an inherited post-fork object fails closed. `stopReplay()` prevents further replay through that adapter and retains pending reports; it does not claim to remove the process-lifetime engine handler. Use a dedicated directory whose parent already exists. LogBrew normalizes it, rejects a symlink or non-directory target, pins its inode for the integration lifetime, and tightens it to owner-only access before engine installation. The engine keeps at most five raw reports by default; replay discards a raw report larger than 4 MiB by default. KSCrash's raw app-local report can still contain stack, binary, system, and application details even though memory introspection, queue names, user context, and console capture are disabled. Treat that directory as app-controlled sensitive data and apply your own cloud-synchronization, data-protection, consent, and retention policy.
 
-Only fixed title, severity, replay marker, typed `AppleNativeCrash` or `AppleNativeHang` exception identity, allowlisted mechanism and handled state, privacy-bounded native frame identities and offsets, and capture-time resource context are added to the LogBrew issue. Resource context is limited to the configured service, environment, and release plus nonunique OS name/version/build, device family/model/architecture, and application name/version/build recorded by KSCrash. Raw reports, exception reasons, messages, stack memory, thread names, console logs, paths, process data, user data, headers, authentication data, bundle identifiers, device hashes, and unique device identity are not uploaded by this integration. This capture feature does not upload debug objects itself. Use the released `logbrew debug-artifacts upload` and `logbrew debug-artifacts lookup` commands with the exact project, release, environment, service, Mach-O UUID, and architecture to enable hosted native symbolication.
+Each issue includes a fixed title, severity, replay marker, exception type, mechanism, and handled state. It can include native frame identities, offsets, and resource context from the time of capture. Resource context is limited to the configured service, environment, and release plus nonunique OS name/version/build, device family/model/architecture, and application name/version/build recorded by KSCrash. Raw reports, exception reasons, messages, stack memory, thread names, console logs, paths, process data, user data, headers, authentication data, bundle identifiers, device hashes, and unique device identity are not uploaded by this integration. This capture feature does not upload debug objects itself. Use the released `logbrew debug-artifacts upload` and `logbrew debug-artifacts lookup` commands with the exact project, release, environment, service, Mach-O UUID, and architecture to enable hosted native symbolication.
 
 To bind native frames to an uploaded Apple debug object, configure the exact
 project, release, environment, and active project service name used by the
@@ -598,7 +598,42 @@ Replay also reads only the documented capture-time resource fields from the
 KSCrash system record. Missing, malformed, path-like, controlled, or oversized
 values are omitted instead of substituted from the relaunching application.
 
-App-hang capture is a separate, explicit opt-in on the same capture owner:
+### iOS terminations and MetricKit diagnostics
+
+On iOS, keep the installed `NativeCrashCapture` alive for the lifetime of the app.
+It records when the app becomes active, leaves the foreground, or exits normally.
+On the next launch, an unfinished foreground run produces a fatal
+`foreground_termination` issue. Its timestamp is the time of detection.
+LogBrew skips this inference after a clean exit, reboot, app or OS update,
+or a fatal report for the same run. If KSCrash recorded critical memory pressure
+or a memory limit, the issue says "Possible memory termination".
+The marker alone cannot confirm the cause.
+
+Before you read or replay pending reports, you can wait for MetricKit to
+identify the cause and supply native frames.
+
+```swift
+try await crashCapture.waitForPendingDiagnostics()
+let replay = try crashCapture.replayPendingReports(in: client, transport: transport)
+```
+
+The wait ends when a matching report arrives or 30 seconds after installation.
+With no pending inference, it returns immediately. Reading or replaying reports
+ends the wait and fixes their contents for retries. A late diagnosis for the
+same run does not create another crash.
+
+LogBrew reports watchdog and memory terminations as `watchdog` and
+`memory_termination`. Apps built with the iOS 27 SDK can also receive dedicated
+memory exception reports on iOS 27 and later. CPU, disk write, and hang reports
+are nonfatal. They can include durations in milliseconds or bytes written.
+LogBrew keeps up to `maxStoredReports` diagnostics in the private crash directory.
+It uses process IDs locally to match reports. It sends no raw MetricKit payload,
+termination text, binary name, or process ID.
+
+### App hang watchdog
+
+The optional in-app hang watchdog runs independently of MetricKit.
+To enable it, configure the same capture owner as follows.
 
 ```swift
 let identity = try NativeArtifactIdentity(
