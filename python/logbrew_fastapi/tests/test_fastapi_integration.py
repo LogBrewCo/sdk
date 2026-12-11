@@ -472,16 +472,16 @@ class FastAPIIntegrationTests(unittest.TestCase):
 
     def _run_lifespan_app_failure_case(self, phase: str, *, use_dependency: bool) -> None:
         logger = isolated_logger(f"fastapi.lifespan.{phase}.{int(use_dependency)}")
-        secret = f"private {phase} secret"
+        failure_message = f"private {phase} failure"
         expected_function = "lifespan_dep" if use_dependency else "lifespan"
 
         if use_dependency:
             async def lifespan_dep() -> AsyncIterator[str]:
                 if phase == "startup":
                     logger.info("startup step")
-                    raise RuntimeError(secret)
+                    raise RuntimeError(failure_message)
                 yield "ready"
-                raise RuntimeError(secret)
+                raise RuntimeError(failure_message)
 
             depends_factory: Any = Depends
             app = FastAPI()
@@ -495,9 +495,9 @@ class FastAPIIntegrationTests(unittest.TestCase):
             async def lifespan(_: FastAPI) -> AsyncIterator[None]:
                 if phase == "startup":
                     logger.info("startup step")
-                    raise RuntimeError(secret)
+                    raise RuntimeError(failure_message)
                 yield
-                raise RuntimeError(secret)
+                raise RuntimeError(failure_message)
 
             app = FastAPI(lifespan=lifespan)
 
@@ -522,7 +522,7 @@ class FastAPIIntegrationTests(unittest.TestCase):
         finally:
             logger.removeHandler(runtime.logging_handler)
 
-        self.assertIn(secret, str(raised.exception))
+        self.assertIn(failure_message, str(raised.exception))
         self.assertTrue(runtime.client.closed)
         self.assertEqual(runtime.client.pending_events(), 0)
         self.assertEqual(runtime.delivery_health().dropped_events, 0)
@@ -538,14 +538,14 @@ class FastAPIIntegrationTests(unittest.TestCase):
             release="checkout@2.1.0",
             environment="staging",
         )
-        self.assertNotIn(secret, json.dumps(payload))
+        self.assertNotIn(failure_message, json.dumps(payload))
 
     def _run_asgi_failed_message_case(self, phase: str) -> None:
         traceback_text = (
             "Traceback (most recent call last):\n"
             '  File "/private/app/startup.py", line 42, in connect_pool\n'
-            '    raise RuntimeError("secret-dsn")\n'
-            "RuntimeError: secret-dsn\n"
+            '    raise RuntimeError("private pool failure")\n'
+            "RuntimeError: private pool failure\n"
         )
         transport = RecordingTransport.always_accept()
         with patch.dict(os.environ, {"LOGBREW_RELEASE": "checkout@2.1.0", "LOGBREW_ENVIRONMENT": "staging"}):
@@ -589,7 +589,7 @@ class FastAPIIntegrationTests(unittest.TestCase):
             environment="staging",
         )
         self.assertNotIn("/private/app", json.dumps(payload))
-        self.assertNotIn("secret-dsn", json.dumps(payload))
+        self.assertNotIn("private pool failure", json.dumps(payload))
 
     def _run_asgi_direct_raise_and_opt_out_cases(self) -> None:
         failure = RuntimeError("private direct failure")
