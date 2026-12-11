@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"encoding/xml"
@@ -668,10 +669,10 @@ func (check *metadataCheck) goModules() {
 	check.require(regexp.MustCompile(`(?m)^module github\.com/LogBrewCo/sdk/go/logbrew$`).MatchString(content),
 		"go/logbrew/go.mod: unexpected module path")
 	check.require(regexp.MustCompile(goVersion).MatchString(content), "go/logbrew/go.mod: expected go 1.26.0")
-	for _, module := range []struct{ name, parentVersion, framework string }{
-		{"otel", "v0.2.5", "go.opentelemetry.io/otel/sdk v1.47.0"},
-		{"gin", "v0.2.5", "github.com/gin-gonic/gin v1.12.0"},
-		{"asynq", "v0.2.4", "github.com/hibiken/asynq v0.26.0"},
+	for _, module := range []struct{ name, parentVersion, framework, minVersion string }{
+		{"otel", "v0.2.5", "go.opentelemetry.io/otel/sdk", "1.48.0"},
+		{"gin", "v0.2.5", "github.com/gin-gonic/gin", "1.12.0"},
+		{"asynq", "v0.2.4", "github.com/hibiken/asynq", "0.26.0"},
 	} {
 		location := "go/logbrew/" + module.name
 		moduleFound := check.requirePaths(location + "/go.mod")
@@ -687,8 +688,25 @@ func (check *metadataCheck) goModules() {
 		} {
 			check.require(regexp.MustCompile(rule[1]).MatchString(text), location+"/go.mod: "+rule[0])
 		}
-		check.require(strings.Contains(text, module.framework), location+"/go.mod: expected framework requirement")
+		check.require(goRequirementAtLeast(text, module.framework, module.minVersion),
+			location+"/go.mod: expected framework requirement")
 	}
+}
+
+func goRequirementAtLeast(text, modulePath, minVersion string) bool {
+	pattern := regexp.MustCompile(`(?m)^\s*(?:require\s+)?` + regexp.QuoteMeta(modulePath) + `\s+v([0-9]+\.[0-9]+\.[0-9]+)\s*$`)
+	match := pattern.FindStringSubmatch(text)
+	if match == nil {
+		return false
+	}
+	actual, floor := plainSemVer.FindStringSubmatch(match[1]), plainSemVer.FindStringSubmatch(minVersion)
+	if actual == nil || floor == nil {
+		return false
+	}
+	compare := func(index int) int {
+		return cmp.Or(cmp.Compare(len(actual[index]), len(floor[index])), strings.Compare(actual[index], floor[index]))
+	}
+	return cmp.Or(compare(1), compare(2), compare(3)) >= 0
 }
 
 func (check *metadataCheck) c() {

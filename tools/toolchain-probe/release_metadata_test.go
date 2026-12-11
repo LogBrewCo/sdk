@@ -83,6 +83,10 @@ func TestReleaseMetadataAllowsThirdPartyRangeUpdates(t *testing.T) {
 		{raiseBound("certifi", `>=([0-9.]+)`), core},
 		{raiseBound("typing-extensions", `>=([0-9.]+)`), core},
 		{raiseBound("Flask", `>=([0-9.]+)`), "python/logbrew_flask/pyproject.toml"},
+		{func(text string) string {
+			pattern := regexp.MustCompile(`(go\.opentelemetry\.io/otel/sdk v[0-9]+\.[0-9]+\.)([0-9]+)`)
+			return pattern.ReplaceAllString(text, "${1}1${2}")
+		}, "go/logbrew/otel/go.mod"},
 	} {
 		t.Run(test.path, func(t *testing.T) {
 			t.Parallel()

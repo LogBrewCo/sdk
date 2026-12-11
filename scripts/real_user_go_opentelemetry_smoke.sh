@@ -113,8 +113,14 @@ grep -q 'github.com/LogBrewCo/sdk/go/logbrew/otel v0.1.0' go.mod
 go list -m all > "$tmp_dir/go-otel-modules-before-remove.txt"
 grep -q '^github.com/LogBrewCo/sdk/go/logbrew v0.2.5$' "$tmp_dir/go-otel-modules-before-remove.txt"
 grep -q '^github.com/LogBrewCo/sdk/go/logbrew/otel v0.1.0$' "$tmp_dir/go-otel-modules-before-remove.txt"
-grep -q '^go.opentelemetry.io/otel v1.47.0$' "$tmp_dir/go-otel-modules-before-remove.txt"
-grep -q '^go.opentelemetry.io/otel/sdk v1.47.0$' "$tmp_dir/go-otel-modules-before-remove.txt"
+expected_otel_version="$(awk '$1 == "go.opentelemetry.io/otel" { print $2; exit }' "$repo_root/go/logbrew/otel/go.mod")"
+expected_otel_sdk_version="$(awk '$1 == "go.opentelemetry.io/otel/sdk" { print $2; exit }' "$repo_root/go/logbrew/otel/go.mod")"
+if [[ ! "$expected_otel_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || [[ ! "$expected_otel_sdk_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+	echo "expected OpenTelemetry module versions in go/logbrew/otel/go.mod" >&2
+	exit 1
+fi
+grep -Fqx "go.opentelemetry.io/otel $expected_otel_version" "$tmp_dir/go-otel-modules-before-remove.txt"
+grep -Fqx "go.opentelemetry.io/otel/sdk $expected_otel_sdk_version" "$tmp_dir/go-otel-modules-before-remove.txt"
 go get github.com/LogBrewCo/sdk/go/logbrew/otel@none >/dev/null
 if grep -q 'github.com/LogBrewCo/sdk/go/logbrew/otel' go.mod; then
 	echo "expected go get @none to remove OTel bridge module requirement" >&2
