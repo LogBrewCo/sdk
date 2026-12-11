@@ -29,7 +29,7 @@ const {
   getReactNativeTraceTelemetryContext,
   withLogBrewTrace
 } = require("./index-trace.cjs");
-const { createReactNativeFetchTransport } = require("./index-transport.cjs");
+const { createReactNativeFetchTransport, registerClientDeliveryEndpoint } = require("./index-transport.cjs");
 const { getReactNativeContext } = require("./index-values.cjs");
 
 /**
@@ -37,7 +37,7 @@ const { getReactNativeContext } = require("./index-values.cjs");
  */
 
 const DEFAULT_SDK_NAME = "logbrew-react-native";
-const DEFAULT_SDK_VERSION = "0.1.52";
+const DEFAULT_SDK_VERSION = "0.1.53";
 const CONTEXT_PROVIDER = Symbol.for("@logbrew/sdk.contextProvider");
 const DEFAULT_REACT_NATIVE_DELIVERY_INTERVAL_MS = 1000;
 const DEFAULT_MAX_RETRIES = 2;
@@ -93,7 +93,7 @@ function createLogBrewReactNativeClient({
   }
   // A session the app sets in its own context wins.
   const appSession = session === false || context?.session !== undefined ? undefined : createLogBrewSession();
-  return LogBrewClient.create({
+  const client = LogBrewClient.create({
     apiKey: authKey,
     [CONTEXT_PROVIDER]: () => reactNativeEventContext(appSession),
     deliveryIntervalMs: deliveryIntervalMs ?? DEFAULT_REACT_NATIVE_DELIVERY_INTERVAL_MS,
@@ -111,6 +111,8 @@ function createLogBrewReactNativeClient({
     ...(onEventDropped === undefined ? {} : { onEventDropped }),
     ...(transport === undefined ? {} : { transport })
   });
+  registerClientDeliveryEndpoint(client, transport);
+  return client;
 }
 
 const defaultExport = {

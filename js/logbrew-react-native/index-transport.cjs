@@ -23,9 +23,122 @@ const RATE_LIMIT_BODY_LIMIT_BYTES = 4096;
 const TOO_MANY_REQUESTS = 429;
 const MS_PER_SECOND = 1000;
 const NO_WAIT = 0;
+const ZERO_COUNT = 0;
 const SINGLE_ATTEMPT = 1;
 const RETRY_AFTER_SECONDS_RE = /^\d+$/u;
 const HTTP_DATE_RE = /^[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT$/u;
+const ABSOLUTE_URL_RE = /^([a-z][a-z0-9+.-]*:\/\/[^/?#]+)(\/[^?#]*)?/iu;
+const TRANSPORT_ENDPOINT = Symbol.for("co.logbrew.react-native.transport-endpoint");
+/** @type {WeakMap<object, string>} */
+const CLIENT_DELIVERY_ENDPOINTS = new WeakMap();
+/** @type {WeakSet<object>} */
+const INTERNAL_FETCH_INITS = new WeakSet();
+/** @type {Map<string, number>} */
+const IN_FLIGHT_DELIVERY_ENDPOINTS = new Map();
+let internalDeliveryDepth = ZERO_COUNT;
+let suppressedXhrCaptureDepth = ZERO_COUNT;
+
+/**
+ * @param {string} trimmed
+ * @returns {string | undefined}
+ */
+function parseFallbackDeliveryUrl(trimmed) {
+  const match = ABSOLUTE_URL_RE.exec(trimmed);
+  if (match === null) {
+    return undefined;
+  }
+  const [, origin = "", pathname = "/"] = match;
+  return `${origin.toLowerCase()}${pathname}`;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {string | undefined}
+ */
+function normalizeDeliveryUrl(value) {
+  if (typeof value !== "string" || value.trim() === "") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  try {
+    const parsed = new URL(trimmed);
+    if (typeof parsed.origin === "string" && parsed.origin !== "null" && typeof parsed.pathname === "string") {
+      return `${parsed.origin.toLowerCase()}${parsed.pathname}`;
+    }
+  } catch {
+    return parseFallbackDeliveryUrl(trimmed);
+  }
+  return parseFallbackDeliveryUrl(trimmed);
+}
+
+/**
+ * @param {unknown} client
+ * @param {unknown} transport
+ * @returns {void}
+ */
+function registerClientDeliveryEndpoint(client, transport) {
+  if (client === null || typeof client !== "object") {
+    return;
+  }
+  const endpoint = readField(transport, TRANSPORT_ENDPOINT);
+  if (typeof endpoint === "string" && endpoint !== "") {
+    CLIENT_DELIVERY_ENDPOINTS.set(client, endpoint);
+  }
+}
+
+/**
+ * @param {unknown} client
+ * @returns {ReadonlySet<string>}
+ */
+function ignoredDeliveryEndpoints(client) {
+  const endpoints = new Set([normalizeDeliveryUrl(DEFAULT_ENDPOINT) ?? DEFAULT_ENDPOINT]);
+  const configured = client !== null && typeof client === "object" ? CLIENT_DELIVERY_ENDPOINTS.get(client) : undefined;
+  if (configured !== undefined) {
+    endpoints.add(configured);
+  }
+  return endpoints;
+}
+
+/**
+ * @template T
+ * @param {() => T} work
+ * @returns {T}
+ */
+function withSuppressedXhrCapture(work) {
+  suppressedXhrCaptureDepth += SINGLE_ATTEMPT;
+  try {
+    return work();
+  } finally {
+    suppressedXhrCaptureDepth -= SINGLE_ATTEMPT;
+  }
+}
+
+/**
+ * @returns {boolean}
+ */
+function isSuppressedXhrCapture() {
+  return suppressedXhrCaptureDepth > ZERO_COUNT || internalDeliveryDepth > ZERO_COUNT;
+}
+
+/**
+ * @param {unknown} url
+ * @param {unknown} init
+ * @param {ReadonlySet<string>} ignoredEndpoints
+ * @returns {boolean}
+ */
+function isInternalDeliveryRequest(url, init, ignoredEndpoints) {
+  if (internalDeliveryDepth > ZERO_COUNT) {
+    return true;
+  }
+  if (init !== null && typeof init === "object" && INTERNAL_FETCH_INITS.has(init)) {
+    return true;
+  }
+  const normalized = normalizeDeliveryUrl(url);
+  if (normalized === undefined) {
+    return false;
+  }
+  return ignoredEndpoints.has(normalized) || (IN_FLIGHT_DELIVERY_ENDPOINTS.get(normalized) ?? ZERO_COUNT) > ZERO_COUNT;
+}
 
 /**
  * @param {unknown} value
@@ -170,18 +283,33 @@ function createReactNativeFetchTransport({
     throw new SdkError("configuration_error", "createReactNativeFetchTransport headers must be an object");
   }
 
-  return Object.freeze({
+  const normalizedEndpoint = normalizeDeliveryUrl(endpoint) ?? endpoint;
+  const transport = {
     async send(apiKey, body) {
+      const requestInit = {
+        body,
+        headers: {
+          ...headers,
+          authorization: `Bearer ${apiKey}`,
+          "content-type": "application/json"
+        },
+        method: "POST"
+      };
+      INTERNAL_FETCH_INITS.add(requestInit);
+      IN_FLIGHT_DELIVERY_ENDPOINTS.set(
+        normalizedEndpoint,
+        (IN_FLIGHT_DELIVERY_ENDPOINTS.get(normalizedEndpoint) ?? ZERO_COUNT) + SINGLE_ATTEMPT
+      );
       try {
-        const response = await fetchImpl(endpoint, {
-          body,
-          headers: {
-            ...headers,
-            authorization: `Bearer ${apiKey}`,
-            "content-type": "application/json"
-          },
-          method: "POST"
-        });
+        /** @type {unknown} */
+        let pendingResponse = undefined;
+        internalDeliveryDepth += SINGLE_ATTEMPT;
+        try {
+          pendingResponse = fetchImpl(endpoint, requestInit);
+        } finally {
+          internalDeliveryDepth -= SINGLE_ATTEMPT;
+        }
+        const response = await pendingResponse;
         const retryAfterMs = retryAfterMsFromHeaders(readField(response, "headers"));
         const errorCode = readField(response, "status") === TOO_MANY_REQUESTS ? await rateLimitCode(response) : undefined;
         return {
@@ -193,9 +321,26 @@ function createReactNativeFetchTransport({
         };
       } catch {
         throw TransportError.network("LogBrew React Native delivery failed");
+      } finally {
+        const remaining = (IN_FLIGHT_DELIVERY_ENDPOINTS.get(normalizedEndpoint) ?? SINGLE_ATTEMPT) - SINGLE_ATTEMPT;
+        if (remaining <= ZERO_COUNT) {
+          IN_FLIGHT_DELIVERY_ENDPOINTS.delete(normalizedEndpoint);
+        } else {
+          IN_FLIGHT_DELIVERY_ENDPOINTS.set(normalizedEndpoint, remaining);
+        }
       }
     }
-  });
+  };
+  Object.defineProperty(transport, TRANSPORT_ENDPOINT, { value: normalizedEndpoint });
+  return Object.freeze(transport);
 }
 
-module.exports = { createReactNativeFetchTransport, defaultFetch };
+module.exports = {
+  createReactNativeFetchTransport,
+  defaultFetch,
+  ignoredDeliveryEndpoints,
+  isInternalDeliveryRequest,
+  isSuppressedXhrCapture,
+  registerClientDeliveryEndpoint,
+  withSuppressedXhrCapture
+};

@@ -979,3 +979,231 @@ test("React Native XHR response body size measurement handles binary response ob
     instrumentation.remove();
   });
 });
+
+test("React Native global XHR captures axios-style app requests and skips SDK ingest delivery", async () => {
+  await withInstalledPackage(async ({
+    createLogBrewReactNativeClient,
+    createLogBrewReactNativeInstrumentation,
+    createReactNativeFetchTransport,
+    createReactNativeTraceContext
+  }) => {
+    const trace = makeTrace(createReactNativeTraceContext);
+    const networkCalls = [];
+
+    class ReactNativeStyleXMLHttpRequest {
+      static HEADERS_RECEIVED = 2;
+      static DONE = 4;
+
+      constructor() {
+        this.headers = {};
+        this.listeners = new Map();
+        this.readyState = 0;
+        this.responseURL = "";
+        this.status = 0;
+        this.onloadend = null;
+        this.onreadystatechange = null;
+        this.onerror = null;
+        this.onabort = null;
+        this.ontimeout = null;
+      }
+
+      addEventListener(type, listener) {
+        const list = this.listeners.get(type) ?? [];
+        list.push(listener);
+        this.listeners.set(type, list);
+      }
+
+      removeEventListener(type, listener) {
+        const list = this.listeners.get(type);
+        if (!list) {
+          return;
+        }
+        this.listeners.set(type, list.filter((entry) => entry !== listener));
+      }
+
+      dispatch(type) {
+        const handler = this[`on${type}`];
+        if (typeof handler === "function") {
+          handler.call(this, { type });
+        }
+        for (const listener of [...(this.listeners.get(type) ?? [])]) {
+          listener.call(this, { type });
+        }
+      }
+
+      open(method, url) {
+        this.method = method;
+        this.url = url;
+        this.readyState = 1;
+      }
+
+      setRequestHeader(name, value) {
+        this.headers[String(name).toLowerCase()] = String(value);
+      }
+
+      getResponseHeader() {
+        return null;
+      }
+
+      send(body) {
+        networkCalls.push({
+          body,
+          headers: { ...this.headers },
+          method: this.method,
+          url: this.url
+        });
+        this.responseURL = this.url;
+        if (this.url.includes("/orders/42")) {
+          this.status = 200;
+          this.readyState = ReactNativeStyleXMLHttpRequest.DONE;
+          this.dispatch("loadend");
+          return;
+        }
+        if (this.url.includes("/orders/99/cancel")) {
+          this.readyState = ReactNativeStyleXMLHttpRequest.HEADERS_RECEIVED;
+          this.dispatch("readystatechange");
+          this.status = 401;
+          this.readyState = ReactNativeStyleXMLHttpRequest.DONE;
+          this.dispatch("readystatechange");
+          this.dispatch("loadend");
+          return;
+        }
+        if (this.url.includes("/orders/100")) {
+          this.status = 0;
+          this.readyState = ReactNativeStyleXMLHttpRequest.DONE;
+          this.dispatch("error");
+          this.dispatch("loadend");
+          return;
+        }
+        this.readyState = ReactNativeStyleXMLHttpRequest.HEADERS_RECEIVED;
+        this.dispatch("readystatechange");
+        this.status = 202;
+        this.readyState = ReactNativeStyleXMLHttpRequest.DONE;
+        this.dispatch("readystatechange");
+        this.dispatch("loadend");
+      }
+    }
+
+    const globalObject = {
+      XMLHttpRequest: ReactNativeStyleXMLHttpRequest,
+      fetch(url, init = {}) {
+        return new Promise((resolve, reject) => {
+          const xhr = new globalObject.XMLHttpRequest();
+          xhr.open(init.method ?? "GET", url, true);
+          for (const [name, value] of Object.entries(init.headers ?? {})) {
+            xhr.setRequestHeader(name, value);
+          }
+          xhr.onloadend = () => {
+            resolve({
+              headers: { get: () => null },
+              status: xhr.status
+            });
+          };
+          xhr.onerror = () => {
+            reject(new Error("network failed"));
+          };
+          xhr.send(init.body ?? null);
+        });
+      }
+    };
+
+    const transport = createReactNativeFetchTransport({ fetchImpl: globalObject.fetch });
+    const client = createLogBrewReactNativeClient({
+      automaticDelivery: false,
+      clientKey: "LOGBREW_CLIENT_KEY",
+      sdkName: "react-native-xhr-regression-test",
+      sdkVersion: "0.1.0",
+      transport
+    });
+    const instrumentation = createLogBrewReactNativeInstrumentation(client, {
+      globalObject,
+      instrumentGlobalXMLHttpRequest: true,
+      now: () => "2026-07-01T12:00:00Z",
+      nowMs: (() => {
+        let current = 1000;
+        return () => {
+          current += 5;
+          return current;
+        };
+      })(),
+      trace,
+      tracePropagationTargets: ["https://api.example.test/", "https://api.logbrew.co/", "https://ingest.example.test/"]
+    });
+
+    const okXhr = new globalObject.XMLHttpRequest();
+    okXhr.open("GET", "https://api.example.test/v1/orders/42?secret=hidden", true);
+    let okSettled = false;
+    okXhr.onloadend = () => {
+      okSettled = true;
+    };
+    okXhr.send(null);
+    assert.equal(okSettled, true);
+
+    const unauthorizedXhr = new globalObject.XMLHttpRequest();
+    unauthorizedXhr.open("POST", "https://api.example.test/v1/orders/99/cancel", true);
+    unauthorizedXhr.onloadend = () => {};
+    unauthorizedXhr.send(JSON.stringify({ reason: "duplicate" }));
+
+    const failedXhr = new globalObject.XMLHttpRequest();
+    failedXhr.open("GET", "https://api.example.test/v1/orders/100", true);
+    failedXhr.onerror = () => {};
+    failedXhr.onloadend = () => {};
+    failedXhr.send(null);
+
+    const capturedBeforeFlush = JSON.parse(client.previewJson()).events;
+    assert.equal(capturedBeforeFlush.length, 3);
+    assert.deepEqual(
+      capturedBeforeFlush.map(({ attributes }) => ({
+        name: attributes.name,
+        routeTemplate: attributes.metadata.routeTemplate,
+        status: attributes.status,
+        statusCode: attributes.metadata.statusCode
+      })),
+      [
+        { name: "GET /v1/orders/:id", routeTemplate: "/v1/orders/:id", status: "ok", statusCode: 200 },
+        { name: "POST /v1/orders/:id/cancel", routeTemplate: "/v1/orders/:id/cancel", status: "error", statusCode: 401 },
+        { name: "GET /v1/orders/:id", routeTemplate: "/v1/orders/:id", status: "error", statusCode: 0 }
+      ]
+    );
+    assert.equal(JSON.stringify(capturedBeforeFlush).includes("secret=hidden"), false);
+
+    const flushResult = await client.flush();
+    assert.equal(flushResult.statusCode, 202);
+    assert.equal(client.pendingEvents(), 0);
+
+    client.log("evt_custom_ingest_check", "2026-07-01T12:00:01Z", {
+      level: "info",
+      message: "trigger custom ingest delivery"
+    });
+    const customTransport = createReactNativeFetchTransport({
+      endpoint: "https://ingest.example.test/v1/events",
+      fetchImpl: globalObject.fetch
+    });
+    const customFlush = await client.flush(customTransport);
+    assert.equal(customFlush.statusCode, 202);
+    assert.equal(client.pendingEvents(), 0);
+
+    const ingestCalls = networkCalls.filter((call) => call.url.endsWith("/v1/events"));
+    assert.equal(ingestCalls.length, 2);
+    for (const ingestCall of ingestCalls) {
+      assert.equal(ingestCall.headers.traceparent, undefined);
+    }
+
+    client.issue("evt_issue_after_xhr", "2026-07-01T12:00:02Z", {
+      level: "error",
+      title: "Post-request issue"
+    });
+    const issueEvent = JSON.parse(client.previewJson()).events[0];
+    const httpBreadcrumbs = (issueEvent.attributes.breadcrumbs ?? []).filter((crumb) => crumb.category === "http");
+    assert.deepEqual(
+      httpBreadcrumbs.map((crumb) => ({ level: crumb.level, message: crumb.message })),
+      [
+        { level: "info", message: "GET /v1/orders/:id" },
+        { level: "error", message: "POST /v1/orders/:id/cancel" },
+        { level: "error", message: "GET /v1/orders/:id" }
+      ]
+    );
+
+    instrumentation.remove();
+  });
+});

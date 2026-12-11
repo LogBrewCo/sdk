@@ -40,6 +40,7 @@ const {
  * @typedef {{ readonly open: Callable, readonly send: Callable, readonly setRequestHeader: Callable }} XhrMethods
  * @typedef {{
  *   readonly capture: XhrCaptureSettings,
+ *   readonly ignoredEndpoints: ReadonlySet<string>,
  *   readonly now: () => string,
  *   readonly tracePropagationTargets: readonly TracePropagationTarget[]
  * }} XhrWrapperSettings
@@ -47,7 +48,10 @@ const {
  */
 
 const MIN_BYTES = 0;
+const NO_STATUS = 0;
 const DECIMAL = 10;
+const FAILURE_EVENTS = ["error", "abort", "timeout"];
+const COMPLETION_EVENTS = ["load", "loadend"];
 
 /**
  * @param {unknown} xhr
@@ -112,9 +116,13 @@ function xhrResponseSizeBytes(xhr, measureXhrResponseBodySize) {
   if (!isCallable(getResponseHeader)) {
     return measureXhrResponseBodySize ? xhrResponseBodySizeBytes(xhr) : undefined;
   }
-  const contentLength = Number.parseInt(toText(Reflect.apply(getResponseHeader, xhr, ["Content-Length"]) ?? ""), DECIMAL);
-  if (Number.isFinite(contentLength) && contentLength >= MIN_BYTES) {
-    return contentLength;
+  try {
+    const contentLength = Number.parseInt(toText(Reflect.apply(getResponseHeader, xhr, ["Content-Length"]) ?? ""), DECIMAL);
+    if (Number.isFinite(contentLength) && contentLength >= MIN_BYTES) {
+      return contentLength;
+    }
+  } catch {
+    return undefined;
   }
   return measureXhrResponseBodySize ? xhrResponseBodySizeBytes(xhr) : undefined;
 }
@@ -124,23 +132,37 @@ function xhrResponseSizeBytes(xhr, measureXhrResponseBodySize) {
  * @returns {number | undefined}
  */
 function xhrStatusCode(xhr) {
-  const status = readField(xhr, "status");
+  const status = readXhrResponseValue(xhr, "status");
   return typeof status === "number" && Number.isFinite(status) ? status : undefined;
 }
 
 /**
+ * @param {unknown} xhr
+ * @param {unknown} openUrl
+ * @returns {unknown}
+ */
+function resolveXhrUrl(xhr, openUrl) {
+  if (typeof openUrl === "string" && openUrl.trim() !== "") {
+    return openUrl;
+  }
+  const responseUrl = readXhrResponseValue(xhr, "responseURL");
+  return typeof responseUrl === "string" && responseUrl.trim() !== "" ? responseUrl : openUrl;
+}
+
+/**
  * @param {XhrCaptureSettings} capture
- * @param {unknown} error
+ * @param {string} name
+ * @param {string | undefined} valueType
  * @returns {XhrCaptureSettings}
  */
-function xhrErrorSettings(capture, error) {
+function xhrFailureSettings(capture, name, valueType) {
   return {
     ...capture,
     measureXhrResponseBodySize: false,
     metadata: {
       ...capture.metadata,
-      xhrErrorName: errorName(error),
-      xhrErrorValueType: typeof error
+      xhrErrorName: name,
+      ...(valueType === undefined ? {} : { xhrErrorValueType: valueType })
     },
     status: "error"
   };
@@ -153,9 +175,39 @@ function xhrErrorSettings(capture, error) {
  * @returns {void}
  */
 function propagateTraceparent(xhr, url, { methods, settings }) {
-  if (indexRuntime.shouldPropagateTraceparent(url, settings.tracePropagationTargets)) {
-    Reflect.apply(methods.setRequestHeader, xhr, ["traceparent", indexRuntime.createReactNativeTraceHeaders(settings.capture.trace).traceparent]);
+  if (!indexRuntime.shouldPropagateTraceparent(url, settings.tracePropagationTargets)) {
+    return;
   }
+  try {
+    Reflect.apply(methods.setRequestHeader, xhr, ["traceparent", indexRuntime.createReactNativeTraceHeaders(settings.capture.trace).traceparent]);
+  } catch {
+    return;
+  }
+}
+
+/**
+ * @param {Record<PropertyKey, unknown>} xhr
+ * @param {string} property
+ * @param {() => void} onTrigger
+ * @returns {() => void}
+ */
+function wrapHandlerProperty(xhr, property, onTrigger) {
+  const original = readField(xhr, property);
+  /**
+   * @this {unknown}
+   * @param {readonly unknown[]} args
+   * @returns {unknown}
+   */
+  function wrapped(...args) {
+    onTrigger();
+    return isCallable(original) ? Reflect.apply(original, this, args) : undefined;
+  }
+  xhr[property] = wrapped;
+  return () => {
+    if (xhr[property] === wrapped) {
+      xhr[property] = original;
+    }
+  };
 }
 
 class XhrRequestState {
@@ -173,6 +225,21 @@ class XhrRequestState {
     this.timestamp = "";
     /** @type {number | undefined} */
     this.responseStartAtMs = undefined;
+    /** @type {(() => void)[]} */
+    this.cleanups = [];
+  }
+
+  /**
+   * @returns {void}
+   */
+  cleanup() {
+    for (const remove of this.cleanups.splice(MIN_BYTES)) {
+      try {
+        remove();
+      } catch {
+        continue;
+      }
+    }
   }
 
   /**
@@ -185,12 +252,16 @@ class XhrRequestState {
     this.body = stringValue(body);
     this.startedAtMs = settings.capture.nowMs();
     this.timestamp = settings.now();
-    this.trackReadyState(xhr, settings.capture);
+    this.trackCompletion(xhr, settings.capture);
     propagateTraceparent(xhr, this.url, { args, methods, settings });
     try {
-      return Reflect.apply(methods.send, xhr, args);
+      const result = Reflect.apply(methods.send, xhr, args);
+      if (!this.reported && readXhrResponseValue(xhr, "readyState") === settings.capture.doneState) {
+        this.capture(xhr, settings.capture);
+      }
+      return result;
     } catch (error) {
-      this.capture(xhr, xhrErrorSettings(settings.capture, error));
+      this.capture(xhr, xhrFailureSettings(settings.capture, errorName(error), typeof error));
       throw error;
     }
   }
@@ -213,11 +284,14 @@ class XhrRequestState {
       return;
     }
     this.reported = true;
+    this.cleanup();
     const durationMs = elapsedMs(this.startedAtMs, settings.nowMs);
     const responseStartDurationMs = this.responseStartDurationMs();
     const responseSizeBytes = xhrResponseSizeBytes(xhr, settings.measureXhrResponseBodySize);
-    const routeTemplate = settings.routeTemplate ?? settings.routeTemplateFactory({ url: this.url });
+    const url = resolveXhrUrl(xhr, this.url);
+    const routeTemplate = settings.routeTemplate ?? settings.routeTemplateFactory({ url });
     const statusCode = xhrStatusCode(xhr);
+    const status = settings.status ?? (statusCode === NO_STATUS ? "error" : undefined);
     indexRuntime.captureReactNativeResourceSpan(settings.client, {
       appState: settings.appState,
       durationMs,
@@ -225,12 +299,12 @@ class XhrRequestState {
         ...metadataRuntime.createSafeReactNativeMetadata(settings.metadata, settings.metadataFactory, {
           durationMs,
           init: this.body === undefined ? undefined : { body: this.body },
-          input: this.url,
+          input: url,
           method: this.method,
           routeTemplate,
-          status: settings.status ?? undefined,
+          status,
           statusCode,
-          url: this.url
+          url
         }),
         responseStartDurationMs,
         transport: "xhr"
@@ -241,7 +315,7 @@ class XhrRequestState {
       routeTemplate,
       screen: settings.screen,
       sessionId: settings.sessionId,
-      status: settings.status ?? undefined,
+      status,
       statusCode,
       timestamp: this.timestamp,
       trace: settings.trace
@@ -254,12 +328,12 @@ class XhrRequestState {
    * @returns {void}
    */
   readyStateChanged(xhr, settings) {
-    const readyState = readField(xhr, "readyState");
+    const readyState = readXhrResponseValue(xhr, "readyState");
     if (readyState === settings.headersReceivedState && this.responseStartAtMs === undefined) {
       this.responseStartAtMs = settings.nowMs();
       return;
     }
-    if (readField(xhr, "readyState") === settings.doneState && !this.reported) {
+    if (readyState === settings.doneState && !this.reported) {
       this.capture(xhr, settings);
     }
   }
@@ -269,28 +343,46 @@ class XhrRequestState {
    * @param {XhrCaptureSettings} settings
    * @returns {void}
    */
-  trackReadyState(xhr, settings) {
-    const { onReadyStateChange } = { onReadyStateChange: () => { this.readyStateChanged(xhr, settings); } };
+  trackCompletion(xhr, settings) {
+    const handlers = {
+      onComplete: () => { this.capture(xhr, settings); },
+      onReadyStateChange: () => { this.readyStateChanged(xhr, settings); }
+    };
     const addEventListener = readField(xhr, "addEventListener");
     if (isCallable(addEventListener)) {
-      Reflect.apply(addEventListener, xhr, ["readystatechange", onReadyStateChange]);
+      const removeEventListener = readField(xhr, "removeEventListener");
+      const { cleanups } = this;
+      /**
+       * @param {string} type
+       * @param {() => void} listener
+       * @returns {void}
+       */
+      function subscribe(type, listener) {
+        Reflect.apply(addEventListener, xhr, [type, listener]);
+        if (isCallable(removeEventListener)) {
+          cleanups.push(() => { Reflect.apply(removeEventListener, xhr, [type, listener]); });
+        }
+      }
+      subscribe("readystatechange", handlers.onReadyStateChange);
+      for (const eventType of COMPLETION_EVENTS) {
+        subscribe(eventType, handlers.onComplete);
+      }
+      for (const eventType of FAILURE_EVENTS) {
+        subscribe(eventType, () => { this.capture(xhr, xhrFailureSettings(settings, eventType, undefined)); });
+      }
       return;
     }
-    const originalOnReadyStateChange = readField(xhr, "onreadystatechange");
-    /**
-     * @this {unknown}
-     * @param {readonly unknown[]} args
-     * @returns {unknown}
-     */
-    function logBrewOnReadyStateChange(...args) {
-      onReadyStateChange();
-      if (isCallable(originalOnReadyStateChange)) {
-        return Reflect.apply(originalOnReadyStateChange, this, args);
-      }
-      return undefined;
+    if (!isWritableRecord(xhr)) {
+      return;
     }
-    if (isWritableRecord(xhr)) {
-      xhr["onreadystatechange"] = logBrewOnReadyStateChange;
+    this.cleanups.push(wrapHandlerProperty(xhr, "onreadystatechange", handlers.onReadyStateChange));
+    for (const eventType of COMPLETION_EVENTS) {
+      this.cleanups.push(wrapHandlerProperty(xhr, `on${eventType}`, handlers.onComplete));
+    }
+    for (const eventType of FAILURE_EVENTS) {
+      this.cleanups.push(wrapHandlerProperty(xhr, `on${eventType}`, () => {
+        this.capture(xhr, xhrFailureSettings(settings, eventType, undefined));
+      }));
     }
   }
 }

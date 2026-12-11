@@ -2,6 +2,11 @@
 
 const { SdkError } = require("@logbrew/sdk");
 const {
+  ignoredDeliveryEndpoints,
+  isInternalDeliveryRequest,
+  isSuppressedXhrCapture
+} = require("./index-transport.cjs");
+const {
   defaultRouteTemplateFactory,
   isCallable,
   isWritableRecord,
@@ -144,6 +149,7 @@ function xhrWrapperSettings(client, options, xhrType) {
       status: undefined,
       trace: options.trace
     },
+    ignoredEndpoints: ignoredDeliveryEndpoints(client),
     now: options.now,
     tracePropagationTargets: options.tracePropagationTargets
   };
@@ -155,7 +161,8 @@ function xhrWrapperSettings(client, options, xhrType) {
  * @returns {XhrWrappers}
  */
 function createXhrWrappers(methods, settings) {
-  const contextKey = Symbol("logbrew.xhr");
+  /** @type {WeakMap<object, XhrRequestState>} */
+  const states = new WeakMap();
   /**
    * @this {unknown}
    * @param {readonly unknown[]} args
@@ -163,11 +170,15 @@ function createXhrWrappers(methods, settings) {
    */
   function wrappedOpen(...args) {
     const [method, url] = args;
-    const context = new XhrRequestState(normalizeXhrMethod(method), xhrUrl(url));
     if (!isWritableRecord(this)) {
       throw new TypeError("XMLHttpRequest.open requires an XMLHttpRequest");
     }
-    this[contextKey] = context;
+    const normalizedUrl = xhrUrl(url);
+    if (isSuppressedXhrCapture() || isInternalDeliveryRequest(normalizedUrl, undefined, settings.ignoredEndpoints)) {
+      states.delete(this);
+    } else {
+      states.set(this, new XhrRequestState(normalizeXhrMethod(method), normalizedUrl));
+    }
     return Reflect.apply(methods.open, this, args);
   }
   /**
@@ -176,8 +187,12 @@ function createXhrWrappers(methods, settings) {
    * @returns {unknown}
    */
   function wrappedSend(...args) {
-    const context = readField(this, contextKey);
+    const context = isWritableRecord(this) ? states.get(this) : undefined;
     if (!(context instanceof XhrRequestState)) {
+      return Reflect.apply(methods.send, this, args);
+    }
+    if (isSuppressedXhrCapture() || isInternalDeliveryRequest(context.url, undefined, settings.ignoredEndpoints)) {
+      states.delete(this);
       return Reflect.apply(methods.send, this, args);
     }
     return context.send(this, { args, methods, settings });
@@ -199,12 +214,31 @@ function requirePatched(prototype, wrappers) {
 }
 
 /**
+ * @param {Record<PropertyKey, unknown>} prototype
+ * @param {string} name
+ * @param {{ readonly hadOwn: boolean, readonly original: Callable, readonly wrapper: Callable }} target
+ * @returns {void}
+ */
+function restorePrototypeMethod(prototype, name, { hadOwn, original, wrapper }) {
+  if (prototype[name] !== wrapper) {
+    return;
+  }
+  if (hadOwn) {
+    prototype[name] = original;
+    return;
+  }
+  Reflect.deleteProperty(prototype, name);
+}
+
+/**
  * @param {LogBrewClient} client
  * @param {XhrInstallOptions} options
  * @returns {Readonly<{ remove: () => void, stop: () => void }>}
  */
 function installGlobalXMLHttpRequestInstrumentation(client, options) {
   const { methods, prototype, xhrType } = requireXhrTarget(options.globalObject);
+  const hadOwnOpen = Object.prototype.hasOwnProperty.call(prototype, "open");
+  const hadOwnSend = Object.prototype.hasOwnProperty.call(prototype, "send");
   const wrappers = createXhrWrappers(methods, xhrWrapperSettings(client, options, xhrType));
   prototype["open"] = wrappers.open;
   prototype["send"] = wrappers.send;
@@ -216,12 +250,8 @@ function installGlobalXMLHttpRequestInstrumentation(client, options) {
         return;
       }
       removed = true;
-      if (prototype["open"] === wrappers.open) {
-        prototype["open"] = methods.open;
-      }
-      if (prototype["send"] === wrappers.send) {
-        prototype["send"] = methods.send;
-      }
+      restorePrototypeMethod(prototype, "open", { hadOwn: hadOwnOpen, original: methods.open, wrapper: wrappers.open });
+      restorePrototypeMethod(prototype, "send", { hadOwn: hadOwnSend, original: methods.send, wrapper: wrappers.send });
     }
   };
   return Object.freeze({
