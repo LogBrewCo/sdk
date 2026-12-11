@@ -673,6 +673,37 @@
       "probe": "tools/capture-matrix/probes/js/logbrew-fastify",
       "inputs": "15ca30e9f11e066c5ef2965bd6f66d647a6d27679c4c21e6e697b48facedb7e5"
     },
+    "js/logbrew-hono": {
+      "share": 100.0,
+      "signals": {
+        "errors": "sent",
+        "stack": "sent",
+        "breadcrumbs": "sent",
+        "logs": "sent",
+        "requests": "sent",
+        "traces": "sent",
+        "metrics": "sent",
+        "user": "sent",
+        "session": "n/a",
+        "source": "sent",
+        "release": "sent",
+        "environment": "sent",
+        "service": "sent"
+      },
+      "not_applicable": {
+        "session": "a server request has no client session"
+      },
+      "missing": [],
+      "events": {
+        "issue": 1,
+        "log": 4,
+        "metric": 2,
+        "span": 2
+      },
+      "method": "Hono 5 app with the documented middleware, correlated request logging, request metrics, and request user; one request that succeeds and one that throws",
+      "probe": "tools/capture-matrix/probes/js/logbrew-hono",
+      "inputs": "98bc4bef3381f05bcc32641bc6ac5462b25da199f6c58e5b7f8ef22b52b08aff"
+    },
     "js/logbrew-js": {
       "share": 100.0,
       "signals": {

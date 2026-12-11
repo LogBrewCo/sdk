@@ -18,6 +18,7 @@ npm = [
   ["js/logbrew-bullmq", "@logbrew/bullmq"],
   ["js/logbrew-express", "@logbrew/express"],
   ["js/logbrew-fastify", "@logbrew/fastify"],
+  ["js/logbrew-hono", "@logbrew/hono"],
   ["js/logbrew-js", "@logbrew/sdk"],
   ["js/logbrew-kafkajs", "@logbrew/kafkajs"],
   ["js/logbrew-nestjs", "@logbrew/nestjs"],

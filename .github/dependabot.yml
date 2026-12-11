@@ -53,6 +53,8 @@ updates:
       - /js/logbrew-express/examples
       - /js/logbrew-fastify
       - /js/logbrew-fastify/examples
+      - /js/logbrew-hono
+      - /js/logbrew-hono/examples
       - /js/logbrew-js
       - /js/logbrew-js/examples
       - /js/logbrew-kafkajs

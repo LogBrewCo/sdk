@@ -1,0 +1,37 @@
+{
+  "name": "@logbrew/hono",
+  "version": "0.1.0",
+  "description": "Hono v5 middleware helpers for the public LogBrew JavaScript SDK.",
+  "type": "module",
+  "main": "./index.cjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "import": { "types": "./index.d.ts", "default": "./index.js" },
+      "require": { "types": "./index.d.cts", "default": "./index.cjs" },
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.cjs",
+    "index.js",
+    "index.d.ts",
+    "index.d.cts",
+    "events.cjs",
+    "internal.cjs",
+    "README.md",
+    "examples"
+  ],
+  "keywords": ["logbrew", "hono", "middleware", "observability", "logs", "traces", "error-tracking", "monitoring", "apm"],
+  "sideEffects": false,
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "homepage": "https://logbrew.co",
+  "repository": { "type": "git", "url": "git+https://github.com/LogBrewCo/sdk.git" },
+  "peerDependencies": {
+    "@logbrew/node": "^0.1.37",
+    "@logbrew/sdk": "^0.1.52",
+    "hono": ">=5"
+  },
+  "scripts": { "test": "bun test" }
+}
