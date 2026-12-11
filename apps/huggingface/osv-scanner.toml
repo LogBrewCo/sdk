@@ -1,0 +1,30 @@
+# Reviewed exceptions for unpatched advisories in a transitive Gradio dependency.
+#
+# gradio[mcp]==6.33.0 (the newest Gradio release) requires orjson~=3.0, and
+# orjson 3.13.0 is the newest PyPI release with no upstream fix for these four
+# advisories yet. apps/huggingface/requirements.txt keeps orjson>=3.13.0 so the
+# Space builder does not fall back to releases affected by patched advisories
+# such as GHSA-hx9q-6w63-j58v. apps/huggingface/app.py and logbrew_mcp.py use
+# only the standard library json module, and the Space is a stateless read-only
+# MCP proxy to https://logbrew.co/mcp. Remove these entries when orjson ships a
+# fixed release or gradio drops orjson, and review them again before they expire.
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4403"
+effectiveUntil = 2027-02-11T00:00:00Z
+reason = "orjson 3.13.0 is the newest PyPI release and has no upstream fix yet. gradio[mcp]==6.33.0 requires orjson~=3.0, while app.py and logbrew_mcp.py use only standard library json and the Space holds no authorization state."
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4404"
+effectiveUntil = 2027-02-11T00:00:00Z
+reason = "orjson 3.13.0 is the newest PyPI release and has no upstream fix yet. gradio[mcp]==6.33.0 requires orjson~=3.0, while app.py and logbrew_mcp.py serialize tool outputs with standard library json."
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4405"
+effectiveUntil = 2027-02-11T00:00:00Z
+reason = "orjson 3.13.0 is the newest PyPI release and has no upstream fix yet. gradio[mcp]==6.33.0 requires orjson~=3.0, while app.py and logbrew_mcp.py never call orjson.loads() or pass memoryview buffers."
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4406"
+effectiveUntil = 2027-02-11T00:00:00Z
+reason = "orjson 3.13.0 is the newest PyPI release and has no upstream fix yet. gradio[mcp]==6.33.0 requires orjson~=3.0, while app.py and logbrew_mcp.py serialize tool outputs with standard library json."
