@@ -226,14 +226,14 @@ class XhrRequestState {
     /** @type {number | undefined} */
     this.responseStartAtMs = undefined;
     /** @type {(() => void)[]} */
-    this.cleanups = [];
+    this.listenerRemovers = [];
   }
 
   /**
    * @returns {void}
    */
-  cleanup() {
-    for (const remove of this.cleanups.splice(MIN_BYTES)) {
+  detachListeners() {
+    for (const remove of this.listenerRemovers.splice(MIN_BYTES)) {
       try {
         remove();
       } catch {
@@ -284,7 +284,7 @@ class XhrRequestState {
       return;
     }
     this.reported = true;
-    this.cleanup();
+    this.detachListeners();
     const durationMs = elapsedMs(this.startedAtMs, settings.nowMs);
     const responseStartDurationMs = this.responseStartDurationMs();
     const responseSizeBytes = xhrResponseSizeBytes(xhr, settings.measureXhrResponseBodySize);
@@ -351,7 +351,7 @@ class XhrRequestState {
     const addEventListener = readField(xhr, "addEventListener");
     if (isCallable(addEventListener)) {
       const removeEventListener = readField(xhr, "removeEventListener");
-      const { cleanups } = this;
+      const { listenerRemovers } = this;
       /**
        * @param {string} type
        * @param {() => void} listener
@@ -360,7 +360,7 @@ class XhrRequestState {
       function subscribe(type, listener) {
         Reflect.apply(addEventListener, xhr, [type, listener]);
         if (isCallable(removeEventListener)) {
-          cleanups.push(() => { Reflect.apply(removeEventListener, xhr, [type, listener]); });
+          listenerRemovers.push(() => { Reflect.apply(removeEventListener, xhr, [type, listener]); });
         }
       }
       subscribe("readystatechange", handlers.onReadyStateChange);
@@ -375,12 +375,12 @@ class XhrRequestState {
     if (!isWritableRecord(xhr)) {
       return;
     }
-    this.cleanups.push(wrapHandlerProperty(xhr, "onreadystatechange", handlers.onReadyStateChange));
+    this.listenerRemovers.push(wrapHandlerProperty(xhr, "onreadystatechange", handlers.onReadyStateChange));
     for (const eventType of COMPLETION_EVENTS) {
-      this.cleanups.push(wrapHandlerProperty(xhr, `on${eventType}`, handlers.onComplete));
+      this.listenerRemovers.push(wrapHandlerProperty(xhr, `on${eventType}`, handlers.onComplete));
     }
     for (const eventType of FAILURE_EVENTS) {
-      this.cleanups.push(wrapHandlerProperty(xhr, `on${eventType}`, () => {
+      this.listenerRemovers.push(wrapHandlerProperty(xhr, `on${eventType}`, () => {
         this.capture(xhr, xhrFailureSettings(settings, eventType, undefined));
       }));
     }
