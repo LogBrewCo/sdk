@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -7,12 +8,14 @@ import re
 import unittest
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 from unittest.mock import Mock, patch
 
-from fastapi import BackgroundTasks, FastAPI, Request, Response, WebSocket
+from fastapi import BackgroundTasks, Depends, FastAPI, Request, Response, WebSocket
 from fastapi.testclient import TestClient
 from logbrew_fastapi import (
     LogBrewFastAPIMiddleware,
+    _LogBrewFastAPILifecycleMiddleware,
     add_logbrew_middleware,
     create_request_trace_context,
     get_active_logbrew_trace,
@@ -30,6 +33,7 @@ from logbrew_sdk import (
 )
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import StreamingResponse
+from starlette.types import Message, Receive, Scope, Send
 
 
 def make_client() -> LogBrewClient:
@@ -437,6 +441,230 @@ class FastAPIIntegrationTests(unittest.TestCase):
         payload = json.loads(transport.sent_bodies[0])
         self.assertEqual([event["type"] for event in payload["events"]], ["span", "log"])
         self.assertEqual(payload["events"][1]["attributes"]["message"], "custom lifespan stopped")
+
+    def _assert_lifespan_issue(
+        self,
+        issue: dict[str, Any],
+        *,
+        phase: str,
+        filename: str,
+        function: str,
+        release: str,
+        environment: str,
+    ) -> None:
+        self.assertEqual(issue["title"], f"FastAPI lifespan {phase} failed")
+        self.assertEqual(issue["message"], "Unhandled exception")
+        self.assertEqual(
+            issue["exception"],
+            {"type": "RuntimeError", "mechanism": {"type": "fastapi.lifespan", "handled": False}},
+        )
+        self.assertEqual(issue["stackFrames"][0]["filename"], filename)
+        self.assertEqual(issue["stackFrames"][0]["function"], function)
+        self.assertEqual(issue["exceptionChain"]["entries"][0]["messageState"], "redacted")
+        self.assertEqual(
+            issue["metadata"],
+            {"framework": "fastapi", "lifespan_phase": phase, "service": "lifespan-api"},
+        )
+        self.assertEqual(
+            issue["context"]["resource"]["deployment"],
+            {"environment": environment, "release": release},
+        )
+
+    def _run_lifespan_app_failure_case(self, phase: str, *, use_dependency: bool) -> None:
+        logger = isolated_logger(f"fastapi.lifespan.{phase}.{int(use_dependency)}")
+        secret = f"private {phase} secret"
+        expected_function = "lifespan_dep" if use_dependency else "lifespan"
+
+        if use_dependency:
+            async def lifespan_dep() -> AsyncIterator[str]:
+                if phase == "startup":
+                    logger.info("startup step")
+                    raise RuntimeError(secret)
+                yield "ready"
+                raise RuntimeError(secret)
+
+            depends_factory: Any = Depends
+            app = FastAPI()
+            dep = depends_factory(lifespan_dep, scope="lifespan")
+
+            @app.get("/health")
+            def dep_health(resource: str = dep) -> dict[str, str]:
+                return {"resource": resource}
+        else:
+            @asynccontextmanager
+            async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+                if phase == "startup":
+                    logger.info("startup step")
+                    raise RuntimeError(secret)
+                yield
+                raise RuntimeError(secret)
+
+            app = FastAPI(lifespan=lifespan)
+
+            @app.get("/health")
+            def lifespan_health() -> dict[str, bool]:
+                return {"ok": True}
+
+        transport = RecordingTransport.always_accept()
+        with patch.dict(os.environ, {"LOGBREW_RELEASE": "checkout@2.1.0", "LOGBREW_ENVIRONMENT": "staging"}):
+            runtime = init_logbrew(
+                app,
+                api_key="LOGBREW_API_KEY",
+                service_name="lifespan-api",
+                transport=transport,
+                automatic_delivery=False,
+            )
+        logger.addHandler(runtime.logging_handler)
+        try:
+            with self.assertRaises(RuntimeError) as raised, TestClient(app) as http:
+                if phase == "shutdown":
+                    self.assertEqual(http.get("/health").status_code, 200)
+        finally:
+            logger.removeHandler(runtime.logging_handler)
+
+        self.assertIn(secret, str(raised.exception))
+        self.assertTrue(runtime.client.closed)
+        self.assertEqual(runtime.client.pending_events(), 0)
+        self.assertEqual(runtime.delivery_health().dropped_events, 0)
+        self.assertEqual(len(transport.sent_bodies), 1)
+        payload = json.loads(transport.sent_bodies[0])
+        expected_types = ["log", "issue"] if phase == "startup" else ["span", "issue"]
+        self.assertEqual([event["type"] for event in payload["events"]], expected_types)
+        self._assert_lifespan_issue(
+            payload["events"][1]["attributes"],
+            phase=phase,
+            filename="test_fastapi_integration.py",
+            function=expected_function,
+            release="checkout@2.1.0",
+            environment="staging",
+        )
+        self.assertNotIn(secret, json.dumps(payload))
+
+    def _run_asgi_failed_message_case(self, phase: str) -> None:
+        traceback_text = (
+            "Traceback (most recent call last):\n"
+            '  File "/private/app/startup.py", line 42, in connect_pool\n'
+            '    raise RuntimeError("secret-dsn")\n'
+            "RuntimeError: secret-dsn\n"
+        )
+        transport = RecordingTransport.always_accept()
+        with patch.dict(os.environ, {"LOGBREW_RELEASE": "checkout@2.1.0", "LOGBREW_ENVIRONMENT": "staging"}):
+            runtime = init_logbrew(
+                FastAPI(),
+                api_key="LOGBREW_API_KEY",
+                service_name="lifespan-api",
+                transport=transport,
+                automatic_delivery=False,
+            )
+        sent: list[Message] = []
+        closed_before_send: list[bool] = []
+
+        async def asgi_app(scope: Scope, receive: Receive, send: Send) -> None:
+            if phase == "shutdown":
+                await send({"type": "lifespan.startup.complete"})
+            await send({"type": f"lifespan.{phase}.failed", "message": traceback_text})
+
+        async def receive() -> Message:
+            return {"type": "lifespan.startup"}
+
+        async def record_send(message: Message) -> None:
+            if message["type"].endswith(".failed"):
+                closed_before_send.append(runtime.client.closed)
+            sent.append(message)
+
+        middleware = _LogBrewFastAPILifecycleMiddleware(asgi_app, runtime=runtime)
+        asyncio.run(middleware({"type": "lifespan"}, receive, record_send))
+        self.assertEqual(closed_before_send, [True])
+        self.assertEqual(sent[-1]["type"], f"lifespan.{phase}.failed")
+        self.assertEqual(runtime.client.pending_events(), 0)
+        self.assertEqual(runtime.delivery_health().dropped_events, 0)
+        payload = json.loads(transport.sent_bodies[0])
+        self.assertEqual([event["type"] for event in payload["events"]], ["issue"])
+        self._assert_lifespan_issue(
+            payload["events"][0]["attributes"],
+            phase=phase,
+            filename="startup.py",
+            function="connect_pool",
+            release="checkout@2.1.0",
+            environment="staging",
+        )
+        self.assertNotIn("/private/app", json.dumps(payload))
+        self.assertNotIn("secret-dsn", json.dumps(payload))
+
+    def _run_asgi_direct_raise_and_opt_out_cases(self) -> None:
+        failure = RuntimeError("private direct failure")
+        runtime = init_logbrew(
+            FastAPI(),
+            api_key="LOGBREW_API_KEY",
+            service_name="lifespan-api",
+            transport=RecordingTransport([{"status_code": 401}]),
+            automatic_delivery=False,
+        )
+
+        async def failing_asgi(scope: Scope, receive: Receive, send: Send) -> None:
+            raise failure
+
+        async def receive_once() -> Message:
+            return {"type": "lifespan.startup"}
+
+        async def noop_send(message: Message) -> None:
+            return None
+
+        middleware = _LogBrewFastAPILifecycleMiddleware(failing_asgi, runtime=runtime)
+        with self.assertRaises(RuntimeError) as raised:
+            asyncio.run(middleware({"type": "lifespan"}, receive_once, noop_send))
+        self.assertIs(raised.exception, failure)
+        self.assertEqual(runtime.shutdown_error_code, "unauthenticated")
+        self.assertEqual(runtime.client.pending_events(), 1)
+
+        opt_out_transport = RecordingTransport.always_accept()
+
+        @asynccontextmanager
+        async def failing_lifespan(_: FastAPI) -> AsyncIterator[None]:
+            yield
+            raise RuntimeError("private opt-out failure")
+
+        opt_out_app = FastAPI(lifespan=failing_lifespan)
+        opt_out_runtime = init_logbrew(
+            opt_out_app,
+            api_key="LOGBREW_API_KEY",
+            service_name="lifespan-api",
+            transport=opt_out_transport,
+            automatic_delivery=False,
+            capture_exceptions=False,
+        )
+
+        @opt_out_app.get("/health")
+        def opt_out_health() -> dict[str, bool]:
+            return {"ok": True}
+
+        with self.assertRaises(RuntimeError), TestClient(opt_out_app) as http:
+            self.assertEqual(http.get("/health").status_code, 200)
+        self.assertTrue(opt_out_runtime.client.closed)
+        self.assertEqual(opt_out_runtime.client.pending_events(), 0)
+        payload = json.loads(opt_out_transport.sent_bodies[0])
+        self.assertEqual([event["type"] for event in payload["events"]], ["span"])
+
+    def test_init_logbrew_captures_and_flushes_lifespan_failures(self) -> None:
+        depends_factory: Any = Depends
+        try:
+            depends_factory(lambda: None, use_cache=False, scope="lifespan")
+        except ValueError:
+            supports_lifespan_dep = True
+        except TypeError:
+            supports_lifespan_dep = False
+        else:
+            supports_lifespan_dep = False
+        for phase in ("startup", "shutdown"):
+            with self.subTest(phase=phase, mode="lifespan"):
+                self._run_lifespan_app_failure_case(phase, use_dependency=False)
+            if supports_lifespan_dep:
+                with self.subTest(phase=phase, mode="lifespan_dependency"):
+                    self._run_lifespan_app_failure_case(phase, use_dependency=True)
+            with self.subTest(phase=phase, mode="asgi_failed_message"):
+                self._run_asgi_failed_message_case(phase)
+        with self.subTest(case="direct_raise_delivery_error_and_opt_out"):
+            self._run_asgi_direct_raise_and_opt_out_cases()
 
     def test_init_logbrew_defaults_to_http_background_delivery(self) -> None:
         app = FastAPI()

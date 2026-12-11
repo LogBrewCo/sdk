@@ -148,7 +148,7 @@ dependencies = ["Django", "logbrew-sdk>=0.1.31,<0.2.0"]
 [[pypi]]
 dir = "python/logbrew_fastapi"
 name = "logbrew-fastapi"
-version = "0.1.16"
+version = "0.1.17"
 package = "logbrew_fastapi"
 examples = true
 description = "FastAPI integration"
