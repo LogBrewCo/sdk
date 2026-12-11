@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import time
 import uuid
 from collections.abc import Callable
@@ -17,6 +18,12 @@ from fastapi import FastAPI, Request, Response
 from logbrew_sdk import (
     DeliveryHealthSnapshot,
     HttpTransport,
+    IssueAttributes,
+    IssueExceptionChainEntry,
+    IssueExceptionMechanism,
+    IssueExceptionMessageState,
+    IssueExceptionStackFramesState,
+    IssueStackFrame,
     LogBrewClient,
     LogBrewLoggingHandler,
     LogBrewTraceContext,
@@ -144,32 +151,210 @@ class LogBrewFastAPIRuntime:
                 raise
 
 
-class _LogBrewFastAPILifecycleMiddleware:
-    """Finalize owned delivery after either default or custom FastAPI lifespan teardown."""
+_TRACEBACK_FRAME_PATTERN = re.compile(r'^\s*File "([^"]+)", line (\d+), in (.+)$')
+_MAX_LIFESPAN_STACK_FRAMES = 32
+_MAX_STACK_COORDINATE = 2_147_483_647
 
-    def __init__(self, app: ASGIApp, *, runtime: LogBrewFastAPIRuntime) -> None:
+
+def _safe_lifespan_filename(raw_path: str) -> str:
+    cleaned = raw_path.strip().split("?", 1)[0].split("#", 1)[0]
+    if cleaned.startswith("file://"):
+        cleaned = cleaned[len("file://") :]
+    basename = cleaned.replace("\\", "/").rsplit("/", 1)[-1].strip()
+    if not basename or len(basename) > 2048 or any(ord(ch) <= 31 or 127 <= ord(ch) <= 159 for ch in basename):
+        return "unknown.py"
+    return basename
+
+
+def _safe_lifespan_function(raw_name: str) -> str | None:
+    name = raw_name.strip()
+    if (
+        not name
+        or len(name) > 256
+        or any(marker in name for marker in ("/", "\\", "?", "#"))
+        or any(ord(ch) <= 31 or 127 <= ord(ch) <= 159 for ch in name)
+    ):
+        return None
+    return name
+
+
+def _parse_lifespan_failure_message(
+    raw_message: object,
+    *,
+    fallback_type: str,
+) -> tuple[str, str | None, list[IssueStackFrame], bool, bool]:
+    if not isinstance(raw_message, str) or not raw_message.strip():
+        return fallback_type, None, [], False, False
+
+    frames: list[IssueStackFrame] = []
+    last_non_empty = ""
+    for line in raw_message.splitlines():
+        stripped = line.strip()
+        if stripped:
+            last_non_empty = stripped
+        match = _TRACEBACK_FRAME_PATTERN.match(line)
+        if match is None:
+            continue
+        line_number = int(match.group(2))
+        frame: IssueStackFrame = {
+            "filename": _safe_lifespan_filename(match.group(1)),
+            "line": line_number if 1 <= line_number <= _MAX_STACK_COORDINATE else 1,
+            "column": 1,
+        }
+        function_name = _safe_lifespan_function(match.group(3))
+        if function_name is not None:
+            frame["function"] = function_name
+        frames.append(frame)
+
+    exception_type = fallback_type
+    exception_module: str | None = None
+    candidate = last_non_empty.split(":", 1)[0].strip()
+    parts = candidate.split(".") if candidate else []
+    if parts and all(part.isidentifier() for part in parts) and len(parts[-1]) <= 256:
+        exception_type = parts[-1]
+        if len(parts) > 1:
+            module_name = ".".join(parts[:-1])
+            if module_name not in {"builtins", "__builtins__"} and len(module_name) <= 512:
+                exception_module = module_name
+
+    truncated = len(frames) > _MAX_LIFESPAN_STACK_FRAMES
+    most_recent_first = list(reversed(frames))[:_MAX_LIFESPAN_STACK_FRAMES]
+    return exception_type, exception_module, most_recent_first, truncated, True
+
+
+class _LogBrewFastAPILifecycleMiddleware:
+    """Capture lifespan failures and finalize owned delivery after FastAPI lifespan teardown."""
+
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        runtime: LogBrewFastAPIRuntime,
+        capture_exceptions: bool = True,
+    ) -> None:
         self.app = app
         self.runtime = runtime
+        self.capture_exceptions = capture_exceptions
+
+    def _lifespan_metadata(self, phase: str) -> dict[str, str | int | float | bool | None]:
+        return {
+            "framework": "fastapi",
+            "lifespan_phase": phase,
+            "service": self.runtime.service_name,
+        }
+
+    def _capture_lifespan_exception(self, exc: BaseException, *, phase: str) -> None:
+        with suppress(Exception):
+            self.runtime.client.issue(
+                f"evt_fastapi_lifespan_{uuid.uuid4().hex}",
+                utc_timestamp(),
+                create_issue_attributes_from_exception(
+                    exc,
+                    title=f"FastAPI lifespan {phase} failed",
+                    message="Unhandled exception",
+                    mechanism="fastapi.lifespan",
+                    handled=False,
+                    metadata=self._lifespan_metadata(phase),
+                ),
+            )
+
+    def _capture_lifespan_failure_message(self, failed_message: Message) -> None:
+        phase = "shutdown" if failed_message["type"] == "lifespan.shutdown.failed" else "startup"
+        fallback_type = "LifespanShutdownError" if phase == "shutdown" else "LifespanStartupError"
+        exception_type, exception_module, frames, truncated, has_message = _parse_lifespan_failure_message(
+            failed_message.get("message"),
+            fallback_type=fallback_type,
+        )
+        mechanism: IssueExceptionMechanism = {"type": "fastapi.lifespan", "handled": False}
+        message_state: IssueExceptionMessageState = "redacted" if has_message else "not_captured"
+        stack_state: IssueExceptionStackFramesState = (
+            "not_captured" if not frames else ("truncated" if truncated else "captured")
+        )
+        entry: IssueExceptionChainEntry = {
+            "id": 0,
+            "relationship": "reported",
+            "type": exception_type,
+            "messageState": message_state,
+            "mechanism": mechanism,
+            "stackFramesState": stack_state,
+        }
+        if exception_module is not None:
+            entry["module"] = exception_module
+        if frames:
+            entry["stackFrames"] = frames
+        attributes: IssueAttributes = {
+            "title": f"FastAPI lifespan {phase} failed",
+            "level": "error",
+            "message": "Unhandled exception",
+            "exception": {"type": exception_type, "mechanism": mechanism},
+            "exceptionChain": {"entries": [entry], "truncated": False},
+            "metadata": self._lifespan_metadata(phase),
+        }
+        if frames:
+            attributes["stackFrames"] = frames
+        with suppress(Exception):
+            self.runtime.client.issue(
+                f"evt_fastapi_lifespan_{uuid.uuid4().hex}",
+                utc_timestamp(),
+                attributes,
+            )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "lifespan":
             await self.app(scope, receive, send)
             return
 
+        started = False
         finalized = False
+        app_failed = False
+        failed_message: Message | None = None
 
         async def send_with_final_delivery(message: Message) -> None:
-            nonlocal finalized
-            if not finalized and message["type"] in {
-                "lifespan.startup.failed",
-                "lifespan.shutdown.complete",
-                "lifespan.shutdown.failed",
-            }:
+            nonlocal started, finalized, failed_message
+            message_type = message["type"]
+            if message_type == "lifespan.startup.complete":
+                started = True
+                await send(message)
+                return
+            if message_type in {"lifespan.startup.failed", "lifespan.shutdown.failed"}:
+                failed_message = message
+                return
+            if not finalized and message_type == "lifespan.shutdown.complete":
                 finalized = True
                 self.runtime._on_app_shutdown()
             await send(message)
 
-        await self.app(scope, receive, send_with_final_delivery)
+        try:
+            await self.app(scope, receive, send_with_final_delivery)
+        except BaseException as exc:
+            app_failed = True
+            if not finalized and self.capture_exceptions and not isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                phase = (
+                    "shutdown"
+                    if (
+                        (failed_message is not None and failed_message["type"] == "lifespan.shutdown.failed")
+                        or (failed_message is None and started)
+                    )
+                    else "startup"
+                )
+                self._capture_lifespan_exception(exc, phase=phase)
+            raise
+        finally:
+            if not finalized:
+                finalized = True
+                if not app_failed and failed_message is not None and self.capture_exceptions:
+                    self._capture_lifespan_failure_message(failed_message)
+                if app_failed:
+                    with suppress(Exception):
+                        self.runtime._on_app_shutdown()
+                else:
+                    self.runtime._on_app_shutdown()
+            if failed_message is not None:
+                if app_failed:
+                    with suppress(Exception):
+                        await send(failed_message)
+                else:
+                    await send(failed_message)
 
 
 _RUNTIME_STATE_ATTRIBUTE = "_logbrew_fastapi_runtime"
@@ -244,7 +429,11 @@ def init_logbrew(
             request_metric_name=request_metric_name,
             span_id_factory=span_id_factory,
         )
-        app.add_middleware(_LogBrewFastAPILifecycleMiddleware, runtime=runtime)
+        app.add_middleware(
+            _LogBrewFastAPILifecycleMiddleware,
+            runtime=runtime,
+            capture_exceptions=capture_exceptions,
+        )
     except Exception:
         client.shutdown()
         raise

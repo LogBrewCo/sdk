@@ -1260,7 +1260,7 @@
       },
       "method": "FastAPI app with init_logbrew, an HttpTransport, capture_request_metrics, the returned logging handler on the app logger, and set_logbrew_user in a dependency; one request that succeeds and one that raises, through Starlette's TestClient with the app lifespan",
       "probe": "tools/capture-matrix/probes/python/logbrew_fastapi",
-      "inputs": "e5007d947c07f16a04a148c3b025d5a2c761de11418de3733d89e9d066106868"
+      "inputs": "f700c31ef6a063c8cbe69beb8c428f046d5e5d328bd26cacdcb7a1f432908390"
     },
     "python/logbrew_flask": {
       "share": 100.0,
