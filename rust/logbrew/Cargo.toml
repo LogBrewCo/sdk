@@ -19,6 +19,7 @@ all-features = true
 default = []
 http = ["dep:ureq"]
 hyper = ["dep:http_types"]
+persistence = []
 reqwest = ["dep:reqwest"]
 reqwest-0-12 = ["dep:reqwest_0_12"]
 tower = ["dep:http_types", "dep:tower"]
