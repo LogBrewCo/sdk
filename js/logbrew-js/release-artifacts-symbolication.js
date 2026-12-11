@@ -8,6 +8,7 @@ import {
   safeResolve,
   sourceMapDebugId
 } from "./release-artifacts-common.js";
+import { hasSourceMapSourcesContent, inspectIndexedSections, isIndexedSourceMap } from "./release-artifacts-source-map.js";
 import {
   metadataFromIssueEvent,
   requireMetadataMatchesManifest,
@@ -258,7 +259,7 @@ async function resolveManifestSourceMapPath(artifact, buildDir) {
  * @returns {void}
  */
 function requireMatchingSourceMap(artifact, payload) {
-  if ("sourcesContent" in payload) {
+  if (hasSourceMapSourcesContent(payload)) {
     throw new Error("source map still contains sourcesContent; strip it before symbolication proof");
   }
   const artifactDebugId = artifact["debugId"];
@@ -266,6 +267,34 @@ function requireMatchingSourceMap(artifact, payload) {
   if (Boolean(artifactDebugId) && mapDebugId !== undefined && artifactDebugId !== mapDebugId) {
     throw new Error("matched artifact debug ID does not match source map debug ID");
   }
+}
+
+/**
+ * @param {JsonObject} payload
+ * @returns {ValidSourceMap}
+ */
+function parseIndexedSourceMapPayload(payload) {
+  const { errors, sections } = inspectIndexedSections(payload);
+  const [firstError] = errors;
+  if (firstError !== undefined) {
+    throw new Error(firstError);
+  }
+  return { sections };
+}
+
+/**
+ * @param {JsonObject} payload
+ * @returns {ValidSourceMap}
+ */
+function parseRegularSourceMapPayload(payload) {
+  const { mappings, names, sources } = payload;
+  if (!Array.isArray(sources) || sources.length === NO_MATCHES) {
+    throw new Error("source map sources must be a non-empty array");
+  }
+  if (typeof mappings !== "string" || mappings === "") {
+    throw new Error("source map mappings must be a non-empty string");
+  }
+  return { mappings, names, sources };
 }
 
 /**
@@ -277,14 +306,10 @@ async function loadManifestSourceMap(artifact, buildDir) {
   const sourceMapPath = await resolveManifestSourceMapPath(artifact, buildDir);
   const payload = await readJsonObject(sourceMapPath, "source map");
   requireMatchingSourceMap(artifact, payload);
-  const { mappings, names, sources } = payload;
-  if (!Array.isArray(sources) || sources.length === NO_MATCHES) {
-    throw new Error("source map sources must be a non-empty array");
-  }
-  if (typeof mappings !== "string" || mappings === "") {
-    throw new Error("source map mappings must be a non-empty string");
-  }
-  return { path: sourceMapPath, payload: { mappings, names, sources } };
+  return {
+    path: sourceMapPath,
+    payload: isIndexedSourceMap(payload) ? parseIndexedSourceMapPayload(payload) : parseRegularSourceMapPayload(payload)
+  };
 }
 
 /**

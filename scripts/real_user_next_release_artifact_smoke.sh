@@ -219,7 +219,10 @@ if (typeof withLogBrewNextReleaseArtifacts !== "function" || defaultExport !== w
   throw new Error("expected CommonJS Next release-artifact helper export");
 }
 JS
-  NEXT_TELEMETRY_DISABLED=1 npm run --silent build > "$tmp_dir/next-build.log" 2>&1
+  if ! NEXT_TELEMETRY_DISABLED=1 npm run --silent build > "$tmp_dir/next-build.log" 2>&1; then
+    cat "$tmp_dir/next-build.log" >&2
+    exit 1
+  fi
 )
 
 grep -Fq "LogBrew release artifacts: uploaded (" "$tmp_dir/next-build.log"
@@ -317,7 +320,11 @@ import sys
 from pathlib import Path
 
 source_map = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-sources = [source for source in source_map.get("sources", []) if "CheckoutProbe" in str(source)]
+all_sources = list(source_map.get("sources", []))
+for section in source_map.get("sections", []):
+    if isinstance(section, dict) and isinstance(section.get("map"), dict):
+        all_sources.extend(section["map"].get("sources", []))
+sources = [source for source in all_sources if "CheckoutProbe" in str(source)]
 print(json.dumps({"targetSourceMapSources": sources[:10]}, indent=2))
 PY
     exit 1
@@ -350,7 +357,9 @@ assert all("sourceMappingURL=" not in (chunks_dir / name).read_text(encoding="ut
 assert len(manifest["artifacts"]) + len(skipped) == js_count
 for mapped_artifact in manifest["artifacts"]:
     assert mapped_artifact["sourceMap"]["hasSourcesContent"] is False
-    assert "sourcesContent" not in json.loads((chunks_dir / mapped_artifact["sourceMap"]["path"]).read_text(encoding="utf-8"))
+    mapped_source_map = json.loads((chunks_dir / mapped_artifact["sourceMap"]["path"]).read_text(encoding="utf-8"))
+    assert "sourcesContent" not in mapped_source_map
+    assert all("sourcesContent" not in section.get("map", {}) for section in mapped_source_map.get("sections", []))
 mapped = len(manifest["artifacts"])
 summary = f"LogBrew release artifacts: uploaded ({mapped} artifact{'s' if mapped != 1 else ''}, {len(skipped)} without a source map skipped)"
 assert summary in Path(sys.argv[8]).read_text(encoding="utf-8"), summary

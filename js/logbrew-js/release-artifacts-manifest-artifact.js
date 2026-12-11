@@ -1,3 +1,4 @@
+import { hasSourceMapSourcesContent, sourceMapSourceCount, validateSourceMapPayload } from "./release-artifacts-source-map.js";
 import { inspectArtifactFiles } from "./release-artifacts-inspect.js";
 import { joinUrlOrPath } from "./release-artifacts-urls.js";
 import { sha256File } from "./release-artifacts-common.js";
@@ -20,30 +21,6 @@ import { sha256File } from "./release-artifacts-common.js";
 const NO_ITEMS = 0;
 
 /**
- * @param {JsonObject} payload
- * @param {boolean} allowSourcesContent
- * @returns {{ readonly errors: readonly string[], readonly warnings: readonly string[] }}
- */
-function validateSourceMapPayload(payload, allowSourcesContent) {
-  const { mappings, sources, version } = payload;
-  const hasSourcesContent = "sourcesContent" in payload;
-  return {
-    errors: [
-      ...(version === undefined ? ["source map version is required"] : []),
-      ...(!Array.isArray(sources) || sources.length === NO_ITEMS ? ["source map sources must be a non-empty array"] : []),
-      ...(typeof mappings !== "string" || mappings === "" ? ["source map mappings must be a non-empty string"] : []),
-      ...(hasSourcesContent && !allowSourcesContent
-        ? ["source map contains sourcesContent; rerun with --allow-sources-content only if policy permits it"]
-        : [])
-    ],
-    warnings:
-      hasSourcesContent && allowSourcesContent
-        ? ["source map contains sourcesContent; ensure app policy permits source upload"]
-        : []
-  };
-}
-
-/**
  * @param {ArtifactInspection} inspection
  * @param {boolean} allowSourcesContent
  * @returns {Promise<{ readonly entry: JsonObject | undefined, readonly errors: readonly string[], readonly warnings: readonly string[] }>}
@@ -54,15 +31,14 @@ async function sourceMapEntry(inspection, allowSourcesContent) {
     return { entry: undefined, errors: [], warnings: [] };
   }
   const { errors, warnings } = validateSourceMapPayload(sourceMapPayload, allowSourcesContent);
-  const { sources } = sourceMapPayload;
   return {
     entry: {
       artifactSha256: await sha256File(sourceMapPath),
       byteSize: sourceMapSize,
       ...(mapDebugId === undefined ? {} : { debugId: mapDebugId }),
-      hasSourcesContent: "sourcesContent" in sourceMapPayload,
+      hasSourcesContent: hasSourceMapSourcesContent(sourceMapPayload),
       path: sourceMapRel,
-      sourceCount: Array.isArray(sources) ? sources.length : NO_ITEMS
+      sourceCount: sourceMapSourceCount(sourceMapPayload)
     },
     errors,
     warnings

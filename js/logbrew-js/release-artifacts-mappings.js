@@ -2,7 +2,9 @@ import { fileReference } from "./release-artifacts-common.js";
 import path from "node:path";
 
 /**
- * @typedef {{ readonly mappings: string, readonly names: unknown, readonly sources: readonly unknown[] }} ValidSourceMap
+ * @import { RegularSourceMap, SourceMapSection } from "./release-artifacts-source-map.js"
+ * @typedef {{ readonly sections: readonly SourceMapSection[] }} IndexedSourceMap
+ * @typedef {RegularSourceMap | IndexedSourceMap} ValidSourceMap
  * @typedef {{ readonly column: number, readonly line: number, readonly name?: string, readonly source: string }} OriginalPosition
  * @typedef {{ readonly shift: number, readonly value: number }} VlqAccumulator
  * @typedef {{
@@ -236,12 +238,12 @@ function originalName(names, nameIndex) {
 }
 
 /**
- * @param {ValidSourceMap} payload
+ * @param {RegularSourceMap} payload
  * @param {number} generatedLine
  * @param {number} generatedColumn
  * @returns {OriginalPosition}
  */
-function originalPositionFor(payload, generatedLine, generatedColumn) {
+function originalPositionForRegular(payload, generatedLine, generatedColumn) {
   const lines = decodedMappingSegments(payload.mappings);
   if (generatedLine - ONE_BASED_OFFSET >= lines.length) {
     throw new Error("generated line is outside source map mappings");
@@ -260,6 +262,70 @@ function originalPositionFor(payload, generatedLine, generatedColumn) {
     source: safeOriginalSourceForReport(payload.sources[sourceIndex]),
     ...originalName(payload.names, best.name)
   };
+}
+
+/**
+ * @param {SourceMapSection} left
+ * @param {SourceMapSection} right
+ * @returns {number}
+ */
+function compareSections(left, right) {
+  return left.offset.line === right.offset.line
+    ? left.offset.column - right.offset.column
+    : left.offset.line - right.offset.line;
+}
+
+/**
+ * @param {readonly SourceMapSection[]} sections
+ * @param {number} targetLine
+ * @param {number} targetColumn
+ * @returns {SourceMapSection | undefined}
+ */
+function sectionForPosition(sections, targetLine, targetColumn) {
+  const ordered = [...sections];
+  ordered.sort(compareSections);
+  /** @type {SourceMapSection | undefined} */
+  let matched = undefined;
+  for (const section of ordered) {
+    const startsBefore =
+      section.offset.line < targetLine ||
+      (section.offset.line === targetLine && section.offset.column <= targetColumn);
+    if (!startsBefore) {
+      break;
+    }
+    matched = section;
+  }
+  return matched;
+}
+
+/**
+ * @param {IndexedSourceMap} payload
+ * @param {number} generatedLine
+ * @param {number} generatedColumn
+ * @returns {OriginalPosition}
+ */
+function originalPositionForIndexed(payload, generatedLine, generatedColumn) {
+  const targetLine = generatedLine - ONE_BASED_OFFSET;
+  const targetColumn = generatedColumn - ONE_BASED_OFFSET;
+  const section = sectionForPosition(payload.sections, targetLine, targetColumn);
+  if (section === undefined) {
+    throw new Error("no original source mapping found for generated frame");
+  }
+  const localLine = targetLine - section.offset.line + ONE_BASED_OFFSET;
+  const localColumn = (targetLine === section.offset.line ? targetColumn - section.offset.column : targetColumn) + ONE_BASED_OFFSET;
+  return originalPositionForRegular(section.map, localLine, localColumn);
+}
+
+/**
+ * @param {ValidSourceMap} payload
+ * @param {number} generatedLine
+ * @param {number} generatedColumn
+ * @returns {OriginalPosition}
+ */
+function originalPositionFor(payload, generatedLine, generatedColumn) {
+  return "sections" in payload
+    ? originalPositionForIndexed(payload, generatedLine, generatedColumn)
+    : originalPositionForRegular(payload, generatedLine, generatedColumn);
 }
 
 export { originalPositionFor };

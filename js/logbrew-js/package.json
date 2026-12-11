@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/sdk",
-  "version": "0.1.54",
+  "version": "0.1.55",
   "description": "Public LogBrew JavaScript SDK for building, validating, and flushing event batches.",
   "type": "module",
   "main": "./index.cjs",
@@ -125,6 +125,7 @@
     "release-artifacts-mappings.js",
     "release-artifacts-prepare.js",
     "release-artifacts-source-context.js",
+    "release-artifacts-source-map.js",
     "release-artifacts-upload-files.js",
     "release-artifacts-upload-request.js",
     "release-artifacts-urls.js",

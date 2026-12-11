@@ -1,6 +1,11 @@
 import { RUNTIME_DEBUG_ID_MARKER, generateDebugId, sourceStartsWithDirective, sourceWithDebugId } from "./release-artifacts-debug-id.js";
 import { inspectArtifactFiles, iterMinifiedSourceFiles, readSourceMap } from "./release-artifacts-inspect.js";
 import { mapInOrder, pathExists, readText, realPath, sortJson, sourceMapDebugId, stableJson } from "./release-artifacts-common.js";
+import {
+  runtimeInjectionSourceMapErrors,
+  shiftSourceMapGeneratedLines,
+  stripSourceMapPrivacy
+} from "./release-artifacts-source-map.js";
 import path from "node:path";
 import { writeFile } from "node:fs/promises";
 
@@ -50,75 +55,21 @@ async function normalizeSourcePrefixes(values) {
 }
 
 /**
- * @param {string} source
- * @param {readonly string[]} prefixes
- * @returns {string}
- */
-function sourceWithoutPrefix(source, prefixes) {
-  const normalized = source.replaceAll("\\", "/");
-  for (const prefix of prefixes) {
-    const marker = `${prefix}/`;
-    if (normalized === prefix) {
-      return path.posix.basename(prefix);
-    }
-    if (normalized.startsWith(marker)) {
-      return normalized.slice(marker.length);
-    }
-  }
-  return source;
-}
-
-/**
- * @param {JsonObject} payload
- * @param {readonly string[]} prefixes
- * @returns {unknown[] | undefined}
- */
-function sourceMapSourcesWithoutPrefixes(payload, prefixes) {
-  const { sources } = payload;
-  if (prefixes.length === NO_ITEMS || !Array.isArray(sources)) {
-    return undefined;
-  }
-  /** @type {readonly unknown[]} */
-  const original = sources;
-  const updated = original.map((source) => (typeof source === "string" ? sourceWithoutPrefix(source, prefixes) : source));
-  return JSON.stringify(updated) === JSON.stringify(original) ? undefined : updated;
-}
-
-/**
- * @param {JsonObject} payload
- * @param {PrivacyOptions} options
- * @returns {JsonObject}
- */
-function sourceMapPayloadForDebugId(payload, { sourcePrefixes, stripSourcesContent }) {
-  const updatedSources = sourceMapSourcesWithoutPrefixes(payload, sourcePrefixes);
-  if (!stripSourcesContent && updatedSources === undefined) {
-    return payload;
-  }
-  const updated = updatedSources === undefined ? payload : { ...payload, sources: updatedSources };
-  if (!stripSourcesContent) {
-    return { ...updated };
-  }
-  const keys = Object.keys(updated).filter((key) => key !== "sourcesContent");
-  return Object.fromEntries(keys.map((key) => [key, updated[key]]));
-}
-
-/**
  * @param {JsonObject} payload
  * @param {string} debugId
  * @param {PrivacyOptions & { readonly shiftGeneratedLines: boolean }} options
  * @returns {JsonObject}
  */
 function sourceMapWithPrivacyUpdates(payload, debugId, options) {
-  const privacyUpdated = sourceMapPayloadForDebugId(payload, options);
+  const { payload: privacyUpdated } = stripSourceMapPrivacy(payload, options);
   const { shiftGeneratedLines } = options;
   if (sourceMapDebugId(payload) !== undefined && privacyUpdated === payload && !shiftGeneratedLines) {
     return payload;
   }
-  const { mappings } = privacyUpdated;
+  const shifted = shiftGeneratedLines ? shiftSourceMapGeneratedLines(privacyUpdated) : privacyUpdated;
   return {
-    ...privacyUpdated,
-    ...(sourceMapDebugId(privacyUpdated) === undefined ? { debug_id: debugId } : {}),
-    ...(shiftGeneratedLines && typeof mappings === "string" ? { mappings: `;${mappings}` } : {})
+    ...shifted,
+    ...(sourceMapDebugId(shifted) === undefined ? { debug_id: debugId } : {})
   };
 }
 
@@ -128,16 +79,13 @@ function sourceMapWithPrivacyUpdates(payload, debugId, options) {
  * @returns {string[]}
  */
 function runtimeInjectionErrors({ jsSource, sourceMapPayload }, needsRuntimeDebugId) {
-  /** @type {string[]} */
-  const errors = [];
-  if (needsRuntimeDebugId && sourceStartsWithDirective(jsSource)) {
-    errors.push("runtime Debug ID injection cannot precede a script directive");
+  if (!needsRuntimeDebugId) {
+    return [];
   }
-  const mappings = sourceMapPayload?.["mappings"];
-  if (needsRuntimeDebugId && sourceMapPayload !== undefined && (typeof mappings !== "string" || mappings === "")) {
-    errors.push("source map mappings must be a non-empty string before runtime Debug ID injection");
-  }
-  return errors;
+  return [
+    ...(sourceStartsWithDirective(jsSource) ? ["runtime Debug ID injection cannot precede a script directive"] : []),
+    ...(sourceMapPayload === undefined ? [] : runtimeInjectionSourceMapErrors(sourceMapPayload))
+  ];
 }
 
 /**
@@ -151,7 +99,7 @@ function debugIdChanges({ jsDebugId, jsSource, mapDebugId, relJs }, payload, opt
   if (existing === undefined) {
     return {
       changes: ["minifiedSource.debugId", "sourceMap.debug_id"],
-      debugId: generateDebugId(relJs, jsSource, sourceMapPayloadForDebugId(payload, options))
+      debugId: generateDebugId(relJs, jsSource, stripSourceMapPrivacy(payload, options).payload)
     };
   }
   return {
@@ -171,12 +119,13 @@ function debugIdChanges({ jsDebugId, jsSource, mapDebugId, relJs }, payload, opt
  */
 function plannedChanges(inspection, payload, options) {
   const { changes, debugId } = debugIdChanges(inspection, payload, options);
+  const stripped = stripSourceMapPrivacy(payload, options);
   return {
     changes: [
       ...(options.needsRuntimeDebugId ? ["minifiedSource.runtimeDebugId"] : []),
       ...changes,
-      ...(options.stripSourcesContent && "sourcesContent" in payload ? ["sourceMap.sourcesContent"] : []),
-      ...(sourceMapSourcesWithoutPrefixes(payload, options.sourcePrefixes) === undefined ? [] : ["sourceMap.sources"])
+      ...(stripped.strippedSourcesContent ? ["sourceMap.sourcesContent"] : []),
+      ...(stripped.changedSources ? ["sourceMap.sources"] : [])
     ],
     debugId
   };
