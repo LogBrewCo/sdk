@@ -5,11 +5,11 @@
     "": {
       "name": "n8n-nodes-logbrew",
       "devDependencies": {
-        "@n8n/node-cli": "1.5.2",
+        "@n8n/node-cli": "1.5.3",
         "@types/bun": "1.4.5",
         "@types/node": "26.6.11",
         "eslint": "10.16.0",
-        "n8n-workflow": "3.5.0",
+        "n8n-workflow": "3.5.1",
         "typescript": "npm:@typescript/typescript6@6.0.2",
       },
       "peerDependencies": {
@@ -122,21 +122,21 @@
 
     "@marijn/find-cluster-break": ["@marijn/find-cluster-break@1.0.4", "", {}, "sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ=="],
 
-    "@n8n/ai-node-sdk": ["@n8n/ai-node-sdk@1.5.2", "", { "dependencies": { "@n8n/ai-utilities": "1.5.2" } }, "sha512-to4YC3l/aw1VSUt7XIHTEQ1yNbZHlC0Yy1DaF8B/SLgrBTCaJj41DTcXnJH+KgB30ID86sXdsPPuH11y+sR7ig=="],
+    "@n8n/ai-node-sdk": ["@n8n/ai-node-sdk@1.5.3", "", { "dependencies": { "@n8n/ai-utilities": "1.5.3" } }, "sha512-eSr8FslvsCFTbC0pMtmecepGTo+E5Ub37Jgd1A8vV8xms/NBo+fJG3PezLcXofyrVBHtPAEqPIFDl+pPxwRN/w=="],
 
-    "@n8n/ai-utilities": ["@n8n/ai-utilities@1.5.2", "", { "dependencies": { "@ai-sdk/provider": "^4.0.33", "@langchain/classic": "1.0.27", "@langchain/community": "1.1.27", "@langchain/core": "1.2.8", "@langchain/openai": "1.4.4", "@langchain/textsplitters": "1.0.1", "@n8n/api-types": "2.5.1", "@n8n/backend-network": "2.5.2", "@n8n/errors": "1.4.0", "@n8n/typescript-config": "2.4.0", "@n8n/utils": "2.5.0", "@thednp/dommatrix": "^3.1.1", "js-tiktoken": "1.0.21", "langchain": "1.2.30", "lodash": "4.18.1", "n8n-workflow": "3.5.0", "pdf-parse": "2.4.5", "tmp-promise": "3.0.3", "undici": "^7.30.1", "zod": "3.25.76", "zod-to-json-schema": "3.23.3" } }, "sha512-Xq0lO400cdFDcUuQ5Pqft7M1dwWH1YP1YWZCn+tmOm9UFsh/gbTM0cjBIVmoom8K7M5gCgRfQXZaC1kKF3b2Kw=="],
+    "@n8n/ai-utilities": ["@n8n/ai-utilities@1.5.3", "", { "dependencies": { "@ai-sdk/provider": "^4.0.33", "@langchain/classic": "1.0.27", "@langchain/community": "1.1.27", "@langchain/core": "1.2.8", "@langchain/openai": "1.4.4", "@langchain/textsplitters": "1.0.1", "@n8n/api-types": "2.5.2", "@n8n/backend-network": "2.5.3", "@n8n/errors": "1.4.0", "@n8n/typescript-config": "2.4.0", "@n8n/utils": "2.5.0", "@thednp/dommatrix": "^3.1.1", "js-tiktoken": "1.0.21", "langchain": "1.2.30", "lodash": "4.18.1", "n8n-workflow": "3.5.1", "pdf-parse": "2.4.5", "tmp-promise": "3.0.3", "undici": "^7.30.1", "zod": "3.25.76", "zod-to-json-schema": "3.23.3" } }, "sha512-NyLhEa40Fn6erupKBfXB9P7fPP47G9VwgN7LqiWqscYWEg7sGV9YZa1x+QNKLenZ436JgpcGt7YYUdFF0EeCVA=="],
 
-    "@n8n/api-types": ["@n8n/api-types@2.5.1", "", { "dependencies": { "@asteasolutions/zod-to-openapi": "7.3.4", "@n8n/inbound-auth": "1.5.0", "@n8n/permissions": "1.5.0", "@n8n/utils": "2.5.0", "@n8n_io/ai-assistant-sdk": "1.27.0", "n8n-workflow": "3.5.0", "validator": "13.15.26", "xss": "1.0.15" }, "peerDependencies": { "zod": "3.25.76" } }, "sha512-7wRd2yevi1REixbPn4pybl6+FSJcKGWeCoJby1l6zdmF/zFaOXqbOpoCl9W6pvtEmU5Lps9ElI6DKW05Tci4gQ=="],
+    "@n8n/api-types": ["@n8n/api-types@2.5.2", "", { "dependencies": { "@asteasolutions/zod-to-openapi": "7.3.4", "@n8n/inbound-auth": "1.5.1", "@n8n/permissions": "1.5.0", "@n8n/utils": "2.5.0", "@n8n_io/ai-assistant-sdk": "1.27.0", "n8n-workflow": "3.5.1", "validator": "13.15.26", "xss": "1.0.15" }, "peerDependencies": { "zod": "3.25.76" } }, "sha512-Q3P8VV2iFHQByUiIicII3/4IiSAWLWOi+e4iDse3cqz+0SkJm4nWXzYaCd+vSk5j/pnmengtJUInTun2L1QWmw=="],
 
-    "@n8n/backend-common": ["@n8n/backend-common@2.5.1", "", { "dependencies": { "@n8n/config": "3.5.0", "@n8n/constants": "1.4.0", "@n8n/decorators": "2.5.1", "@n8n/di": "1.4.0", "@n8n/errors": "1.4.0", "@n8n/utils": "2.5.0", "callsites": "3.1.0", "flatted": "3.4.2", "logform": "2.6.1", "n8n-workflow": "3.5.0", "picocolors": "1.0.1", "stream-json": "1.9.1", "winston": "3.14.2", "yargs-parser": "21.1.1" } }, "sha512-JTungo3148cFwgl+9QZDDLK/9C/djXfOpqn2Zu8tN6KgrM7wIk5KjhCsCpIPXltm2sa01v7qiUW3fBp7XMIgOQ=="],
+    "@n8n/backend-common": ["@n8n/backend-common@2.5.2", "", { "dependencies": { "@n8n/config": "3.5.1", "@n8n/constants": "1.4.0", "@n8n/decorators": "2.5.2", "@n8n/di": "1.4.0", "@n8n/errors": "1.4.0", "@n8n/utils": "2.5.0", "callsites": "3.1.0", "flatted": "3.4.2", "logform": "2.6.1", "n8n-workflow": "3.5.1", "picocolors": "1.0.1", "stream-json": "1.9.1", "winston": "3.14.2", "yargs-parser": "21.1.1" } }, "sha512-063saNBqJMEQMcStDsDN+4ssjFT3/egUe1EB3Fbc12Dj2S9j+1YJBQYjHGVqEN1jEsuvzlU/DPoyayTCrXmb7A=="],
 
-    "@n8n/backend-network": ["@n8n/backend-network@2.5.2", "", { "dependencies": { "@n8n/backend-common": "2.5.1", "@n8n/config": "3.5.0", "@n8n/constants": "1.4.0", "@n8n/di": "1.4.0", "@n8n/errors": "1.4.0", "@n8n/utils": "2.5.0", "axios": "1.20.0", "cache-manager": "5.2.3", "form-data": "4.0.6", "http-proxy-agent": "7.0.2", "https-proxy-agent": "7.0.6", "iconv-lite": "0.6.3", "n8n-workflow": "3.5.0", "proxy-from-env": "^1.1.0", "qs": "6.16.0", "undici": "^7.30.1", "zod": "3.25.76" } }, "sha512-HnoZO1qEN2iEHujH26fLrYjXON+q4ECxQ+abxnSN2yD2vand+EX5oJG4K8R2QaTKWqym9HwiD9p7XXRjVkdwmw=="],
+    "@n8n/backend-network": ["@n8n/backend-network@2.5.3", "", { "dependencies": { "@n8n/backend-common": "2.5.2", "@n8n/config": "3.5.1", "@n8n/constants": "1.4.0", "@n8n/di": "1.4.0", "@n8n/errors": "1.4.0", "@n8n/utils": "2.5.0", "axios": "1.20.0", "cache-manager": "5.2.3", "form-data": "4.0.6", "http-proxy-agent": "7.0.2", "https-proxy-agent": "7.0.6", "iconv-lite": "0.6.3", "n8n-workflow": "3.5.1", "proxy-from-env": "^1.1.0", "qs": "6.16.0", "undici": "^7.30.1", "zod": "3.25.76" } }, "sha512-7rAmuO5XLBp1UFB+9LNYix4Lcpjq4omjnorNEdsYRdt8uNHHRj4zuNVkVmcJhzkmuUpjYy5DMdUwwdKvVa+wWA=="],
 
-    "@n8n/config": ["@n8n/config@3.5.0", "", { "dependencies": { "@n8n/constants": "1.4.0", "@n8n/di": "1.4.0", "reflect-metadata": "0.2.2", "zod": "3.25.76" } }, "sha512-bgp4jYROciZO+TJEYE6m7he+igkzcmuXM7s1PSbm+QnHhQmNGoBPoxQXEeF/CcTWmrAyTiaJGTH1ZcmGrczQ3w=="],
+    "@n8n/config": ["@n8n/config@3.5.1", "", { "dependencies": { "@n8n/constants": "1.4.0", "@n8n/di": "1.4.0", "reflect-metadata": "0.2.2", "zod": "3.25.76" } }, "sha512-brkWqdNWMwXXGE3p2KX52nSCk6P1HpNZmAqgDYhG63DiRmVdvyYAyXTHdU3zYA4Jg8utH7AhjUmRGnEcTwkuHQ=="],
 
     "@n8n/constants": ["@n8n/constants@1.4.0", "", {}, "sha512-lxBJ4eBAdcyJ6kKKA79zf5cqmHgWPwo5Cp+9MigE43kAusntJCjZ1S+JF0CUKAioqVrdS/rfs/G+ki9IX7ZZug=="],
 
-    "@n8n/decorators": ["@n8n/decorators@2.5.1", "", { "dependencies": { "@n8n/api-types": "2.5.1", "@n8n/constants": "1.4.0", "@n8n/di": "1.4.0", "@n8n/errors": "1.4.0", "@n8n/permissions": "1.5.0", "lodash": "4.18.1", "n8n-workflow": "3.5.0" } }, "sha512-xGVPcjmfyhzzGfusIUwDdUPls5gkVzfoxLJMuxu5AP9iIjQH0siQTDz/dO4eXdWAsQ4cvREM2adBNXeTDulxKQ=="],
+    "@n8n/decorators": ["@n8n/decorators@2.5.2", "", { "dependencies": { "@n8n/api-types": "2.5.2", "@n8n/constants": "1.4.0", "@n8n/di": "1.4.0", "@n8n/errors": "1.4.0", "@n8n/permissions": "1.5.0", "lodash": "4.18.1", "n8n-workflow": "3.5.1" } }, "sha512-mxPsVH11tx0HtZyDL+uBVC0KzxAen5iWOmVSlLOIDE63znjFLSiSZvt76SSfE8Pfo/z8eihoWiauO+7De5gvZQ=="],
 
     "@n8n/di": ["@n8n/di@1.4.0", "", { "dependencies": { "reflect-metadata": "0.2.2" } }, "sha512-iYaPbpcc8lZ1COfwICoIvrCQ6aJyJxPhZXxngUFSIBa1XSY0XL0pR9mWfK580CCSMReixds3uq1m5K2xuodxtg=="],
 
@@ -144,11 +144,11 @@
 
     "@n8n/eslint-plugin-community-nodes": ["@n8n/eslint-plugin-community-nodes@1.5.0", "", { "dependencies": { "@n8n/constants": "1.4.0", "@n8n/utils": "2.5.0", "@typescript-eslint/typescript-estree": "8.70.0", "@typescript-eslint/utils": "8.70.0", "change-case": "^5.4.4", "css-select": "^6.0.0", "culori": "^4.0.2", "domhandler": "^5.0.3", "fastest-levenshtein": "1.0.16", "pluralize": "^8.0.0", "postcss": "^8.4.38", "saxes": "^6.0.0" }, "peerDependencies": { "eslint": "9.29.0", "n8n-workflow": "^2.36.0 || ^3.0.0" } }, "sha512-3HSn7NOpB4gfFb7ow2DB/oPqKw5lCHvYp/WEBQ6WfZXGmz2dcyTGGtbQlNVZl8SwKlfuKtz0DwUpoWNAecklTQ=="],
 
-    "@n8n/expression-runtime": ["@n8n/expression-runtime@1.5.0", "", { "dependencies": { "@jitl/quickjs-wasmfile-release-sync": "0.32.0", "@n8n/errors": "1.4.0", "@n8n/tournament": "2.5.0", "@n8n/utils": "2.5.0", "isolated-vm": "^7.0.2", "jmespath": "0.16.0", "js-base64": "3.7.8", "jssha": "3.3.1", "lodash": "4.18.1", "luxon": "3.7.2", "md5": "2.3.0", "quickjs-emscripten-core": "0.32.0", "title-case": "3.0.3", "transliteration": "2.3.5", "zod": "3.25.76" } }, "sha512-yK/qomXSVwMoAlrgBMwTKw4gSmqcjqwQgeJnzxscBdCmGftX1H0UN6SKfySacPmfVcUsJh5Nd6RjFIxPnClsYg=="],
+    "@n8n/expression-runtime": ["@n8n/expression-runtime@1.5.1", "", { "dependencies": { "@jitl/quickjs-wasmfile-release-sync": "0.32.0", "@n8n/errors": "1.4.0", "@n8n/tournament": "2.5.0", "@n8n/utils": "2.5.0", "isolated-vm": "^7.0.2", "jmespath": "0.16.0", "js-base64": "3.7.8", "jssha": "3.3.1", "lodash": "4.18.1", "luxon": "3.7.2", "md5": "2.3.0", "quickjs-emscripten-core": "0.32.0", "title-case": "3.0.3", "transliteration": "2.3.5", "zod": "3.25.76" } }, "sha512-1TismFIVGXriWUSPKPi1QmPA7fFacCPBEodNuFPo0AsmfR2sKKoYw788PLF02kAZWmebwGhotlquC/LD+eA5wA=="],
 
-    "@n8n/inbound-auth": ["@n8n/inbound-auth@1.5.0", "", { "dependencies": { "@n8n/errors": "1.4.0", "@n8n/permissions": "1.5.0", "n8n-workflow": "3.5.0" }, "peerDependencies": { "zod": "3.25.76" } }, "sha512-+qFm1PEhAlcv9zEYs0oXSafttgtZT+96Fgq2BXh5MvOrzYo2Pf2vgYI2pHeGeavCkzmmOdFSEmwqRgiYJualcA=="],
+    "@n8n/inbound-auth": ["@n8n/inbound-auth@1.5.1", "", { "dependencies": { "@n8n/errors": "1.4.0", "@n8n/permissions": "1.5.0", "n8n-workflow": "3.5.1" }, "peerDependencies": { "zod": "3.25.76" } }, "sha512-Agw2vrEk3X/ZuKB0hj0l3kGgfq6EOTIOLHIK62wCzLLy5pct19i3N/4ckmaryTcJFiADF7i3gRrZY6yHZKtEEQ=="],
 
-    "@n8n/node-cli": ["@n8n/node-cli@1.5.2", "", { "dependencies": { "@clack/prompts": "^0.11.0", "@eslint/js": "^9.29.0", "@n8n/ai-node-sdk": "1.5.2", "@n8n/eslint-plugin-community-nodes": "1.5.0", "@n8n/utils": "2.5.0", "@oclif/core": "^4.5.2", "change-case": "^5.4.4", "eslint": "9.29.0", "eslint-import-resolver-typescript": "^4.4.3", "eslint-plugin-import-x": "^4.15.2", "eslint-plugin-n8n-nodes-base": "^2.0.0", "fast-glob": "3.3.3", "handlebars": "4.7.10", "picocolors": "1.0.1", "prettier": "3.6.2", "rimraf": "6.0.1", "ts-morph": "^27.0.2", "typescript-eslint": "8.70.0" }, "bin": { "n8n-node": "bin/n8n-node.mjs" } }, "sha512-/nXbnYTHXjWiHUJqrSW6Hz4Am+5JHXbbyB1YVlrLlm5bP8+QhxLhkE9ivfwE0oYdYbSw1i0rW9oZ0twvzeIS+g=="],
+    "@n8n/node-cli": ["@n8n/node-cli@1.5.3", "", { "dependencies": { "@clack/prompts": "^0.11.0", "@eslint/js": "^9.29.0", "@n8n/ai-node-sdk": "1.5.3", "@n8n/eslint-plugin-community-nodes": "1.5.0", "@n8n/utils": "2.5.0", "@oclif/core": "^4.5.2", "change-case": "^5.4.4", "eslint": "9.29.0", "eslint-import-resolver-typescript": "^4.4.3", "eslint-plugin-import-x": "^4.15.2", "eslint-plugin-n8n-nodes-base": "^2.0.0", "fast-glob": "3.3.3", "handlebars": "4.7.10", "picocolors": "1.0.1", "prettier": "3.6.2", "rimraf": "6.0.1", "ts-morph": "^27.0.2", "typescript-eslint": "8.70.0" }, "bin": { "n8n-node": "bin/n8n-node.mjs" } }, "sha512-tHuH8Pf5g+VECzNf3RSPODZ5G6cIq/OTA/m/rUiDLQcxKON35TGB65uafu5icOPf4KloRemG1aCG2csLUvyTFw=="],
 
     "@n8n/permissions": ["@n8n/permissions@1.5.0", "", { "dependencies": { "zod": "3.25.76" } }, "sha512-ibv41rGnjz0iR8O32sHZfT6Ucu0I+bOa9qh5Sr5cSlG26rHvNfV4pZPV6eweRGtO8EYkOOf+M/Oz13hjrGZA3g=="],
 
@@ -736,7 +736,7 @@
 
     "mustache": ["mustache@4.2.0", "", { "bin": { "mustache": "bin/mustache" } }, "sha512-71ippSywq5Yb7/tVYyGbkBggbU8H3u5Rz56fH60jGFgr8uHwxs+aSKeqmluIVzM0m0kB7xQjKS6qPfd0b2ZoqQ=="],
 
-    "n8n-workflow": ["n8n-workflow@3.5.0", "", { "dependencies": { "@codemirror/autocomplete": "6.20.0", "@n8n/constants": "1.4.0", "@n8n/errors": "1.4.0", "@n8n/expression-runtime": "1.5.0", "@n8n/tournament": "2.5.0", "@n8n/utils": "2.5.0", "ast-types": "0.16.1", "axios": "1.20.0", "esprima-next": "5.8.4", "form-data": "4.0.6", "generate-schema": "2.6.0", "jmespath": "0.16.0", "js-base64": "3.7.8", "json-schema": "0.4.0", "jsonrepair": "3.13.2", "jssha": "3.3.1", "lodash": "4.18.1", "luxon": "3.7.2", "md5": "2.3.0", "recast": "0.22.0", "ssh2": "1.15.0", "title-case": "3.0.3", "transliteration": "2.3.5", "uuid": "11.1.1", "xml2js": "0.6.2" }, "peerDependencies": { "zod": "3.25.76" } }, "sha512-PYLD8Pui7Sh+6ydjR8cU0Ts7UKl2C/wpDh/ii8u0xjF/YycVFOpBVAdJ0q5/cIJWSyf3xneHHRH/dm2gpqUaNQ=="],
+    "n8n-workflow": ["n8n-workflow@3.5.1", "", { "dependencies": { "@codemirror/autocomplete": "6.20.0", "@n8n/constants": "1.4.0", "@n8n/errors": "1.4.0", "@n8n/expression-runtime": "1.5.1", "@n8n/tournament": "2.5.0", "@n8n/utils": "2.5.0", "ast-types": "0.16.1", "axios": "1.20.0", "esprima-next": "5.8.4", "form-data": "4.0.6", "generate-schema": "2.6.0", "jmespath": "0.16.0", "js-base64": "3.7.8", "json-schema": "0.4.0", "jsonrepair": "3.13.2", "jssha": "3.3.1", "lodash": "4.18.1", "luxon": "3.7.2", "md5": "2.3.0", "recast": "0.22.0", "ssh2": "1.15.0", "title-case": "3.0.3", "transliteration": "2.3.5", "uuid": "11.1.1", "xml2js": "0.6.2" }, "peerDependencies": { "zod": "3.25.76" } }, "sha512-pxdaCqRwQUPrRGTDsDiHUhPLUdZXsBOR6Cdn7VaXtHzl4iiu8Q61GDLzU1qD0azZS+YKtOfTwKeKN69Iule87A=="],
 
     "nan": ["nan@2.30.0", "", {}, "sha512-P5mokDkSvCGBz6mZDD/2l+w9QoICRXdCyZ9ONGmTePr40oihJg3Kpn0YU3twKd6PJnwSlLBWNQeOT6yWEV2c4A=="],
 
