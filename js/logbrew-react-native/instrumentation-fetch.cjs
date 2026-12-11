@@ -1,7 +1,12 @@
 "use strict";
 
 const { SdkError } = require("@logbrew/sdk");
-const { isCallable, isWritableRecord, readField } = require("./instrumentation-values.cjs");
+const {
+  ignoredDeliveryEndpoints,
+  isInternalDeliveryRequest,
+  withSuppressedXhrCapture
+} = require("./index-transport.cjs");
+const { isCallable, isWritableRecord, readField, toText } = require("./instrumentation-values.cjs");
 const { resourceFetchRuntime } = require("./instrumentation-runtime.cjs");
 
 /**
@@ -34,6 +39,18 @@ function requireGlobalFetch(globalObject) {
 }
 
 /**
+ * @param {unknown} input
+ * @returns {string}
+ */
+function fetchInputUrl(input) {
+  if (typeof input === "string") {
+    return input;
+  }
+  const url = readField(input, "url");
+  return typeof url === "string" ? url : toText(input);
+}
+
+/**
  * @param {LogBrewClient} client
  * @param {GlobalFetchOptions} options
  * @param {Callable} originalFetch
@@ -42,7 +59,7 @@ function requireGlobalFetch(globalObject) {
 function createGlobalResourceFetch(client, { globalObject, measureResponseBodySize, resourceOptions }, originalFetch) {
   /** @type {{ readonly fetchImpl: (input: unknown, init?: unknown) => unknown }} */
   const fetchOptions = {
-    fetchImpl: (input, init) => Reflect.apply(originalFetch, globalObject, [input, init])
+    fetchImpl: (input, init) => withSuppressedXhrCapture(() => Reflect.apply(originalFetch, globalObject, [input, init]))
   };
   return resourceFetchRuntime.createReactNativeResourceFetch(client, {
     ...resourceOptions,
@@ -59,9 +76,15 @@ function createGlobalResourceFetch(client, { globalObject, measureResponseBodySi
  */
 function createWrappedFetch(client, options, originalFetch) {
   const globalResourceFetch = createGlobalResourceFetch(client, options, originalFetch);
+  const ignoredEndpoints = ignoredDeliveryEndpoints(client);
   /** @type {{ readonly wrappedFetch: ResourceFetch }} */
   const wrapper = {
-    wrappedFetch: (input, init) => globalResourceFetch(input, init)
+    wrappedFetch: async (input, init) => {
+      if (isInternalDeliveryRequest(fetchInputUrl(input), init, ignoredEndpoints)) {
+        return withSuppressedXhrCapture(() => Reflect.apply(originalFetch, options.globalObject, [input, init]));
+      }
+      return globalResourceFetch(input, init);
+    }
   };
   return wrapper.wrappedFetch;
 }

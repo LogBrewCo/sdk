@@ -106,6 +106,7 @@ const MIN_DURATION_MS = 0;
 const QUERY_OR_HASH = /[?#]/u;
 const PATH_PART = 1;
 const URL_BASE = "https://logbrew.local";
+const ABSOLUTE_URL_RE = /^([a-z][a-z0-9+.-]*:\/\/[^/?#]+)(\/[^?#]*)?/iu;
 
 /**
  * @param {unknown} value
@@ -225,16 +226,33 @@ function urlConstructor() {
  * @param {unknown} value
  * @returns {ParsedUrl | undefined}
  */
+function parseFallbackUrl(value) {
+  const text = stripQueryAndHash(toText(value));
+  const match = ABSOLUTE_URL_RE.exec(text);
+  if (match === null) {
+    return undefined;
+  }
+  const [, origin = "", pathname = "/"] = match;
+  return { origin, pathname, toString: () => text };
+}
+
+/**
+ * @param {unknown} value
+ * @returns {ParsedUrl | undefined}
+ */
 function parseUrl(value) {
   const URLConstructor = urlConstructor();
-  if (URLConstructor === undefined) {
-    return undefined;
+  if (URLConstructor !== undefined) {
+    try {
+      const parsed = new URLConstructor(value, URL_BASE);
+      if (typeof parsed.origin === "string" && typeof parsed.pathname === "string") {
+        return { origin: parsed.origin, pathname: parsed.pathname, toString: () => parsed.toString() };
+      }
+    } catch {
+      return parseFallbackUrl(value);
+    }
   }
-  try {
-    return new URLConstructor(value, URL_BASE);
-  } catch {
-    return undefined;
-  }
+  return parseFallbackUrl(value);
 }
 
 /**

@@ -179,6 +179,7 @@ function captureReactNativeResourceSpan(client, input = {}) {
   requireClient(client);
   const event = createReactNativeResourceSpanEvent(input);
   client.span(event.id, event.timestamp, event.attributes);
+  recordIssueBreadcrumb(client, event, { category: "http", type: "http" });
   return event;
 }
 
