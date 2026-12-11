@@ -225,7 +225,7 @@ jobs:
 
       - name: Set up Ruby
         if: ${{ needs.changed-areas.outputs.ruby == 'true' }}
-        uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
         with:
           ruby-version: "3.3"
 
@@ -320,6 +320,9 @@ jobs:
         run: |
           python3 scripts/check_brand_assets.py
           python3 scripts/generate_brand_assets.py --check
+
+      - name: Check bundled Library Skills
+        run: python3 scripts/sync_library_skills.py --check
 
       - name: Validate happy-path fixture
         run: |
@@ -432,7 +435,7 @@ jobs:
 
       - name: Run JavaScript SDK tests
         if: ${{ needs.changed-areas.outputs.javascript == 'true' }}
-        run: cd js/logbrew-js && bun test && cd ../logbrew-browser && bun test && cd ../logbrew-node && npm test && cd ../logbrew-prisma && npm test && cd ../logbrew-bullmq && npm test && cd ../logbrew-kafkajs && npm test && cd ../logbrew-amqplib && npm test && cd ../logbrew-aws-sqs && npm test && cd ../logbrew-express && npm test && cd ../logbrew-fastify && npm test && cd ../logbrew-nestjs && npm test && cd ../logbrew-angular && npm test && cd ../logbrew-vue && npm test && cd ../logbrew-svelte && npm test && cd ../logbrew-react && npm test && cd ../logbrew-react-native && npm test && cd ../logbrew-next && npm test && cd ../../apps/raycast && bun test && cd ../vscode && bun test && cd ../zapier && bun test && bun run build && bun run validate && cd ../n8n && bun test
+        run: cd js/logbrew-js && bun test && cd ../logbrew-browser && bun test && cd ../logbrew-node && npm test && cd ../logbrew-prisma && npm test && cd ../logbrew-bullmq && npm test && cd ../logbrew-kafkajs && npm test && cd ../logbrew-amqplib && npm test && cd ../logbrew-aws-sqs && npm test && cd ../logbrew-express && npm test && cd ../logbrew-fastify && npm test && cd ../logbrew-hono && bun test && cd ../logbrew-nestjs && npm test && cd ../logbrew-angular && npm test && cd ../logbrew-vue && npm test && cd ../logbrew-svelte && npm test && cd ../logbrew-react && npm test && cd ../logbrew-react-native && npm test && cd ../logbrew-next && npm test && cd ../../apps/raycast && bun test && cd ../vscode && bun test && cd ../zapier && bun test && bun run build && bun run validate && cd ../n8n && bun test
 
       - name: Run JavaScript real-user smoke test
         if: ${{ needs.changed-areas.outputs.javascript == 'true' }}
@@ -810,7 +813,7 @@ jobs:
 
       - name: Set up Ruby
         if: ${{ contains(steps.select.outputs.families, ' ruby ') }}
-        uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
         with:
           ruby-version: "3.3"
 

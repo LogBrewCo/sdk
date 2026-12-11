@@ -540,3 +540,9 @@ python/logbrew_py/src/logbrew_sdk/_user_context.py	hostname	line	if referrer.sch
 
 # LLM framework packages record model token usage (GenAI usage counts), never credentials.
 {python/langchain_logbrew/**,python/llama_index_observability_logbrew/**,tools/capture-matrix/probes/python/{langchain_logbrew,llama_index_observability_logbrew}/**}	token	re	(?i)(?:input|output|total|prompt|completion|candidates|max)_tokens?(?:_count|_keys)?\b|\b(?:input|output)Tokens\b|token[ _]counts|\boutput tokens\b|\binput tokens\b
+
+# Bundled TanStack Intent agent skills state secret-hygiene guidance, never values.
+js/*/skills/*/SKILL.md	secret	line	app's secret configuration.
+js/*/skills/*/SKILL.md	token	line	`LOGBREW_TOKEN` already holds it, and leave out `--project`. Never write the
+js/*/skills/*/references/logging-rules.md	secret	line	## Keep secrets and personal data out
+js/*/skills/*/references/logging-rules.md	<=password,secret,token	line	- Never log passwords, tokens, API keys, session cookies, authorization

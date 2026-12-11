@@ -1,5 +1,6 @@
-import { CHILD_SPAN_ID, PARENT_SPAN_ID, TRACE_ID, callUnchecked } from "./tracing-helpers.js";
+import { CHILD_SPAN_ID, PARENT_SPAN_ID, TRACE_ID, callUnchecked, parseJson } from "./tracing-helpers.js";
 import {
+  SdkError,
   createBaggage,
   createTraceContextHeaders,
   createTraceparent,
@@ -14,6 +15,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const UPPERCASE_TRACEPARENT = "00-4BF92F3577B34DA6A3CE929D0E0E4736-00F067AA0BA902B7-01";
+const HIGH_SURROGATE_CODE_UNIT = 0xD8_00;
+const LOW_SURROGATE_CODE_UNIT = 0xDC_00;
+
+/**
+ * @param {unknown} reason
+ * @returns {boolean}
+ */
+function isValidationError(reason) {
+  return reason instanceof SdkError && reason.code === "validation_error";
+}
 
 await test("traceparent helpers parse, create, and continue W3C trace context", () => {
   const context = parseTraceparent(UPPERCASE_TRACEPARENT);
@@ -125,4 +136,63 @@ await test("traceparent helpers reject malformed W3C trace context", () => {
     () => spanAttributesFromTraceparent("not-a-traceparent", { name: "GET /checkout", spanId: CHILD_SPAN_ID, status: "ok" }),
     /traceparent must use W3C/u
   );
+});
+
+await test("traceparent helpers reject non-object inputs and null traceFlags with SdkError", () => {
+  const nullValue = parseJson("null");
+  for (const invalidInput of [nullValue, undefined, [], "traceparent"]) {
+    assert.throws(() => callUnchecked(createTraceparent, [invalidInput]), isValidationError);
+    assert.throws(() => callUnchecked(createTraceparentHeaders, [invalidInput]), isValidationError);
+  }
+  assert.throws(
+    () => callUnchecked(createTraceparent, [{ spanId: CHILD_SPAN_ID, traceFlags: nullValue, traceId: TRACE_ID }]),
+    isValidationError
+  );
+});
+
+await test("baggage rejects lone UTF-16 surrogates with SdkError", () => {
+  const loneHigh = String.fromCodePoint(HIGH_SURROGATE_CODE_UNIT);
+  const loneLow = String.fromCodePoint(LOW_SURROGATE_CODE_UNIT);
+  for (const badValue of [loneHigh, loneLow, `prefix-${loneHigh}-suffix`]) {
+    assert.throws(() => createBaggage([{ key: "k", value: badValue }]), isValidationError);
+    assert.throws(
+      () => createTraceContextHeaders({ baggage: [{ key: "k", value: badValue }], spanId: CHILD_SPAN_ID, traceId: TRACE_ID }),
+      isValidationError
+    );
+  }
+});
+
+await test("tracestate and baggage reject comma-only headers and control whitespace with SdkError", () => {
+  for (const emptyHeader of [",", " , , ", ",,,"]) {
+    assert.throws(() => parseTracestate(emptyHeader), isValidationError);
+    assert.throws(() => parseBaggage(emptyHeader), isValidationError);
+    assert.throws(
+      () => createTraceContextHeaders({ spanId: CHILD_SPAN_ID, traceId: TRACE_ID, tracestate: emptyHeader }),
+      isValidationError
+    );
+    assert.throws(
+      () => createTraceContextHeaders({ baggage: emptyHeader, spanId: CHILD_SPAN_ID, traceId: TRACE_ID }),
+      isValidationError
+    );
+  }
+  assert.throws(() => parseTracestate("vendor=\tvalue"), isValidationError);
+});
+
+await test("tracestate and baggage preserve round-trip equality across leading whitespace and edge values", () => {
+  const tracestateCases = [
+    [{ key: "vendor", value: " leading" }],
+    [{ key: "vendor", value: "   multiple leading spaces" }, { key: "tenant@v", value: "a b c" }],
+    [{ key: "v1", value: "!#$%&'()*+-./:;<>?@[]^_{|}~" }]
+  ];
+  for (const entries of tracestateCases) {
+    assert.deepEqual(parseTracestate(createTracestate(entries)), entries);
+  }
+
+  const baggageCases = [
+    [{ key: "k", value: " leading and trailing " }],
+    [{ key: "empty", value: "" }, { key: "emoji", properties: ["k=v"], value: "ok😀,;=%" }]
+  ];
+  for (const entries of baggageCases) {
+    assert.deepEqual(parseBaggage(createBaggage(entries)), entries);
+  }
 });

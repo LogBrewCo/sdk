@@ -164,6 +164,7 @@
             "from": "lib",
             "name": [
               "Blob",
+              "Error",
               "MessageEvent",
               "RegExp",
               "Request",
@@ -190,6 +191,15 @@
               "FastifyRequest"
             ],
             "package": "fastify"
+          },
+          {
+            "from": "package",
+            "name": [
+              "Context",
+              "HTTPResponseError",
+              "Next"
+            ],
+            "package": "hono"
           },
           {
             "from": "file",
@@ -225,6 +235,15 @@
             "name": [
               "CreateLogBrewFastifyClientConfig",
               "LogBrewFastifyOptions"
+            ]
+          },
+          {
+            "from": "file",
+            "name": [
+              "CreateLogBrewHonoClientConfig",
+              "LogBrewHonoErrorHandlerOptions",
+              "LogBrewHonoLoggerOptions",
+              "LogBrewHonoOptions"
             ]
           },
           {
@@ -643,6 +662,7 @@
         "logbrew-amqplib/**",
         "logbrew-kafkajs/**",
         "logbrew-fastify/**",
+        "logbrew-hono/**",
         "logbrew-nestjs/**",
         "logbrew-express/**",
         "logbrew-node/**",
@@ -712,6 +732,7 @@
     },
     {
       "files": [
+        "logbrew-hono/test/preload.js",
         "logbrew-js/examples/*",
         "logbrew-js/test/issue-admission-overrides.test.js"
       ],
@@ -721,6 +742,7 @@
     },
     {
       "files": [
+        "logbrew-hono/test/hono.test.js",
         "logbrew-js/test/opentelemetry-processor.test.js"
       ],
       "rules": {
@@ -785,6 +807,7 @@
     {
       "files": [
         "logbrew-fastify/internal.cjs",
+        "logbrew-hono/internal.cjs",
         "logbrew-nestjs/internal.cjs",
         "logbrew-express/internal.cjs",
         "logbrew-node/runtime-context.cjs"
@@ -796,6 +819,7 @@
     {
       "files": [
         "logbrew-fastify/index.d.ts",
+        "logbrew-hono/index.d.ts",
         "logbrew-nestjs/index.d.ts",
         "logbrew-express/index.d.ts",
         "logbrew-vue/index.d.cts",

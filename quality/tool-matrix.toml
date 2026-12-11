@@ -175,7 +175,7 @@ config = "the phpstan.neon the script writes"
 conflicts = "none known"
 exceptions = "none"
 runtime = "2026-10-19 to 2026-11-19: the CI step was skipped in 198 runs and failed in 2; local run 35 s with a cold Composer cache"
-findings = "2026-11-19: the 2 CI failures were Composer refusing symfony/framework-bundle 8.1.9 (advisory PKSA-jvt1-tggb-8w72). 2026-11-27: Composer refused 8.1.11 (advisories PKSA-npfz-gx1q-56m6, PKSA-y4cd-vht6-nc2m, PKSA-6hr5-x8r3-djyd); the script now installs Symfony 8.1.12, Guzzle 7.16.3, and Monolog 3.13.0, and PHPStan 2.3.6 at level max finds 0 errors"
+findings = "2026-11-19: the 2 CI failures were Composer refusing symfony/framework-bundle 8.1.9 (advisory PKSA-jvt1-tggb-8w72). 2026-11-27: Composer refused 8.1.11 (advisories PKSA-npfz-gx1q-56m6, PKSA-y4cd-vht6-nc2m, PKSA-6hr5-x8r3-djyd). 2026-12-10: Composer refused guzzlehttp/guzzle 7.16.3 (advisories PKSA-3rbx-zm6m-g9fw, PKSA-qbjw-g7cw-56zd, PKSA-3vmw-783p-b41f); the script now installs Symfony 8.1.12, Guzzle 7.18.0, and Monolog 3.13.0, and PHPStan 2.3.6 at level max finds 0 errors"
 replaces = "none"
 checked = 2026-11-27
 
@@ -318,7 +318,7 @@ tool = "repository check, smoke, and release scripts"
 version = "repository"
 unpinned = "repository scripts, versioned by commit"
 uses = ["./tools/toolchain-probe", "./.release-control/tools/toolchain-probe", "./.github/workflows/publish-nuget.yml", "actions/download-artifact", "actions/upload-artifact"]
-commands = ["scripts/check_*", "scripts/real_*", "scripts/build_*", "scripts/generate_*", "scripts/java_*", "scripts/native_*", "scripts/pip_*", "scripts/python_*", "scripts/run_*", "scripts/*.sh", "tools/capture-matrix/capture_matrix.py", "tools/capture-matrix/dependency_changes.py"]
+commands = ["scripts/check_*", "scripts/real_*", "scripts/build_*", "scripts/generate_*", "scripts/java_*", "scripts/native_*", "scripts/pip_*", "scripts/python_*", "scripts/run_*", "scripts/sync_library_skills.py", "scripts/*.sh", "tools/capture-matrix/capture_matrix.py", "tools/capture-matrix/dependency_changes.py"]
 runs_in = "CI Contract checks and language jobs; release readiness; publish workflows"
 config = "each script"
 conflicts = "none known"

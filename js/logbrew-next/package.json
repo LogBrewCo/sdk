@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/next",
-  "version": "0.1.22",
+  "version": "0.1.24",
   "description": "Next.js App Router helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
@@ -71,6 +71,8 @@
     "release-artifacts.js",
     "release-artifacts.d.ts",
     "release-artifacts.d.cts",
+    ".agents/skills",
+    "skills",
     "README.md",
     "examples"
   ],
@@ -86,7 +88,8 @@
     "monitoring",
     "logging",
     "tracing",
-    "apm"
+    "apm",
+    "tanstack-intent"
   ],
   "sideEffects": false,
   "engines": {

@@ -52,13 +52,17 @@ const SUPPORT_DIAGNOSTICS_MAX_STRING_LENGTH = 500;
 const ROOT_DEPTH = 0;
 const DEPTH_STEP = 1;
 const TEXT_START = 0;
+const LAST_CHARACTER_OFFSET = -1;
 const KEY_SEPARATOR_PATTERN = /[^a-z0-9]/giu;
 const SENSITIVE_ASSIGNMENT_PATTERN = /(?:authorization|api[_-]?key|token|secret|password|passwd|cookie)\s*[:=]/iu;
 const BEARER_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/iu;
 const LOGBREW_KEY_PATTERN = /\blbw_(?:ingest|client|api)_[A-Za-z0-9._-]+/iu;
 const VENDOR_KEY_PATTERN = /\b(?:github_pat|ghp|gho|npm|pypi|sk_live|sk_test|xox[baprs]|AKIA)[A-Za-z0-9._-]+/u;
-const LOCAL_PATH_PATTERN = /^(?:\/Users\/|\/home\/|\/var\/folders\/|[A-Za-z]:\\)/u;
+const EMBEDDED_URL_PATTERN = /[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s"'<>()]+/gu;
+const TRAILING_URL_PUNCTUATION_PATTERN = /[.,;:]+$/u;
+const LOCAL_PATH_PATTERN = /(?<prefix>^|[\s"'([<=,:])(?:\/(?:Users|home|private|tmp|Volumes)\/|\/var\/folders\/|\/?[A-Za-z]:[\\/])[^\s"'<>()[\]{},;]+/gu;
 const QUERY_OR_FRAGMENT_PATTERN = /[?#]/u;
+const WHITESPACE_PATTERN = /\s/u;
 
 /**
  * @param {string} key
@@ -84,17 +88,50 @@ function isSensitiveSupportString(value) {
 }
 
 /**
+ * @param {string} rawUrl
+ * @returns {{ candidate: string, trailing: string }}
+ */
+function splitTrailingUrlPunctuation(rawUrl) {
+  const punctuation = TRAILING_URL_PUNCTUATION_PATTERN.exec(rawUrl)?.[TEXT_START] ?? "";
+  const withoutPunctuation = punctuation === "" ? rawUrl : rawUrl.slice(TEXT_START, -punctuation.length);
+  if (withoutPunctuation.endsWith("]") && !withoutPunctuation.includes("[")) {
+    return {
+      candidate: withoutPunctuation.slice(TEXT_START, LAST_CHARACTER_OFFSET),
+      trailing: `]${punctuation}`
+    };
+  }
+  return { candidate: withoutPunctuation, trailing: punctuation };
+}
+
+/**
+ * @param {string} rawUrl
+ * @returns {string}
+ */
+function redactSingleUrl(rawUrl) {
+  const { candidate, trailing } = splitTrailingUrlPunctuation(rawUrl);
+  try {
+    const url = new URL(candidate);
+    if (url.protocol === "file:") {
+      return `[redacted-path]${trailing}`;
+    }
+    return `[redacted-url]${url.pathname === "" ? "/" : url.pathname}${trailing}`;
+  } catch {
+    return `[redacted-url]${trailing}`;
+  }
+}
+
+/**
  * @param {string} value
  * @returns {string}
  */
 function redactUrl(value) {
-  try {
-    const url = new URL(value);
-    return `[redacted-url]${url.pathname || "/"}`;
-  } catch {
-    const [beforeQuery = value] = value.split(QUERY_OR_FRAGMENT_PATTERN);
+  const urlRedacted = value.replaceAll(EMBEDDED_URL_PATTERN, redactSingleUrl);
+  const pathRedacted = urlRedacted.replaceAll(LOCAL_PATH_PATTERN, "$<prefix>[redacted-path]");
+  if (pathRedacted.startsWith("/") && !WHITESPACE_PATTERN.test(pathRedacted)) {
+    const [beforeQuery = pathRedacted] = pathRedacted.split(QUERY_OR_FRAGMENT_PATTERN);
     return beforeQuery;
   }
+  return pathRedacted;
 }
 
 /**
@@ -109,10 +146,10 @@ function sanitizeSupportDiagnosticString(value) {
   if (isSensitiveSupportString(trimmed)) {
     return "[redacted]";
   }
-  const urlRedacted = redactUrl(LOCAL_PATH_PATTERN.test(trimmed) ? "[redacted-path]" : trimmed);
-  return urlRedacted.length > SUPPORT_DIAGNOSTICS_MAX_STRING_LENGTH
-    ? `${urlRedacted.slice(TEXT_START, SUPPORT_DIAGNOSTICS_MAX_STRING_LENGTH)}...`
-    : urlRedacted;
+  const redacted = redactUrl(trimmed);
+  return redacted.length > SUPPORT_DIAGNOSTICS_MAX_STRING_LENGTH
+    ? `${redacted.slice(TEXT_START, SUPPORT_DIAGNOSTICS_MAX_STRING_LENGTH)}...`
+    : redacted;
 }
 
 /**

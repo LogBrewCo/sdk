@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@logbrew/browser": "0.1.27",
-    "@logbrew/node": "0.1.33",
+    "@logbrew/node": "0.1.36",
     "@logbrew/sdk": "0.1.50",
     "@sentry/browser": "11.23.0",
     "@sentry/node": "11.23.0",

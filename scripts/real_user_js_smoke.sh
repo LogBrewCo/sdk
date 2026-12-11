@@ -1101,6 +1101,12 @@ grep -q '^package/examples/agent-timeline.mjs$' package-contents.txt
 grep -q '^package/examples/agent-timeline.cjs$' package-contents.txt
 grep -q '^package/examples/readme-example.mjs$' package-contents.txt
 grep -q '^package/examples/readme-example.cjs$' package-contents.txt
+grep -q '^package/.agents/skills/logbrew-sdk/SKILL.md$' package-contents.txt
+grep -q '^package/.agents/skills/logbrew-sdk/references/frameworks.md$' package-contents.txt
+grep -q '^package/.agents/skills/logbrew-sdk/references/logging-rules.md$' package-contents.txt
+grep -q '^package/skills/logbrew-sdk/SKILL.md$' package-contents.txt
+grep -q '^package/skills/logbrew-sdk/references/frameworks.md$' package-contents.txt
+grep -q '^package/skills/logbrew-sdk/references/logging-rules.md$' package-contents.txt
 tar -xOf "$package_tgz" package/package.json > packed-package.json
 tar -xOf "$package_tgz" package/README.md > packed-README.md
 tar -xOf "$package_tgz" package/index.d.ts > packed-index.d.ts
