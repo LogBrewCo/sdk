@@ -93,6 +93,47 @@ await test("support ticket draft creates planned payload and redacts diagnostics
   assertExcludes(JSON.stringify(draft), ["hidden", "api.example", "/home/example", "traceparent"]);
 });
 
+await test("support ticket draft redacts embedded URLs and local paths while keeping error prefixes", () => {
+  const draft = createSupportTicketDraft({
+    category: "ingest_failure",
+    description: "Connection error",
+    diagnostics: {
+      badUrl: "Bad target https://admin:s3cr3t@[bad-host/prod?ssl=1",
+      errorMsg: "Failed connecting to https://admin:s3cr3tpass@db.internal:5432/prod?ssl=1",
+      fileErr: "ENOENT: no such file /home/example/project/.env",
+      fileUrls: "Cannot read file:///home/example/project/.env and file:///C:/workspace/project/.env",
+      plainErr: "ECONNREFUSED: upstream timeout",
+      retryUrls: "Retried postgres://svc:authval99@pg.internal:5432/app?ssl=1, fallback http://replica:pw@10.0.0.2/health.",
+      windowsErr: String.raw`Error: open C:\workspace\project\.env or C:/workspace/project/.env failed`
+    },
+    source: "sdk",
+    title: "DB failed"
+  });
+
+  assert.deepEqual(draft.diagnostics, {
+    badUrl: "Bad target [redacted-url]",
+    errorMsg: "Failed connecting to [redacted-url]/prod",
+    fileErr: "ENOENT: no such file [redacted-path]",
+    fileUrls: "Cannot read [redacted-path] and [redacted-path]",
+    plainErr: "ECONNREFUSED: upstream timeout",
+    retryUrls: "Retried [redacted-url]/app, fallback [redacted-url]/health.",
+    windowsErr: "Error: open [redacted-path] or [redacted-path] failed"
+  });
+  assertExcludes(JSON.stringify(draft), [
+    "s3cr3tpass",
+    "s3cr3t",
+    "authval99",
+    "db.internal",
+    "pg.internal",
+    "10.0.0.2",
+    "bad-host",
+    "example",
+    "/home/",
+    String.raw`C:\workspace`,
+    "C:/workspace"
+  ]);
+});
+
 await test("support ticket draft rejects invalid route-owned values", () => {
   assert.throws(
     () => callUnchecked(createSupportTicketDraft, [{
