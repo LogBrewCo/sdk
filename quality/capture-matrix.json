@@ -1439,7 +1439,7 @@
       },
       "method": "Axum 0.8 server with the crate's tower, tracing, and http features: TowerRequestTelemetryLayer as a route layer with error issues on, LogBrewTracingLayer with span events and error issues for logs, an app middleware that sets the user in a scoped TelemetryContext, release, environment, and service in the client context, and automatic HTTP delivery; one request that succeeds and one whose handler returns an error response that logs through tracing::error!, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/rust/logbrew",
-      "inputs": "3a335d786236bbb19c872f985daada5122f0f7d97d30c98c8012ded33261f3ad"
+      "inputs": "6ac508e75496b80de9d54d9c1a9771b4eb51913b618f702606ec3b3a68ed4b9f"
     },
     "swift/logbrew-swift": {
       "share": 100.0,

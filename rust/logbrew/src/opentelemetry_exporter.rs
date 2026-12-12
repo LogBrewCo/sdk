@@ -382,9 +382,20 @@ fn duration_ms(start: SystemTime, end: SystemTime) -> f64 {
 fn rfc3339_timestamp(time: SystemTime) -> Option<String> {
     let since_epoch = time.duration_since(UNIX_EPOCH).ok()?;
     let seconds = since_epoch.as_secs();
+    let (year, month, day) = civil_from_days(seconds.checked_div(86_400)?)?;
     let second_of_day = seconds.checked_rem(86_400)?;
-    // Civil date from days since 1970-01-01, after Howard Hinnant's `civil_from_days`.
-    let shifted_days = seconds.checked_div(86_400)?.checked_add(719_468)?;
+    let hour = second_of_day.checked_div(3_600)?;
+    let minute = second_of_day.checked_rem(3_600)?.checked_div(60)?;
+    let second = second_of_day.checked_rem(60)?;
+    let nanos = since_epoch.subsec_nanos();
+    (year <= 9_999).then(|| {
+        format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{nanos:09}Z")
+    })
+}
+
+/// Converts days since 1970-01-01 to `(year, month, day)`, after Howard Hinnant's `civil_from_days`.
+fn civil_from_days(days: u64) -> Option<(u64, u64, u64)> {
+    let shifted_days = days.checked_add(719_468)?;
     let day_of_era = shifted_days.checked_rem(146_097)?;
     let year_of_era = day_of_era
         .checked_sub(day_of_era.checked_div(1_460)?)?
@@ -397,6 +408,17 @@ fn rfc3339_timestamp(time: SystemTime) -> Option<String> {
             .checked_add(year_of_era.checked_div(4)?)?
             .checked_sub(year_of_era.checked_div(100)?)?,
     )?;
+    let (month, day) = month_and_day(day_of_year)?;
+    let year = shifted_days
+        .checked_div(146_097)?
+        .checked_mul(400)?
+        .checked_add(year_of_era)?
+        .checked_add(u64::from(month <= 2))?;
+    Some((year, month, day))
+}
+
+/// Converts a day of a March-based year (0 is March 1) to `(month, day)`.
+fn month_and_day(day_of_year: u64) -> Option<(u64, u64)> {
     let month_index = day_of_year
         .checked_mul(5)?
         .checked_add(2)?
@@ -412,18 +434,7 @@ fn rfc3339_timestamp(time: SystemTime) -> Option<String> {
     } else {
         month_index.checked_sub(9)?
     };
-    let year = shifted_days
-        .checked_div(146_097)?
-        .checked_mul(400)?
-        .checked_add(year_of_era)?
-        .checked_add(u64::from(month <= 2))?;
-    let hour = second_of_day.checked_div(3_600)?;
-    let minute = second_of_day.checked_rem(3_600)?.checked_div(60)?;
-    let second = second_of_day.checked_rem(60)?;
-    let nanos = since_epoch.subsec_nanos();
-    (year <= 9_999).then(|| {
-        format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{nanos:09}Z")
-    })
+    Some((month, day))
 }
 
 const fn status_label(status: &Status) -> &'static str {

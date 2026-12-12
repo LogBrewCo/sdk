@@ -230,7 +230,9 @@ fn opentelemetry_exporter_sends_each_span_start_time_as_its_timestamp() {
 
     let payload: Value =
         serde_json::from_str(&client.lock().unwrap().preview_json().unwrap()).unwrap();
-    let [child_event, root_event, skewed_event] = &payload["events"].as_array().unwrap()[..] else {
+    let [ref child_event, ref root_event, ref skewed_event] =
+        payload["events"].as_array().unwrap()[..]
+    else {
         panic!("expected 3 span events: {payload}");
     };
     assert_eq!(child_event["timestamp"], "2026-06-02T10:00:00.040000123Z");
