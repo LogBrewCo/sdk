@@ -82,6 +82,7 @@ on_error() {
     "$tmp_dir/okhttp-app.out" \
     "$tmp_dir/okhttp-maven-classpath.txt" \
     "$tmp_dir/okhttp-maven-app.out" \
+    "$tmp_dir/oldest-kotlin-app.out" \
     "$tmp_dir/otel-app.out" \
     "$tmp_dir/coroutines-classpath.txt" \
     "$tmp_dir/coroutines-app.out" \
@@ -143,11 +144,7 @@ okhttp_jar="$tmp_dir/logbrew-kotlin-okhttp-$okhttp_version.jar"
 
 mkdir -p "$tmp_dir/classes" "$tmp_dir/jar-stage/META-INF/maven/co.logbrew/logbrew-kotlin"
 mkdir -p "$tmp_dir/okhttp-classes" "$tmp_dir/okhttp-jar-stage/META-INF/maven/co.logbrew/logbrew-kotlin-okhttp"
-kotlinc "$package_dir"/src/main/kotlin/co/logbrew/sdk/*.kt \
-  -jvm-target 11 \
-  -Xjdk-release=11 \
-  -Werror \
-  -d "$tmp_dir/classes"
+kotlinc_library "$package_dir"/src/main/kotlin/co/logbrew/sdk/*.kt -d "$tmp_dir/classes"
 cp "$package_dir/pom.xml" "$tmp_dir/jar-stage/META-INF/maven/co.logbrew/logbrew-kotlin/pom.xml"
 cp "$package_dir/README.md" "$tmp_dir/jar-stage/README.md"
 mkdir -p "$tmp_dir/jar-stage/examples"
@@ -183,11 +180,8 @@ grep -q '^co/logbrew/sdk/IssueStackFrame.class$' "$tmp_dir/jar-contents.txt"
 grep -q '^co/logbrew/sdk/SpanLinkSummary.class$' "$tmp_dir/jar-contents.txt"
 
 okhttp_classpath="$tmp_dir/classes:$(fetch_kotlin_okhttp_deps "$okhttp_package_dir/pom.xml" "$tmp_dir/okhttp-deps")"
-kotlinc "$okhttp_package_dir"/src/main/kotlin/co/logbrew/sdk/okhttp/*.kt \
+kotlinc_library "$okhttp_package_dir"/src/main/kotlin/co/logbrew/sdk/okhttp/*.kt \
   -classpath "$okhttp_classpath" \
-  -jvm-target 11 \
-  -Xjdk-release=11 \
-  -Werror \
   -d "$tmp_dir/okhttp-classes"
 cp "$okhttp_package_dir/pom.xml" "$tmp_dir/okhttp-jar-stage/META-INF/maven/co.logbrew/logbrew-kotlin-okhttp/pom.xml"
 cp "$okhttp_package_dir/README.md" "$tmp_dir/okhttp-jar-stage/README.md"
@@ -215,6 +209,57 @@ cp "$okhttp_package_dir/pom.xml" "$okhttp_maven_dir/logbrew-kotlin-okhttp-$okhtt
 write_kotlin_okhttp_gradle_module "$okhttp_package_dir/pom.xml" \
   "$okhttp_maven_dir/logbrew-kotlin-okhttp-$okhttp_version.jar" \
   "$okhttp_maven_dir/logbrew-kotlin-okhttp-$okhttp_version.module"
+
+# Prints the classpath that Maven resolves for an app that depends on $1 (group:artifact:version).
+# A local repository of its own keeps the co.logbrew jars built here apart from released ones.
+maven_app_classpath() {
+  local group artifact version
+  IFS=: read -r group artifact version <<< "$1"
+  local app_dir="$tmp_dir/maven-app-$artifact"
+  mkdir -p "$app_dir"
+  cat > "$app_dir/pom.xml" <<EOF
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>app</groupId>
+  <artifactId>$artifact-maven-app</artifactId>
+  <version>0.1.0</version>
+  <repositories>
+    <repository>
+      <id>logbrew-local</id>
+      <url>file://$tmp_dir/maven</url>
+    </repository>
+  </repositories>
+  <dependencies>
+    <dependency>
+      <groupId>$group</groupId>
+      <artifactId>$artifact</artifactId>
+      <version>$version</version>
+    </dependency>
+  </dependencies>
+</project>
+EOF
+  mvn -q -B -Dmaven.repo.local="$tmp_dir/m2" -f "$app_dir/pom.xml" \
+    org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
+    -Dmdep.outputFile="$app_dir/classpath.txt" >&2
+  cat "$app_dir/classpath.txt"
+}
+
+# An app on Kotlin 2.2.0, the oldest supported compiler and the one that Android Gradle Plugin 9
+# bundles, compiles the README example against the jar and the kotlin-stdlib that its POM
+# declares, then runs it.
+oldest_kotlin_compiler="$(maven_app_classpath org.jetbrains.kotlin:kotlin-compiler-embeddable:2.2.0)"
+oldest_kotlin_classpath="$(maven_app_classpath "co.logbrew:logbrew-kotlin:$kotlin_version")"
+java -cp "$oldest_kotlin_compiler" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
+  "$package_dir/examples/readme_example/ReadmeExample.kt" \
+  -no-stdlib \
+  -no-reflect \
+  -classpath "$oldest_kotlin_classpath" \
+  -jvm-target 11 \
+  -Werror \
+  -d "$tmp_dir/oldest-kotlin-app"
+java -cp "$tmp_dir/oldest-kotlin-app:$oldest_kotlin_classpath" ReadmeExampleKt \
+  > /dev/null 2> "$tmp_dir/oldest-kotlin-app.out"
+grep -q '"events":6' "$tmp_dir/oldest-kotlin-app.out"
 
 gradle_app="$tmp_dir/gradle-app"
 mkdir -p "$gradle_app/src/main/java/app"
@@ -362,33 +407,7 @@ kotlinc "$okhttp_app/OkHttpApp.kt" \
 java -cp "$tmp_dir/okhttp-app.jar:$okhttp_runtime_classpath" OkHttpAppKt > "$tmp_dir/okhttp-app.out"
 grep -qx 'okhttp bridge ok' "$tmp_dir/okhttp-app.out"
 
-okhttp_maven_app="$tmp_dir/okhttp-maven-app"
-mkdir -p "$okhttp_maven_app"
-cat > "$okhttp_maven_app/pom.xml" <<EOF
-<project xmlns="http://maven.apache.org/POM/4.0.0">
-  <modelVersion>4.0.0</modelVersion>
-  <groupId>app</groupId>
-  <artifactId>kotlin-okhttp-maven-app</artifactId>
-  <version>0.1.0</version>
-  <repositories>
-    <repository>
-      <id>logbrew-local</id>
-      <url>file://$tmp_dir/maven</url>
-    </repository>
-  </repositories>
-  <dependencies>
-    <dependency>
-      <groupId>co.logbrew</groupId>
-      <artifactId>logbrew-kotlin-okhttp</artifactId>
-      <version>$okhttp_version</version>
-    </dependency>
-  </dependencies>
-</project>
-EOF
-# A local repository of its own keeps the co.logbrew jars built here apart from released ones.
-mvn -q -B -Dmaven.repo.local="$tmp_dir/m2" -f "$okhttp_maven_app/pom.xml" \
-  org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
-  -Dmdep.outputFile="$tmp_dir/okhttp-maven-classpath.txt"
+maven_app_classpath "co.logbrew:logbrew-kotlin-okhttp:$okhttp_version" > "$tmp_dir/okhttp-maven-classpath.txt"
 okhttp_maven_classpath="$(cat "$tmp_dir/okhttp-maven-classpath.txt")"
 kotlinc "$okhttp_app/OkHttpApp.kt" \
   -classpath "$okhttp_maven_classpath" \

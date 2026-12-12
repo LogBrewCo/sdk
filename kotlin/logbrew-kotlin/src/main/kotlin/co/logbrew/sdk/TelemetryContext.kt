@@ -514,30 +514,50 @@ private fun automaticContextString(value: String?): String? =
         null
     }
 
-internal fun automaticTelemetryContext(): TelemetryContext {
-    val osName = safeSystemProperty("os.name")
-    val osVersion = safeSystemProperty("os.version")
-    val architecture = safeSystemProperty("os.arch")
-    val javaVersion = safeSystemProperty("java.version")
-    val runtimeVersion =
-        listOfNotNull(
-            "kotlin ${KotlinVersion.CURRENT}",
-            javaVersion?.let { "jvm $it" },
-        ).joinToString("; ")
+/**
+ * Describes the platform the SDK runs on. On Android, `os.name` is `Linux` and `java.version` is
+ * `0`, so the Android release, API level, and ART version replace them.
+ */
+internal fun automaticTelemetryContext(
+    androidVersionClass: String = "android.os.Build\$VERSION",
+    systemProperty: (String) -> String? = System::getProperty,
+): TelemetryContext {
+    fun property(key: String): String? =
+        try {
+            automaticContextString(systemProperty(key))
+        } catch (_: SecurityException) {
+            null
+        }
+    val android = androidOperatingSystem(androidVersionClass)
+    val platformVersion =
+        if (android == null) {
+            property("java.version")?.let { "jvm $it" }
+        } else {
+            property("java.vm.version")?.let { "art $it" }
+        }
     return TelemetryContext(
         resource =
             TelemetryResource(
-                runtime = TelemetryNamedVersion("kotlin/jvm", runtimeVersion),
-                operatingSystem = osName?.let { TelemetryOperatingSystem(it, osVersion) },
-                device = architecture?.let { TelemetryDevice(architecture = it) },
+                runtime =
+                    TelemetryNamedVersion(
+                        "kotlin/jvm",
+                        listOfNotNull("kotlin ${KotlinVersion.CURRENT}", platformVersion).joinToString("; "),
+                    ),
+                operatingSystem =
+                    android ?: property("os.name")?.let { TelemetryOperatingSystem(it, property("os.version")) },
+                device = property("os.arch")?.let { TelemetryDevice(architecture = it) },
             ),
     ).normalized()
 }
 
-private fun safeSystemProperty(key: String): String? =
+/** Reads `RELEASE` and `SDK_INT` by reflection, so the SDK needs no Android dependency. */
+private fun androidOperatingSystem(versionClass: String): TelemetryOperatingSystem? =
     try {
-        automaticContextString(System.getProperty(key))
-    } catch (_: SecurityException) {
+        val version = Class.forName(versionClass)
+        automaticContextString(version.getField("RELEASE").get(null) as? String)?.let { release ->
+            TelemetryOperatingSystem("Android", release, "API ${version.getField("SDK_INT").getInt(null)}")
+        }
+    } catch (_: ReflectiveOperationException) {
         null
     }
 

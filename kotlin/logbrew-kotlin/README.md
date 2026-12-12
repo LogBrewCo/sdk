@@ -16,6 +16,8 @@ For Maven or Gradle publishing, use the package coordinates:
 co.logbrew:logbrew-kotlin:0.2.3
 ```
 
+Your app needs Kotlin 2.2 or later. The built-in Kotlin of Android Gradle Plugin 9.5 meets this, so an Android app needs no extra Kotlin plugin.
+
 ## Usage
 
 ```kotlin
@@ -144,7 +146,7 @@ LogBrewTelemetry.withContext(session) {
 }
 ```
 
-For non-span signals, context merges in this order: conservative automatic Kotlin/JVM context, explicit client context, `LogBrewTelemetry` context, active `LogBrewTrace` correlation, and event context. Later layers win; resource fields and tags merge by field, while trace, session, and subject sections replace the earlier section. A span's own trace IDs are always authoritative over generic context. Pass `includeAutomaticContext = false` when defaults are not appropriate. Automatic context reads only Kotlin/JVM version, operating-system name/version, and architecture; application-owned session and subject identity must be explicit.
+For non-span signals, context merges in this order: conservative automatic Kotlin/JVM context, explicit client context, `LogBrewTelemetry` context, active `LogBrewTrace` correlation, and event context. Later layers win; resource fields and tags merge by field, while trace, session, and subject sections replace the earlier section. A span's own trace IDs are always authoritative over generic context. Pass `includeAutomaticContext = false` when defaults are not appropriate. Automatic context reads only Kotlin/JVM version, operating-system name/version, and architecture; application-owned session and subject identity must be explicit. On Android, the operating system is `Android` with the release as its version and the API level as its build (`15` and `API 35`), and the runtime version names ART in place of the JVM.
 
 `LogBrewAndroid.createClient(...)` additionally supplies Android framework and application-name context. `AndroidContext.withDeviceModel(...)`, `withOsVersion(...)`, `withSessionId(...)`, and `withApplication(...)` promote those explicit values into typed context while retaining the existing compact Android metadata used by older readers.
 

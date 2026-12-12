@@ -232,11 +232,7 @@ compile_kotlin_core() {
     return
   fi
   mkdir -p "$classes_dir"
-  kotlinc "$package_dir"/src/main/kotlin/co/logbrew/sdk/*.kt \
-    -jvm-target 11 \
-    -Xjdk-release=11 \
-    -Werror \
-    -d "$classes_dir"
+  kotlinc_library "$package_dir"/src/main/kotlin/co/logbrew/sdk/*.kt -d "$classes_dir"
   kotlin_classes_ready=true
 }
 
@@ -279,11 +275,8 @@ build_kotlin_okhttp_artifacts() {
   compile_kotlin_core
   mkdir -p "$classes_dir" "$javadoc_stage" "$jar_stage/META-INF/maven/co.logbrew/$artifact"
   okhttp_classpath="$core_classes_dir:$(fetch_kotlin_okhttp_deps "$package_dir/pom.xml" "$build_dir/kotlin-okhttp-deps")"
-  kotlinc "$package_dir"/src/main/kotlin/co/logbrew/sdk/okhttp/*.kt \
+  kotlinc_library "$package_dir"/src/main/kotlin/co/logbrew/sdk/okhttp/*.kt \
     -classpath "$okhttp_classpath" \
-    -jvm-target 11 \
-    -Xjdk-release=11 \
-    -Werror \
     -d "$classes_dir"
 
   jar --create --file "$build_dir/$artifact-$version-sources.jar" -C "$package_dir/src/main/kotlin" .
