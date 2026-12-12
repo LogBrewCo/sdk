@@ -41,6 +41,7 @@ test -f "$node_tgz"
 test -f "$amqplib_tgz"
 
 tar -tzf "$amqplib_tgz" > "$tmp_dir/amqplib-tarball.txt"
+npm_refuse_child_process "$amqplib_tgz"
 grep -q '^package/README.md$' "$tmp_dir/amqplib-tarball.txt"
 grep -q '^package/index.js$' "$tmp_dir/amqplib-tarball.txt"
 grep -q '^package/index.cjs$' "$tmp_dir/amqplib-tarball.txt"

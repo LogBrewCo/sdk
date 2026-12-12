@@ -53,6 +53,7 @@ test -f "$node_tgz"
 test -f "$express_tgz"
 
 tar -tzf "$express_tgz" > "$tmp_dir/express-tarball.txt"
+npm_refuse_child_process "$express_tgz"
 grep -q '^package/README.md$' "$tmp_dir/express-tarball.txt"
 grep -q '^package/index.js$' "$tmp_dir/express-tarball.txt"
 grep -q '^package/index.cjs$' "$tmp_dir/express-tarball.txt"
