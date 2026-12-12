@@ -107,7 +107,7 @@
       },
       "method": "LogBrewClient with automatic HttpTransport delivery, service and deployment context in LogBrewClientOptions, the ILogger provider, and LogBrewHttpRequestTelemetry for one request that succeeds and one whose thrown exception becomes an issue through IssueAttributes.FromException; the core has no framework hooks, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew",
-      "inputs": "b5660ca26bf1160c7aa3e01e33740ef99db6a1f330bbf2b84272f7bffbec5c89"
+      "inputs": "d72052a6638ed2b2ec093e2903f5236c77cd1718229119d3d7ef8278938a50d6"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.AspNetCore": {
       "share": 100.0,
@@ -140,7 +140,7 @@
       },
       "method": "ASP.NET Core minimal API with builder.AddLogBrew() configured through LOGBREW_* variables, information-level ILogger capture, dependency telemetry, a request context provider for the user, and app.UseLogBrew(); one request from a campaign link that succeeds and calls a dependency, and one whose handler throws",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.AspNetCore",
-      "inputs": "2a837f4b9b2c1c4b889fbdb8871224424d2ac174f244b6eeae662a339fcdf68a"
+      "inputs": "c0731f35d783aaf4599e39fb067e3c61619b5bcad8f209d6158dde4fd74a6f80"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.EntityFrameworkCore": {
       "share": 100.0,
@@ -172,7 +172,7 @@
       },
       "method": "EF Core 10 DbContext on an in-memory SQLite connection with AddLogBrewCommandTelemetry, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; one unit of work under an incoming traceparent that creates, saves, and queries rows, and one raw query that fails in the provider",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.EntityFrameworkCore",
-      "inputs": "fc6fb717e457d0e955fdf87c17aac38026e220220b1745c486e4bc0f05a76c24"
+      "inputs": "389f2a8034f31f7e28daf82cf0393e2c4a562d68c32257a32cc72551cae1233a"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.Hangfire": {
       "share": 100.0,
@@ -204,7 +204,7 @@
       },
       "method": "Hangfire BackgroundJobServer on Hangfire.InMemory storage (as the package's tests use) with UseLogBrewHangfire, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; one job that succeeds and one that throws with retries off, each setting the user with LogBrewTrace.SetUser and logging inside the job",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.Hangfire",
-      "inputs": "ebecc1c3d3fd6c28b80e47a150b90f556390376cec66057be9127511e7d7e83e"
+      "inputs": "7665c11cd7efab0b548856042869a00b0cc495906cddb6ea7b14680de9ab532b"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.HttpClient": {
       "share": 100.0,
@@ -236,7 +236,7 @@
       },
       "method": "IHttpClientFactory named client with AddLogBrewCorrelation, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; under an incoming traceparent, one request to a local HttpListener that succeeds and one to a closed port that throws",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.HttpClient",
-      "inputs": "7e93d653ef06e434f9ef2db453fed190f4d645fa79b155cd45384260a5562d7c"
+      "inputs": "6e7ea8323fc12300abee08d2706e2577782794f68963494dc3d500249b37a936"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.OpenTelemetry": {
       "share": 100.0,
@@ -267,7 +267,7 @@
       },
       "method": "OpenTelemetry TracerProvider with an app ActivitySource and the built-in System.Net.Http source, AddLogBrew processor with service context, the user context active, a LogBrewClient with automatic HttpTransport delivery, deployment context, and the ILogger provider; one server Activity continued from an incoming traceparent, with the url.query, server.address, and http.request.header.referer tags of a campaign link, that calls a local HttpListener, and one whose outbound call throws, is logged through ILogger, and is recorded with Activity.AddException and an error status",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.OpenTelemetry",
-      "inputs": "194745508ebd4dd81258c215351cb1c718d832a6f7122b6a984b7052fc4239e7"
+      "inputs": "6c4eae4229e2e7d22090fa6cf79b236d518f6d68f9dbc642c00d39935c62dd28"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.StackExchangeRedis": {
       "share": 100.0,
@@ -299,7 +299,7 @@
       },
       "method": "StackExchange.Redis against a local redis-server started by the probe, with TraceLogBrewCommand and TraceLogBrewCommandAsync, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; under an incoming traceparent, a SET and GET that succeed and an INCR on a text value that the server rejects",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.StackExchangeRedis",
-      "inputs": "c30e72fa323b7688b52d7c4abb4895449520191e3e3c1d859e855f34e76ea00e"
+      "inputs": "e6a66440c19a966b0410ac0810b9d79d0805c8e0e0d0e8bd138c1cd19a99b948"
     },
     "go/logbrew": {
       "share": 100.0,
@@ -1096,7 +1096,7 @@
       },
       "method": "LogBrewAndroid client with the documented service, deployment, and subject context, setVisitSource with the campaign link that opened the app, a W3C trace and session restored by LogBrewCoroutines on Dispatchers.IO, HttpURLConnection request spans against a local API, Android log capture, a breadcrumb, a metric, and an issue from captureThrowable for the failed call; the core has no framework hooks, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin",
-      "inputs": "1fa810f6416c496786311a5a55c0b04d74c18ca476a4ca91373566df17719c50"
+      "inputs": "b25a80919665398c11255d454c4e14545efe52b526d84e0d33c20813bc006772"
     },
     "kotlin/logbrew-kotlin-okhttp": {
       "share": 100.0,
@@ -1127,7 +1127,7 @@
       },
       "method": "OkHttp 4 client with LogBrewOkHttpInterceptor, phase timings, and LogBrewOkHttpCallFactory under a W3C trace and session, on a LogBrewAndroid client with the documented service, deployment, and subject context; one call that succeeds against a local API and one that fails to connect, so the interceptor sends a span, a breadcrumb, and a duration metric for each call and an issue for the failed one; Android log capture from the core for each",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin-okhttp",
-      "inputs": "6fa9e70324c70f0da4ff5eb910eb9112a0f623026d0653441945b5d7226f4932"
+      "inputs": "02acb053bbe370aa84a1a58d1353822e0da478a0e5336501c4bc4f37c5e0a4f0"
     },
     "objc/logbrew-objc": {
       "share": 100.0,
@@ -1439,7 +1439,7 @@
       },
       "method": "Axum 0.8 server with the crate's tower, tracing, and http features: TowerRequestTelemetryLayer as a route layer with error issues on, LogBrewTracingLayer with span events and error issues for logs, an app middleware that sets the user in a scoped TelemetryContext, release, environment, and service in the client context, and automatic HTTP delivery; one request that succeeds and one whose handler returns an error response that logs through tracing::error!, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/rust/logbrew",
-      "inputs": "6ac508e75496b80de9d54d9c1a9771b4eb51913b618f702606ec3b3a68ed4b9f"
+      "inputs": "a276087f29fb0bc4d63af2d8aead96cb924cbf48bebb074b5082586fb10e65b5"
     },
     "swift/logbrew-swift": {
       "share": 100.0,
