@@ -228,7 +228,7 @@ export const POST = withLogBrewRouteHandler(handler, {
 });
 ```
 
-Each request runs in its own trace. The wrapper continues a valid W3C `traceparent` header and starts a new trace when the header is absent or malformed, so a bad client header never breaks your route. The trace is available through `helpers.trace` and `getActiveLogBrewTrace()`. After your handler returns or throws, the wrapper records an `http.server` span for the request, with status `error` and status code 500 when the handler throws. Every event of the request carries the trace in `context.trace`: the span, the route error issue, events you send through `helpers.client`, and the logs and breadcrumbs that `@logbrew/node` captures, for example from Pino. Stable `routeTemplate` input controls both request names and metadata so concrete identifiers are not retained. Use `captureRequests: false` when a route should only flush manual events, use `spanIdFactory` when your runtime needs app-provided span IDs, and use `onCaptureError` to observe telemetry delivery failures without letting observability own the route response.
+Each request runs in its own trace. The wrapper continues a valid W3C `traceparent` header and starts a new trace when the header is absent or malformed, so a bad client header never breaks your route. The trace is available through `helpers.trace` and `getActiveLogBrewTrace()`. After your handler returns or throws, the wrapper records an `http.server` span for the request, with status `error` and status code 500 when the handler throws. Every event of the request carries the trace in `context.trace`: the span, the route error issue, events you send through `helpers.client`, and the logs and breadcrumbs that `@logbrew/node` captures, for example from Pino. The wrapper names the span after the route that Next.js matched, for example `GET /api/orders/[orderId]`, and sets the `routeTemplate` metadata to that route, so each route has its own name and the events hold no concrete identifiers. Pass `routeTemplate` to set a different name. The wrapper never reads the request path, so a handler that you call outside a Next.js request, for example in a unit test, gets the name `/` unless you pass `routeTemplate`. Use `captureRequests: false` when a route should only flush manual events, use `spanIdFactory` when your runtime needs app-provided span IDs, and use `onCaptureError` to observe telemetry delivery failures without letting observability own the route response.
 
 The public trace helper only includes normalized W3C IDs plus sampled state: `traceId`, `spanId`, `parentSpanId`, and `sampled`. It does not expose the raw `traceparent` header, request headers, request bodies, cookies, or query strings.
 
@@ -239,12 +239,11 @@ Request metrics are opt-in. Enable `captureRequestMetrics` when you want the rou
 ```js
 export const GET = withLogBrewRouteHandler(handler, {
   serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
-  captureRequestMetrics: true,
-  routeTemplate: "/api/orders/[id]"
+  captureRequestMetrics: true
 });
 ```
 
-The metric carries the stable description `Duration of one completed server request.` plus primitive, low-cardinality metadata: `framework`, `method`, `routeTemplate`, `statusCode`, and `statusCodeClass`. Next.js Route Handlers expose standard `Request` and `Response` objects, so pass a stable `routeTemplate` when a route contains dynamic segments. Query strings and hashes are omitted. Avoid user IDs, request payloads, headers, or free-form text in custom metric metadata. Use `metricName`, `metricIdFactory`, or `requestMetricEvent` when your app needs a different naming, description, or metadata policy. Set `captureRequests: false` with `captureRequestMetrics: true` when you only want the duration metric and not the request span.
+The metric carries the stable description `Duration of one completed server request.` plus primitive, low-cardinality metadata: `framework`, `method`, `routeTemplate`, `statusCode`, and `statusCodeClass`. `routeTemplate` is the route that Next.js matched, or the template you pass. Query strings and hashes are omitted. Avoid user IDs, request payloads, headers, or free-form text in custom metric metadata. Use `metricName`, `metricIdFactory`, or `requestMetricEvent` when your app needs a different naming, description, or metadata policy. Set `captureRequests: false` with `captureRequestMetrics: true` when you only want the duration metric and not the request span.
 
 The wrapper expects App Router Route Handlers that return standard `Response` objects. It does not call `NextResponse.next()` and does not use the deprecated `middleware` filename. For Next.js 16 request interception, use the framework's `proxy.js` convention separately and keep LogBrew event creation in server-side route code.
 
@@ -286,7 +285,7 @@ import {
 const client = createLogBrewNextBrowserClient({
   clientKey: "LOGBREW_CLIENT_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.24"
+  sdkVersion: "0.1.25"
 });
 
 const routePatterns = [
@@ -391,7 +390,7 @@ import { createLogBrewNextClient } from "@logbrew/next";
 const client = createLogBrewNextClient({
   serverApiKey: "LOGBREW_SERVER_API_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.24"
+  sdkVersion: "0.1.25"
 });
 ```
 
