@@ -1013,7 +1013,7 @@ public final class Main {
         });
         server.start();
         try {
-            LogBrewClient client = LogBrewClient.create("LOGBREW_API_KEY", "smoke-app", "0.1.0", 1);
+            LogBrewClient client = LogBrewClient.create(null, "smoke-app", "0.1.0", 1);
             client.log(
                 "evt_java_http_transport",
                 "2026-06-02T10:00:03Z",
@@ -1035,7 +1035,7 @@ public final class Main {
             require(client.pendingEvents() == 0, "HTTP transport clears queue");
             require("POST".equals(method.get()), "HTTP transport method");
             require("/v1/events".equals(path.get()), "HTTP transport path");
-            require("Bearer LOGBREW_API_KEY".equals(authorization.get()), "HTTP transport authorization");
+            require("Bearer env-server-key".equals(authorization.get()), "HTTP transport authorization from LOGBREW_SERVER_API_KEY");
             require(contentType.get().contains("application/json"), "HTTP transport content type");
             require("java-smoke".equals(source.get()), "HTTP transport source header");
             require(firstBody.get().contains("evt_java_http_transport"), "HTTP transport event id");
@@ -1362,7 +1362,7 @@ public final class Main {
 }
 JAVA
 javac -Xlint:all -Werror --release 11 -cp "$smoke_app/lib/logbrew-sdk-$java_version.jar:$java_optional_classpath" -d "$smoke_app/classes" "$smoke_app/src/Main.java"
-java -cp "$smoke_app/lib/logbrew-sdk-$java_version.jar:$smoke_app/classes:$java_optional_classpath" Main > "$tmp_dir/smoke-app.stdout.json" 2> "$tmp_dir/smoke-app.stderr.json"
+LOGBREW_SERVER_API_KEY=env-server-key java -cp "$smoke_app/lib/logbrew-sdk-$java_version.jar:$smoke_app/classes:$java_optional_classpath" Main > "$tmp_dir/smoke-app.stdout.json" 2> "$tmp_dir/smoke-app.stderr.json"
 run_native_verifier event-batch-check "$repo_root/spec/event-batch.schema.json" "$tmp_dir/smoke-app.stdout.json" >/dev/null
 python3 "$repo_root/scripts/check_sdk_parity.py" "$repo_root/fixtures/valid-batch.json" "$tmp_dir/smoke-app.stdout.json" >/dev/null
 grep -q '"ok":true' "$tmp_dir/smoke-app.stderr.json"

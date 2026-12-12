@@ -50,6 +50,8 @@ logbrew_recording_transport_free(&transport);
 logbrew_client_free(client);
 ```
 
+Set `api_key` to `NULL` or an empty string to read `LOGBREW_SERVER_API_KEY` from the environment. A key that you pass in code wins over the variable. If neither is set, `logbrew_client_new()` returns `LOGBREW_CONFIG_ERROR` with the `configuration_error` code, and `error.message` names `LOGBREW_SERVER_API_KEY`.
+
 ## Queue Bounds
 
 The client queue holds at most 1,000 events and 4 MiB of encoded event JSON by default. Set `max_queue_events` or `max_queue_bytes` in `LogBrewClientOptions` to change them; zero keeps the default. When a bound is full, the capture call drops the new event, keeps queued ones, and still returns `LOGBREW_OK`. `logbrew_client_dropped_events()` counts drops. The optional `on_event_dropped` callback receives a `LogBrewEventDrop` with the event ID, type, reason (`queue_overflow`, `queue_bytes_overflow`, or `event_too_large`), and total count. Drops the callback causes do not call it again.
