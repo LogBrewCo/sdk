@@ -202,8 +202,10 @@ export function GET() {
 EOF
 
 cat > instrumentation.js <<'EOF'
-import { createLogBrewNextRequestErrorHandler } from "@logbrew/next/instrumentation";
+import { createLogBrewNextRegister, createLogBrewNextRequestErrorHandler } from "@logbrew/next/instrumentation";
 import { requestErrorTransport } from "./instrumentation-transport.js";
+
+export const register = createLogBrewNextRegister();
 
 export const onRequestError = createLogBrewNextRequestErrorHandler({
   serverApiKey: "LOGBREW_SERVER_API_KEY",
