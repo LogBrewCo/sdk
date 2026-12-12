@@ -442,3 +442,312 @@ test("webVitals: false observes no performance entries and sends no metrics", ()
   `);
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
+
+test("Next.js browser issues carry low-entropy browser brand, platform, and device family from navigator.userAgentData", () => {
+  const result = runClientConsumer(`
+    import assert from "node:assert/strict";
+    import { createRequire } from "node:module";
+    import { LogBrewClient } from "@logbrew/sdk";
+    import {
+      captureNextClientError,
+      createLogBrewNextBrowserClient,
+      installLogBrewNextClientErrorCapture
+    } from "@logbrew/next/client";
+
+    const require = createRequire(import.meta.url);
+    const cjsClient = require("@logbrew/next/client");
+
+    const marker = "must-not-enter-next-browser-telemetry";
+    let userAgentReads = 0;
+    let highEntropyCalls = 0;
+    let highEntropyReads = 0;
+    const chromeUserAgentData = {
+      brands: [
+        { brand: "Not_A Brand", version: "99" },
+        { brand: "Chromium", version: "126" },
+        { brand: "Google Chrome", version: "126" }
+      ],
+      mobile: false,
+      platform: "macOS",
+      getHighEntropyValues() {
+        highEntropyCalls += 1;
+        return Promise.resolve({ model: marker });
+      }
+    };
+    const readHighEntropy = () => {
+      highEntropyReads += 1;
+      return marker;
+    };
+    for (const key of ["architecture", "bitness", "fullVersionList", "model", "platformVersion"]) {
+      Object.defineProperty(chromeUserAgentData, key, { get: readHighEntropy });
+    }
+    const desktopNavigator = { language: marker, userAgentData: chromeUserAgentData };
+    Object.defineProperty(desktopNavigator, "userAgent", {
+      get() {
+        userAgentReads += 1;
+        return marker;
+      }
+    });
+
+    const expectedDesktopResource = {
+      runtime: { name: "Google Chrome", version: "126" },
+      operatingSystem: { name: "macOS" },
+      device: { family: "desktop" },
+      deployment: { environment: "production", release: "web@2.1.0" }
+    };
+
+    const client = createLogBrewNextBrowserClient({
+      browserNavigator: desktopNavigator,
+      clientKey: "LOGBREW_CLIENT_KEY",
+      transport: null
+    });
+    await captureNextClientError(client, new RangeError("boundary failed"), { flush: false });
+
+    const listeners = new Map();
+    const browserWindow = {
+      navigator: desktopNavigator,
+      addEventListener(type, listener) { listeners.set(type, listener); },
+      removeEventListener(type) { listeners.delete(type); }
+    };
+    const capture = installLogBrewNextClientErrorCapture({ client, browserWindow, breadcrumbs: false, webVitals: false });
+    listeners.get("error")({ error: new TypeError("hydration failed") });
+    listeners.get("unhandledrejection")({ reason: new Error("rejection failed") });
+    capture.uninstall();
+
+    const issues = JSON.parse(client.previewJson()).events;
+    assert.equal(issues.length, 3);
+    for (const issue of issues) {
+      assert.deepEqual(issue.attributes.context, { schemaVersion: 1, resource: expectedDesktopResource });
+      assert.equal(issue.attributes.metadata.userAgent, undefined);
+    }
+
+    const mobileNavigator = {
+      userAgentData: {
+        brands: [{ brand: "Chromium", version: "126" }],
+        mobile: true,
+        platform: "Android"
+      }
+    };
+    const mobileClient = cjsClient.createLogBrewNextBrowserClient({
+      browserNavigator: mobileNavigator,
+      clientKey: "LOGBREW_CLIENT_KEY",
+      transport: null
+    });
+    await cjsClient.captureNextClientError(mobileClient, new Error("mobile failed"), { flush: false });
+    const mobileIssue = JSON.parse(mobileClient.previewJson()).events[0].attributes;
+    assert.deepEqual(mobileIssue.context, {
+      schemaVersion: 1,
+      resource: {
+        runtime: { name: "Chromium", version: "126" },
+        operatingSystem: { name: "Android" },
+        device: { family: "mobile" },
+        deployment: { environment: "production", release: "web@2.1.0" }
+      }
+    });
+
+    const callerContext = Object.freeze({
+      schemaVersion: 1,
+      resource: Object.freeze({
+        service: Object.freeze({ name: "checkout-web" }),
+        runtime: Object.freeze({ name: "WebView", version: "4.5" }),
+        operatingSystem: Object.freeze({ name: "TestOS", version: "4.5" }),
+        device: Object.freeze({ model: "simulator" })
+      }),
+      tags: Object.freeze({ plan: "team" })
+    });
+    const customClient = createLogBrewNextBrowserClient({
+      browserNavigator: desktopNavigator,
+      clientKey: "LOGBREW_CLIENT_KEY",
+      context: callerContext,
+      transport: null
+    });
+    await captureNextClientError(customClient, new Error("custom failed"), { flush: false });
+    const customIssue = JSON.parse(customClient.previewJson()).events[0].attributes;
+    assert.deepEqual(customIssue.context, {
+      schemaVersion: 1,
+      resource: {
+        service: { name: "checkout-web" },
+        runtime: { name: "WebView", version: "4.5" },
+        operatingSystem: { name: "TestOS", version: "4.5" },
+        device: { family: "desktop", model: "simulator" },
+        deployment: { environment: "production", release: "web@2.1.0" }
+      },
+      tags: { plan: "team" }
+    });
+    assert.equal(callerContext.resource.device.family, undefined);
+
+    const rawClient = LogBrewClient.create({
+      apiKey: "LOGBREW_CLIENT_KEY",
+      sdkName: "custom-client",
+      sdkVersion: "1.0.0"
+    });
+    const rawListeners = new Map();
+    const rawWindow = {
+      navigator: desktopNavigator,
+      addEventListener(type, listener) { rawListeners.set(type, listener); },
+      removeEventListener(type) { rawListeners.delete(type); }
+    };
+    const rawCapture = installLogBrewNextClientErrorCapture({
+      client: rawClient,
+      browserWindow: rawWindow,
+      breadcrumbs: false,
+      webVitals: false
+    });
+    rawListeners.get("error")({ error: new Error("raw client window error") });
+    rawCapture.uninstall();
+    await captureNextClientError(rawClient, new Error("raw client boundary"), { browserWindow: rawWindow, flush: false });
+    for (const event of JSON.parse(rawClient.previewJson()).events) {
+      assert.deepEqual(event.attributes.context, {
+        schemaVersion: 1,
+        resource: {
+          runtime: { name: "Google Chrome", version: "126" },
+          operatingSystem: { name: "macOS" },
+          device: { family: "desktop" }
+        }
+      });
+    }
+
+    assert.throws(
+      () => createLogBrewNextBrowserClient({
+        browserNavigator: desktopNavigator,
+        captureRuntimeContext: "yes",
+        clientKey: "LOGBREW_CLIENT_KEY",
+        transport: null
+      }),
+      /captureRuntimeContext must be a boolean/u
+    );
+    assert.throws(
+      () => createLogBrewNextBrowserClient({
+        browserNavigator: desktopNavigator,
+        clientKey: "LOGBREW_CLIENT_KEY",
+        context: { resource: { runtime: { name: "browser" } } },
+        transport: null
+      }),
+      /schemaVersion must be 1/u
+    );
+
+    assert.equal(userAgentReads, 0);
+    assert.equal(highEntropyCalls, 0);
+    assert.equal(highEntropyReads, 0);
+    assert.equal(client.previewJson().includes(marker), false);
+    assert.equal(rawClient.previewJson().includes(marker), false);
+  `, { NEXT_PUBLIC_LOGBREW_ENVIRONMENT: "production", NEXT_PUBLIC_LOGBREW_RELEASE: "web@2.1.0" });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
+test("browsers without navigator.userAgentData fall back to runtime browser and keep full userAgent opt-in", () => {
+  const result = runClientConsumer(`
+    import assert from "node:assert/strict";
+    import { createRequire } from "node:module";
+    import {
+      captureNextClientError,
+      createLogBrewNextBrowserClient,
+      installLogBrewNextClientErrorCapture
+    } from "@logbrew/next/client";
+
+    const require = createRequire(import.meta.url);
+    const cjsClient = require("@logbrew/next/client");
+
+    const fullUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 Safari/605.1.15";
+    let userAgentReads = 0;
+    const safariNavigator = {};
+    Object.defineProperty(safariNavigator, "userAgent", {
+      get() {
+        userAgentReads += 1;
+        return fullUserAgent;
+      }
+    });
+
+    const client = createLogBrewNextBrowserClient({
+      browserNavigator: safariNavigator,
+      clientKey: "LOGBREW_CLIENT_KEY",
+      transport: null
+    });
+    const listeners = new Map();
+    const browserWindow = {
+      navigator: safariNavigator,
+      addEventListener(type, listener) { listeners.set(type, listener); },
+      removeEventListener(type) { listeners.delete(type); }
+    };
+
+    const defaultCapture = installLogBrewNextClientErrorCapture({
+      client,
+      browserWindow,
+      breadcrumbs: false,
+      webVitals: false
+    });
+    listeners.get("error")({ error: new TypeError("safari default window error") });
+    defaultCapture.uninstall();
+    await captureNextClientError(client, new Error("safari default boundary"), { browserWindow, flush: false });
+
+    const defaultIssues = JSON.parse(client.previewJson()).events;
+    assert.equal(defaultIssues.length, 2);
+    for (const issue of defaultIssues) {
+      assert.deepEqual(issue.attributes.context, { schemaVersion: 1, resource: { runtime: { name: "browser" } } });
+      assert.equal(issue.attributes.metadata.userAgent, undefined);
+    }
+    assert.equal(userAgentReads, 0);
+    assert.equal(client.previewJson().includes(fullUserAgent), false);
+
+    const optInClient = cjsClient.createLogBrewNextBrowserClient({
+      browserNavigator: safariNavigator,
+      clientKey: "LOGBREW_CLIENT_KEY",
+      transport: null
+    });
+    const optInListeners = new Map();
+    const optInWindow = {
+      navigator: safariNavigator,
+      addEventListener(type, listener) { optInListeners.set(type, listener); },
+      removeEventListener(type) { optInListeners.delete(type); }
+    };
+    const optInCapture = cjsClient.installLogBrewNextClientErrorCapture({
+      client: optInClient,
+      browserWindow: optInWindow,
+      breadcrumbs: false,
+      includeUserAgent: true,
+      webVitals: false
+    });
+    optInListeners.get("error")({ error: new TypeError("safari opt-in window error") });
+    optInListeners.get("unhandledrejection")({ reason: new Error("safari opt-in rejection") });
+    optInCapture.uninstall();
+    await cjsClient.captureNextClientError(optInClient, new Error("safari opt-in boundary"), {
+      browserWindow: optInWindow,
+      flush: false,
+      includeUserAgent: true
+    });
+
+    const optInIssues = JSON.parse(optInClient.previewJson()).events;
+    assert.equal(optInIssues.length, 3);
+    for (const issue of optInIssues) {
+      assert.deepEqual(issue.attributes.context, { schemaVersion: 1, resource: { runtime: { name: "browser" } } });
+      assert.equal(issue.attributes.metadata.userAgent, fullUserAgent);
+    }
+    assert.equal(userAgentReads, 3);
+
+    const disabledClient = createLogBrewNextBrowserClient({
+      browserNavigator: safariNavigator,
+      captureRuntimeContext: false,
+      clientKey: "LOGBREW_CLIENT_KEY",
+      transport: null
+    });
+    const disabledListeners = new Map();
+    const disabledWindow = {
+      navigator: safariNavigator,
+      addEventListener(type, listener) { disabledListeners.set(type, listener); },
+      removeEventListener(type) { disabledListeners.delete(type); }
+    };
+    const disabledCapture = installLogBrewNextClientErrorCapture({
+      client: disabledClient,
+      browserWindow: disabledWindow,
+      breadcrumbs: false,
+      webVitals: false
+    });
+    disabledListeners.get("error")({ error: new Error("disabled runtime") });
+    disabledCapture.uninstall();
+    await captureNextClientError(disabledClient, new Error("disabled boundary"), { browserWindow: disabledWindow, flush: false });
+    for (const issue of JSON.parse(disabledClient.previewJson()).events) {
+      assert.equal(issue.attributes.context, undefined);
+    }
+  `);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});

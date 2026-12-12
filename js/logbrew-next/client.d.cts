@@ -11,6 +11,17 @@ import type {
 
 export type CreateLogBrewNextBrowserClientConfig = {
   apiKey?: string;
+  /** Low-entropy browser context source. Defaults to the active browser navigator. */
+  browserNavigator?: {
+    readonly userAgentData?: {
+      readonly brands?: readonly { readonly brand?: string; readonly version?: string }[];
+      readonly mobile?: boolean;
+      readonly platform?: string;
+    };
+    readonly userAgent?: string;
+  };
+  /** Add low-entropy browser brand, version, platform, and device-family context. Defaults to true. */
+  captureRuntimeContext?: boolean;
   clientKey?: string;
   context?: TelemetryContext;
   sdkName?: string;
@@ -28,12 +39,15 @@ export type CreateLogBrewNextBrowserClientConfig = {
 };
 
 export type NextClientErrorOptions = {
+  browserWindow?: Window;
   /** The `digest` Next.js passes to error boundaries; also read from `error.digest`. */
   digest?: string;
   /** Stable route template such as `/projects/[projectId]`, never a concrete path. */
   routeTemplate?: string;
   /** Deliver right away. Defaults to true. */
   flush?: boolean;
+  /** Include the full `navigator.userAgent` string in issue metadata. Defaults to false. */
+  includeUserAgent?: boolean;
 };
 
 /** Report an error from `app/error.tsx` or `app/global-error.tsx` as an unhandled issue. */
@@ -49,6 +63,8 @@ export declare function installLogBrewNextClientErrorCapture(options: {
   browserWindow?: Window;
   /** Console, fetch, XHR, and route-change breadcrumbs on each issue. Defaults to true. */
   breadcrumbs?: boolean;
+  /** Include the full `navigator.userAgent` string in issue metadata. Defaults to false. */
+  includeUserAgent?: boolean;
   /**
    * Returns the route template for the page's current path, such as `/[locale]/products/[slug]`, or undefined.
    * Names errors raised before the first page view, such as hydration errors. Return a template, never the concrete path.

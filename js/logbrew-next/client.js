@@ -12,7 +12,11 @@ import {
 const DEFAULT_ENDPOINT = "https://api.logbrew.co/v1/events";
 // Send 1 second after the first queued event; pagehide flushes the rest when the page closes.
 const DEFAULT_BROWSER_DELIVERY_INTERVAL_MS = 1000;
+const CONTEXT_SECTIONS = new Set(["resource", "trace", "session", "subject", "tags"]);
 const clientEndpoints = new WeakMap();
+const clientNavigators = new WeakMap();
+const clientRuntimeDisabled = new WeakSet();
+const clientCallerResourceKeys = new WeakMap();
 // The first route template each client's navigation hook saw: the route the page loaded on.
 const landingRouteTemplates = new WeakMap();
 // The route template of each client's latest page view: the route a later browser error happened on.
@@ -28,13 +32,15 @@ const WEB_VITALS = {
 
 export function createLogBrewNextBrowserClient({
   apiKey,
+  browserNavigator,
+  captureRuntimeContext = true,
   clientKey,
   context,
   deliveryIntervalMs = DEFAULT_BROWSER_DELIVERY_INTERVAL_MS,
   endpoint = DEFAULT_ENDPOINT,
   eventFilter,
   sdkName = "logbrew-next-client",
-  sdkVersion = "0.1.25",
+  sdkVersion = "0.1.26",
   maxQueueSize,
   maxRetries = 2,
   onEventDropped,
@@ -44,10 +50,17 @@ export function createLogBrewNextBrowserClient({
   if (!authKey) {
     throw new SdkError("configuration_error", "createLogBrewNextBrowserClient requires clientKey or apiKey");
   }
-  const deploymentContext = withPublicDeployment(context);
+  if (typeof captureRuntimeContext !== "boolean") {
+    throw new SdkError("configuration_error", "captureRuntimeContext must be a boolean");
+  }
+  const clientContext = addBrowserRuntimeContext(
+    context,
+    captureRuntimeContext ? browserNavigator : false,
+    publicDeploymentResource()
+  );
   const client = LogBrewClient.create({
     apiKey: authKey,
-    context: deploymentContext,
+    context: clientContext,
     deliveryIntervalMs,
     eventFilter,
     maxQueueSize,
@@ -59,26 +72,44 @@ export function createLogBrewNextBrowserClient({
     ...(transport === null ? {} : { transport: transport ?? createNextBrowserTransport(endpoint) })
   });
   clientEndpoints.set(client, endpoint);
+  if (!captureRuntimeContext) {
+    clientRuntimeDisabled.add(client);
+  }
+  if (browserNavigator !== undefined) {
+    clientNavigators.set(client, browserNavigator);
+  }
+  if (isRecord(context?.resource)) {
+    clientCallerResourceKeys.set(client, new Set(Object.keys(context.resource)));
+  }
   return client;
 }
 
 // Report an error from app/error.tsx or app/global-error.tsx, then deliver it.
-export function captureNextClientError(client, error, { digest, routeTemplate, flush = true } = {}) {
+export function captureNextClientError(
+  client,
+  error,
+  { browserWindow = globalThis.window, digest, flush = true, includeUserAgent = false, routeTemplate } = {}
+) {
   const safeDigest = typeof digest === "string" && /^[a-zA-Z0-9._:-]{1,128}$/u.test(digest)
     ? digest
     : typeof error?.digest === "string" && /^[a-zA-Z0-9._:-]{1,128}$/u.test(error.digest) ? error.digest : undefined;
   const route = normalizeRouteTemplate(routeTemplate);
-  client.issue(`evt_next_client_error_${randomHex(8)}`, new Date().toISOString(), createIssueAttributesFromError(error, {
-    handled: false,
-    mechanism: "nextjs.error_boundary",
-    runtime: "browser",
-    source: "nextjs.error_boundary",
-    metadata: {
-      framework: "nextjs",
-      ...(safeDigest ? { errorDigest: safeDigest } : {}),
-      ...(route ? { routeTemplate: route } : {})
-    }
-  }));
+  const runtimeContext = issueRuntimeContext(client, browserWindow);
+  client.issue(`evt_next_client_error_${randomHex(8)}`, new Date().toISOString(), {
+    ...createIssueAttributesFromError(error, {
+      handled: false,
+      mechanism: "nextjs.error_boundary",
+      runtime: "browser",
+      source: "nextjs.error_boundary",
+      metadata: compactMetadata({
+        framework: "nextjs",
+        errorDigest: safeDigest,
+        routeTemplate: route,
+        userAgent: includeUserAgent === true ? optionalUserAgent(browserWindow, client) : undefined
+      })
+    }),
+    ...(runtimeContext ? { context: runtimeContext } : {})
+  });
   return flush && client.transport ? client.flush().catch(() => undefined) : Promise.resolve(undefined);
 }
 
@@ -86,22 +117,34 @@ export function captureNextClientError(client, error, { digest, routeTemplate, f
 // Console, fetch, XHR, and route-change breadcrumbs ride along with each issue; breadcrumbs: false turns them off.
 // Each issue carries the route template of the latest page view, or the one routeTemplate(pathname) returns.
 // Web Vitals go out as metrics when the page is first hidden; webVitals: false turns them off.
-export function installLogBrewNextClientErrorCapture({ breadcrumbs = true, browserWindow = globalThis.window, client, routeTemplate, webVitals = true } = {}) {
+export function installLogBrewNextClientErrorCapture({
+  breadcrumbs = true,
+  browserWindow = globalThis.window,
+  client,
+  includeUserAgent = false,
+  routeTemplate,
+  webVitals = true
+} = {}) {
   if (!client || !browserWindow || typeof browserWindow.addEventListener !== "function") {
     throw new SdkError("configuration_error", "installLogBrewNextClientErrorCapture requires a client and a browser window");
   }
   const capture = (error, mechanism) => {
     try {
-      client.issue(`evt_next_client_error_${randomHex(8)}`, new Date().toISOString(), createIssueAttributesFromError(error, {
-        handled: false,
-        mechanism,
-        runtime: "browser",
-        source: mechanism,
-        metadata: compactMetadata({
-          framework: "nextjs",
-          routeTemplate: browserErrorRouteTemplate(client, browserWindow, routeTemplate)
-        })
-      }));
+      const runtimeContext = issueRuntimeContext(client, browserWindow);
+      client.issue(`evt_next_client_error_${randomHex(8)}`, new Date().toISOString(), {
+        ...createIssueAttributesFromError(error, {
+          handled: false,
+          mechanism,
+          runtime: "browser",
+          source: mechanism,
+          metadata: compactMetadata({
+            framework: "nextjs",
+            routeTemplate: browserErrorRouteTemplate(client, browserWindow, routeTemplate),
+            userAgent: includeUserAgent === true ? optionalUserAgent(browserWindow, client) : undefined
+          })
+        }),
+        ...(runtimeContext ? { context: runtimeContext } : {})
+      });
     } catch {
       // Capture failures never reach the page.
     }
@@ -254,30 +297,150 @@ function createNextBrowserTransport(endpoint) {
 }
 
 // Next.js inlines NEXT_PUBLIC_* values at build time when they appear literally like this.
-function withPublicDeployment(context) {
+function publicDeploymentResource() {
   let release;
   let environment;
   try {
     release = process.env.NEXT_PUBLIC_LOGBREW_RELEASE || process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA;
     environment = process.env.NEXT_PUBLIC_LOGBREW_ENVIRONMENT || process.env.NEXT_PUBLIC_VERCEL_ENV;
   } catch {
-    return context;
+    return {};
   }
   const deployment = {
     ...(boundedValue(environment) ? { environment: boundedValue(environment) } : {}),
     ...(boundedValue(release) ? { release: boundedValue(release) } : {})
   };
-  if (Object.keys(deployment).length === 0) {
-    return context;
+  return Object.keys(deployment).length > 0 ? { deployment } : {};
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isEmptyRecord(value) {
+  return isRecord(value) && Object.keys(value).length === 0;
+}
+
+function safeProperty(value, key) {
+  try {
+    return isRecord(value) ? value[key] : undefined;
+  } catch {
+    return undefined;
   }
-  if (context !== undefined && (context === null || typeof context !== "object" || context.schemaVersion !== 1)) {
-    return context;
+}
+
+function defaultNavigator() {
+  try {
+    return globalThis.navigator;
+  } catch {
+    return undefined;
   }
-  const resource = context?.resource ?? {};
-  return {
-    ...(context ?? { schemaVersion: 1 }),
-    resource: { ...resource, deployment: { ...deployment, ...resource.deployment } }
+}
+
+function isGreaseBrand(value) {
+  const normalized = value.toLowerCase().replaceAll(/[^a-z0-9]/gu, "");
+  return normalized.startsWith("not") && normalized.endsWith("brand");
+}
+
+function selectBrowserBrand(userAgentData) {
+  const brands = safeProperty(userAgentData, "brands");
+  if (!Array.isArray(brands)) {
+    return undefined;
+  }
+  const candidates = [];
+  for (const entry of brands) {
+    if (!isRecord(entry)) {
+      continue;
+    }
+    const name = boundedValue(safeProperty(entry, "brand"));
+    if (name === undefined || isGreaseBrand(name)) {
+      continue;
+    }
+    const version = boundedValue(safeProperty(entry, "version"));
+    candidates.push(version === undefined ? { name } : { name, version });
+  }
+  return candidates.find(({ name }) => name.toLowerCase() !== "chromium") ?? candidates[0];
+}
+
+function createBrowserRuntimeResource(browserNavigator) {
+  const userAgentData = safeProperty(browserNavigator, "userAgentData");
+  const resource = { runtime: selectBrowserBrand(userAgentData) ?? { name: "browser" } };
+  const platform = boundedValue(safeProperty(userAgentData, "platform"));
+  if (platform !== undefined) {
+    resource.operatingSystem = { name: platform };
+  }
+  const mobile = safeProperty(userAgentData, "mobile");
+  if (typeof mobile === "boolean") {
+    resource.device = { family: mobile ? "mobile" : "desktop" };
+  }
+  return resource;
+}
+
+function acceptsRuntimeContext(context) {
+  return isRecord(context)
+    && context.schemaVersion === 1
+    && Object.keys(context).some((key) => CONTEXT_SECTIONS.has(key));
+}
+
+function addBrowserRuntimeContext(context, browserNavigator = defaultNavigator(), scopeResource = {}) {
+  const defaultResource = {
+    ...(browserNavigator === false ? {} : createBrowserRuntimeResource(browserNavigator)),
+    ...scopeResource
   };
+  const hasDefaults = Object.keys(defaultResource).length > 0;
+  if (context === undefined) {
+    return hasDefaults ? { schemaVersion: 1, resource: defaultResource } : undefined;
+  }
+  if (!acceptsRuntimeContext(context)) {
+    return context;
+  }
+  const contextResource = context.resource;
+  if (contextResource === undefined) {
+    return hasDefaults ? { ...context, resource: defaultResource } : context;
+  }
+  if (!isRecord(contextResource) || isEmptyRecord(contextResource) || isEmptyRecord(contextResource.device) || isEmptyRecord(contextResource.deployment)) {
+    return context;
+  }
+  const resource = { ...defaultResource, ...contextResource };
+  if (defaultResource.deployment && isRecord(contextResource.deployment)) {
+    resource.deployment = { ...defaultResource.deployment, ...contextResource.deployment };
+  }
+  if (defaultResource.device && isRecord(contextResource.device)) {
+    resource.device = { ...defaultResource.device, ...contextResource.device };
+  }
+  return { ...context, resource };
+}
+
+function issueRuntimeContext(client, browserWindow) {
+  if (clientRuntimeDisabled.has(client) || clientNavigators.has(client)) {
+    return undefined;
+  }
+  const existingResource = client.context?.resource;
+  const windowNavigator = safeProperty(browserWindow, "navigator");
+  if (existingResource?.runtime !== undefined && windowNavigator === undefined) {
+    return undefined;
+  }
+  const candidate = createBrowserRuntimeResource(windowNavigator ?? defaultNavigator());
+  const callerKeys = clientCallerResourceKeys.get(client);
+  const resource = {};
+  if (!callerKeys?.has("runtime") && (existingResource?.runtime === undefined || (existingResource.runtime.name === "browser" && candidate.runtime.name !== "browser"))) {
+    resource.runtime = candidate.runtime;
+  }
+  if (candidate.operatingSystem && !callerKeys?.has("operatingSystem") && existingResource?.operatingSystem === undefined) {
+    resource.operatingSystem = candidate.operatingSystem;
+  }
+  if (candidate.device && existingResource?.device?.family === undefined) {
+    resource.device = candidate.device;
+  }
+  return Object.keys(resource).length > 0 ? { schemaVersion: 1, resource } : undefined;
+}
+
+function optionalUserAgent(browserWindow, client) {
+  const value = safeProperty(
+    safeProperty(browserWindow, "navigator") ?? clientNavigators.get(client) ?? defaultNavigator(),
+    "userAgent"
+  );
+  return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
 function boundedValue(value) {

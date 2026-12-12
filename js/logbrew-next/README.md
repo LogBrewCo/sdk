@@ -285,7 +285,7 @@ import {
 const client = createLogBrewNextBrowserClient({
   clientKey: "LOGBREW_CLIENT_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.25"
+  sdkVersion: "0.1.26"
 });
 
 const routePatterns = [
@@ -322,6 +322,17 @@ replace it, or `transport: null` to keep the client manual. Browser events
 carry the release and environment from `NEXT_PUBLIC_LOGBREW_RELEASE` and
 `NEXT_PUBLIC_LOGBREW_ENVIRONMENT`, or from `NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA`
 and `NEXT_PUBLIC_VERCEL_ENV`.
+
+Browser events also carry low-entropy runtime context from
+`navigator.userAgentData`: the browser brand and major version in
+`context.resource.runtime`, the platform in `context.resource.operatingSystem`,
+and `mobile` or `desktop` in `context.resource.device.family`. Browsers without
+`navigator.userAgentData` send `runtime.name: "browser"`. The SDK never reads
+`navigator.userAgent` or high-entropy client hints by default. Set
+`captureRuntimeContext: false` on `createLogBrewNextBrowserClient()` to disable
+the automatic runtime defaults, or pass `includeUserAgent: true` to
+`captureNextClientError()` or `installLogBrewNextClientErrorCapture()` to record
+the full user-agent string in issue metadata.
 
 Report errors that reach an error boundary from `app/error.tsx` or
 `app/global-error.tsx`:
@@ -390,7 +401,7 @@ import { createLogBrewNextClient } from "@logbrew/next";
 const client = createLogBrewNextClient({
   serverApiKey: "LOGBREW_SERVER_API_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.25"
+  sdkVersion: "0.1.26"
 });
 ```
 
