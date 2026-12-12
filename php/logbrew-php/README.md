@@ -104,6 +104,8 @@ fwrite(STDERR, json_encode([
 ], JSON_THROW_ON_ERROR) . PHP_EOL);
 ```
 
+Pass `null` as the key to read `LOGBREW_SERVER_API_KEY` from the environment. A key that you pass in code wins over the variable. If neither is set, `create` throws an `SdkError` with the `configuration_error` code, and its message names `LOGBREW_SERVER_API_KEY`.
+
 ## Read Events Back
 
 A successful send shows that LogBrew accepted the request. It does not show
@@ -890,7 +892,7 @@ LOG_STACK=single,logbrew
 LOGBREW_SERVER_API_KEY=
 ```
 
-Use a project-scoped server/SDK ingest key, never a user login key. The channel is not resolved when it is absent from the active stack; if the channel is enabled without a key, the factory raises an actionable configuration error.
+Use a project-scoped server/SDK ingest key, never a user login key. When `apiKey` is empty, the channel reads `LOGBREW_SERVER_API_KEY` from the process environment. So a configuration that `php artisan config:cache` saved in a build step without the key still sends with the key that the application runs with. The channel is not resolved when it is absent from the active stack. If the channel is enabled and neither value is set, the factory raises a configuration error that names `LOGBREW_SERVER_API_KEY`.
 
 The Laravel factory accepts warning-and-higher records by default. The request does not wait for delivery: the channel keeps accepted records in a buffer and sends them in one batch after the response, from the application's `terminating` callbacks. Under PHP-FPM and Octane, the client has the response before delivery starts. An Artisan command sends its records when it ends, and a `queue:work` worker sends them before it polls for the next job. A PHP shutdown function sends the records that stay in the buffer when a process ends in a different way. When the buffer holds `bufferSize` records (100 by default), the channel sends them at once, so a long-running process keeps a bounded buffer. Set `bufferSize: 1` to send each record immediately. Delivery uses a 2-second timeout and zero retries. Every record gets typed PHP/Laravel/service/deployment context. Application middleware can activate an explicit `LogBrewTelemetry` scope to add opaque session, subject, and journey context to logs written during that request. Delivery failures stay inside the handler and do not interrupt application logging; the client keeps a failed batch and sends it first on the next delivery. Override `level`, `timeout`, `maxRetries`, or `bufferSize` through named arguments to `configuration(...)` when the application has a different bounded policy. Write directly with `Log::channel('logbrew')->warning(...)` or include `logbrew` beside the existing channel in Laravel's stack.
 
@@ -909,7 +911,7 @@ if (is_array($config)) {
 }
 ```
 
-When `LOGBREW_SERVER_API_KEY` is empty, `registerQueueTelemetry` registers no listeners and returns `null`. The application starts and `php artisan config:cache` runs in a build step that has no key. Jobs send no telemetry. To start queue telemetry, set the key, and run `config:cache` again if the application caches its configuration.
+When neither `apiKey` nor `LOGBREW_SERVER_API_KEY` is set, `registerQueueTelemetry` registers no listeners and returns `null`. The application starts and `php artisan config:cache` runs in a build step that has no key. Jobs send no telemetry. To start queue telemetry, set `LOGBREW_SERVER_API_KEY` where the application runs.
 
 Each processed job gets one `job.execute` trace span. Logs written through the LogBrew channel during the job inherit that exact trace and span. A thrown job exception adds a typed, unhandled `laravel.queue` issue on the same span before the original exception continues through Laravel. The adapter records only the bounded job class, connection, queue, attempt count, duration, and PHP/Laravel/service/deployment identity. It never reads serialized job payloads, arguments, job identifiers, headers, exception messages, or raw stack text. Capture and delivery failures do not change the job result; pass `onCaptureError` only when the application needs a local diagnostic callback.
 
