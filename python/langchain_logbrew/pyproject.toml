@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "langchain-logbrew"
-version = "0.1.0"
+version = "0.1.1"
 description = "LangChain agent middleware that sends agent traces, model and tool spans, token counts, and errors to LogBrew."
 readme = "README.md"
 license = "MIT"

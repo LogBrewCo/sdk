@@ -301,6 +301,18 @@ class LangChainMiddlewareTest(unittest.TestCase):
         self.assertEqual(_span_named(client, "execute_tool missing_tool")["status"], "error")
         self.assertEqual(_events_of(client, "issue"), [])
 
+    def test_agent_runs_after_the_client_shut_down(self) -> None:
+        """A shut-down LogBrew client never breaks an agent run."""
+        client = _new_client()
+        model = ToolCallingFakeModel(messages=iter(_tool_call_then_answer("lookup_order")))
+        middleware = LogBrewMiddleware(client)
+        agent = create_agent(model, tools=[lookup_order], middleware=[middleware])
+        client.shutdown()
+
+        result = agent.invoke({"messages": [{"role": "user", "content": "where is my order"}]})
+
+        self.assertEqual(result["messages"][-1].content, "Your order shipped.")
+
     def test_version_matches_the_package(self) -> None:
         """The exported version matches the installed package."""
         self.assertEqual(version("langchain-logbrew"), LANGCHAIN_LOGBREW_SDK_VERSION)
