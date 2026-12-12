@@ -76,6 +76,8 @@ tests += 1
 direct_response = LogBrew::RecordingTransport.always_accept.send("LOGBREW_API_KEY", "{}")
 assert(direct_response.batches == 1, "a direct transport response must represent one batch")
 empty_response = bounded_batching_client.flush(LogBrew::RecordingTransport.always_accept)
+assert(empty_response.status_code == 204, "an empty flush must report no content")
+assert(empty_response.attempts.zero?, "an empty flush must not reach the transport")
 assert(empty_response.batches.zero?, "an empty flush must report zero accepted batches")
 tests += 1
 

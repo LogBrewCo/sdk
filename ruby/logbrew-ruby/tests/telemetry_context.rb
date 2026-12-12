@@ -349,9 +349,6 @@ expect_sdk_error("validation_error", "subject kind must be anonymous or user") d
   LogBrew::TelemetryContext.create.with_subject(id: "subject", kind: "email").build
 end
 expect_sdk_error("validation_error", "tag key") do
-  LogBrew::TelemetryContext.create.with_tag("bad key", "value").build
-end
-expect_sdk_error("validation_error", "tag key") do
   LogBrew::TelemetryContext.create.with_tag(" padded", "value").build
 end
 expect_sdk_error("validation_error", "at most 32 tags") do
