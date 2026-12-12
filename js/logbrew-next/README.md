@@ -126,9 +126,8 @@ The helper uploads every chunk in `.next/static/chunks` that has a source map. I
 ## App Router Request Errors
 
 Use Next.js's root `instrumentation.ts` file when you want one server error hook
-for React Server Components, Route Handlers, Server Actions, and Proxy. The
-instrumentation subpath stays safe to import in mixed-runtime applications and
-delivers only from the Node.js runtime:
+for React Server Components, Route Handlers, Server Actions, and Proxy. You can
+import `@logbrew/next/instrumentation` safely in mixed-runtime applications:
 
 ```ts
 // instrumentation.ts
@@ -142,11 +141,17 @@ export const onRequestError = createLogBrewNextRequestErrorHandler({
 });
 ```
 
-Next.js awaits `onRequestError`, and the LogBrew adapter awaits delivery before
-it returns. A delivery or callback failure is reported through
-`onCaptureError` but never replaces the application error that Next.js is
-already handling. In the Edge runtime (middleware and Edge routes), the hook
-sends the same issue with `fetch` and loads no Node.js modules.
+Next.js awaits `onRequestError`, and the hook awaits delivery before it returns.
+The hook reports a delivery or callback failure through `onCaptureError`. It
+never replaces the application error that Next.js handles. `onRequestError`
+sends issues from both the Node.js runtime and the Edge runtime, including
+middleware and Edge routes. In the Edge runtime, the hook sends each issue with
+`fetch` and loads no Node.js modules. The Edge path omits Node.js runtime
+context, `package.json` service lookup, breadcrumbs, campaign attribution tags,
+and the `user` hook. It also does not attach generated `context.trace` values,
+use a custom `client`, or call a `transport` factory function. An incoming
+`traceparent` header still sets `traceId`, `parentSpanId`, and `sampled` in
+issue metadata on Edge issues.
 
 Server and Edge issues carry the release and environment from
 `LOGBREW_RELEASE` and `LOGBREW_ENVIRONMENT`, or from Vercel's
@@ -265,7 +270,7 @@ A `setUser` call in a wrapped Route Handler wins over the hook. When the hook th
 
 ## Campaign Attribution
 
-`withLogBrewRouteHandler`, like the `onRequestError` handler, records where each visit came from. It reads `utm_source`, `utm_medium`, and `utm_campaign` from the request URL and the host name of the `Referer` header, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the route span and on every issue and log of that request. It reads no other query value and no referrer path, and it skips values longer than 100 characters. Tags you set on an event win over these.
+`withLogBrewRouteHandler`, and `onRequestError` in the Node.js runtime, record where each visit came from. It reads `utm_source`, `utm_medium`, and `utm_campaign` from the request URL and the host name of the `Referer` header, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on the route span and on every issue and log of that request. It reads no other query value and no referrer path, and it skips values longer than 100 characters. Tags you set on an event win over these.
 
 LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` properties, so you can compare sign-ups by campaign or referring site.
 
