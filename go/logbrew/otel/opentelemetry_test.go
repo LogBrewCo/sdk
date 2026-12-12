@@ -80,9 +80,11 @@ func TestSpanExporterQueuesEndedOpenTelemetrySpansWithSafeMetadata(t *testing.T)
 	linked := mustSpanContext(t, "11111111111111111111111111111111", "2222222222222222", 0)
 	ctx := oteltrace.ContextWithRemoteSpanContext(context.Background(), parent)
 	tracer := provider.Tracer("checkout-service", oteltrace.WithInstrumentationVersion("1.2.3"))
+	spanStart := time.Date(2026, 7, 3, 11, 59, 59, 250*int(time.Millisecond), time.UTC)
 	_, span := tracer.Start(
 		ctx,
 		"GET /checkout/:cart_id",
+		oteltrace.WithTimestamp(spanStart),
 		oteltrace.WithSpanKind(oteltrace.SpanKindServer),
 		oteltrace.WithAttributes(
 			attribute.String("code.file.path", "/home/example/checkout/handler.go"),
@@ -105,7 +107,7 @@ func TestSpanExporterQueuesEndedOpenTelemetrySpansWithSafeMetadata(t *testing.T)
 		}),
 	)
 	span.SetStatus(codes.Error, "upstream timeout with private details")
-	span.End()
+	span.End(oteltrace.WithTimestamp(spanStart.Add(40 * time.Millisecond)))
 
 	_, semconvSpan := tracer.Start(
 		context.Background(),
@@ -139,7 +141,7 @@ func TestSpanExporterQueuesEndedOpenTelemetrySpansWithSafeMetadata(t *testing.T)
 	event := parsed.Events[0]
 	if event.Type != "span" ||
 		event.ID != "go_otel_test_span_1" ||
-		event.Timestamp != "2026-07-03T12:00:00Z" ||
+		event.Timestamp != "2026-07-03T11:59:59.25Z" ||
 		event.Attributes["name"] != "GET /checkout/:cart_id" ||
 		event.Attributes["traceId"] != "4bf92f3577b34da6a3ce929d0e0e4736" ||
 		event.Attributes["parentSpanId"] != "00f067aa0ba902b7" ||
@@ -149,8 +151,8 @@ func TestSpanExporterQueuesEndedOpenTelemetrySpansWithSafeMetadata(t *testing.T)
 	if _, ok := event.Attributes["spanId"].(string); !ok {
 		t.Fatalf("missing exported span ID: %#v", event.Attributes)
 	}
-	if duration, ok := event.Attributes["durationMs"].(float64); !ok || duration < 0 {
-		t.Fatalf("expected non-negative duration, got %#v", event.Attributes["durationMs"])
+	if event.Attributes["durationMs"] != float64(40) {
+		t.Fatalf("expected the span's 40 ms duration, got %#v", event.Attributes["durationMs"])
 	}
 	metadata := event.Attributes["metadata"].(map[string]any)
 	if metadata["source"] != "opentelemetry.go" ||
