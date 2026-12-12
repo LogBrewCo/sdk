@@ -670,13 +670,29 @@ jobs:
         working-directory: rust/logbrew
         run: cargo publish --dry-run
 
-      - name: Authenticate to crates.io
+      # cargo publish has no --skip-duplicate option, so a rerun reads the
+      # crates.io index first and skips a version that is already published.
+      - name: Check crates.io for this version
         if: ${{ ! inputs.dry_run && inputs.include_crates_publish }}
+        id: crate-published
+        env:
+          CRATE_VERSION: ${{ steps.crate-version.outputs.version }}
+        run: |
+          set -Eeuo pipefail
+          published="$(curl -fsS --retry 3 --retry-all-errors --max-time 30 https://index.crates.io/lo/gb/logbrew |
+            jq --slurp --arg version "$CRATE_VERSION" 'any(.[]; .vers == $version)')"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+          if [[ "$published" == true ]]; then
+            echo "::notice::logbrew $CRATE_VERSION is already on crates.io. Skipping cargo publish."
+          fi
+
+      - name: Authenticate to crates.io
+        if: ${{ steps.crate-published.outputs.published == 'false' }}
         id: crates-auth
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
 
       - name: Publish crate
-        if: ${{ ! inputs.dry_run && inputs.include_crates_publish }}
+        if: ${{ steps.crate-published.outputs.published == 'false' }}
         working-directory: rust/logbrew
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.crates-auth.outputs.token }}
