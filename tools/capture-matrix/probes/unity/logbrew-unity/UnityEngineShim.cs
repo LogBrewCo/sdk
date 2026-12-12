@@ -15,6 +15,9 @@ public static class Application
 
     public static event LogCallback? logMessageReceived;
 
+    /// The deep link that started the game: a campaign link.
+    public static string absoluteURL => "https://shop.example/checkout?utm_source=newsletter&utm_medium=email&utm_campaign=spring";
+
     internal static void Emit(string condition, LogType type) =>
         logMessageReceived?.Invoke(condition, Environment.StackTrace, type);
 }

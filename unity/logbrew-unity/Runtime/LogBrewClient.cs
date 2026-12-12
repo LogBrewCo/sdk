@@ -37,6 +37,7 @@ namespace LogBrew.Unity
         private int pendingEventBytes;
         private int droppedEvents;
         private bool closed;
+        private volatile Dictionary<string, string> visitSource = new Dictionary<string, string>();
 
         private LogBrewClient(string apiKey, string sdkName, string sdkVersion, int maxRetries, TelemetryContext? context, int maxQueueSize, int maxQueueBytes, Action<DroppedEvent>? onEventDropped)
         {
@@ -227,6 +228,24 @@ namespace LogBrew.Unity
             }
         }
 
+        /// <summary>
+        /// Records where the game was opened from, so every later event carries it as the utm_source,
+        /// utm_medium, utm_campaign, and referrer_domain tags. Call it with the link that opened the game:
+        /// Application.absoluteURL at start, and the link that Application.deepLinkActivated gives. It reads
+        /// only those 3 query values and the host of an outside web referrer, and skips values over 100
+        /// characters. Each call replaces the source of the previous link. Tags the game sets win. The link
+        /// is text, not a System.Uri, so a link that System.Uri rejects never throws.
+        /// </summary>
+        public void SetVisitSource(string link, string? referrer = null)
+        {
+            if (link == null)
+            {
+                throw new ArgumentNullException(nameof(link));
+            }
+
+            visitSource = VisitSource.Tags(link, referrer);
+        }
+
         public void ClearBreadcrumbs()
         {
             lock (stateLock)
@@ -328,7 +347,7 @@ namespace LogBrew.Unity
                 resolved = TelemetryContext.WithTrace(resolved, activeTrace);
             }
 
-            return TelemetryContext.Merge(resolved, eventContext);
+            return TelemetryContext.WithVisitSource(TelemetryContext.Merge(resolved, eventContext), visitSource);
         }
 
         private TelemetryContext? ResolvedSpanContext(SpanAttributes attributes)
@@ -346,11 +365,11 @@ namespace LogBrew.Unity
                 var trace = TelemetryContext.Create()
                     .WithTrace(attributes.TraceId, attributes.SpanId, attributes.ParentSpanId, sampled)
                     .Build();
-                return TelemetryContext.Merge(resolved, trace);
+                return TelemetryContext.WithVisitSource(TelemetryContext.Merge(resolved, trace), visitSource);
             }
             catch (SdkException)
             {
-                return resolved;
+                return TelemetryContext.WithVisitSource(resolved, visitSource);
             }
         }
 

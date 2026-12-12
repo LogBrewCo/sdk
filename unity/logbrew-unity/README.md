@@ -125,6 +125,23 @@ By default the client adds non-unique runtime, OS, architecture, application, Un
 
 Metric kinds are `counter`, `gauge`, and `histogram`. Gauges require `instant`; counters and histograms require `delta` or `cumulative` and non-negative values. Values must be finite and units must be non-empty. An optional `WithDescription(...)` gives people and investigation tools the stable meaning of the measurement. Keep it generic, single-line, between 1 and 1,024 Unicode scalar values, and free of identifiers, personal data, or changing values. It is not a query dimension. Keep metric metadata low-cardinality: scene, route template, game mode, or feature flag names are suitable; player IDs, request IDs, raw URLs, and payload values are not.
 
+## Campaign Attribution
+
+Call `SetVisitSource` with the link that opened the game. The client then reads `utm_source`, `utm_medium`, and `utm_campaign` from the link. These values become the `utm_source`, `utm_medium`, and `utm_campaign` tags on every later event. This is the game version of the landing page that the browser SDK reads.
+
+```csharp
+if (!string.IsNullOrEmpty(Application.absoluteURL))
+{
+    client.SetVisitSource(Application.absoluteURL);
+}
+
+Application.deepLinkActivated += link => client.SetVisitSource(link);
+```
+
+`Application.absoluteURL` is the deep link that started the game, and `Application.deepLinkActivated` gives each later link. Unity does not give the referring web page. When your game gets it in a different way, pass it as the second argument: `client.SetVisitSource(link, referrer)`. The host name of the referrer becomes the `referrer_domain` tag when the referrer is a web page on a host that is not the link's own. Each call replaces the source of the previous link, so a link without campaign values clears it.
+
+Nothing else from the link or the referrer is read: no other query values, no path, no referrer path, and no value longer than 100 characters. Tags you set in a `TelemetryContext` win over these. When the tags of an event and the source together are more than 32, the event keeps only its own tags. The client records nothing until you call `SetVisitSource`.
+
 ## Rich Issue Evidence
 
 Keep breadcrumbs as bounded machine-readable steps, then capture either an application-owned `Exception` or a Unity log-callback stack. The client retains the newest 64 breadcrumbs, marks eviction with `breadcrumbsTruncated`, keeps at most 32 frames, reduces absolute source paths to basenames, and never copies an automatic exception message into the issue:
