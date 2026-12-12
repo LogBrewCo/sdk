@@ -50,6 +50,7 @@ node_tgz="$tmp_dir/$node_tgz"
 nestjs_tgz="$tmp_dir/$nestjs_tgz"
 
 tar -tzf "$nestjs_tgz" > "$tmp_dir/nestjs-tarball.txt"
+npm_refuse_child_process "$nestjs_tgz"
 grep -q '^package/README.md$' "$tmp_dir/nestjs-tarball.txt"
 grep -q '^package/index.js$' "$tmp_dir/nestjs-tarball.txt"
 grep -q '^package/index.cjs$' "$tmp_dir/nestjs-tarball.txt"

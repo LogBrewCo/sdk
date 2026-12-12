@@ -48,6 +48,21 @@ console.log(names.map((name) => dependencies[name]).join(" "));
 JS
 }
 
+# npm_refuse_child_process TARBALL
+# Fails when TARBALL ships a file that names child_process. Package scanners
+# report shell access for such a file even when no installed code loads it.
+npm_refuse_child_process() {
+  local unpacked
+  unpacked="$(mktemp -d)"
+  tar -xzf "$1" -C "$unpacked"
+  if grep -rl child_process "$unpacked" >&2; then
+    rm -rf "$unpacked"
+    printf '%s must not ship child_process\n' "${1##*/}" >&2
+    return 1
+  fi
+  rm -rf "$unpacked"
+}
+
 # npm_add_logbrew [NPM_OPTION...] PACKAGE...
 # Adds the LogBrew packages under test to the npm project in the current
 # directory. A PACKAGE is a tarball path, or NAME@VERSION from the registry that
