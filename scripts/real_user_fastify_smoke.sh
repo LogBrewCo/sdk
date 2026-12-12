@@ -52,6 +52,7 @@ test -f "$node_tgz"
 test -f "$fastify_tgz"
 
 tar -tzf "$fastify_tgz" > "$tmp_dir/fastify-tarball.txt"
+npm_refuse_child_process "$fastify_tgz"
 tar -tzf "$node_tgz" > "$tmp_dir/node-tarball.txt"
 grep -q '^package/README.md$' "$tmp_dir/fastify-tarball.txt"
 grep -q '^package/index.js$' "$tmp_dir/fastify-tarball.txt"
