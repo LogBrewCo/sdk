@@ -237,4 +237,40 @@ if (!LOG_BREW_SVELTE_KEY || event.attributes.logger !== "svelte" || context.clie
 }
 NODE
 
+node - <<'NODE'
+const assert = require("node:assert/strict");
+const { once } = require("node:events");
+const { createServer } = require("node:http");
+const { createFetchTransport } = require("@logbrew/browser");
+const { createLogBrewSvelteContext, createSvelteViewEvent } = require("@logbrew/svelte");
+
+async function send(options) {
+  const authorizations = [];
+  const ingest = createServer((request, response) => {
+    authorizations.push(request.headers.authorization);
+    response.writeHead(202).end();
+  }).listen(0, "127.0.0.1");
+  await once(ingest, "listening");
+  const endpoint = `http://127.0.0.1:${ingest.address().port}/v1/events`;
+  const context = createLogBrewSvelteContext({ ...options, transport: createFetchTransport({ endpoint }) });
+  const view = createSvelteViewEvent("ServerKey", { path: "/server-key" });
+  context.client.log(view.id, view.timestamp, view.attributes);
+  const response = await context.flush();
+  ingest.close();
+  return [response.statusCode, authorizations];
+}
+
+(async () => {
+  process.env.LOGBREW_SERVER_API_KEY = " svelte-server-key\n";
+  process.env.LOGBREW_CLIENT_KEY = "svelte-client-key";
+  assert.deepEqual(await send({}), [202, ["Bearer svelte-server-key"]]);
+  assert.deepEqual(await send({ serverApiKey: "svelte-code-key" }), [202, ["Bearer svelte-code-key"]]);
+  delete process.env.LOGBREW_SERVER_API_KEY;
+  delete process.env.LOGBREW_CLIENT_KEY;
+  assert.throws(() => createLogBrewSvelteContext({}), (error) => (
+    error.code === "configuration_error" && error.message.includes("LOGBREW_SERVER_API_KEY")
+  ));
+})();
+NODE
+
 echo "svelte real-user smoke passed with svelte@$svelte_version"

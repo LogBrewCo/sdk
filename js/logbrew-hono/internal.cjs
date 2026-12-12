@@ -308,11 +308,4 @@ function createTraceparentRequestSpan(trace, { durationMs, id, method, now, path
   };
 }
 
-/**
- * @returns {string | undefined}
- */
-function readEnvAuthKey() {
-  return process.env["LOGBREW_SERVER_API_KEY"] ?? process.env["LOGBREW_API_KEY"];
-}
-
-module.exports = { createOutgoingTraceHeaders, createTraceparentRequestSpan, getHeader, getRequestMethod, getRequestPath, getRouteTemplate, getStatusCode, isClientError, isList, isObjectLike, normalizeTracestate, readEnvAuthKey, readErrorStatus, readField, slugify, statusCodeClass, stripAnsi };
+module.exports = { createOutgoingTraceHeaders, createTraceparentRequestSpan, getHeader, getRequestMethod, getRequestPath, getRouteTemplate, getStatusCode, isClientError, isList, isObjectLike, normalizeTracestate, readErrorStatus, readField, slugify, statusCodeClass, stripAnsi };

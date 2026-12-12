@@ -829,10 +829,9 @@
     },
     {
       "files": [
-        "logbrew-fastify/internal.cjs",
-        "logbrew-hono/internal.cjs",
-        "logbrew-nestjs/internal.cjs",
-        "logbrew-express/internal.cjs",
+        "logbrew-*/test/server-api-key.test.js",
+        "logbrew-nuxt/runtime/server.js",
+        "logbrew-nuxt/test/nuxt.test.js",
         "logbrew-node/runtime-context.cjs"
       ],
       "rules": {

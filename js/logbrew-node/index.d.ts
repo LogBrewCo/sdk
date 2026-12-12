@@ -47,8 +47,9 @@ import type {
 } from "./outbound-types.js";
 
 type CreateLogBrewNodeClientConfig = {
-  serverApiKey?: string;
-  apiKey?: string;
+  /** Server API key. A missing or blank key reads `LOGBREW_SERVER_API_KEY`. The client trims the key it sends. */
+  serverApiKey?: string | undefined;
+  apiKey?: string | undefined;
   /**
    * Record console calls, outbound HTTP requests, and Pino records as issue breadcrumbs, scoped to the
    * active request. Defaults to true.

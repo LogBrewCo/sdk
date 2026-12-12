@@ -107,12 +107,18 @@ const BREADCRUMB_PROVIDER = Symbol.for("@logbrew/sdk.breadcrumbProvider");
 const breadcrumbProvider = createBreadcrumbProvider(getActiveLogBrewTrace);
 
 /**
- * @param {string} name
+ * @param {unknown} serverApiKey
+ * @param {unknown} apiKey
  * @returns {string | undefined}
  */
-function readEnvKey(name) {
-  const value = readOptionalMember(readOptionalMember(readMember(globalThis, "process"), "env"), name);
-  return typeof value === "string" ? value : undefined;
+function resolveServerApiKey(serverApiKey, apiKey) {
+  const env = readOptionalMember(readMember(globalThis, "process"), "env");
+  for (const key of [serverApiKey, apiKey, readOptionalMember(env, "LOGBREW_SERVER_API_KEY"), readOptionalMember(env, "LOGBREW_API_KEY")]) {
+    if (typeof key === "string" && key.trim() !== "") {
+      return key.trim();
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -163,11 +169,8 @@ function validatePersistentQueue(persistentQueue, persistentQueuePath) {
  * @returns {string}
  */
 function validateClientConfig({ breadcrumbs, captureRuntimeContext, persistentQueue, persistentQueuePath }, authKey) {
-  if (!isTruthy(authKey) || authKey === undefined) {
-    throw new SdkError(
-      "configuration_error",
-      "createLogBrewNodeClient requires serverApiKey, apiKey, LOGBREW_SERVER_API_KEY, or LOGBREW_API_KEY"
-    );
+  if (authKey === undefined) {
+    throw new SdkError("configuration_error", "set LOGBREW_SERVER_API_KEY or pass serverApiKey");
   }
   if (!isBoolean(captureRuntimeContext)) {
     throw new SdkError("configuration_error", "captureRuntimeContext must be a boolean");
@@ -325,7 +328,7 @@ function createLogBrewNodeClient({
   fetchImpl,
   headers,
   sdkName = "logbrew-node",
-  sdkVersion = "0.1.38",
+  sdkVersion = "0.1.39",
   maxBatchBytes,
   maxBatchEvents,
   maxRetries = DEFAULT_MAX_RETRIES,
@@ -338,7 +341,7 @@ function createLogBrewNodeClient({
 } = {}) {
   const authKey = validateClientConfig(
     { breadcrumbs, captureRuntimeContext, persistentQueue, persistentQueuePath },
-    serverApiKey ?? apiKey ?? readEnvKey("LOGBREW_SERVER_API_KEY") ?? readEnvKey("LOGBREW_API_KEY")
+    resolveServerApiKey(serverApiKey, apiKey)
   );
   const limits = clientLimits({ maxBatchBytes, maxBatchEvents, maxQueueBytes, maxQueueSize });
   return buildClient({

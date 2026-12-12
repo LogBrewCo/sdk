@@ -18,19 +18,25 @@ const { createLogBrewSvelteKitHooks } = require("./sveltekit.cjs");
  */
 
 const DEFAULT_SDK_NAME = "logbrew-svelte";
-const DEFAULT_SDK_VERSION = "0.1.12";
+const DEFAULT_SDK_VERSION = "0.1.13";
 const DEFAULT_MAX_RETRIES = 2;
 
 const LOG_BREW_SVELTE_KEY = Symbol.for("logbrew.svelte");
 const createSvelteTraceparent = createBrowserTraceparent;
 
 /**
- * @param {string} name
+ * @param {readonly unknown[]} keys
  * @returns {string | undefined}
  */
-function readEnv(name) {
-  const value = readField(readField(readField(globalThis, "process"), "env"), name);
-  return typeof value === "string" ? value : undefined;
+function resolveKey(keys) {
+  const env = readField(readField(globalThis, "process"), "env");
+  const envKeys = ["LOGBREW_SERVER_API_KEY", "LOGBREW_CLIENT_KEY", "LOGBREW_API_KEY"].map((name) => readField(env, name));
+  for (const key of [...keys, ...envKeys]) {
+    if (typeof key === "string" && key.trim() !== "") {
+      return key.trim();
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -39,20 +45,19 @@ function readEnv(name) {
  */
 function createLogBrewSvelteClient(config = {}) {
   const {
-    apiKey = readEnv("LOGBREW_API_KEY"),
-    clientKey = readEnv("LOGBREW_CLIENT_KEY"),
+    apiKey,
+    clientKey,
     context,
     maxRetries = DEFAULT_MAX_RETRIES,
     sdkName = DEFAULT_SDK_NAME,
     sdkVersion = DEFAULT_SDK_VERSION,
-    serverApiKey = readEnv("LOGBREW_SERVER_API_KEY")
+    serverApiKey
   } = config;
-  const authKey = clientKey ?? serverApiKey ?? apiKey;
-  const hasAuthKey = Boolean(authKey);
-  if (authKey === undefined || !hasAuthKey) {
+  const authKey = resolveKey([clientKey, serverApiKey, apiKey]);
+  if (authKey === undefined) {
     throw new SdkError(
       "configuration_error",
-      "createLogBrewSvelteClient requires a browser client key or server API key"
+      "pass clientKey in the browser; on the server, set LOGBREW_SERVER_API_KEY or pass serverApiKey"
     );
   }
   return LogBrewClient.create({ apiKey: authKey, maxRetries, sdkName, sdkVersion, ...(context === undefined ? {} : { context }) });

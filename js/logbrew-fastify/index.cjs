@@ -1,7 +1,7 @@
 "use strict";
 
 const { addApplicationLogCloseHook, installFastifyApplicationLogCapture } = require("./application-logs.cjs");
-const { isClientError, readEnvApiKey, readEnvServerApiKey, readField } = require("./internal.cjs");
+const { isClientError, readField } = require("./internal.cjs");
 const {
   createErrorEvent,
   createRequestEvent,
@@ -15,7 +15,6 @@ const {
   enterWithLogBrewTrace,
   getActiveLogBrewTrace
 } = require("@logbrew/node");
-const { SdkError } = require("@logbrew/sdk");
 const fp = require("fastify-plugin");
 
 /**
@@ -53,7 +52,7 @@ const fp = require("fastify-plugin");
  */
 
 const DEFAULT_SDK_NAME = "logbrew-fastify";
-const DEFAULT_SDK_VERSION = "0.1.18";
+const DEFAULT_SDK_VERSION = "0.1.19";
 const DEFAULT_MAX_RETRIES = 2;
 const MIN_DURATION_MS = 0;
 
@@ -70,23 +69,15 @@ function createLogBrewFastifyClient({
   sdkVersion = DEFAULT_SDK_VERSION,
   serverApiKey
 } = {}) {
-  const authKey = serverApiKey ?? apiKey ?? readEnvServerApiKey() ?? readEnvApiKey();
-  if (authKey === undefined || authKey === "") {
-    throw new SdkError(
-      "configuration_error",
-      "createLogBrewFastifyClient requires serverApiKey, apiKey, LOGBREW_SERVER_API_KEY, or LOGBREW_API_KEY"
-    );
-  }
   return createLogBrewNodeClient({
-    serverApiKey: authKey,
-
+    apiKey,
     automaticDelivery: false,
     captureRuntimeContext,
     ...(context === undefined ? {} : { context }),
+    maxRetries,
     sdkName,
     sdkVersion,
-
-    maxRetries
+    serverApiKey
   });
 }
 

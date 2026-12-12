@@ -18,7 +18,7 @@ function isClientError(error) {
 export default defineNitroPlugin((nitroApp) => {
   const { app, logbrew, public: { logbrew: shared } } = useRuntimeConfig();
   const { captureRequestMetrics = false, serverApiKey = "" } = logbrew;
-  if (serverApiKey === "") {
+  if (serverApiKey.trim() === "" && (process.env["LOGBREW_SERVER_API_KEY"] ?? "").trim() === "") {
     return;
   }
   const { endpoint = "" } = shared;

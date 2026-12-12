@@ -24,8 +24,6 @@ const {
   isRequestHandler,
   isThenable,
   nowMs,
-  readEnvApiKey,
-  readEnvServerApiKey,
   runWithTrace
 } = require("./internal.cjs");
 const {
@@ -58,7 +56,7 @@ const { SdkError } = require("@logbrew/sdk");
  */
 
 const DEFAULT_SDK_NAME = "logbrew-express";
-const DEFAULT_SDK_VERSION = "0.1.18";
+const DEFAULT_SDK_VERSION = "0.1.19";
 const DEFAULT_MAX_RETRIES = 2;
 const NO_EVENTS = 0;
 
@@ -75,23 +73,15 @@ function createLogBrewExpressClient({
   sdkVersion = DEFAULT_SDK_VERSION,
   serverApiKey
 } = {}) {
-  const authKey = serverApiKey ?? apiKey ?? readEnvServerApiKey() ?? readEnvApiKey();
-  if (authKey === undefined || authKey === "") {
-    throw new SdkError(
-      "configuration_error",
-      "createLogBrewExpressClient requires serverApiKey, apiKey, LOGBREW_SERVER_API_KEY, or LOGBREW_API_KEY"
-    );
-  }
   return createLogBrewNodeClient({
-    serverApiKey: authKey,
-
+    apiKey,
     automaticDelivery: false,
     captureRuntimeContext,
     ...(context === undefined ? {} : { context }),
+    maxRetries,
     sdkName,
     sdkVersion,
-
-    maxRetries
+    serverApiKey
   });
 }
 
