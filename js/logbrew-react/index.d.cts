@@ -18,8 +18,9 @@ import type {
 export type CreateLogBrewReactClientConfig = {
   apiKey?: string;
   /**
-   * Tags every event with the landing URL's utm_source, utm_medium, and utm_campaign and the referring
-   * site's host name, kept for the browser tab session. Defaults to true. Tags in `context` win.
+   * Tags every event with the landing URL's utm_source, utm_medium, utm_campaign, and googsrc
+   * parameters and the referring site's host name, kept for the browser tab session. Defaults to
+   * true. Tags in `context` win.
    */
   captureAttribution?: boolean;
   clientKey?: string;
