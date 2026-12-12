@@ -93,7 +93,7 @@ struct NativeDiagnosticTests {
             #expect(data.contains("000000000000000c"))
             #expect(!data.contains("private-value"))
             #expect(!data.contains("123456789"))
-            #expect(data.contains("fatal"))
+            #expect(data.contains(#""level" : "critical""#))
             #expect(try capture.replayPendingReports { _ in true }.acknowledged == 1)
             try capture.recordDiagnostics([value])
             #expect(try capture.status().pending == 0)
@@ -134,7 +134,7 @@ struct NativeDiagnosticTests {
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let events = try #require(object["events"] as? [[String: Any]])
         let attributes = events.compactMap { $0["attributes"] as? [String: Any] }
-        #expect(attributes.compactMap { $0["level"] as? String } == ["fatal", "error", "error", "error"])
+        #expect(attributes.compactMap { $0["level"] as? String } == ["critical", "error", "error", "error"])
         let metadata = attributes.compactMap { $0["metadata"] as? [String: Any] }
         #expect(metadata.compactMap { $0["durationMs"] as? Double } == [1250, 3200])
         #expect(metadata.compactMap { $0["bytesWritten"] as? Double } == [4096])

@@ -950,7 +950,7 @@
       },
       "method": "React Native client from the app entry Metro resolves (the react-native export condition, with a stand-in native module that reports the process start), the default app start metric, and the Platform, AppState, ErrorUtils, and navigation container shapes its own tests and examples use, createReactNativeFetchTransport, the reversible instrumentation (global fetch, navigation, and AppState spans) under an incoming W3C trace, the global error handler, and console capture; one API call that succeeds, one that fails, a handled error, and a global error",
       "probe": "tools/capture-matrix/probes/js/logbrew-react-native",
-      "inputs": "0319674d6fa58b3899972d0f22c241feb076f4a570a32543914df413c77728b4"
+      "inputs": "e470ff46aa97017cfa883bea8e25903cb9250dca048c492b752257c8a7c3da99"
     },
     "js/logbrew-svelte": {
       "share": 100.0,
@@ -1415,7 +1415,7 @@
       },
       "method": "SwiftPM app with LogBrew and LogBrewCrash: one run crashes on an out-of-range index under KSCrash capture with a correlation snapshot and breadcrumbs, the next run replays it, then setVisitSource with the campaign link that opened the app, LogBrewLogger, task-local session and user, a continued W3C trace, LogBrewURLSessionTracer for one request that succeeds against a local backend and one that fails to connect (its onRequestError builds the issue with IssueAttributes.fromError), a breadcrumb, an explicit metric, and HTTPTransport to the collector",
       "probe": "tools/capture-matrix/probes/swift/logbrew-swift",
-      "inputs": "cd9d07885b45c4b6003c367004974650d2b42cda6218639a73d0bc3d7766824d"
+      "inputs": "770f4db4f6cbbc42d81acb529f25e7dbfd4624a12a1af49f56f88d1e5c82c0fe"
     },
     "unity/logbrew-unity": {
       "share": 92.3,
