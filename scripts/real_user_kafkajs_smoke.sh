@@ -41,6 +41,7 @@ test -f "$node_tgz"
 test -f "$kafkajs_tgz"
 
 tar -tzf "$kafkajs_tgz" > "$tmp_dir/kafkajs-tarball.txt"
+npm_refuse_child_process "$kafkajs_tgz"
 grep -q '^package/README.md$' "$tmp_dir/kafkajs-tarball.txt"
 grep -q '^package/index.js$' "$tmp_dir/kafkajs-tarball.txt"
 grep -q '^package/index.cjs$' "$tmp_dir/kafkajs-tarball.txt"

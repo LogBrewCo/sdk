@@ -850,11 +850,11 @@
       "missing": [],
       "events": {
         "issue": 2,
-        "log": 2,
+        "log": 4,
         "metric": 2,
         "span": 2
       },
-      "method": "Next.js 16 App Router production build (next build, next start) with the documented instrumentation onRequestError hook with its user hook, wrapped Route Handlers with request metrics and the request user, and Pino capture from @logbrew/node; one route that succeeds, one that throws, and one server component that throws",
+      "method": "Next.js 16 App Router production build (next build, next start) with the documented instrumentation onRequestError hook with its user hook, wrapped Route Handlers with request metrics and the request user, and the documented register hook for server console warnings and errors; one route that succeeds, one that throws, and one server component that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-next",
       "inputs": "4a21a35b4d900bd9a0b0fb23188c7f1da9ed08a28d328ae471da2c7ab77082f3"
     },
@@ -1344,7 +1344,7 @@
       },
       "method": "Flask 3 app with init_logbrew, an HttpTransport, capture_request_metrics, LogBrewLoggingHandler on app.logger, and set_logbrew_user in a before_request hook; one request that succeeds and one that raises, through Werkzeug's test client",
       "probe": "tools/capture-matrix/probes/python/logbrew_flask",
-      "inputs": "54f92d9358f8204e13eea9c9631c839067f30a23d2328b8117c48bd0d567b03e"
+      "inputs": "72ba42d0be3bf6b26a5a488804f4e37d6ecc5554076c731f68e97152214bc084"
     },
     "python/logbrew_py": {
       "share": 100.0,

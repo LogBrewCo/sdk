@@ -43,6 +43,7 @@ test -f "$browser_tgz"
 test -f "$react_tgz"
 
 tar -tzf "$react_tgz" > "$tmp_dir/react-tarball.txt"
+npm_refuse_child_process "$react_tgz"
 grep -q '^package/README.md$' "$tmp_dir/react-tarball.txt"
 grep -q '^package/browser.js$' "$tmp_dir/react-tarball.txt"
 grep -q '^package/browser.cjs$' "$tmp_dir/react-tarball.txt"

@@ -6,7 +6,7 @@
 
 Next.js App Router helpers for the public LogBrew JavaScript SDK.
 
-This package is intentionally thin. It creates server-side LogBrew clients, observes App Router request errors through Next.js instrumentation, wraps Route Handlers, captures successful route requests and thrown route errors, and still keeps manual event creation available through the route helpers.
+This package is intentionally thin. It creates server-side LogBrew clients, observes App Router request errors, server logs, and process crashes through Next.js instrumentation, wraps Route Handlers, captures successful route requests and thrown route errors, and still keeps manual event creation available through the route helpers.
 
 ## Install
 
@@ -182,6 +182,40 @@ that route request.
 `notFound()`, `forbidden()`, and `unauthorized()` inside a wrapped Route Handler are not issues: they describe the request, not a failure in your app. Next.js still sends its 404, 403, or 401 response, and the wrapper records the request with that status. Other thrown errors stay issues even when they carry a 4xx `status`, because Next.js answers them with a 500. Set `captureClientErrors: true` to report those three as issues too.
 
 `redirect()` and `permanentRedirect()` inside a wrapped Route Handler are not issues either. Next.js still sends its 307 or 308 response, and the wrapper records the request with that status. The wrapper does not record the redirect destination. `captureClientErrors` does not change this.
+
+## Server Logs and Process Crashes
+
+Export `register` from the same `instrumentation.ts` file to send server logs
+and process crashes:
+
+```ts
+// instrumentation.ts
+import {
+  createLogBrewNextRegister,
+  createLogBrewNextRequestErrorHandler
+} from "@logbrew/next/instrumentation";
+
+export const register = createLogBrewNextRegister();
+export const onRequestError = createLogBrewNextRequestErrorHandler();
+```
+
+Next.js calls `register` once when a server instance starts. In the Node.js
+runtime, the hook sends each server `console.warn` and `console.error` call as a
+log, and each uncaught exception and unhandled rejection as an issue. Console
+output stays the same. Logs and issues carry the same release, environment, and
+service as `onRequestError` issues. The log message is the text of the console
+call, so keep keys and personal data out of console messages.
+
+The hook reads `LOGBREW_SERVER_API_KEY` and removes spaces and line breaks
+around the key. Pass `serverApiKey` to set the key in code. Without a key, the hook does nothing, so `next build` and local runs
+without a key work as before. In the Edge runtime, the hook does nothing and
+loads no modules. The hook never throws. It reports a setup or capture failure
+through `onCaptureError`.
+
+The hook does not change whether a crash ends the process. Before Node.js
+exits, the hook waits at most 2 seconds to send the issue. Set
+`includeErrorStack: true` only when raw stack text in issues and logs is
+acceptable.
 
 ## App Router Route Handler
 

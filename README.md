@@ -76,7 +76,7 @@ npm install @logbrew/sdk @logbrew/node @logbrew/browser @logbrew/vue @logbrew/nu
 | Svelte | [`@logbrew/svelte`](js/logbrew-svelte) | Svelte context and error helpers |
 | React | [`@logbrew/react`](js/logbrew-react) | Provider, hook, error boundary, handled error helpers |
 | React Native | [`@logbrew/react-native`](js/logbrew-react-native) | Hosted fetch delivery, app-private offline/restart queueing, mobile context, handled errors, and app-owned Promise rejection reports |
-| Next.js | [`@logbrew/next`](js/logbrew-next) | App Router request-error instrumentation, Route Handler capture, and release artifacts |
+| Next.js | [`@logbrew/next`](js/logbrew-next) | App Router request-error instrumentation, server logs and process crashes, Route Handler capture, and release artifacts |
 | Python | [`logbrew-sdk`](python/logbrew_py) | Core client, delivery, logging, shared telemetry context, and typed exception/stack/breadcrumb diagnostics |
 | Python / Celery | [`logbrew-sdk[celery]`](python/logbrew_py#automatic-celery-spans) | App-scoped producer/worker spans and typed privacy-bounded unexpected-failure issues |
 | Python / RQ | [`logbrew-sdk[rq]`](python/logbrew_py#automatic-rq-spans) | Instance-scoped producer/worker correlation, linked application logs, and final-failure issues |
