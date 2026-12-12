@@ -104,9 +104,9 @@ namespace LogBrew
 
         private static bool IsFailed(Activity activity)
         {
-            if (activity.Status == ActivityStatusCode.Error)
+            if (activity.Status != ActivityStatusCode.Unset)
             {
-                return true;
+                return activity.Status == ActivityStatusCode.Error;
             }
 
             var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);

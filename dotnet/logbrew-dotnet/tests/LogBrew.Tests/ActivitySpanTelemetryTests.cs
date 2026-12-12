@@ -20,6 +20,8 @@ internal static class ActivitySpanTelemetryTests
         tests++;
         CaptureKeepsExplicitOtelOkStatusWithExceptionEvents();
         tests++;
+        CaptureRespectsActivityStatusCodePrecedence();
+        tests++;
         CaptureCopiesExplicitResourceContextSafely();
         tests++;
         CaptureCopiesSafeResourceConventionTags();
@@ -292,6 +294,76 @@ internal static class ActivitySpanTelemetryTests
         }
 
         Require(!payload.Contains("card=sample", StringComparison.Ordinal), "expected explicit OK exception detail to be omitted");
+    }
+
+    private static void CaptureRespectsActivityStatusCodePrecedence()
+    {
+        const string sourceName = "LogBrew.Tests.ActivityStatus";
+        using var source = new ActivitySource(sourceName);
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = candidate => string.Equals(candidate.Name, sourceName, StringComparison.Ordinal),
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        var errorClient = LogBrewClient.Create("LOGBREW_API_KEY", "activity-tests", "0.1.0");
+        using (var errorActivity = source.StartActivity("POST /checkout/{id}", ActivityKind.Server))
+        {
+            Require(errorActivity != null, "expected sampled error Activity");
+            errorActivity!.AddException(new FormatException("card=sample"));
+            errorActivity.SetStatus(ActivityStatusCode.Error);
+            errorActivity.Stop();
+
+            var options = LogBrewActivitySpanOptions.Create()
+                .WithEventIdPrefix("dotnet_activity_status_error")
+                .WithTimestampProvider(() => "2026-06-02T10:00:21Z");
+            Require(LogBrewActivitySpanTelemetry.Capture(errorClient, errorActivity, options), "expected Error Activity span to be captured");
+            Require(LogBrewActivitySpanTelemetry.CaptureOutcome(errorClient, errorActivity, options), "expected Error Activity outcome to be captured");
+        }
+
+        using (var errorDoc = JsonDocument.Parse(errorClient.PreviewJson()))
+        {
+            var events = errorDoc.RootElement.GetProperty("events");
+            Require(events.GetArrayLength() == 3, "expected span, metric, and issue for Error Activity");
+            Require(events[0].GetProperty("type").GetString() == "span", "expected span event first");
+            Require(events[0].GetProperty("attributes").GetProperty("status").GetString() == "error", "expected ActivityStatusCode.Error to set span status to error");
+            Require(events[1].GetProperty("attributes").GetProperty("metadata").GetProperty("status").GetString() == "error", "expected ActivityStatusCode.Error to set metric status to error");
+            Require(events[2].GetProperty("type").GetString() == "issue", "expected issue event for Error Activity");
+        }
+
+        var okClient = LogBrewClient.Create("LOGBREW_API_KEY", "activity-tests", "0.1.0");
+        using (var okActivity = source.StartActivity("POST /checkout/{id}", ActivityKind.Server))
+        {
+            Require(okActivity != null, "expected sampled ok Activity");
+            okActivity!.SetTag("otel.status_code", "ERROR");
+            okActivity.SetTag("http.response.status_code", 503);
+            okActivity.AddEvent(new ActivityEvent(
+                "exception",
+                new DateTimeOffset(2026, 06, 02, 10, 00, 22, TimeSpan.Zero),
+                new ActivityTagsCollection
+                {
+                    { "exception.type", "System.InvalidOperationException" },
+                    { "exception.escaped", true }
+                }));
+            okActivity.SetStatus(ActivityStatusCode.Ok);
+            okActivity.Stop();
+
+            var options = LogBrewActivitySpanOptions.Create()
+                .WithEventIdPrefix("dotnet_activity_status_ok")
+                .WithTimestampProvider(() => "2026-06-02T10:00:22Z");
+            Require(LogBrewActivitySpanTelemetry.Capture(okClient, okActivity, options), "expected Ok Activity span to be captured");
+            Require(LogBrewActivitySpanTelemetry.CaptureOutcome(okClient, okActivity, options), "expected Ok Activity outcome to be captured");
+        }
+
+        using (var okDoc = JsonDocument.Parse(okClient.PreviewJson()))
+        {
+            var events = okDoc.RootElement.GetProperty("events");
+            Require(events.GetArrayLength() == 2, "expected only span and metric when ActivityStatusCode.Ok overrides error tags");
+            Require(events[0].GetProperty("type").GetString() == "span", "expected span event first for Ok Activity");
+            Require(events[0].GetProperty("attributes").GetProperty("status").GetString() == "ok", "expected ActivityStatusCode.Ok to win over error tags on span");
+            Require(events[1].GetProperty("attributes").GetProperty("metadata").GetProperty("status").GetString() == "ok", "expected ActivityStatusCode.Ok to win over error tags on metric");
+        }
     }
 
     private static void CaptureCopiesExplicitResourceContextSafely()
