@@ -331,6 +331,12 @@ updates:
       # Remove this when Python 3.10 support ends.
       - dependency-name: httpx2
         versions: [">= 2.15"]
+      # arq 0.28.0 requires redis[hiredis]>=4.2.0,<6. Without this rule,
+      # Dependabot's uv updater tries to raise redis to 6 or later in
+      # /scripts/lockfiles/python/requirements-static-tools.in, so uv pip
+      # compile fails. Remove this when arq supports redis 6 or later.
+      - dependency-name: redis
+        versions: [">= 6"]
       # The Flask, LlamaIndex, and LangChain packages name the exact Ruff version
       # in pyproject.toml (required-version), and that file ships in each source
       # distribution. Raise Ruff by hand together with a release of those
