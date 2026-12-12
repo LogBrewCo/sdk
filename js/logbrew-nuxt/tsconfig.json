@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "types": ["node", "bun"]
+  },
+  "files": ["index.cjs", "index.d.cts", "index.d.ts", "index.js", "nuxt-shims.d.ts"],
+  "include": ["**/*.js", "**/*.cjs"]
+}

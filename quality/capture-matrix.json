@@ -860,6 +860,37 @@
       "probe": "tools/capture-matrix/probes/js/logbrew-node",
       "inputs": "84374c1603489b0b2e4e1ced90aa4d15f3ab558b669b04a7c60334e1f40bfd71"
     },
+    "js/logbrew-nuxt": {
+      "share": 100.0,
+      "signals": {
+        "errors": "sent",
+        "stack": "sent",
+        "breadcrumbs": "sent",
+        "logs": "sent",
+        "requests": "sent",
+        "traces": "sent",
+        "metrics": "sent",
+        "user": "sent",
+        "session": "n/a",
+        "source": "sent",
+        "release": "sent",
+        "environment": "sent",
+        "service": "sent"
+      },
+      "not_applicable": {
+        "session": "a server request has no client session"
+      },
+      "missing": [],
+      "events": {
+        "issue": 2,
+        "log": 3,
+        "metric": 5,
+        "span": 5
+      },
+      "method": "Nuxt 4 production build (nuxt build, then the Nitro Node server) with the module in nuxt.config, request metrics, the request user from a server middleware, and Pino capture from @logbrew/node; one page that renders, one API route that succeeds, one that throws, and one page that throws during the server render",
+      "probe": "tools/capture-matrix/probes/js/logbrew-nuxt",
+      "inputs": "660481a02e8c8047ad872ef9e7e75fc33d08507dbe0b88555cb27cde49967e73"
+    },
     "js/logbrew-prisma": {
       "share": 100.0,
       "signals": {

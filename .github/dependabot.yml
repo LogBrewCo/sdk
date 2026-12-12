@@ -63,6 +63,8 @@ updates:
       - /js/logbrew-next
       - /js/logbrew-next/examples
       - /js/logbrew-node
+      - /js/logbrew-nuxt
+      - /js/logbrew-nuxt/examples
       - /js/logbrew-node/examples
       - /js/logbrew-prisma
       - /js/logbrew-react

@@ -181,6 +181,7 @@ jobs:
             js/logbrew-nestjs
             js/logbrew-angular
             js/logbrew-vue
+            js/logbrew-nuxt
             js/logbrew-svelte
             js/logbrew-react
             js/logbrew-react-native
