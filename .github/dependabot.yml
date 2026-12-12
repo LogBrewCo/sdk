@@ -252,6 +252,7 @@ updates:
       - /dotnet/logbrew-dotnet/tests/LogBrew.OpenTelemetry.Tests
       - /dotnet/logbrew-dotnet/tests/LogBrew.StackExchangeRedis.Tests
       - /dotnet/logbrew-dotnet/tests/LogBrew.Tests
+      - /scripts/lockfiles/nuget/logbrew-dotnet
       - /tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew
       - /tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.AspNetCore
       - /tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.EntityFrameworkCore

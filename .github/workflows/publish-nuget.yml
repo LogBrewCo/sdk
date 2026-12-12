@@ -209,7 +209,10 @@ jobs:
           )
           while IFS=$'\t' read -r package_id project_path package_version; do
             if [[ "$package_id" == "LogBrew.HttpClient" ]]; then
-              dotnet restore dotnet/logbrew-dotnet/src/LogBrew.HttpClient/LogBrew.HttpClient.csproj
+              # The lock file takes third-party hashes from scripts/lockfiles/nuget, and the
+              # hash of the ILLink package that the SDK adds from nuget.org.
+              python3 scripts/nuget_locked.py dotnet/logbrew-dotnet/src/LogBrew.HttpClient/LogBrew.HttpClient.csproj
+              dotnet restore dotnet/logbrew-dotnet/src/LogBrew.HttpClient/LogBrew.HttpClient.csproj --locked-mode
               dotnet pack dotnet/logbrew-dotnet/src/LogBrew.HttpClient/LogBrew.HttpClient.csproj --no-restore "${httpclient_pack_args[@]}"
             else
               dotnet pack "$project_path" "${legacy_pack_args[@]}"

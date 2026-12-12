@@ -883,11 +883,8 @@ for pino_minimum in 9.11.0 10.1.0; do
   cd "$matrix_dir"
   npm init -y >/dev/null
   npm pkg set type=module >/dev/null
-  npm install --save-exact --no-audit --fund=false \
-    "$core_tgz" \
-    "$node_tgz" \
-    "pino@$pino_minimum" \
-    >/dev/null
+  npm_ci_locked "floor/pino-$pino_minimum" >/dev/null
+  npm_add_logbrew "$core_tgz" "$node_tgz" >/dev/null
 
   cat > pino-matrix.mjs <<'EOF'
 import { Writable } from "node:stream";

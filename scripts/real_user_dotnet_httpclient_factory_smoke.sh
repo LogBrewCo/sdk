@@ -466,10 +466,20 @@ cat > "$tmp_dir/NuGet.Config" <<EOF
     <add key="local" value="$tmp_dir/packages" />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
   </packageSources>
+  <packageSourceMapping>
+    <packageSource key="local">
+      <package pattern="LogBrew" />
+      <package pattern="LogBrew.*" />
+    </packageSource>
+    <packageSource key="nuget.org">
+      <package pattern="*" />
+    </packageSource>
+  </packageSourceMapping>
 </configuration>
 EOF
 
-dotnet restore "$app_dir/HttpClientFactorySmoke.csproj" --configfile "$tmp_dir/NuGet.Config" --no-cache >/dev/null
+python3 "$repo_root/scripts/nuget_locked.py" "$app_dir/HttpClientFactorySmoke.csproj" "$core_nupkg" "$httpclient_nupkg"
+dotnet restore "$app_dir/HttpClientFactorySmoke.csproj" --configfile "$tmp_dir/NuGet.Config" --no-cache --locked-mode >/dev/null
 dotnet build "$app_dir/HttpClientFactorySmoke.csproj" --configuration Release --no-restore -warnaserror >/dev/null
 
 if ! python3 - "$app_dir" "$tmp_dir/app.stdout" "$tmp_dir/app.stderr" <<'PY'
