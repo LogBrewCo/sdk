@@ -5,6 +5,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Text.Json;
 using LogBrew.Unity;
 
 namespace LogBrew.Unity.Tests
@@ -51,7 +53,11 @@ namespace LogBrew.Unity.Tests
             Run("manual_exception_chain_validates_root_evidence", ManualExceptionChainValidatesRootEvidence);
             Run("breadcrumb_buffer_is_bounded_and_clearable", BreadcrumbBufferIsBoundedAndClearable);
             Run("unity_stack_trace_parser_emits_typed_frames", UnityStackTraceParserEmitsTypedFrames);
-            Console.WriteLine("unity package tests ok (38 tests)");
+            Run("visit_source_tags_every_event_from_the_opening_link", VisitSourceTagsEveryEventFromTheOpeningLink);
+            Run("visit_source_app_tags_win_and_next_link_replaces", VisitSourceAppTagsWinAndNextLinkReplaces);
+            Run("visit_source_skips_unsafe_values_and_referrers", VisitSourceSkipsUnsafeValuesAndReferrers);
+            Run("visit_source_full_tag_set_keeps_app_tags", VisitSourceFullTagSetKeepsAppTags);
+            Console.WriteLine("unity package tests ok (42 tests)");
         }
 
         private static void Run(string name, Action test)
@@ -1471,6 +1477,96 @@ namespace LogBrew.Unity.Tests
         private static IEnumerator EmptyCoroutine()
         {
             yield break;
+        }
+
+        private static void VisitSourceTagsEveryEventFromTheOpeningLink()
+        {
+            var client = VisitSourceClient(null);
+            client.SetVisitSource(
+                "https://user@Shop.example:8443/products/42?utm_source=newsletter&utm_medium=email"
+                    + "&utm_campaign=spring+sale%21&utm_term=boots&email=ada%40example.com#reviews",
+                "https://reader@News.Example.org:8443/story/9?ref=1");
+            VisitSourceLog(client, "evt_log_open");
+            client.Issue("evt_issue_open", VisitSourceTimestamp, IssueAttributes.Create("Checkout failed", "error"));
+            client.Span(
+                "evt_span_open",
+                VisitSourceTimestamp,
+                SpanAttributes.Create("GET /products/:id", "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7", "ok"));
+
+            var expected = "referrer_domain=news.example.org,utm_campaign=spring sale!,utm_medium=email,utm_source=newsletter";
+            AssertEventTags(client, expected, expected, expected);
+        }
+
+        private static void VisitSourceAppTagsWinAndNextLinkReplaces()
+        {
+            var client = VisitSourceClient(new Dictionary<string, string> { ["utm_source"] = "partner" });
+            client.SetVisitSource("checkout://cart?utm_source=ads&utm_medium=cpc");
+            VisitSourceLog(client, "evt_log_campaign");
+            var eventContext = TelemetryContext.Create().WithTag("utm_medium", "push").Build();
+            client.Log("evt_log_event_tag", VisitSourceTimestamp, LogAttributes.Create("opened", "info").WithContext(eventContext));
+            client.SetVisitSource("checkout://orders");
+            VisitSourceLog(client, "evt_log_direct");
+
+            AssertEventTags(client, "utm_medium=cpc,utm_source=partner", "utm_medium=push,utm_source=partner", "utm_source=partner");
+        }
+
+        private static void VisitSourceSkipsUnsafeValuesAndReferrers()
+        {
+            var client = VisitSourceClient(null);
+            var link = "https://shop.example/?utm_source=" + new string('a', 101) + "&utm_source=second&utm_medium="
+                + string.Concat(Enumerable.Repeat("%F0%9F%8D%BA", 100)) + "&utm_campaign=%20%0A";
+            client.SetVisitSource(link, "https://SHOP.example/home");
+            VisitSourceLog(client, "evt_log_same_site");
+            client.SetVisitSource(link, "android-app://com.example.reader");
+            VisitSourceLog(client, "evt_log_app_referrer");
+            client.SetVisitSource("https://shop.example/?utm_source=%E0%A4%A&utm_medium=email&utm_campaign=%FF", "not a link");
+            VisitSourceLog(client, "evt_log_malformed");
+            client.SetVisitSource("https://shop.example/?utm_source=bell%07ring&utm_medium=email&utm_campaign=50%off");
+            VisitSourceLog(client, "evt_log_control");
+            client.SetVisitSource("not a link");
+            VisitSourceLog(client, "evt_log_not_a_link");
+            client.SetVisitSource(string.Empty);
+            VisitSourceLog(client, "evt_log_no_link");
+
+            var beers = "utm_medium=" + string.Concat(Enumerable.Repeat("\U0001F37A", 100));
+            AssertEventTags(client, beers, beers, "utm_medium=email", "utm_medium=email", string.Empty, string.Empty);
+            ExpectArgumentNull("link", () => client.SetVisitSource(null!));
+        }
+
+        private static void VisitSourceFullTagSetKeepsAppTags()
+        {
+            var appTags = Enumerable.Range(1, 30).ToDictionary(index => "tag_" + index.ToString(CultureInfo.InvariantCulture), _ => "value");
+            var client = VisitSourceClient(appTags);
+            client.SetVisitSource("https://shop.example/?utm_source=ads&utm_medium=cpc&utm_campaign=spring");
+            VisitSourceLog(client, "evt_log_full");
+
+            AssertEventTags(client, string.Join(",", appTags.OrderBy(tag => tag.Key, StringComparer.Ordinal).Select(tag => tag.Key + "=" + tag.Value)));
+        }
+
+        private const string VisitSourceTimestamp = "2026-12-12T10:00:00Z";
+
+        private static LogBrewClient VisitSourceClient(Dictionary<string, string>? tags)
+        {
+            var context = tags == null ? null : TelemetryContext.Create().WithTags(tags).Build();
+            return LogBrewUnity.CreateClient("LOGBREW_API_KEY", "logbrew-unity-tests", context: context, includeAutomaticContext: false);
+        }
+
+        private static void VisitSourceLog(LogBrewClient client, string id)
+        {
+            client.Log(id, VisitSourceTimestamp, LogAttributes.Create("opened", "info"));
+        }
+
+        private static void AssertEventTags(LogBrewClient client, params string[] expected)
+        {
+            using var body = JsonDocument.Parse(client.PreviewJson());
+            var actual = body.RootElement.GetProperty("events").EnumerateArray().Select(item =>
+                item.GetProperty("attributes").TryGetProperty("context", out var context) && context.TryGetProperty("tags", out var tags)
+                    ? string.Join(",", tags.EnumerateObject().Select(tag => tag.Name + "=" + tag.Value.GetString()))
+                    : string.Empty).ToArray();
+            if (!actual.SequenceEqual(expected, StringComparer.Ordinal))
+            {
+                throw new InvalidOperationException("expected tags [" + string.Join(" | ", expected) + "] but was [" + string.Join(" | ", actual) + "]");
+            }
         }
 
         private static void AssertContains(string haystack, string needle)

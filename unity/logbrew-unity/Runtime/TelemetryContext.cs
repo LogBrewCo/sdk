@@ -78,6 +78,28 @@ namespace LogBrew.Unity
                 MergeTags(baseContext.tags, overrideContext.tags));
         }
 
+        /// <summary>Adds the source under the context's own tags, unless the result would exceed the tag limit.</summary>
+        internal static TelemetryContext? WithVisitSource(TelemetryContext? context, Dictionary<string, string> source)
+        {
+            if (source.Count == 0)
+            {
+                return context;
+            }
+
+            var merged = new Dictionary<string, string>(source, StringComparer.Ordinal);
+            if (context?.tags != null)
+            {
+                foreach (var tag in context.tags)
+                {
+                    merged[tag.Key] = tag.Value;
+                }
+            }
+
+            return merged.Count > TelemetryContextValue.MaxTags
+                ? context
+                : new TelemetryContext(context?.resource, context?.trace, context?.session, context?.subject, SortTags(merged));
+        }
+
         internal static TelemetryContext WithTrace(TelemetryContext? context, LogBrewTraceContext traceContext)
         {
             if (traceContext == null)
@@ -440,7 +462,7 @@ namespace LogBrew.Unity
         private const int MaxIdLength = 200;
         private const int MaxStringLength = 256;
         private const int MaxTagKeyLength = 64;
-        private const int MaxTags = 32;
+        internal const int MaxTags = 32;
 
         internal static string RequiredString(string value, string label)
         {
@@ -543,7 +565,7 @@ namespace LogBrew.Unity
             return normalized;
         }
 
-        private static bool HasValidCodePoints(string value, int maxCodePoints)
+        internal static bool HasValidCodePoints(string value, int maxCodePoints)
         {
             var count = 0;
             for (var index = 0; index < value.Length; index++)

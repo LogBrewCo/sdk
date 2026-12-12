@@ -20,6 +20,11 @@ var defaults = TelemetryContext.Create()
         .Build())
     .Build();
 var client = LogBrewUnity.CreateClient("LOGBREW_API_KEY", "checkout-game", context: defaults);
+if (!string.IsNullOrEmpty(Application.absoluteURL))
+{
+    client.SetVisitSource(Application.absoluteURL);
+}
+
 var scene = UnityContext.Create().WithPlatform("ios").WithSceneName("Checkout");
 
 Application.logMessageReceived += (condition, stackTrace, type) =>
