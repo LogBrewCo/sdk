@@ -366,6 +366,9 @@ static void OpenTelemetryProcessorSendsFailedRequestOutcome()
 
     var spans = events.FindAll(item => item.GetProperty("type").GetString() == "span");
     var requestSpan = spans.Find(item => item.GetProperty("attributes").GetProperty("name").GetString() == "POST /checkout/{cartId}").GetProperty("attributes");
+    var paymentSpan = spans.Find(item => item.GetProperty("attributes").GetProperty("name").GetString() == "POST").GetProperty("attributes");
+    Require(requestSpan.GetProperty("status").GetString() == "error", "expected failed status on request span");
+    Require(paymentSpan.GetProperty("status").GetString() == "error", "expected failed status on client span");
     var issues = events.FindAll(item => item.GetProperty("type").GetString() == "issue");
     var metrics = events.FindAll(item => item.GetProperty("type").GetString() == "metric");
     var logs = events.FindAll(item => item.GetProperty("type").GetString() == "log");

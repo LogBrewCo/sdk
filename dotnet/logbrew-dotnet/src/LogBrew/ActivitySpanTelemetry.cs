@@ -595,6 +595,16 @@ namespace LogBrew
 
         private static string StatusFromActivity(Activity activity, Dictionary<string, object?> spanMetadata)
         {
+            if (activity.Status == ActivityStatusCode.Ok)
+            {
+                return "ok";
+            }
+
+            if (activity.Status == ActivityStatusCode.Error)
+            {
+                return "error";
+            }
+
             var explicitOtelOk = false;
             foreach (var tag in activity.TagObjects)
             {
