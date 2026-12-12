@@ -41,7 +41,10 @@ jobs:
           chmod +x "$RUNNER_TEMP/osv-scanner"
           report="$RUNNER_TEMP/advisories.txt"
           status=0
-          "$RUNNER_TEMP/osv-scanner" scan source --recursive --allow-no-lockfiles --verbosity warn . >"$report" 2>&1 || status=$?
+          # Read pom.xml dependencies from Maven Central. deps.dev lists a new
+          # release up to days later, so logbrew-kotlin-okhttp fails to resolve
+          # its logbrew-kotlin dependency after each Kotlin release.
+          "$RUNNER_TEMP/osv-scanner" scan source --recursive --allow-no-lockfiles --data-source=native --verbosity warn . >"$report" 2>&1 || status=$?
           cat "$report"
           delimiter="report_$RANDOM$RANDOM"
           { echo "report<<$delimiter"; tail -c 60000 "$report"; echo; echo "$delimiter"; } >>"$GITHUB_OUTPUT"
