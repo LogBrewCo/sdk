@@ -55,9 +55,10 @@ type TelemetryContext = {
 };
 
 /**
- * Add where the browser tab session came from to `context.tags`: `utm_source`, `utm_medium`, and
- * `utm_campaign` from the landing URL and `referrer_domain` from an outside referring site. The first
- * page of the session sets them in `sessionStorage`; later pages keep them. Tags in `context` win.
+ * Add where the browser tab session came from to `context.tags`: `utm_source`, `utm_medium`,
+ * `utm_campaign`, and `googsrc` from the landing URL and `referrer_domain` from an outside
+ * referring site. The first page of the session sets them in `sessionStorage`; later pages keep
+ * them. Tags in `context` win.
  */
 declare function addBrowserAttributionContext(
   context: TelemetryContext | undefined,

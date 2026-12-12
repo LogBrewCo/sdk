@@ -77,8 +77,9 @@ type LogBrewBrowserOptions = CreateLogBrewBrowserClientConfig & FetchTransportCo
   captureUnhandledRejections?: boolean | undefined;
   capturePageViews?: boolean | undefined;
   /**
-   * Tag every event with the landing URL's utm_source, utm_medium, and utm_campaign and the referring
-   * site's host name, kept for the browser tab session. Defaults to true. App-supplied tags win.
+   * Tag every event with the landing URL's utm_source, utm_medium, utm_campaign, and googsrc
+   * parameters and the referring site's host name, kept for the browser tab session. Defaults to
+   * true. App-supplied tags win.
    */
   captureAttribution?: boolean | undefined;
   flushOnCapture?: boolean | undefined;
