@@ -1468,7 +1468,7 @@
       },
       "method": "SwiftPM app with LogBrew and LogBrewCrash: one run crashes on an out-of-range index under KSCrash capture with a correlation snapshot and breadcrumbs, the next run replays it, then setVisitSource with the campaign link that opened the app, LogBrewLogger, task-local session and user, a continued W3C trace, LogBrewURLSessionTracer for one request that succeeds against a local backend and one that fails to connect (its onRequestError builds the issue with IssueAttributes.fromError), a breadcrumb, an explicit metric, and HTTPTransport to the collector",
       "probe": "tools/capture-matrix/probes/swift/logbrew-swift",
-      "inputs": "770f4db4f6cbbc42d81acb529f25e7dbfd4624a12a1af49f56f88d1e5c82c0fe"
+      "inputs": "896dac59b55ad7459058548484f9008f730f96a16b52e407f62aa74eafd4af25"
     },
     "unity/logbrew-unity": {
       "share": 100.0,

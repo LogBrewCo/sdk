@@ -176,6 +176,8 @@ Nothing else from the link or the referrer is read: no other query values, no pa
 
 Use `IssueAttributes.fromError(...)` for a handled Swift error. It records the dynamic error type, a stable mechanism and handled state, and a safe call-site frame using `#fileID`, `#line`, `#column`, and `#function`. Bridged `NSError` underlying and aggregate errors become a bounded parent-first exception chain; automatic descriptions are marked redacted rather than copied, child stack absence is explicit, and cycles or the eight-node cap set the truncation receipt. It deliberately does not format the error, copy its description, capture raw stack text, read locals or arguments, or send an absolute source path. Pass an explicit `message` only when the application has approved that value for display. See the shared [exception-chain contract](../../README.md#exception-chains).
 
+When the error is a PostgresNIO `PSQLError` from the database server, such as a Vapor or Fluent query error, `fromError` also records the SQLSTATE code and the constraint name. They go in metadata as `db.response.status_code` (for example `23505`) and `db.constraint.name`, with `db.system.name` set to `postgresql`, and in `evidence.likelyRootCause` as `PostgreSQL SQLSTATE 23505 on constraint users_email_key`. The issue view and `logbrew explain issue` then show the database cause. The server message, detail, hint, and query stay out because they can contain row values. Metadata keys and a `likelyRootCause` that you pass yourself take priority. LogBrew does not add a PostgresNIO dependency for this.
+
 ```swift
 enum CheckoutError: Error {
     case authorizationDeclined
