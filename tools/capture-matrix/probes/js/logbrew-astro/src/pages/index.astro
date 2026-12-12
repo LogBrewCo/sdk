@@ -1,0 +1,17 @@
+<html>
+  <head><title>Shop</title></head>
+  <body>
+    <button id="pay">Pay</button>
+    <script>
+      document.querySelector("#pay")?.addEventListener("click", () => {
+        console.warn("payment step failing");
+        throw new Error("payment declined");
+      });
+      setTimeout(async () => {
+        console.info("checkout started");
+        await (await fetch("/checkout/cart-1")).text();
+        document.querySelector<HTMLButtonElement>("#pay")?.click();
+      }, 300);
+    </script>
+  </body>
+</html>

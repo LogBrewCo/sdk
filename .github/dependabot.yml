@@ -45,6 +45,8 @@ updates:
       - /js/logbrew-amqplib
       - /js/logbrew-angular
       - /js/logbrew-angular/examples
+      - /js/logbrew-astro
+      - /js/logbrew-astro/examples
       - /js/logbrew-aws-sqs
       - /js/logbrew-browser
       - /js/logbrew-browser/examples
@@ -198,6 +200,7 @@ updates:
       - /scripts/lockfiles/npm/browser-fake-intake
       - /scripts/lockfiles/npm/bullmq
       - /scripts/lockfiles/npm/capture-matrix-js
+      - /scripts/lockfiles/npm/capture-matrix-js-astro
       - /scripts/lockfiles/npm/express
       - /scripts/lockfiles/npm/fastify
       - /scripts/lockfiles/npm/js

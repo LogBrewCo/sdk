@@ -1,0 +1,4 @@
+family = "js_astro"
+method = "Astro 7 site with the documented integration in astro.config (client key, service, release, environment, anonymous visitor ID, console logs, fetch spans, and the server middleware) and the @astrojs/node adapter, built with astro build and served by its standalone server; the prerendered page opens under happy-dom on a campaign URL, logs to the console, calls an on-demand endpoint, and a click handler throws; one on-demand page that sets the request user renders and one throws"
+run = ["node", "probe.mjs"]
+inputs = ["js/logbrew-astro", "js/logbrew-browser", "js/logbrew-node", "js/logbrew-js"]

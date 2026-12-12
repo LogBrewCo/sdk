@@ -203,6 +203,15 @@
           },
           {
             "from": "file",
+            "name": [
+              "LogBrewAstroClientOptions",
+              "LogBrewAstroMiddlewareOptions",
+              "LogBrewAstroOptions",
+              "LogBrewAstroRequestContext"
+            ]
+          },
+          {
+            "from": "file",
             "name": "LogBrewClient",
             "path": "../logbrew-js/types/client.d.ts"
           },
@@ -621,6 +630,7 @@
     },
     {
       "files": [
+        "logbrew-astro/examples/astro.config.mjs",
         "logbrew-*/index.cjs",
         "logbrew-*/index.d.cts",
         "logbrew-*/index.d.ts",
@@ -670,6 +680,7 @@
         "logbrew-amqplib/**",
         "logbrew-kafkajs/**",
         "logbrew-fastify/**",
+        "logbrew-astro/**",
         "logbrew-hono/**",
         "logbrew-nuxt/test/**",
         "logbrew-nuxt/nuxt-shims.d.ts",
@@ -742,6 +753,7 @@
     },
     {
       "files": [
+        "logbrew-astro/test/preload.js",
         "logbrew-hono/test/preload.js",
         "logbrew-nuxt/test/*.js",
         "logbrew-js/examples/*",
