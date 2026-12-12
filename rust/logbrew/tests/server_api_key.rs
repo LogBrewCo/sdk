@@ -1,4 +1,5 @@
 //! Server API key resolution. Each environment case runs in a child test process.
+#![cfg(test)]
 #![cfg(feature = "http")]
 use logbrew::{HttpTransport, HttpTransportConfig, LogBrewClient, LogEvent};
 use std::env;
@@ -19,17 +20,15 @@ fn sent_request(explicit_key: Option<&str>) -> (String, String) {
         let (mut authorization, mut content_length) = (String::new(), 0);
         loop {
             let mut line = String::new();
-            reader.read_line(&mut line).unwrap();
-            let Some((name, value)) = line.trim_end().split_once(": ") else {
-                if line.trim_end().is_empty() {
-                    break;
+            if reader.read_line(&mut line).unwrap() == 0 || line.trim_end().is_empty() {
+                break;
+            }
+            if let Some((name, value)) = line.trim_end().split_once(": ") {
+                match name.to_ascii_lowercase().as_str() {
+                    "authorization" => value.clone_into(&mut authorization),
+                    "content-length" => content_length = value.parse().unwrap(),
+                    _ => {}
                 }
-                continue;
-            };
-            match name.to_ascii_lowercase().as_str() {
-                "authorization" => value.clone_into(&mut authorization),
-                "content-length" => content_length = value.parse().unwrap(),
-                _ => {}
             }
         }
         let mut body = vec![0; content_length];
@@ -84,8 +83,8 @@ fn server_api_key_resolution() {
             let (authorization, body) = sent_request(None);
             assert_eq!(authorization, "Bearer env-server-key");
             assert!(body.contains("\"evt_server_key_001\""), "{body}");
-            let (authorization, _) = sent_request(Some(" explicit-key\r\n"));
-            assert_eq!(authorization, "Bearer explicit-key");
+            let (explicit_authorization, _) = sent_request(Some(" explicit-key\r\n"));
+            assert_eq!(explicit_authorization, "Bearer explicit-key");
         }
         Some("missing_key") => {
             let error = LogBrewClient::builder("logbrew-rust-test", "1.0.0")
