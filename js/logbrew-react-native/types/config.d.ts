@@ -21,6 +21,15 @@ type ReactNativeAppStateLike = {
   ) => { remove(): void } | (() => void);
 };
 
+/** React Native's `Linking` module, or an object with the same 2 methods. */
+type ReactNativeLinkingLike = {
+  getInitialURL?: () => Promise<string | null | undefined> | string | null | undefined;
+  addEventListener: (
+    type: "url",
+    listener: (event: { url: string }) => void
+  ) => { remove(): void } | (() => void) | void;
+};
+
 type CreateLogBrewReactNativeClientConfig = {
   automaticDelivery?: boolean;
   apiKey?: string;
@@ -82,6 +91,7 @@ export type {
   ReactNativeFetchLike,
   ReactNativeFetchResponseLike,
   ReactNativeFetchTransportConfig,
+  ReactNativeLinkingLike,
   ReactNativePlatformLike
 };
 export {

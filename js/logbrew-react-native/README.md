@@ -735,6 +735,29 @@ The package ships a `react-native` entry that binds platform state and linked na
 
 While a trace is active (see `withLogBrewTrace()` below), every event from the client carries it in `context.trace`, and `captureReactNativeError()` puts the trace that you pass in `context.trace` of the issue.
 
+## Campaign Attribution
+
+Call `createReactNativeVisitSourceListener(client, Linking)` one time after you create the client. It reads the link that opened the app from `Linking.getInitialURL()` and each later link from the `url` event. The client then reads `utm_source`, `utm_medium`, and `utm_campaign` from the link. These values become the `utm_source`, `utm_medium`, and `utm_campaign` tags on every later event. This is the app version of the landing page that the browser SDK reads.
+
+```js
+import { Linking } from "react-native";
+import { createReactNativeVisitSourceListener } from "@logbrew/react-native";
+
+const stopVisitSource = createReactNativeVisitSourceListener(client, Linking);
+```
+
+`Linking` does not give the referring web page. When your app gets it in a different way, call `setReactNativeVisitSource()` with the link and the referrer:
+
+```js
+import { setReactNativeVisitSource } from "@logbrew/react-native";
+
+setReactNativeVisitSource(client, url, { referrer: "https://news.example.org/story" });
+```
+
+The host name of the referrer becomes the `referrer_domain` tag when the referrer is a web page on a host that is not the link's own. Each link replaces the source of the previous link, so a link without campaign values clears it. A start from the home screen has no link and changes nothing.
+
+Nothing else from the link or the referrer is read: no other query values, no path, no referrer path, and no value longer than 100 characters. Tags you set in the client `context` or in an event `context` win over these. When the tags of the client `context` and the source together are more than 32, events keep only the client tags. An event with its own tags counts toward the same limit of 32: the client rejects an event whose tags, client tags, and source tags together are more than 32. The client records nothing until you call one of these functions.
+
 ## Trace Propagation
 
 Use an active trace when one product operation should connect screen views, logs, handled errors, actions, network milestones, explicit spans, and outbound request headers. `createReactNativeTraceContext()` continues a valid W3C `traceparent` with a fresh local span ID and falls back to a local root when the incoming value is missing or malformed.

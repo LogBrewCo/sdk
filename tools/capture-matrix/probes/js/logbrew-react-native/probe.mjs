@@ -22,6 +22,7 @@ const {
   createLogBrewReactNativeClient,
   createReactNativeFetchTransport,
   createReactNativeTraceContext,
+  createReactNativeVisitSourceListener,
   withLogBrewTrace
 } = await import("@logbrew/react-native");
 const { installLogBrewReactNativeGlobalErrorHandler } = await import("@logbrew/react-native/global-errors");
@@ -52,6 +53,11 @@ const navigationContainer = {
     return () => navigationListeners.delete(name);
   }
 };
+// The app opens from a campaign link, the way Linking reports it.
+const linking = {
+  getInitialURL: async () => "https://shop.example/checkout?utm_source=newsletter&utm_medium=email&utm_campaign=spring",
+  addEventListener: () => ({ remove() {} })
+};
 let globalHandler = () => undefined;
 const errorUtils = { getGlobalHandler: () => globalHandler, setGlobalHandler: (handler) => { globalHandler = handler; } };
 const globalObject = { fetch: globalThis.fetch.bind(globalThis) };
@@ -72,6 +78,8 @@ const client = createLogBrewReactNativeClient({
     fetchImpl: (_url, init) => fetch(endpoint, init)
   })
 });
+const visitSource = createReactNativeVisitSourceListener(client, linking);
+await new Promise((resolve) => { setImmediate(resolve); });
 const consoleCapture = installLogBrewConsoleCapture({ client, console, levels: ["info", "warn"], logger: "console" });
 const errorHandler = installLogBrewReactNativeGlobalErrorHandler({ client, errorUtils });
 const trace = createReactNativeTraceContext({ traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" });
@@ -107,6 +115,7 @@ for (const listener of appStateListeners) {
 }
 
 instrumentation.remove();
+visitSource();
 errorHandler.remove();
 consoleCapture.uninstall();
 await client.shutdown();
