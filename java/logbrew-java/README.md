@@ -111,7 +111,7 @@ public final class App {
 }
 ```
 
-Pass `null` as the key to read `LOGBREW_SERVER_API_KEY` from the environment. A key that you pass in code wins over the variable. If neither is set, `create` throws an `SdkException` with the `configuration_error` code, and its message names `LOGBREW_SERVER_API_KEY`.
+Pass `null` as the key to read `LOGBREW_SERVER_API_KEY` from the environment. A key that you pass in code wins over the variable. If neither is set, `create` throws an `SdkException` with the `configuration_error` code, and its message names `LOGBREW_SERVER_API_KEY`. The client removes spaces and line breaks from the start and end of the key, so a key file that ends with a line break works.
 
 ## Read Events Back
 

@@ -1698,7 +1698,7 @@ composer run --no-interaction smoke-laravel-logger > laravel-logger.stdout.json 
 grep -q '"type":"log"' laravel-logger.stdout.json
 grep -q '"laravelLoggerFactory":true' laravel-logger.stderr.json
 grep -q '"queueTraces":2' laravel-logger.stderr.json
-LOGBREW_SERVER_API_KEY=env-server-key composer run --no-interaction smoke-http-transport > http-transport.stdout.json 2> http-transport.stderr.json
+LOGBREW_SERVER_API_KEY=$'env-server-key\n' composer run --no-interaction smoke-http-transport > http-transport.stdout.json 2> http-transport.stderr.json
 grep -q '"httpTransport":true' http-transport.stderr.json
 grep -q '"httpAttempts":2' http-transport.stderr.json
 grep -q '"httpRequests":2' http-transport.stderr.json
@@ -1930,7 +1930,7 @@ composer run --no-interaction smoke-laravel-logger > laravel-logger-reinstall.st
 grep -q '"type":"log"' laravel-logger-reinstall.stdout.json
 grep -q '"laravelLoggerFactory":true' laravel-logger-reinstall.stderr.json
 grep -q '"queueTraces":2' laravel-logger-reinstall.stderr.json
-LOGBREW_SERVER_API_KEY=env-server-key composer run --no-interaction smoke-http-transport > http-transport-reinstall.stdout.json 2> http-transport-reinstall.stderr.json
+LOGBREW_SERVER_API_KEY=$'env-server-key\n' composer run --no-interaction smoke-http-transport > http-transport-reinstall.stdout.json 2> http-transport-reinstall.stderr.json
 grep -q '"httpTransport":true' http-transport-reinstall.stderr.json
 grep -q '"httpAttempts":2' http-transport-reinstall.stderr.json
 grep -q '"httpRequests":2' http-transport-reinstall.stderr.json

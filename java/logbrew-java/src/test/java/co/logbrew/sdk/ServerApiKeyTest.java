@@ -18,8 +18,8 @@ public final class ServerApiKeyTest {
             runChildCase(args[1]);
             return;
         }
-        runCase("env_key", "env-server-key");
-        runCase("explicit_key", "env-server-key");
+        runCase("env_key", " env-server-key\n");
+        runCase("explicit_key", " env-server-key\n");
         runCase("missing_key", " ");
         System.out.println("ServerApiKeyTest passed 3 tests");
     }
@@ -43,7 +43,7 @@ public final class ServerApiKeyTest {
                 expectSentKeys(null, "env-server-key");
                 break;
             case "explicit_key":
-                expectSentKeys("explicit-key", "explicit-key");
+                expectSentKeys(" explicit-key ", "explicit-key");
                 break;
             case "missing_key":
                 try {

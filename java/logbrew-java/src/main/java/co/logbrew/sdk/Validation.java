@@ -46,11 +46,11 @@ final class Validation {
 
     static String resolveServerApiKey(String apiKey) {
         if (apiKey != null && !apiKey.trim().isEmpty()) {
-            return apiKey;
+            return apiKey.trim();
         }
         String environmentKey = System.getenv(SERVER_API_KEY_VARIABLE);
         if (environmentKey != null && !environmentKey.trim().isEmpty()) {
-            return environmentKey;
+            return environmentKey.trim();
         }
         throw new SdkException("configuration_error", "set " + SERVER_API_KEY_VARIABLE + " or pass apiKey");
     }

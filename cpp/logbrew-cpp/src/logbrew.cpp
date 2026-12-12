@@ -151,11 +151,11 @@ void require_valid_trace_context(const TraceContext &context) {
 
 std::string resolve_server_api_key(std::string api_key) {
   if (!is_blank(api_key)) {
-    return api_key;
+    return trim_copy(api_key);
   }
   const char *environment_key = std::getenv(server_api_key_variable);
   if (environment_key != nullptr && !is_blank(environment_key)) {
-    return environment_key;
+    return trim_copy(environment_key);
   }
   throw SdkException("configuration_error", std::string("set ") + server_api_key_variable + " or pass api_key");
 }

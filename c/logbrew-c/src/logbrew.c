@@ -178,6 +178,25 @@ static LogBrewStatus require_timestamp(const char *timestamp, LogBrewError *erro
   return LOGBREW_VALIDATION_ERROR;
 }
 
+static char *copy_trimmed(const char *value) {
+  size_t length;
+  char *copy;
+  while (isspace((unsigned char)*value)) {
+    value++;
+  }
+  length = strlen(value);
+  while (length > 0U && isspace((unsigned char)value[length - 1U])) {
+    length--;
+  }
+  copy = (char *)malloc(length + 1U);
+  if (copy == NULL) {
+    return NULL;
+  }
+  memcpy(copy, value, length);
+  copy[length] = '\0';
+  return copy;
+}
+
 static char *copy_string(const char *value) {
   size_t length;
   char *copy;
@@ -675,7 +694,7 @@ LogBrewStatus logbrew_client_new_with_options(
     set_error(error, "allocation_error", "out of memory", false);
     return LOGBREW_ALLOCATION_ERROR;
   }
-  client->api_key = copy_string(config.api_key);
+  client->api_key = copy_trimmed(config.api_key);
   client->sdk_name = copy_string(config.sdk_name);
   client->sdk_version = copy_string(config.sdk_version);
   if (client->api_key == NULL || client->sdk_name == NULL || client->sdk_version == NULL) {

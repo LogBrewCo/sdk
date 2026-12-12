@@ -116,7 +116,7 @@ final class SymfonyTelemetry
         }
         $this->level = self::normalizeLevel($level);
 
-        $this->apiKey = trim(LogBrewClient::serverApiKey($apiKey) ?? '');
+        $this->apiKey = LogBrewClient::serverApiKey($apiKey) ?? '';
         $resolvedSdkVersion = trim($sdkVersion ?? self::installedSdkVersion());
         $this->sdkVersion = $resolvedSdkVersion === '' ? 'unversioned' : $resolvedSdkVersion;
         $this->timestampProvider = $timestampProvider === null ? null : Closure::fromCallable($timestampProvider);

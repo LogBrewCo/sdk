@@ -179,7 +179,7 @@ final class LaravelLoggerFactory
     /** @param array<string, mixed> $config */
     private static function apiKey(array $config): string
     {
-        return trim(LogBrewClient::serverApiKey(self::stringValue($config, 'api_key', '')) ?? '');
+        return LogBrewClient::serverApiKey(self::stringValue($config, 'api_key', '')) ?? '';
     }
 
     /** @param array<string, mixed> $config */

@@ -50,7 +50,7 @@ logbrew_recording_transport_free(&transport);
 logbrew_client_free(client);
 ```
 
-Set `api_key` to `NULL` or an empty string to read `LOGBREW_SERVER_API_KEY` from the environment. A key that you pass in code wins over the variable. If neither is set, `logbrew_client_new()` returns `LOGBREW_CONFIG_ERROR` with the `configuration_error` code, and `error.message` names `LOGBREW_SERVER_API_KEY`.
+Set `api_key` to `NULL` or an empty string to read `LOGBREW_SERVER_API_KEY` from the environment. A key that you pass in code wins over the variable. If neither is set, `logbrew_client_new()` returns `LOGBREW_CONFIG_ERROR` with the `configuration_error` code, and `error.message` names `LOGBREW_SERVER_API_KEY`. The client removes spaces and line breaks from the start and end of the key, so a key file that ends with a line break works.
 
 ## Queue Bounds
 
