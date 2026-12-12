@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/react",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "React provider, error boundary, trace, action, and network timeline helpers for LogBrew.",
   "type": "module",
   "main": "./index.cjs",
@@ -66,7 +66,7 @@
   },
   "peerDependencies": {
     "@logbrew/browser": "^0.1.25",
-    "@logbrew/sdk": "^0.1.51",
+    "@logbrew/sdk": "^0.1.56",
     "react": ">=18"
   },
   "peerDependenciesMeta": {

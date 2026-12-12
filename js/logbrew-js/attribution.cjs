@@ -9,7 +9,7 @@ const { isRecord } = require("./validation.cjs");
  */
 
 const SESSION_ITEM = "logbrew.attribution.v1";
-const CAMPAIGN_KEYS = ["utm_source", "utm_medium", "utm_campaign"];
+const ATTRIBUTION_QUERY_KEYS = ["utm_source", "utm_medium", "utm_campaign", "googsrc"];
 const MAX_VALUE_LENGTH = 100;
 const MAX_CONTEXT_TAGS = 32;
 const NO_TAGS = 0;
@@ -77,7 +77,7 @@ function safeProperty(value, key) {
 function savedTags(saved) {
   /** @type {Record<string, string>} */
   const tags = {};
-  for (const key of [...CAMPAIGN_KEYS, "referrer_domain"]) {
+  for (const key of [...ATTRIBUTION_QUERY_KEYS, "referrer_domain"]) {
     const value = cleanValue(saved[key]);
     if (value !== undefined) {
       tags[key] = value;
@@ -124,7 +124,7 @@ function landingTags(browserWindow) {
   /** @type {Record<string, string>} */
   const tags = {};
   const location = parseUrl(safeProperty(safeProperty(browserWindow, "location"), "href"));
-  for (const key of CAMPAIGN_KEYS) {
+  for (const key of ATTRIBUTION_QUERY_KEYS) {
     const value = cleanValue(location?.searchParams.get(key));
     if (value !== undefined) {
       tags[key] = value;

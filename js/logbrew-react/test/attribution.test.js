@@ -8,13 +8,13 @@ const scenario = `
   const landing = {
     addEventListener() {},
     document: { referrer: "https://forum.example.org/t/gardens/4821?page=2", visibilityState: "visible" },
-    location: { href: "https://shop.example.test/checkout?utm_source=newsletter&utm_medium=email&utm_campaign=spring&email=a%40b.test", pathname: "/checkout" },
+    location: { href: "https://shop.example.test/checkout?utm_source=newsletter&utm_medium=email&utm_campaign=spring&googsrc=ai-uk&email=a%40b.test", pathname: "/checkout" },
     navigator: { userAgent: "test" },
     removeEventListener() {},
     sessionStorage: { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => { values.set(key, String(value)); } }
   };
   const tagsOf = (client) => JSON.parse(client.previewJson()).events.map(({ attributes }) => attributes.context?.tags);
-  const visit = { referrer_domain: "forum.example.org", utm_campaign: "spring", utm_medium: "email", utm_source: "newsletter" };
+  const visit = { googsrc: "ai-uk", referrer_domain: "forum.example.org", utm_campaign: "spring", utm_medium: "email", utm_source: "newsletter" };
   const sources = (client) => [...new Set(tagsOf(client).map((tags) => JSON.stringify(tags)))];
 
   const server = createLogBrewReactClient({ clientKey: "LOGBREW_CLIENT_KEY", session: false });

@@ -41,7 +41,7 @@ Route changes in single-page apps are explicit. Use `installLogBrewBrowserNaviga
 
 For browser apps, prefer a browser-scoped public key through `clientKey`. `apiKey` is still accepted for compatibility with lower-level SDK examples.
 
-By default, browser metadata keeps the current path without query string or hash. The only query values the SDK reads are the three UTM campaign values described in [Campaign Attribution](#campaign-attribution). It does not include document title or user agent unless `includeDocumentTitle` or `includeUserAgent` is enabled. Pass a low-cardinality `metadata.routeTemplate` when a concrete path contains identifiers and should group under a stable analytics surface. Pass `sanitizeMetadata(metadata, kind)` to remove or rewrite metadata before events are queued.
+By default, browser metadata keeps the current path without query string or hash. The only query values the SDK reads are `utm_source`, `utm_medium`, `utm_campaign`, and `googsrc`, described in [Campaign Attribution](#campaign-attribution). It does not include document title or user agent unless `includeDocumentTitle` or `includeUserAgent` is enabled. Pass a low-cardinality `metadata.routeTemplate` when a concrete path contains identifiers and should group under a stable analytics surface. Pass `sanitizeMetadata(metadata, kind)` to remove or rewrite metadata before events are queued.
 
 Set `flushOnOnline: false`, `flushOnPageHide: false`, or `flushOnVisibilityHidden: false` if your app wants to own lifecycle or connectivity delivery itself.
 
@@ -49,7 +49,7 @@ Lifecycle delivery never uses `sendBeacon`, a custom transport, or a fetch trans
 
 ## Campaign Attribution
 
-`installLogBrewBrowser()` records where a visit came from. On the first page of a browser tab session it reads `utm_source`, `utm_medium`, and `utm_campaign` from the page URL and the host name of the referring site, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on every event of that session, including page views, actions, and errors. Later pages in the same tab keep the first values.
+`installLogBrewBrowser()` records where a visit came from. On the first page of a browser tab session it reads `utm_source`, `utm_medium`, `utm_campaign`, and `googsrc` from the page URL and the host name of the referring site, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, `googsrc`, and `referrer_domain` tags on every event of that session, including page views, actions, and errors. Later pages in the same tab keep the first values. `tag.googsrc` separates Google AI clicks from regular Google search visits.
 
 Nothing else from the URL or the referrer is read: no other query parameters, no referrer path, and no values longer than 100 characters. Tags you pass in `context.tags` win over these. Set `captureAttribution: false` to turn this off.
 

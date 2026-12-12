@@ -89,3 +89,80 @@ test("direct visits, explicit app tags, and captureAttribution false respect pre
     assert.deepEqual(eventTags(disabled), [undefined], format);
   }
 });
+
+test("googsrc separates Google AI clicks from regular search visits across a tab session", () => {
+  const cases = [
+    {
+      href: "https://shop.example/pricing?googsrc=ai-uk",
+      referrer: "https://www.google.co.uk/",
+      expected: { googsrc: "ai-uk", referrer_domain: "www.google.co.uk" },
+      persist: true
+    },
+    {
+      href: "https://shop.example/pricing",
+      referrer: "https://www.google.co.uk/",
+      expected: { referrer_domain: "www.google.co.uk" },
+      persist: false
+    },
+    {
+      href: "https://shop.example/pricing?utm_source=x&googsrc=ai-uk",
+      referrer: "https://www.google.co.uk/",
+      expected: { googsrc: "ai-uk", referrer_domain: "www.google.co.uk", utm_source: "x" },
+      persist: false
+    },
+    {
+      href: `https://shop.example/pricing?googsrc=${"a".repeat(101)}`,
+      referrer: "https://www.google.co.uk/",
+      expected: { referrer_domain: "www.google.co.uk" },
+      persist: false
+    },
+    {
+      href: "https://shop.example/pricing?googsrc=ai%07uk",
+      referrer: "https://www.google.co.uk/",
+      expected: { referrer_domain: "www.google.co.uk" },
+      persist: false
+    },
+    {
+      href: "https://shop.example/pricing?googsrc=%20",
+      referrer: "https://www.google.co.uk/",
+      expected: { referrer_domain: "www.google.co.uk" },
+      persist: false
+    }
+  ];
+
+  for (const [format, browser] of Object.entries(packages)) {
+    for (const entry of cases) {
+      const storage = createMemoryStorage();
+      const first = browser.installLogBrewBrowser({
+        browserWindow: createWindow(entry.href, entry.referrer, storage),
+        clientKey: "LOGBREW_BROWSER_KEY",
+        flushOnCapture: false,
+        transport: TRANSPORT
+      });
+      assert.deepEqual(eventTags(first), [entry.expected], `${format}: ${entry.href}`);
+
+      if (entry.persist) {
+        const later = browser.installLogBrewBrowser({
+          browserWindow: createWindow("https://shop.example/signup", "https://shop.example/pricing", storage),
+          clientKey: "LOGBREW_BROWSER_KEY",
+          flushOnCapture: false,
+          transport: TRANSPORT
+        });
+        assert.deepEqual(eventTags(later), [entry.expected], `${format}: persisted ${entry.href}`);
+      }
+    }
+
+    const overridden = browser.installLogBrewBrowser({
+      browserWindow: createWindow("https://shop.example/pricing?googsrc=ai-uk", "https://www.google.co.uk/"),
+      clientKey: "LOGBREW_BROWSER_KEY",
+      context: { schemaVersion: 1, tags: { googsrc: "custom" } },
+      flushOnCapture: false,
+      transport: TRANSPORT
+    });
+    assert.deepEqual(
+      eventTags(overridden),
+      [{ googsrc: "custom", referrer_domain: "www.google.co.uk" }],
+      `${format}: explicit tag wins`
+    );
+  }
+});

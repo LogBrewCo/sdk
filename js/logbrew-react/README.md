@@ -89,7 +89,7 @@ After `captureReactRouterNavigation()` or the React Router hooks record a route 
 
 ## Campaign Attribution
 
-`createLogBrewReactClient()` records where a visit came from. On the first page of a browser tab session, it reads `utm_source`, `utm_medium`, and `utm_campaign` from the page URL and the host name of the referring site, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on every event of that session. Later pages in the same tab keep the first values, and `installLogBrewBrowser()` reads the same values, so both packages report 1 source for the visit.
+`createLogBrewReactClient()` records where a visit came from. On the first page of a browser tab session, it reads `utm_source`, `utm_medium`, `utm_campaign`, and `googsrc` from the page URL and the host name of the referring site, if that site is not your own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, `googsrc`, and `referrer_domain` tags on every event of that session. Later pages in the same tab keep the first values, and `installLogBrewBrowser()` reads the same values, so both packages report 1 source for the visit.
 
 The client reads nothing else from the URL or the referrer. Tags that you set in `context.tags` win. Set `captureAttribution: false` to turn this off. A client that you create during a server render has no browser window and adds no tags.
 
