@@ -49,15 +49,31 @@ declare class LogBrewClient {
   public addBreadcrumb(breadcrumb: IssueBreadcrumbInput, timestamp?: string): void;
   /** Clear the current issue breadcrumb history and return the number removed. */
   public clearBreadcrumbs(): number;
+  /** Queue a release with an SDK-made event ID and the current time. */
+  public release(attributes: ReleaseAttributes): void;
   public release(id: string, timestamp: string, attributes: ReleaseAttributes): void;
+  /** Queue an environment with an SDK-made event ID and the current time. */
+  public environment(attributes: EnvironmentAttributes): void;
   public environment(id: string, timestamp: string, attributes: EnvironmentAttributes): void;
+  /** Queue an issue with an SDK-made event ID and the current time. */
+  public issue(attributes: IssueAttributes): void;
   public issue(id: string, timestamp: string, attributes: IssueAttributes): void;
+  /** Capture once with an SDK-made event ID and the current time, and report queue admission. */
+  public issueWithAdmission(attributes: IssueAttributes): IssueAdmission;
   /** Capture once and report queue admission. Custom issue overrides run once and return unavailable. */
   public issueWithAdmission(id: string, timestamp: string, attributes: IssueAttributes): IssueAdmission;
+  /** Queue a log with an SDK-made event ID and the current time, and keep it as a `log.<logger>` breadcrumb for the next issue. */
+  public log(attributes: LogAttributes): void;
   /** Queue a log and keep it as a `log.<logger>` breadcrumb for the next issue. */
   public log(id: string, timestamp: string, attributes: LogAttributes): void;
+  /** Queue a span with an SDK-made event ID. Its timestamp is the span start: the current time minus `durationMs`. */
+  public span(attributes: SpanAttributes): void;
   public span(id: string, timestamp: string, attributes: SpanAttributes): void;
+  /** Queue an action with an SDK-made event ID and the current time. */
+  public action(attributes: ActionAttributes): void;
   public action(id: string, timestamp: string, attributes: ActionAttributes): void;
+  /** Queue a metric with an SDK-made event ID and the current time. */
+  public metric(attributes: MetricAttributes): void;
   public metric(id: string, timestamp: string, attributes: MetricAttributes): void;
   /** Flush one queue snapshot in bounded batches while preserving concurrent captures and retry bodies. */
   public flush(transport?: Transport): Promise<TransportResponse>;

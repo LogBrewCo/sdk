@@ -127,7 +127,7 @@ const client = LogBrewClient.create({
   }
 });
 
-client.log("evt_log_001", "2026-06-02T10:00:03Z", {
+client.log({
   message: "worker started",
   level: "info",
   logger: "job-runner"
