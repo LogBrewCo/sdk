@@ -66,6 +66,132 @@ test("hidden and pagehide share one lifecycle delivery and retain later captures
   }
 });
 
+test("events captured on visibilitychange after a pagehide exit request leave at once in their own exit request", async () => {
+  const { imported, removeTempDir } = await importBrowserPackage();
+  const browserWindow = createBrowserWindow();
+  const bodies = [];
+  const exitResponses = [deferred(), deferred()];
+  const flushes = [];
+  const page = {};
+  // web-vitals reports LCP, CLS, and INP from a capture-phase listener, which runs before LogBrew's own listener.
+  browserWindow.document.addEventListener("visibilitychange", () => {
+    page.vital = imported.captureBrowserWebVital(
+      { delta: 1840, id: "v5-lcp-001", name: "LCP", rating: "needs-improvement", value: 1840 },
+      page.context,
+      { raiseCaptureErrors: true }
+    );
+  });
+  try {
+    page.context = imported.installLogBrewBrowser({
+      browserWindow,
+      captureGlobalErrors: false,
+      capturePageViews: false,
+      captureUnhandledRejections: false,
+      clientKey: CLIENT_KEY,
+      endpoint: ENDPOINT,
+      fetchImpl: async (_url, init) => {
+        bodies.push(init.body);
+        return exitResponses[bodies.length - 1].promise;
+      },
+      flushOnOnline: false,
+      onFlush(value, _context, details) {
+        flushes.push(`${details.reason}:${value.batches}`);
+      }
+    });
+    const { context } = page;
+    queueLog(context.client, "evt_browser_exit_first_001");
+    browserWindow.dispatchEvent({ type: "pagehide" });
+    await waitFor(() => bodies.length === 1);
+
+    browserWindow.document.visibilityState = "hidden";
+    browserWindow.document.dispatchEvent({ type: "visibilitychange" });
+
+    assert.equal(bodies.length, 2);
+    assert.deepEqual(eventIds(bodies[0]), ["evt_browser_exit_first_001"]);
+    assert.deepEqual(JSON.parse(bodies[1]).events.map((event) => event.type), ["span", "metric"]);
+
+    exitResponses[0].resolve(response(202));
+    await waitFor(() => flushes.length === 1);
+    await nextTask();
+    assert.equal(bodies.length, 2);
+
+    exitResponses[1].resolve(response(202));
+    await waitFor(() => flushes.length === 2);
+    await page.vital;
+    assert.deepEqual(flushes, ["pagehide:1", "visibility_hidden:1"]);
+    assert.equal(bodies.length, 2);
+    assert.equal(context.client.pendingEvents(), 0);
+    assert.equal(context.client.deliveryHealth().acceptedEvents, 3);
+    context.uninstall();
+  } finally {
+    await removeTempDir();
+  }
+});
+
+test("a resumed page keeps only the exit batch that failed, and the next page exit sends it first", async () => {
+  const { imported, removeTempDir } = await importBrowserPackage();
+  try {
+    for (const failedExit of [0, 1]) {
+      const browserWindow = createBrowserWindow();
+      const bodies = [];
+      const exitResponses = [deferred(), deferred()];
+      const outcomes = [];
+      const context = imported.installLogBrewBrowser({
+        browserWindow,
+        captureGlobalErrors: false,
+        capturePageViews: false,
+        captureUnhandledRejections: false,
+        clientKey: CLIENT_KEY,
+        fetchImpl: async (_url, init) => {
+          bodies.push(init.body);
+          return exitResponses[bodies.length - 1]?.promise ?? response(202);
+        },
+        flushOnOnline: false,
+        onCaptureError(error, _context, details) {
+          outcomes.push(`${details.reason}:${error.code}`);
+        },
+        onFlush(_response, _context, details) {
+          outcomes.push(`${details.reason}:accepted`);
+        }
+      });
+      queueLog(context.client, "evt_browser_exit_pagehide_001");
+      browserWindow.dispatchEvent({ type: "pagehide" });
+      await waitFor(() => bodies.length === 1);
+      queueLog(context.client, "evt_browser_exit_hidden_001");
+      browserWindow.document.visibilityState = "hidden";
+      browserWindow.document.dispatchEvent({ type: "visibilitychange" });
+      assert.equal(bodies.length, 2);
+      assert.deepEqual(eventIds(bodies[1]), ["evt_browser_exit_hidden_001"]);
+      queueLog(context.client, "evt_browser_exit_hidden_002");
+      browserWindow.document.dispatchEvent({ type: "visibilitychange" });
+      assert.equal(bodies.length, 2);
+
+      for (const [index, exitResponse] of exitResponses.entries()) {
+        if (index === failedExit) {
+          exitResponse.reject(new TypeError("Failed to fetch"));
+        } else {
+          exitResponse.resolve(response(202));
+        }
+      }
+      await waitFor(() => outcomes.length === 2);
+      await nextTask();
+      assert.deepEqual(outcomes.toSorted(), failedExit === 0
+        ? ["pagehide:network_failure", "visibility_hidden:accepted"]
+        : ["pagehide:accepted", "visibility_hidden:network_failure"]);
+      const [failedId] = eventIds(bodies[failedExit]);
+      assert.deepEqual(eventIds(context.client.previewJson()), [failedId, "evt_browser_exit_hidden_002"]);
+
+      queueLog(context.client, "evt_browser_exit_next_001");
+      browserWindow.dispatchEvent({ type: "pagehide" });
+      await waitFor(() => context.client.pendingEvents() === 0);
+      assert.deepEqual(bodies.slice(2).flatMap(eventIds), [failedId, "evt_browser_exit_hidden_002", "evt_browser_exit_next_001"]);
+      context.uninstall();
+    }
+  } finally {
+    await removeTempDir();
+  }
+});
+
 test("lifecycle delivery defers custom and non-keepalive transports", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();
   try {
