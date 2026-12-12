@@ -3,7 +3,7 @@
   "private": true,
   "dependencies": {
     "@types/node": "26.6.11",
-    "svelte": "5.60.0",
+    "svelte": "5.60.2",
     "typescript": "7.0.2"
   }
 }
