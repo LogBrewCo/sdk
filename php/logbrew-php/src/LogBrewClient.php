@@ -1246,11 +1246,13 @@ final class LogBrewClient
     }
 
     /**
-     * Return $apiKey when it is not blank, else LOGBREW_SERVER_API_KEY, else null.
+     * Return the trimmed $apiKey when it is not blank, else the trimmed LOGBREW_SERVER_API_KEY, else null.
      */
     public static function serverApiKey(?string $apiKey): ?string
     {
-        return $apiKey !== null && trim($apiKey) !== '' ? $apiKey : self::environmentValue(self::SERVER_API_KEY_VARIABLE);
+        $key = $apiKey !== null && trim($apiKey) !== '' ? $apiKey : self::environmentValue(self::SERVER_API_KEY_VARIABLE);
+
+        return $key === null ? null : trim($key);
     }
 
     private static function resolveServerApiKey(?string $apiKey): string

@@ -178,7 +178,7 @@ PY
   done
   test -f "$intake_ready"
 
-  LOGBREW_CPP_HTTP_ENDPOINT="http://127.0.0.1:$http_port/v1/events" LOGBREW_SERVER_API_KEY=env-server-key \
+  LOGBREW_CPP_HTTP_ENDPOINT="http://127.0.0.1:$http_port/v1/events" LOGBREW_SERVER_API_KEY=$'env-server-key\n' \
     "$app_dir/build/http_app" > "$tmp_dir/http-app.stdout.json" 2> "$tmp_dir/http-app.stderr.json"
   wait "$intake_pid"
   intake_pid=""

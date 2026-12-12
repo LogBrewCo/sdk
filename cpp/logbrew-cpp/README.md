@@ -71,7 +71,7 @@ logbrew::RecordingTransport transport;
 logbrew::TransportResponse response = client.flush(transport);
 ```
 
-Pass an empty `api_key` to read `LOGBREW_SERVER_API_KEY` from the environment. A key that you pass in code wins over the variable. If neither is set, the constructor throws a `logbrew::SdkException` with the `configuration_error` code, and its message names `LOGBREW_SERVER_API_KEY`.
+Pass an empty `api_key` to read `LOGBREW_SERVER_API_KEY` from the environment. A key that you pass in code wins over the variable. If neither is set, the constructor throws a `logbrew::SdkException` with the `configuration_error` code, and its message names `LOGBREW_SERVER_API_KEY`. The client removes spaces and line breaks from the start and end of the key, so a key file that ends with a line break works.
 
 `logbrew::SdkException` exposes a stable `code()` plus the exception message. `logbrew::Transport` is an abstract callback surface for app-owned delivery, while `logbrew::RecordingTransport` lets your app inspect queued JSON before network delivery.
 

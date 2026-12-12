@@ -1362,7 +1362,7 @@ public final class Main {
 }
 JAVA
 javac -Xlint:all -Werror --release 11 -cp "$smoke_app/lib/logbrew-sdk-$java_version.jar:$java_optional_classpath" -d "$smoke_app/classes" "$smoke_app/src/Main.java"
-LOGBREW_SERVER_API_KEY=env-server-key java -cp "$smoke_app/lib/logbrew-sdk-$java_version.jar:$smoke_app/classes:$java_optional_classpath" Main > "$tmp_dir/smoke-app.stdout.json" 2> "$tmp_dir/smoke-app.stderr.json"
+LOGBREW_SERVER_API_KEY=$'env-server-key\n' java -cp "$smoke_app/lib/logbrew-sdk-$java_version.jar:$smoke_app/classes:$java_optional_classpath" Main > "$tmp_dir/smoke-app.stdout.json" 2> "$tmp_dir/smoke-app.stderr.json"
 run_native_verifier event-batch-check "$repo_root/spec/event-batch.schema.json" "$tmp_dir/smoke-app.stdout.json" >/dev/null
 python3 "$repo_root/scripts/check_sdk_parity.py" "$repo_root/fixtures/valid-batch.json" "$tmp_dir/smoke-app.stdout.json" >/dev/null
 grep -q '"ok":true' "$tmp_dir/smoke-app.stderr.json"

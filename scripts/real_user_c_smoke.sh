@@ -660,7 +660,7 @@ PY
     "$app_dir/http_app.c" \
     ${curl_libs[@]+"${curl_libs[@]}"} \
     -o "$app_dir/http_app"
-  LOGBREW_C_HTTP_ENDPOINT="http://127.0.0.1:$http_port/v1/events" LOGBREW_SERVER_API_KEY=env-server-key \
+  LOGBREW_C_HTTP_ENDPOINT="http://127.0.0.1:$http_port/v1/events" LOGBREW_SERVER_API_KEY=$'env-server-key\n' \
     "$app_dir/http_app" > "$tmp_dir/http-app.stdout.json" 2> "$tmp_dir/http-app.stderr.json"
   wait "$intake_pid"
   grep -q '"httpAttempts":2' "$tmp_dir/http-app.stderr.json"

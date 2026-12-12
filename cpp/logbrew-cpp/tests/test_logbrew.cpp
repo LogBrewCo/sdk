@@ -462,9 +462,9 @@ std::vector<std::string> sent_api_keys(const std::string &explicit_key) {
 }
 
 void server_api_key_variable_is_the_fallback() {
-  EXPECT_TRUE(setenv("LOGBREW_SERVER_API_KEY", "env-server-key", 1) == 0);
+  EXPECT_TRUE(setenv("LOGBREW_SERVER_API_KEY", " env-server-key\n", 1) == 0);
   EXPECT_TRUE(sent_api_keys("") == std::vector<std::string>{"env-server-key"});
-  EXPECT_TRUE(sent_api_keys("explicit-key") == std::vector<std::string>{"explicit-key"});
+  EXPECT_TRUE(sent_api_keys(" explicit-key ") == std::vector<std::string>{"explicit-key"});
   EXPECT_TRUE(setenv("LOGBREW_SERVER_API_KEY", " ", 1) == 0);
   bool rejected = false;
   try {

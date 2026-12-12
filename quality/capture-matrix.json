@@ -45,7 +45,7 @@
       },
       "method": "C program linked against the SDK's static library and libcurl HTTP transport, with client resource context, a telemetry scope for session and user, a breadcrumb, and two requests that continue an incoming W3C traceparent; each logs and records a span and a metric, and the declined one captures an issue with a frame from logbrew_issue_frame_from_location; the core has no framework hooks or crash handler, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/c/logbrew-c",
-      "inputs": "1be8f4a7e61a616e795e275244e8220e13f2468f2771dff02b6acc32f172b514"
+      "inputs": "8ba349b86594c9db78ee37667d0b1f792af1c80c70ad811191d3ea7edb0e6556"
     },
     "cpp/logbrew-cpp": {
       "share": 100.0,
@@ -76,7 +76,7 @@
       },
       "method": "C++ program built with CMake find_package(LogBrew) against the installed SDK and LogBrew::HttpTransport, with client resource context, a TelemetryScope for session and user, a breadcrumb, and two requests under TraceScope from an incoming W3C traceparent; each logs and records a span and a metric, and a thrown and caught exception captures an issue with a frame from issue_frame_from_location; the core has no framework hooks or crash handler, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/cpp/logbrew-cpp",
-      "inputs": "4cab3ef44a9163e854cb433ceafcd1e65481e94cb5f62d216f300492ae229b11"
+      "inputs": "0d3fb690158900f56089e7f30bb728b770eb54d39e5d9d7e1fa60ade3506a6cf"
     },
     "dotnet/logbrew-dotnet/src/LogBrew": {
       "share": 100.0,
@@ -455,7 +455,7 @@
       },
       "method": "Spring Boot 4 web app (embedded Tomcat) with Spring Security signing in the user from an X-Forwarded-User header, the auto-registered LogBrewServletFilter with logbrew.servlet.user-from-principal=true and LogBrewSpringExceptionResolver, the LogBrewLogbackAppender on an SLF4J logger, an auto-instrumented RestTemplate, an automatic HttpTransport client with the documented service and deployment context, and a W3C traceparent; one request that succeeds and one whose RestTemplate payment call gets a 503 and throws",
       "probe": "tools/capture-matrix/probes/java/logbrew-java",
-      "inputs": "d13d4f7775c6719a2b24a88e4abe666f90964ad32f9725826e7a0ea0c4f26f11"
+      "inputs": "f113790a171f06b4a4b88585fb42f4f9e6282172dd2f44390a3d6820b81158a3"
     },
     "js/logbrew-amqplib": {
       "share": 100.0,
@@ -1187,7 +1187,7 @@
       },
       "method": "Plain PHP request handling under the PHP built-in server: per request, LogBrewHttpRequestTelemetry from the incoming traceparent with setRequestSource from the query string, Referer, and Host, the documented client context for service, environment, and release, LogBrewTelemetry with the request user, LogBrewPsrLogger, an issue from IssueDiagnostics::fromThrowable for the thrown error, finishSpanAndMetric, and shutdown through HttpTransport; one request that succeeds and one that throws; the package's framework bridges are Symfony and Laravel, and plain PHP has no framework that catches errors, so the documented helpers are the capture path",
       "probe": "tools/capture-matrix/probes/php/logbrew-php",
-      "inputs": "62a5583da8070fa5043126b6ddaa6b76780ee0ce6178f25534b5e6bc60306e1b"
+      "inputs": "2e902b1476b3c9a9ddd56ea3f53f995b9ed40585230a57ea7b01ce6405b9030a"
     },
     "python/langchain_logbrew": {
       "share": 100.0,
