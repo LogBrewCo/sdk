@@ -237,22 +237,23 @@ void test("server plugin sends a span for each request and an issue for each ser
   collector.close();
 });
 
-void test("server plugin sends with the trimmed LOGBREW_SERVER_API_KEY when the runtime config has no server key", async () => {
+void test("server plugin sends with the trimmed LOGBREW_SERVER_API_KEY when the runtime config has no server key", async (testContext) => {
   process.env["LOGBREW_SERVER_API_KEY"] = " nuxt-server-key\n";
+  testContext.after(() => {
+    delete process.env["LOGBREW_SERVER_API_KEY"];
+  });
   const collector = await startCollector();
   const nitroApp = startNitro(collector.endpoint, "");
   const server = await serve((req, res) => {
     void respond(nitroApp, req, res);
   });
-  try {
-    assert.equal(await statusOf(`${server.origin}/api/cart`), OK);
-    await waitFor(() => received(collector, "span").length === ONE);
-    assert.equal(readPath(received(collector, "span")[NONE], ["key"]), "Bearer nuxt-server-key");
-  } finally {
-    delete process.env["LOGBREW_SERVER_API_KEY"];
+  testContext.after(() => {
     server.close();
     collector.close();
-  }
+  });
+  assert.equal(await statusOf(`${server.origin}/api/cart`), OK);
+  await waitFor(() => received(collector, "span").length === ONE);
+  assert.equal(readPath(received(collector, "span")[NONE], ["key"]), "Bearer nuxt-server-key");
 });
 
 void test("server plugin stays off without a server key", () => {

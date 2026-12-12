@@ -74,15 +74,14 @@ function createLogBrewExpressClient({
   serverApiKey
 } = {}) {
   return createLogBrewNodeClient({
-    serverApiKey,
     apiKey,
     automaticDelivery: false,
     captureRuntimeContext,
     ...(context === undefined ? {} : { context }),
+    maxRetries,
     sdkName,
     sdkVersion,
-
-    maxRetries
+    serverApiKey
   });
 }
 
