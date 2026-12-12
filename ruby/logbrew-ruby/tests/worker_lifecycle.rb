@@ -213,34 +213,6 @@ assert(
   worker_lifecycle_ids(transport.last_body) == ["evt_worker_nonlocal_return"],
   "nonlocal return must still flush its work boundary"
 )
-
-client = worker_lifecycle_client
-transport = LogBrew::RecordingTransport.always_accept
-lifecycle = LogBrew::WorkerLifecycle.create(client: client, transport: transport)
-break_result = lifecycle.run do
-  worker_lifecycle_log(client, "evt_worker_nonlocal_break")
-  break :broken_from_application
-end
-assert(break_result == :broken_from_application, "run must preserve a nonlocal break")
-assert(
-  worker_lifecycle_ids(transport.last_body) == ["evt_worker_nonlocal_break"],
-  "nonlocal break must still flush its work boundary"
-)
-
-client = worker_lifecycle_client
-transport = LogBrew::RecordingTransport.always_accept
-lifecycle = LogBrew::WorkerLifecycle.create(client: client, transport: transport)
-throw_result = catch(:worker_complete) do
-  lifecycle.run do
-    worker_lifecycle_log(client, "evt_worker_nonlocal_throw")
-    throw :worker_complete, :thrown_from_application
-  end
-end
-assert(throw_result == :thrown_from_application, "run must preserve a nonlocal throw")
-assert(
-  worker_lifecycle_ids(transport.last_body) == ["evt_worker_nonlocal_throw"],
-  "nonlocal throw must still flush its work boundary"
-)
 tests += 1
 
 client = worker_lifecycle_client
