@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/react-native",
-  "version": "0.1.55",
+  "version": "0.1.56",
   "description": "React Native offline delivery, native diagnostics, screen, error, trace, action, and network timeline helpers for LogBrew.",
   "type": "module",
   "main": "./index.cjs",
@@ -161,6 +161,8 @@
     "index-spans.cjs",
     "index-navigation.cjs",
     "index-errors.cjs",
+    "axios-error.cjs",
+    "route-template.cjs",
     "index-react.cjs",
     "visit-source.cjs",
     "index.js",
