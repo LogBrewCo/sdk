@@ -178,7 +178,7 @@ PY
   done
   test -f "$intake_ready"
 
-  LOGBREW_CPP_HTTP_ENDPOINT="http://127.0.0.1:$http_port/v1/events" \
+  LOGBREW_CPP_HTTP_ENDPOINT="http://127.0.0.1:$http_port/v1/events" LOGBREW_SERVER_API_KEY=env-server-key \
     "$app_dir/build/http_app" > "$tmp_dir/http-app.stdout.json" 2> "$tmp_dir/http-app.stderr.json"
   wait "$intake_pid"
   intake_pid=""
@@ -193,7 +193,7 @@ if len(requests) != 2:
     raise SystemExit(f"expected 2 C++ HTTP delivery attempts, got {len(requests)}")
 for request in requests:
     expected = {
-        "authorization": "Bearer LOGBREW_API_KEY",
+        "authorization": "Bearer env-server-key",
         "contentType": "application/json",
         "path": "/v1/events",
         "source": "cpp-consumer",
