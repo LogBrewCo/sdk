@@ -150,8 +150,8 @@ with zipfile.ZipFile(jar_path) as archive:
     readme = archive.read("README.md").decode()
     pom = archive.read("META-INF/maven/co.logbrew/logbrew-kotlin-okhttp/pom.xml").decode()
 for needle in (
-    f"co.logbrew:logbrew-kotlin-okhttp:{okhttp_version}",
-    f"co.logbrew:logbrew-kotlin:{kotlin_version}",
+    "co.logbrew:logbrew-kotlin-okhttp:",
+    "co.logbrew:logbrew-kotlin:",
     "LogBrewOkHttpInterceptor",
     "LogBrewOkHttpCallbacks",
     "LogBrewOkHttpCallFactory",
@@ -171,7 +171,9 @@ for needle in (
         raise SystemExit(f"missing OkHttp README guidance: {needle}")
 for needle in (
     "<artifactId>logbrew-kotlin-okhttp</artifactId>",
+    f"<version>{okhttp_version}</version>",
     "<artifactId>logbrew-kotlin</artifactId>",
+    f"<version>{kotlin_version}</version>",
     "<artifactId>okhttp-jvm</artifactId>",
 ):
     if needle not in pom:
@@ -268,7 +270,7 @@ with zipfile.ZipFile(jar_path) as archive:
     readme = archive.read("README.md").decode()
     pom = archive.read("META-INF/maven/co.logbrew/logbrew-kotlin/pom.xml").decode()
 for needle in (
-    f"co.logbrew:logbrew-kotlin:{kotlin_version}",
+    "co.logbrew:logbrew-kotlin:",
     "HttpTransport",
     "https://api.logbrew.co/v1/events",
     "LOGBREW_API_KEY",
