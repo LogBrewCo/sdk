@@ -207,7 +207,7 @@ client.issue(
 
 `IssueAttributes.fromThrowable(...)` emits exception type, capture mechanism, handled state, and up to 32 newest-first structured frames with filename, function, module, and positive coordinates. It follows JVM causes into a bounded parent-first exception chain, marks automatic messages redacted, and makes per-node stack absence and graph truncation explicit. It deliberately omits the exception message, raw stack text, locals, arguments, and absolute source paths. Pass the `message` argument only after the application has approved that text for telemetry. `LogBrewAndroid.captureThrowable(...)` uses the same safe default; `includeMessage = true` and `includeStackTrace = true` are separate explicit opt-ins. See the shared [exception-chain contract](../../README.md#exception-chains).
 
-Use `IssueException`, `IssueExceptionMechanism`, `IssueExceptionChain`, `IssueExceptionChainEntry`, and `IssueStackFrame` directly when the application already owns normalized exception or source-map evidence instead of a JVM `Throwable`.
+Use `IssueException`, `IssueExceptionMechanism`, `IssueExceptionChain`, `IssueExceptionChainEntry`, and `IssueStackFrame` directly when the application already owns normalized exception or source-map evidence instead of a JVM `Throwable`. The SDK skips a frame that has no line number, such as an R8 lambda in an ANR trace, and sends the issue with the other frames.
 
 The client keeps at most 64 validated breadcrumbs in oldest-to-newest order. Older entries are evicted and the next issue carries `breadcrumbsTruncated = true`; call `clearBreadcrumbs()` at an application-owned privacy or session boundary. Breadcrumb data is limited to eight flat finite primitive fields.
 
@@ -439,6 +439,37 @@ client.metric(
 
 An optional `withDescription(...)` gives people and investigation tools the stable meaning of the measurement. Keep it generic, single-line, between 1 and 1,024 Unicode scalar values, and free of identifiers, personal data, or changing values. It is not a query dimension. Use low-cardinality metadata such as route templates, queue names, feature names, or region names. Avoid raw URLs, user identifiers, stack traces, or high-cardinality labels.
 
+## Android Crash and ANR Reporting
+
+Call `LogBrewAndroid.installCrashReporting(...)` one time from `Application.onCreate`:
+
+```kotlin
+class ShopApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        val client = LogBrewAndroid.createClient(apiKey = "LOGBREW_API_KEY", appName = "shop-android")
+        LogBrewAndroid.installCrashReporting(context = this, client = client)
+    }
+}
+```
+
+After that call, LogBrew reports these failures with no more code in your app:
+
+- An uncaught exception. The SDK saves the crash to app storage with the events that are still in the queue. Then it calls the handler that was installed before, so Android and your other crash tools work as before. The issue has the mechanism `android.uncaught`, `handled: false`, the level `critical`, your breadcrumbs, and structured frames.
+- An ANR, on Android 11 or later. The next launch reads `ApplicationExitInfo` and sends one issue with the mechanism `android.anr` and the frames of the main thread.
+- A native crash, on Android 11 or later. The next launch sends one issue with the mechanism `android.native_crash`. It has no frames.
+
+The next launch sends the stored reports on a background thread. The default transport is `HttpTransport()`. Pass `transport = ...` to set your own endpoint, headers, or timeouts.
+
+- LogBrew reports each ANR and native crash one time. The SDK keeps the time of the last reported exit in app storage, and each issue ID comes from the time and process ID of the exit.
+- An ANR or native crash keeps the context of the launch that it ended. An ANR before an app update shows the version that had the ANR.
+- A report that LogBrew cannot send stays in app storage for a later launch. The store keeps the 16 newest reports. The SDK deletes a report only after the API accepts it or rejects it as invalid.
+- The first launch with crash reporting reports no earlier ANRs or native crashes.
+- The SDK does not send the exception message or the ANR description from Android.
+- If the SDK cannot save a crash, the handler that was installed before still runs. When a flush is in progress, the crash waits at most 2 seconds for it.
+
+If your app has its own crash handler, report the failure with `LogBrewAndroid.captureThrowable(..., handled = false)`.
+
 ## Android Product Timelines
 
 Use `LogBrewAndroid.captureProductAction(...)` for product steps your Android app already understands, such as screen-level funnel steps, taps, retries, and submit decisions. Use `LogBrewAndroid.captureNetworkMilestone(...)` for important API milestones that should be correlated with the same screen, session, or trace:
@@ -519,6 +550,7 @@ The `examples` directory contains copyable snippets for creating a client, sendi
 - `RecordingTransport.alwaysAccept()` is useful when you want to inspect queued JSON before network delivery.
 - `SdkException` exposes stable `code` and `detailMessage` values.
 - `LogBrewAndroid` helpers capture activity lifecycle, screen views, Android `Log` priority-style messages, caught `Throwable`s, and logcat-style messages without importing Android classes.
+- `LogBrewAndroid.installCrashReporting()` reports uncaught exceptions, and on Android 11 or later ANRs and native crashes, at the next launch. It calls the Android APIs by reflection, so the SDK has no Android dependency.
 - `captureProductAction()` and `captureNetworkMilestone()` enqueue explicit Android `action` events for app-owned product and API milestones with primitive metadata, query/hash-free route templates, and no automatic HTTP patching.
 - `captureAndroidLog()` accepts Android-compatible priority integers such as `AndroidLogPriority.WARN`, records the tag as the LogBrew logger, promotes explicit Android context, and records throwable type without message or stack text by default. `includeThrowableMessage` and `includeStackTrace` are explicit opt-ins.
 - `IssueAttributes.fromThrowable()` and `captureThrowable()` emit typed exception/mechanism/handled/frame evidence while omitting exception descriptions and raw stack text by default; message and stack capture remain separate explicit opt-ins.

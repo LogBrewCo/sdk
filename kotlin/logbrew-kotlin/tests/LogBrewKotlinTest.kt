@@ -75,7 +75,8 @@ fun main(args: Array<String>) {
     OperationTracingTests.runAll()
     RichInvestigationTests.runAll()
     VisitSourceTests.runAll()
-    println("kotlin package tests ok (46 tests)")
+    AndroidCrashReportingTests.runAll()
+    println("kotlin package tests ok (54 tests)")
 }
 
 private fun run(
@@ -460,6 +461,10 @@ private fun networkFailureReturnsErrorAfterRetryBudget() {
         )
     }
     check(client.pendingEvents() == 6)
+
+    val permanentFailure = RecordingTransport(listOf(TransportException("request_refused", "refused"), 202))
+    expect("request_refused") { client.flush(permanentFailure) }
+    check(permanentFailure.sentBodies.size == 1) { "a failure that is not retryable must not be sent again" }
 }
 
 private fun nonRetryableStatusPreservesQueue() {
@@ -777,6 +782,16 @@ private fun androidThrowableHelperKeepsStackTraceOptIn() {
         includeMessage = true,
     )
     check("\"message\": \"payment failed\"" in messageClient.previewJson())
+
+    val unhandledClient = newClient()
+    LogBrewAndroid.captureThrowable(
+        client = unhandledClient,
+        id = "evt_android_throwable_unhandled_001",
+        timestamp = "2026-06-02T10:00:14Z",
+        throwable = throwable,
+        handled = false,
+    )
+    check("\"handled\": false" in unhandledClient.previewJson())
 }
 
 private fun traceContextHelpersValidateAndCorrelate() {

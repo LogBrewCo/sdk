@@ -47,6 +47,7 @@ object RichInvestigationTests {
         run("context_layers_merge_deterministically", ::contextLayersMergeDeterministically)
         run("throwable_capture_is_structured_and_private_by_default", ::throwableCaptureIsStructuredAndPrivateByDefault)
         run("exception_chains_preserve_causes_suppressed_and_states", ::exceptionChainsPreserveCausesSuppressedAndStates)
+        run("frames_without_a_line_number_are_skipped", ::framesWithoutALineNumberAreSkipped)
         run("client_breadcrumbs_are_bounded_and_clearable", ::clientBreadcrumbsAreBoundedAndClearable)
         run("span_links_are_bounded_validated_and_serialized", ::spanLinksAreBoundedValidatedAndSerialized)
         run("android_context_promotes_investigation_fields", ::androidContextPromotesInvestigationFields)
@@ -348,6 +349,41 @@ object RichInvestigationTests {
                     ),
             )
         }
+    }
+
+    private fun framesWithoutALineNumberAreSkipped() {
+        val client = client(includeAutomaticContext = false)
+        val mechanism = IssueExceptionMechanism("android.anr", handled = false)
+        val lineless = IssueStackFrame(filename = "unavailable", line = 0, column = 1, function = "lambda")
+        client.issue(
+            "mixed-frames",
+            "2026-08-06T00:02:30Z",
+            IssueAttributes.create("ANR", "error").withStackFrames(listOf(lineless, IssueStackFrame("MainActivity.kt", 25, 1))),
+        )
+        client.issue(
+            "lineless-frames",
+            "2026-08-06T00:02:31Z",
+            IssueAttributes
+                .create("ANR", "error")
+                .withException(IssueException("ApplicationNotResponding", mechanism))
+                .withExceptionChain(
+                    IssueExceptionChain(
+                        listOf(
+                            IssueExceptionChainEntry(
+                                id = 0,
+                                relationship = IssueExceptionRelationship.REPORTED,
+                                type = "ApplicationNotResponding",
+                                mechanism = mechanism,
+                                stackFrames = listOf(lineless),
+                                stackFramesState = IssueExceptionStackFramesState.CAPTURED,
+                            ),
+                        ),
+                    ),
+                ).withStackFrames(listOf(lineless)),
+        )
+        val body = client.previewJson()
+        check(Regex("\"filename\": \"([^\"]+)\"").findAll(body).map { it.groupValues[1] }.toList() == listOf("MainActivity.kt"))
+        check("\"stackFramesState\": \"not_captured\"" in body)
     }
 
     private fun clientBreadcrumbsAreBoundedAndClearable() {

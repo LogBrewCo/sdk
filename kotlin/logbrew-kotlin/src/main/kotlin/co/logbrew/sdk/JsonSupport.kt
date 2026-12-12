@@ -36,6 +36,11 @@ internal class OrderedJsonObject {
     fun entries(): List<Pair<String, Any?>> = values.toList()
 }
 
+/** JSON text that an earlier launch already encoded. */
+internal class RawJson(
+    val text: String,
+)
+
 internal object Validation {
     private const val SERVER_API_KEY_VARIABLE = "LOGBREW_SERVER_API_KEY"
 
@@ -186,6 +191,7 @@ internal object JsonWriter {
             is Float -> append(value.toString())
             is Double -> append(value.toString())
             is OrderedJsonObject -> writeObject(value, indent)
+            is RawJson -> append(value.text)
             is List<*> -> writeArray(value, indent)
             else -> throw SdkException("validation_error", "unsupported JSON value")
         }
