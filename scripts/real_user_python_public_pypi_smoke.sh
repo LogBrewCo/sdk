@@ -50,7 +50,7 @@ if [[ -n "$manifest_path" && ${#legacy_args[@]} -gt 0 ]]; then
 fi
 
 if [[ -n "$manifest_path" ]]; then
-    IFS=$'\t' read -r sdk_version fastapi_version flask_version django_version llama_index_version langchain_version < <(
+    IFS=$'\t' read -r sdk_version fastapi_version flask_version django_version llama_index_version langchain_version openai_agents_version < <(
         python3 - "$manifest_path" <<'PY'
 import json
 import sys
@@ -65,6 +65,7 @@ print(
     versions["logbrew-django"],
     versions["llama-index-observability-logbrew"],
     versions["langchain-logbrew"],
+    versions["openai-agents-logbrew"],
     sep="\t",
 )
 PY
@@ -74,9 +75,10 @@ else
     fastapi_version="${legacy_args[1]:-${LOGBREW_PYPI_FASTAPI_VERSION:-0.1.10}}"
     django_version="${legacy_args[2]:-${LOGBREW_PYPI_DJANGO_VERSION:-0.1.6}}"
     flask_version="${legacy_args[3]:-${LOGBREW_PYPI_FLASK_VERSION:-0.1.5}}"
-    # The default versions predate the LlamaIndex and LangChain packages, so only a manifest checks them.
+    # The default versions predate the LlamaIndex, LangChain, and OpenAI Agents packages, so only a manifest checks them.
     llama_index_version=""
     langchain_version=""
+    openai_agents_version=""
 fi
 
 IFS=$'\t' read -r sdk_arq_extra sdk_dramatiq_extra fastapi_celery_extra < <(python3 - "$sdk_version" "$fastapi_version" <<'PY'
@@ -120,6 +122,7 @@ on_error() {
         "$tmp_dir/logbrew-django.show.txt" \
         "$tmp_dir/llama-index-observability-logbrew.show.txt" \
         "$tmp_dir/langchain-logbrew.show.txt" \
+        "$tmp_dir/openai-agents-logbrew.show.txt" \
         "$tmp_dir/receipt-install.err" \
         "$tmp_dir/receipt-replay-install.err" \
         "$tmp_dir/public-install.err" \
@@ -173,7 +176,8 @@ replay_local_wheels_with_pip() {
     shift 2
     run_bounded_command "$tmp_dir/${output_prefix}-uninstall.out" "$tmp_dir/${output_prefix}-uninstall.err" \
         "$python_bin" -m pip uninstall -y \
-        logbrew-sdk logbrew-fastapi logbrew-flask logbrew-django llama-index-observability-logbrew langchain-logbrew
+        logbrew-sdk logbrew-fastapi logbrew-flask logbrew-django llama-index-observability-logbrew langchain-logbrew \
+        openai-agents-logbrew
     run_bounded_command "$tmp_dir/${output_prefix}-install.out" "$tmp_dir/${output_prefix}-install.err" \
         "$python_bin" -m pip install --disable-pip-version-check --no-cache-dir \
         --no-index --timeout 5 --retries 0 --only-binary=:all: "$@"
@@ -279,6 +283,7 @@ EXPECTED_PACKAGES = (
     ("logbrew-django", "logbrew_django", "logbrew_django"),
     ("llama-index-observability-logbrew", "llama_index_observability_logbrew", "llama_index_observability_logbrew"),
     ("langchain-logbrew", "langchain_logbrew", "langchain_logbrew"),
+    ("openai-agents-logbrew", "openai_agents_logbrew", "openai_agents_logbrew"),
 )
 VERSION = re.compile(r"[0-9]+(?:\.[0-9]+){2}(?:[-+][0-9A-Za-z][0-9A-Za-z.-]*)?")
 DIGEST = re.compile(r"[0-9a-f]{64}")
@@ -402,6 +407,9 @@ fi
 if [[ -n "$langchain_version" ]]; then
     python -m pip show langchain-logbrew > "$tmp_dir/langchain-logbrew.show.txt"
 fi
+if [[ -n "$openai_agents_version" ]]; then
+    python -m pip show openai-agents-logbrew > "$tmp_dir/openai-agents-logbrew.show.txt"
+fi
 python -m pip list --format=json > "$tmp_dir/pip-list.json"
 python -m pip freeze > "$tmp_dir/pip-freeze.txt"
 
@@ -411,6 +419,7 @@ export EXPECTED_LOGBREW_FLASK_VERSION="$flask_version"
 export EXPECTED_LOGBREW_DJANGO_VERSION="$django_version"
 export EXPECTED_LLAMA_INDEX_OBSERVABILITY_LOGBREW_VERSION="$llama_index_version"
 export EXPECTED_LANGCHAIN_LOGBREW_VERSION="$langchain_version"
+export EXPECTED_OPENAI_AGENTS_LOGBREW_VERSION="$openai_agents_version"
 export EXPECTED_LOGBREW_SDK_ARQ_EXTRA="$sdk_arq_extra"
 export EXPECTED_LOGBREW_SDK_DRAMATIQ_EXTRA="$sdk_dramatiq_extra"
 export EXPECTED_LOGBREW_FASTAPI_CELERY_EXTRA="$fastapi_celery_extra"
@@ -511,6 +520,30 @@ if langchain_version:
         name.startswith("chat") for name in langchain_spans
     ):
         raise AssertionError(f"expected LangChain agent and chat spans, got {langchain_spans}")
+openai_agents_version = os.environ["EXPECTED_OPENAI_AGENTS_LOGBREW_VERSION"]
+openai_agents_spans: list[str] = []
+if openai_agents_version:
+    from agents import set_trace_processors
+    from agents.tracing import agent_span, function_span, trace
+    from openai_agents_logbrew import LogBrewTracingProcessor
+
+    versions["openai-agents-logbrew"] = require_distribution_version("openai-agents-logbrew", openai_agents_version)
+    openai_agents_client = LogBrewClient.create(
+        api_key="LOGBREW_API_KEY",
+        transport=RecordingTransport.always_accept(),
+        automatic_delivery=False,
+        capture_runtime_context=False,
+        breadcrumbs=False,
+    )
+    set_trace_processors([LogBrewTracingProcessor(openai_agents_client)])
+    with trace("Support workflow"), agent_span(name="support"), function_span(name="lookup_order"):
+        pass
+    set_trace_processors([])
+    openai_agents_spans = [
+        event["attributes"]["name"] for event in openai_agents_client.events if event["type"] == "span"
+    ]
+    if sorted(openai_agents_spans) != ["Support workflow", "execute_tool lookup_order", "invoke_agent support"]:
+        raise AssertionError(f"expected OpenAI Agents workflow, agent, and tool spans, got {openai_agents_spans}")
 sdk_requirements = metadata.requires("logbrew-sdk") or []
 if os.environ["EXPECTED_LOGBREW_SDK_ARQ_EXTRA"] == "1":
     import arq
@@ -722,6 +755,7 @@ print(
             "django_config_type": type(django_config).__name__,
             "llama_index_spans": llama_index_spans,
             "langchain_spans": langchain_spans,
+            "openai_agents_spans": openai_agents_spans,
         },
         sort_keys=True,
     )
