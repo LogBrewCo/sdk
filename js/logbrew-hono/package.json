@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/hono",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Hono v5 middleware helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
@@ -29,7 +29,7 @@
   "homepage": "https://logbrew.co",
   "repository": { "type": "git", "url": "git+https://github.com/LogBrewCo/sdk.git" },
   "peerDependencies": {
-    "@logbrew/node": "^0.1.37",
+    "@logbrew/node": "^0.1.39",
     "@logbrew/sdk": "^0.1.52",
     "hono": ">=5"
   },

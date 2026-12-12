@@ -63,7 +63,7 @@ export default defineEventHandler((event) => {
 | Option | What it does |
 | --- | --- |
 | `clientKey` | Browser key. Also read from `NUXT_PUBLIC_LOGBREW_CLIENT_KEY` at runtime. |
-| `serverApiKey` | Server key. Also read from `NUXT_LOGBREW_SERVER_API_KEY` at runtime. |
+| `serverApiKey` | Server key. Also read from `NUXT_LOGBREW_SERVER_API_KEY` at runtime. When both are empty, the server reads `LOGBREW_SERVER_API_KEY`. |
 | `release` | Release name on every event, for example `web@1.2.3`. |
 | `environment` | Environment name on every event, for example `production`. |
 | `serviceName` | Service name on every event. |

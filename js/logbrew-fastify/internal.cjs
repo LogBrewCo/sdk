@@ -251,20 +251,6 @@ function shouldCaptureFastifyApplicationLog(record) {
   return !isObjectLike(readField(record, "req")) && !isObjectLike(readField(record, "res"));
 }
 
-/**
- * @returns {string | undefined}
- */
-function readEnvApiKey() {
-  return process.env["LOGBREW_API_KEY"];
-}
-
-/**
- * @returns {string | undefined}
- */
-function readEnvServerApiKey() {
-  return process.env["LOGBREW_SERVER_API_KEY"];
-}
-
 module.exports = {
   assertCompatibleFastifyPino,
   createTraceparentRequestSpan,
@@ -275,8 +261,6 @@ module.exports = {
   getStatusCodeText,
   getTraceparentHeader,
   isClientError,
-  readEnvApiKey,
-  readEnvServerApiKey,
   readField,
   shouldCaptureFastifyApplicationLog,
   slugify,

@@ -6,7 +6,7 @@ const {
   createRequestMetricEvent,
   createRequestTraceContext
 } = require("./events.cjs");
-const { isClientError, markReportedError, readEnvApiKey, readEnvServerApiKey } = require("./internal.cjs");
+const { isClientError, markReportedError } = require("./internal.cjs");
 const { createNestLogger } = require("./logger.cjs");
 const {
   createLogBrewNodeClient,
@@ -15,7 +15,6 @@ const {
   runWithLogBrewTrace,
   setLogBrewUser
 } = require("@logbrew/node");
-const { SdkError } = require("@logbrew/sdk");
 const rxjs = require("rxjs");
 
 /**
@@ -50,7 +49,7 @@ const rxjs = require("rxjs");
  */
 
 const DEFAULT_SDK_NAME = "logbrew-nestjs";
-const DEFAULT_SDK_VERSION = "0.1.17";
+const DEFAULT_SDK_VERSION = "0.1.18";
 const DEFAULT_MAX_RETRIES = 2;
 const MIN_DURATION_MS = 0;
 
@@ -67,16 +66,9 @@ function createLogBrewNestClient({
   sdkVersion = DEFAULT_SDK_VERSION,
   serverApiKey
 } = {}) {
-  const authKey = serverApiKey ?? apiKey ?? readEnvServerApiKey() ?? readEnvApiKey();
-  if (authKey === undefined || authKey === "") {
-    throw new SdkError(
-      "configuration_error",
-      "createLogBrewNestClient requires serverApiKey, apiKey, LOGBREW_SERVER_API_KEY, or LOGBREW_API_KEY"
-    );
-  }
   return createLogBrewNodeClient({
-    serverApiKey: authKey,
-
+    serverApiKey,
+    apiKey,
     automaticDelivery: false,
     captureRuntimeContext,
     ...(context === undefined ? {} : { context }),

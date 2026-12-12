@@ -458,6 +458,15 @@ let httpShutdown = try httpClient.shutdown()
 precondition(httpShutdown.statusCode == 204)
 precondition(httpClient.deliveryHealth().state == .closed)
 
+let serverKeyClient = try LogBrewClient.create(sdkName: "swift-consumer-server-key", sdkVersion: "0.1.0", maxRetries: 0)
+try serverKeyClient.log(
+    "evt_swift_server_api_key",
+    timestamp: "2026-06-02T10:00:09Z",
+    attributes: LogAttributes(message: "server API key from the environment", level: .info)
+)
+let serverKeyResponse = try serverKeyClient.flush(transport: httpTransport)
+precondition(serverKeyResponse.statusCode == 202)
+
 print(preview)
 let summary = """
 {"ok":true,"status":\(response.statusCode),"attempts":\(response.attempts),"events":6,"loggerEvents":1,"metricEvents":1,"timelineEvents":2,"urlSessionTraceEvents":1,"networkAction":"POST /api/checkout","httpAttempts":\(httpHealth.deliveryAttempts)}
@@ -583,9 +592,9 @@ server = HTTPServer(("127.0.0.1", port), Handler)
 server.timeout = 1
 ready_path.write_text("ready", encoding="utf-8")
 deadline = time.monotonic() + 90
-while (Handler.get_count < 1 or Handler.post_count < 2) and time.monotonic() < deadline:
+while (Handler.get_count < 1 or Handler.post_count < 3) and time.monotonic() < deadline:
     server.handle_request()
-if Handler.get_count < 1 or Handler.post_count < 2:
+if Handler.get_count < 1 or Handler.post_count < 3:
     print(
         f"swift intake timed out after {Handler.get_count} GET and {Handler.post_count} POST request(s)",
         file=sys.stderr,
@@ -649,6 +658,7 @@ consumer_dir, scratch_path, endpoint, trace_endpoint, stdout_path, stderr_path =
 env = os.environ.copy()
 env["LOGBREW_SWIFT_HTTP_ENDPOINT"] = endpoint
 env["LOGBREW_SWIFT_TRACE_ENDPOINT"] = trace_endpoint
+env["LOGBREW_SERVER_API_KEY"] = " swift-server-key\n"
 with open(stdout_path, "wb") as stdout, open(stderr_path, "wb") as stderr:
     try:
         result = subprocess.run(
@@ -694,14 +704,14 @@ requests = [
     json.loads(line)
     for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
 ]
-if len(requests) != 3:
-    raise SystemExit(f"expected 3 local HTTP requests, got {len(requests)}")
+if len(requests) != 4:
+    raise SystemExit(f"expected 4 local HTTP requests, got {len(requests)}")
 gets = [request for request in requests if request.get("method") == "GET"]
 posts = [request for request in requests if request.get("method") == "POST"]
 if len(gets) != 1:
     raise SystemExit(f"expected 1 traced URLSession GET, got {len(gets)}")
-if len(posts) != 2:
-    raise SystemExit(f"expected 2 HTTP delivery POST attempts, got {len(posts)}")
+if len(posts) != 3:
+    raise SystemExit(f"expected 3 HTTP delivery POST attempts, got {len(posts)}")
 traced_request = gets[0]
 traceparent = traced_request.get("traceparent")
 if not isinstance(traceparent, str) or not traceparent.startswith("00-4bf92f3577b34da6a3ce929d0e0e4736-"):
@@ -710,8 +720,8 @@ if traced_request["authorization"] is not None:
     raise SystemExit("traced URLSession request unexpectedly included authorization")
 if traced_request["path"] != "/api/checkout?cart_id=123":
     raise SystemExit(f"unexpected traced URLSession path: {traced_request['path']}")
-for request in posts:
-    if request["authorization"] != "Bearer LOGBREW_API_KEY":
+for request, key in zip(posts, ["LOGBREW_API_KEY", "LOGBREW_API_KEY", "swift-server-key"]):
+    if request["authorization"] != f"Bearer {key}":
         raise SystemExit(f"unexpected authorization header: {request['authorization']}")
     if request["contentType"] != "application/json":
         raise SystemExit(f"unexpected content type: {request['contentType']}")
@@ -720,7 +730,9 @@ for request in posts:
     if request["path"] != "/v1/events":
         raise SystemExit(f"unexpected intake path: {request['path']}")
 if "evt_swift_http_transport" not in posts[1]["body"]:
-    raise SystemExit("missing HTTP transport event in final request body")
+    raise SystemExit("missing HTTP transport event in second request body")
+if "evt_swift_server_api_key" not in posts[2]["body"]:
+    raise SystemExit("missing server API key event in final request body")
 PY
 
 echo "swift real-user smoke: installed durable restart" >&2

@@ -215,20 +215,6 @@ function nowMs(options) {
 }
 
 /**
- * @returns {string | undefined}
- */
-function readEnvApiKey() {
-  return process.env["LOGBREW_API_KEY"];
-}
-
-/**
- * @returns {string | undefined}
- */
-function readEnvServerApiKey() {
-  return process.env["LOGBREW_SERVER_API_KEY"];
-}
-
-/**
  * @param {string} endTimestamp
  * @param {number} durationMs
  * @returns {string}
@@ -254,8 +240,6 @@ module.exports = {
   isThenable,
   nowMs,
   randomHex,
-  readEnvApiKey,
-  readEnvServerApiKey,
   readField,
   responseCompleted,
   runWithTrace,

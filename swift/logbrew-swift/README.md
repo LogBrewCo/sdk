@@ -77,6 +77,8 @@ let response = try client.shutdown(transport: transport)
 print("status=\(response.statusCode) attempts=\(response.attempts)")
 ```
 
+On a macOS or Linux server, omit `apiKey` and set `LOGBREW_SERVER_API_KEY`. The client removes spaces and line breaks from the start and end of the key. iOS, tvOS, and watchOS apps never read the variable, so they pass their key in code.
+
 Use a clearly fake placeholder like `LOGBREW_API_KEY` in examples. Call `flush(transport:)` or `shutdown(transport:)` to send queued events through a transport, and use `previewJSON()` when you want a stable local JSON preview before sending anything.
 
 ## Read Events Back

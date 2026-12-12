@@ -5,27 +5,23 @@ const { LogBrewClient, SdkError } = require("@logbrew/sdk");
 const {
   createNextRequestErrorEvent,
   nextDeploymentContext,
-  readEnvApiKey,
-  readEnvServerApiKey
+  resolveServerApiKey
 } = require("./request-error-event.cjs");
 
 const DEFAULT_ENDPOINT = "https://api.logbrew.co/v1/events";
 
 function createLogBrewNextEdgeRequestErrorHandler(options = {}) {
   return async function logBrewNextEdgeRequestErrorHandler(error, request = {}, context = {}) {
-    const authKey = options.serverApiKey ?? options.apiKey ?? readEnvServerApiKey() ?? readEnvApiKey();
-    if (!authKey) {
-      throw new SdkError(
-        "configuration_error",
-        "Edge request-error capture requires serverApiKey, apiKey, LOGBREW_SERVER_API_KEY, or LOGBREW_API_KEY"
-      );
+    const authKey = resolveServerApiKey(options);
+    if (authKey === undefined) {
+      throw new SdkError("configuration_error", "set LOGBREW_SERVER_API_KEY or pass serverApiKey");
     }
     const deploymentContext = nextDeploymentContext(options.context);
     const client = LogBrewClient.create({
       apiKey: authKey,
       context: deploymentContext,
       sdkName: options.sdkName ?? "logbrew-next",
-      sdkVersion: options.sdkVersion ?? "0.1.26",
+      sdkVersion: options.sdkVersion ?? "0.1.27",
       maxRetries: options.maxRetries ?? 2
     });
     const event = typeof options.errorEvent === "function"
