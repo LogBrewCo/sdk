@@ -34,6 +34,7 @@ import co.logbrew.sdk.TelemetrySessionContext
 import co.logbrew.sdk.TelemetrySubjectContext
 import co.logbrew.sdk.TelemetrySubjectKind
 import co.logbrew.sdk.TelemetryTraceContext
+import co.logbrew.sdk.automaticTelemetryContext
 
 object RichInvestigationTests {
     private const val TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"
@@ -51,6 +52,7 @@ object RichInvestigationTests {
         run("android_context_promotes_investigation_fields", ::androidContextPromotesInvestigationFields)
         run("telemetry_context_scopes_nest_and_bridge_optionally", ::telemetryContextScopesNestAndBridgeOptionally)
         run("automatic_context_is_bounded_and_optional", ::automaticContextIsBoundedAndOptional)
+        run("automatic_context_describes_android", ::automaticContextDescribesAndroid)
     }
 
     private fun run(
@@ -528,6 +530,59 @@ object RichInvestigationTests {
         val disabled = client(includeAutomaticContext = false)
         disabled.log("disabled", "2026-08-06T00:07:01Z", LogAttributes.create("no defaults", "info"))
         check("\"context\"" !in disabled.previewJson())
+    }
+
+    private fun automaticContextDescribesAndroid() {
+        val android =
+            mapOf(
+                "os.name" to "Linux",
+                "os.version" to "6.6.30-android15-8",
+                "os.arch" to "aarch64",
+                "java.version" to "0",
+                "java.vm.version" to "2.1.0",
+            )
+        val kotlin = "kotlin ${KotlinVersion.CURRENT}"
+        val androidOs = TelemetryOperatingSystem("Android", "15", "API 35")
+
+        fun expect(
+            versionClass: Class<*>,
+            properties: Map<String, String>,
+            runtimeVersion: String,
+            operatingSystem: TelemetryOperatingSystem,
+        ) {
+            val resource = automaticTelemetryContext(versionClass.name, properties::get).resource
+            check(
+                resource ==
+                    TelemetryResource(
+                        runtime = TelemetryNamedVersion("kotlin/jvm", runtimeVersion),
+                        operatingSystem = operatingSystem,
+                        device = TelemetryDevice(architecture = "aarch64"),
+                    ),
+            ) { "${versionClass.simpleName}: $resource" }
+        }
+        expect(AndroidVersion::class.java, android, "$kotlin; art 2.1.0", androidOs)
+        expect(AndroidVersion::class.java, android - "java.vm.version", kotlin, androidOs)
+        // The android.jar that local unit tests compile against holds no release.
+        expect(
+            AndroidStubVersion::class.java,
+            android,
+            "$kotlin; jvm 0",
+            TelemetryOperatingSystem("Linux", "6.6.30-android15-8"),
+        )
+    }
+
+    /** The two static fields the SDK reads from `android.os.Build.VERSION`. */
+    object AndroidVersion {
+        const val RELEASE = "15"
+        const val SDK_INT = 35
+    }
+
+    object AndroidStubVersion {
+        @JvmField
+        val RELEASE: String? = null
+
+        @JvmField
+        val SDK_INT = 0
     }
 
     private fun deviceContext(): TelemetryResource =
