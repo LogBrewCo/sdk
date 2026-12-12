@@ -850,13 +850,13 @@
       "missing": [],
       "events": {
         "issue": 2,
-        "log": 2,
+        "log": 4,
         "metric": 2,
         "span": 2
       },
-      "method": "Next.js 16 App Router production build (next build, next start) with the documented instrumentation onRequestError hook with its user hook, wrapped Route Handlers with request metrics and the request user, and Pino capture from @logbrew/node; one route that succeeds, one that throws, and one server component that throws",
+      "method": "Next.js 16 App Router production build (next build, next start) with the documented instrumentation onRequestError hook with its user hook, wrapped Route Handlers with request metrics and the request user, and the documented register hook for server console warnings and errors; one route that succeeds, one that throws, and one server component that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-next",
-      "inputs": "ebd8f059c97eefdf68dd0d9d35f5481747710744a101f30e3e11817f7abc557f"
+      "inputs": "4a21a35b4d900bd9a0b0fb23188c7f1da9ed08a28d328ae471da2c7ab77082f3"
     },
     "js/logbrew-node": {
       "share": 100.0,

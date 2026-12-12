@@ -1,5 +1,6 @@
 let nodeHandlerPromise;
 let edgeHandlerPromise;
+let serverCapturePromise;
 
 export function createLogBrewNextRequestErrorHandler(options = {}) {
   let handler;
@@ -19,17 +20,47 @@ export function createLogBrewNextRequestErrorHandler(options = {}) {
         await handler(error, request, context);
       }
     } catch (captureError) {
-      if (typeof options.onCaptureError === "function") {
-        try {
-          await options.onCaptureError(captureError, { error, request, context });
-        } catch {
-          // Observability callbacks must not replace the application error Next.js is handling.
-        }
-      }
+      await notifyCaptureError(options, captureError, { error, request, context });
     }
   };
 }
 
+export function createLogBrewNextRegister(options = {}) {
+  return async function register() {
+    try {
+      // Next.js replaces NEXT_RUNTIME when it builds, so the Edge build drops this branch and its import.
+      if (process.env.NEXT_RUNTIME === "nodejs") {
+        const serverApiKey = configuredServerApiKey(options);
+        if (serverApiKey !== undefined) {
+          serverCapturePromise ??= import("./server-capture.js");
+          const serverCapture = await serverCapturePromise;
+          serverCapture.installLogBrewNextServerCapture({ ...options, serverApiKey });
+        }
+      }
+    } catch (captureError) {
+      await notifyCaptureError(options, captureError);
+    }
+  };
+}
+
+// The first key that is not blank, trimmed, so a key file that ends with a line break still works.
+function configuredServerApiKey(options) {
+  return [options.serverApiKey, options.apiKey, process.env.LOGBREW_SERVER_API_KEY]
+    .map((key) => (typeof key === "string" ? key.trim() : ""))
+    .find((key) => key !== "");
+}
+
+async function notifyCaptureError(options, captureError, ...details) {
+  if (typeof options.onCaptureError === "function") {
+    try {
+      await options.onCaptureError(captureError, ...details);
+    } catch {
+      // Observability callbacks must not replace the application error or stop the server.
+    }
+  }
+}
+
 export default {
+  createLogBrewNextRegister,
   createLogBrewNextRequestErrorHandler
 };
