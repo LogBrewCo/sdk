@@ -124,18 +124,22 @@ internal static class AutomaticDeliveryTests
 
     private static void ImmutableRetryRetainsLaterCapture()
     {
+        using var releaseRetry = new ManualResetEventSlim(false);
         var transport = new ControlledTransport(
             new TransportResponse(503, 1, TimeSpan.FromMilliseconds(100)),
-            202,
+            new BlockedResponse(releaseRetry, 202),
             202);
         var client = AutomaticClient(transport, Options(threshold: 1, retryDelay: TimeSpan.FromMilliseconds(20)));
 
         client.Log("evt_retry_frozen", Timestamp, LogAttributes.Create("frozen", "info"));
-        AssertTrue(transport.WaitForRequests(1, TimeSpan.FromSeconds(2)), "initial retry request missing");
+        // WaitForRequests(1) can return before the worker reads the 503, so wait for the scheduled retry.
+        // The blocked retry request keeps the retry pending until the later capture is checked.
+        AssertTrue(WaitUntil(() => client.DeliveryHealth().RetryAttempt == 1, TimeSpan.FromSeconds(2)), "server retry was not scheduled");
         client.Log("evt_retry_later", Timestamp, LogAttributes.Create("later", "info"));
         var retryHealth = client.DeliveryHealth();
         AssertTrue(retryHealth.Activity == DeliveryActivityState.Retrying, "later capture bypassed retry ownership");
         AssertTrue(retryHealth.RetrySource == DeliveryRetrySource.Server, "later capture replaced server retry guidance");
+        releaseRetry.Set();
         AssertTrue(transport.WaitForRequests(3, TimeSpan.FromSeconds(3)), "retry and later delivery did not complete");
 
         AssertTrue(transport.Bodies[0] == transport.Bodies[1], "retry body changed");
