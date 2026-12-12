@@ -253,7 +253,7 @@ impl ClientBuilder {
     /// Set the API key used by flush and shutdown transport calls.
     ///
     /// Without a non-empty key, [`ClientBuilder::build`] reads
-    /// [`SERVER_API_KEY_VARIABLE`].
+    /// [`SERVER_API_KEY_VARIABLE`]. The client trims the key it sends.
     #[must_use]
     #[inline]
     pub fn api_key<ApiKey>(mut self, api_key: ApiKey) -> Self
@@ -1749,7 +1749,8 @@ fn resolve_server_api_key(explicit: Option<String>) -> Result<String, SdkError> 
     explicit
         .into_iter()
         .chain(env::var(SERVER_API_KEY_VARIABLE).ok())
-        .find(|key| !key.trim().is_empty())
+        .map(|key| key.trim().to_owned())
+        .find(|key| !key.is_empty())
         .ok_or_else(|| {
             SdkError::new(
                 "config_error",

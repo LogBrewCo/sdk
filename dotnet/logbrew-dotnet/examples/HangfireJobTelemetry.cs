@@ -2,8 +2,9 @@ using Hangfire;
 using LogBrew;
 using LogBrew.Hangfire;
 
+// A null apiKey reads LOGBREW_SERVER_API_KEY.
 var client = LogBrewClient.CreateAutomatic(
-    Environment.GetEnvironmentVariable("LOGBREW_SERVER_API_KEY")!,
+    null,
     "checkout-worker",
     "1.0.0",
     new HttpTransport());

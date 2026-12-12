@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using LogBrew;
 
 internal static class ServerApiKeyTests
@@ -25,19 +24,23 @@ internal static class ServerApiKeyTests
 
     private static void ClientWithoutKeySendsWithServerApiKeyVariable()
     {
-        Environment.SetEnvironmentVariable(Variable, "env-server-key");
-        AssertSentKey(null, "env-server-key");
+        Environment.SetEnvironmentVariable(Variable, " env-server-key\n");
+        var body = AssertSentAuthorization(null, "Bearer env-server-key");
+        if (!body.Contains("\"evt_server_key_001\"", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("intake body does not hold the event: " + body);
+        }
     }
 
     private static void ExplicitKeyWinsOverServerApiKeyVariable()
     {
         Environment.SetEnvironmentVariable(Variable, "env-server-key");
-        AssertSentKey("explicit-key", "explicit-key");
+        AssertSentAuthorization(" explicit-key\r\n", "Bearer explicit-key");
     }
 
     private static void MissingKeyNamesTheServerApiKeyVariable()
     {
-        Environment.SetEnvironmentVariable(Variable, " ");
+        Environment.SetEnvironmentVariable(Variable, " \n");
         try
         {
             LogBrewClient.Create(null, "logbrew-dotnet-test", "1.0.0");
@@ -50,26 +53,24 @@ internal static class ServerApiKeyTests
         throw new InvalidOperationException("expected a configuration error naming " + Variable);
     }
 
-    private static void AssertSentKey(string? explicitKey, string expectedKey)
+    /// <summary>Sends 1 event to a local intake that answers HTTP 202, and returns the body it received.</summary>
+    private static string AssertSentAuthorization(string? explicitKey, string expectedAuthorization)
     {
-        var transport = new KeyRecordingTransport();
+        using var intake = new LocalHttpIntake();
+        using var transport = new HttpTransport(intake.Endpoint);
         var client = LogBrewClient.Create(explicitKey, "logbrew-dotnet-test", "1.0.0");
         client.Log("evt_server_key_001", "2026-11-27T10:00:00Z", LogAttributes.Create("first event", "info"));
-        client.Flush(transport);
-        if (transport.ApiKeys.Count != 1 || transport.ApiKeys[0] != expectedKey)
+        var response = client.Flush(transport);
+        if (response.StatusCode != 202 || intake.RequestCount != 1)
         {
-            throw new InvalidOperationException("sent keys [" + string.Join(", ", transport.ApiKeys) + "], want [" + expectedKey + "]");
+            throw new InvalidOperationException("flush must send 1 request that gets HTTP 202");
         }
-    }
 
-    private sealed class KeyRecordingTransport : ITransport
-    {
-        internal List<string> ApiKeys { get; } = new List<string>();
-
-        public TransportResponse Send(string apiKey, string body)
+        if (intake.LastAuthorization != expectedAuthorization)
         {
-            ApiKeys.Add(apiKey);
-            return new TransportResponse(202, 1);
+            throw new InvalidOperationException("sent authorization [" + intake.LastAuthorization + "], want [" + expectedAuthorization + "]");
         }
+
+        return intake.LastBody;
     }
 }
