@@ -7,7 +7,7 @@ function axiosError(message, config, response) {
   error.name = "AxiosError";
   error.isAxiosError = true;
   error.config = {
-    auth: Object.fromEntries([["username", "hidden-user"], ["pass" + "word", "hidden-pass"]]),
+    auth: { pass: "hidden-pass", username: "hidden-user" },
     data: "{\"card\":\"hidden-card\"}",
     headers: { Authorization: "Bearer hidden-header" },
     params: { cursor: "hidden-param" },
