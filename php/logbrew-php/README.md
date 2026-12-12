@@ -909,6 +909,8 @@ if (is_array($config)) {
 }
 ```
 
+When `LOGBREW_SERVER_API_KEY` is empty, `registerQueueTelemetry` registers no listeners and returns `null`. The application starts and `php artisan config:cache` runs in a build step that has no key. Jobs send no telemetry. To start queue telemetry, set the key, and run `config:cache` again if the application caches its configuration.
+
 Each processed job gets one `job.execute` trace span. Logs written through the LogBrew channel during the job inherit that exact trace and span. A thrown job exception adds a typed, unhandled `laravel.queue` issue on the same span before the original exception continues through Laravel. The adapter records only the bounded job class, connection, queue, attempt count, duration, and PHP/Laravel/service/deployment identity. It never reads serialized job payloads, arguments, job identifiers, headers, exception messages, or raw stack text. Capture and delivery failures do not change the job result; pass `onCaptureError` only when the application needs a local diagnostic callback.
 
 ## Custom Monolog Integration
