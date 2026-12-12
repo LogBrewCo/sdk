@@ -217,12 +217,11 @@ func (t *httpClientTraceTransport) complete(operation *httpClientTraceOperation,
 			t.report(httpClientTraceAdvisoryError("capture"))
 		}
 	}()
-	finished := t.now()
-	duration := finished.Sub(operation.start)
+	duration := t.now().Sub(operation.start)
 	if duration < 0 {
 		duration = 0
 	}
-	t.captureSpan(operation, response, roundTripErr, duration, finished)
+	t.captureSpan(operation, response, roundTripErr, duration)
 }
 
 func (t *httpClientTraceTransport) shouldFinishOnResponseBody(response *http.Response, roundTripErr error) bool {
@@ -310,7 +309,6 @@ func (t *httpClientTraceTransport) captureSpan(
 	response *http.Response,
 	roundTripErr error,
 	duration time.Duration,
-	finished time.Time,
 ) {
 	statusCode := 0
 	if response != nil {
@@ -345,7 +343,7 @@ func (t *httpClientTraceTransport) captureSpan(
 		t.report(err)
 		return
 	}
-	if err := t.config.Client.Span(t.eventID(), finished.UTC().Format(time.RFC3339Nano), span); err != nil {
+	if err := t.config.Client.Span(t.eventID(), operation.start.UTC().Format(time.RFC3339Nano), span); err != nil {
 		t.report(err)
 	}
 }
