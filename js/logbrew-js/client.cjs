@@ -3,7 +3,7 @@ const { clientConfig, publicSettings, validateTransport } = require("./client-op
 const { deliveryHealthSnapshot, lifecycleOf } = require("./delivery-health.cjs");
 const { propertyOf } = require("./error-details.cjs");
 const { EVENT_ADMISSIONS, EventPipeline } = require("./event-pipeline.cjs");
-const { validateAction, validateEnvironment, validateIssue, validateLog, validateRelease } = require("./event-validation.cjs");
+const { captureArguments, validateAction, validateEnvironment, validateIssue, validateLog, validateRelease } = require("./event-validation.cjs");
 const { MAX_ISSUE_BREADCRUMBS, validateIssueBreadcrumb } = require("./issue-diagnostics.cjs");
 const { keepLogBreadcrumb } = require("./log-breadcrumbs.cjs");
 const { validateMetric } = require("./metric-validation.cjs");
@@ -19,10 +19,9 @@ const { isCallable, requireNonEmpty, requireTimestamp } = require("./validation.
  * @import { BatchTransport } from "./batch-sender.cjs"
  * @import { ClientConfig, ClientOptions } from "./client-options.cjs"
  * @import { EventAdmission, FlushResult } from "./event-pipeline.cjs"
- * @import { EventAttributes, EventType } from "./event-validation.cjs"
+ * @import { EventAttributes, EventHead } from "./event-validation.cjs"
  * @import { IssueBreadcrumb, TelemetryContext } from "./index.cjs"
  * @typedef {Readonly<Record<string, unknown>>} Attributes
- * @typedef {Readonly<{ type: EventType, id: unknown, timestamp: unknown }>} EventHead
  * @typedef {Readonly<{ controls: boolean, transport: BatchTransport }>} FlushPlan
  */
 
@@ -186,93 +185,77 @@ class LogBrewClient {
   }
 
   /**
-   * @param {unknown} id
-   * @param {unknown} timestamp
-   * @param {Attributes} attributes
+   * @param {readonly unknown[]} args
    * @returns {void}
    */
-  release(id, timestamp, attributes) {
-    this.#admit({ id, timestamp, type: "release" }, validateRelease(attributes));
+  release(...args) {
+    this.#admit(...captureArguments("release", args, validateRelease));
   }
 
   /**
-   * @param {unknown} id
-   * @param {unknown} timestamp
-   * @param {Attributes} attributes
+   * @param {readonly unknown[]} args
    * @returns {void}
    */
-  environment(id, timestamp, attributes) {
-    this.#admit({ id, timestamp, type: "environment" }, validateEnvironment(attributes));
+  environment(...args) {
+    this.#admit(...captureArguments("environment", args, validateEnvironment));
   }
 
   /**
-   * @param {unknown} id
-   * @param {unknown} timestamp
-   * @param {Attributes} attributes
+   * @param {readonly unknown[]} args
    * @returns {void}
    */
-  issue(id, timestamp, attributes) {
-    this.#pushIssue({ id, timestamp, type: "issue" }, attributes);
+  issue(...args) {
+    this.#admit(...captureArguments("issue", args, (attributes) => this.#issueAttributes(attributes)));
   }
 
   /**
-   * @param {unknown} id
-   * @param {unknown} timestamp
-   * @param {Attributes} attributes
+   * @param {readonly unknown[]} args
    * @returns {EventAdmission}
    */
-  issueWithAdmission(id, timestamp, attributes) {
+  issueWithAdmission(...args) {
     const issue = propertyOf(this, "issue");
     if (issue !== LogBrewClient.#issueCapture) {
       if (!isCallable(issue)) {
         throw new TypeError("issue is not a function");
       }
-      Reflect.apply(issue, this, [id, timestamp, attributes]);
+      Reflect.apply(issue, this, args);
       return EVENT_ADMISSIONS.unavailable;
     }
-    return this.#pushIssue({ id, timestamp, type: "issue" }, attributes);
+    return this.#admit(...captureArguments("issue", args, (attributes) => this.#issueAttributes(attributes)));
   }
 
   /**
-   * @param {unknown} id
-   * @param {unknown} timestamp
-   * @param {Attributes} attributes
+   * @param {readonly unknown[]} args
    * @returns {void}
    */
-  log(id, timestamp, attributes) {
-    const log = validateLog(attributes);
-    this.#admit({ id, timestamp, type: "log" }, log);
-    keepLogBreadcrumb(this, log, timestamp);
+  log(...args) {
+    const [head, log] = captureArguments("log", args, validateLog);
+    this.#admit(head, log);
+    keepLogBreadcrumb(this, log, head.timestamp);
   }
 
   /**
-   * @param {unknown} id
-   * @param {unknown} timestamp
-   * @param {Attributes} attributes
+   * @param {readonly unknown[]} args
    * @returns {void}
    */
-  span(id, timestamp, attributes) {
-    this.#admit({ id, timestamp, type: "span" }, validateSpan(attributes));
+  span(...args) {
+    this.#admit(...captureArguments("span", args, validateSpan));
   }
 
   /**
-   * @param {unknown} id
-   * @param {unknown} timestamp
-   * @param {Attributes} attributes
+   * @param {readonly unknown[]} args
    * @returns {void}
    */
-  action(id, timestamp, attributes) {
-    this.#admit({ id, timestamp, type: "action" }, validateAction(attributes));
+  action(...args) {
+    this.#admit(...captureArguments("action", args, validateAction));
   }
 
   /**
-   * @param {unknown} id
-   * @param {unknown} timestamp
-   * @param {Attributes} attributes
+   * @param {readonly unknown[]} args
    * @returns {void}
    */
-  metric(id, timestamp, attributes) {
-    this.#admit({ id, timestamp, type: "metric" }, validateMetric(attributes));
+  metric(...args) {
+    this.#admit(...captureArguments("metric", args, validateMetric));
   }
 
   /**
@@ -399,17 +382,16 @@ class LogBrewClient {
   }
 
   /**
-   * @param {EventHead} head
    * @param {Attributes} attributes
-   * @returns {EventAdmission}
+   * @returns {EventAttributes}
    */
-  #pushIssue(head, attributes) {
+  #issueAttributes(attributes) {
     if (attributes["breadcrumbs"] !== undefined) {
-      return this.#admit(head, validateIssue(attributes));
+      return validateIssue(attributes);
     }
     const provided = providedBreadcrumbs(this.breadcrumbProvider, this);
     const local = { breadcrumbs: this.issueBreadcrumbs, truncated: this.issueBreadcrumbsTruncated };
-    return this.#admit(head, validateIssue(withIssueBreadcrumbs(attributes, local, provided)));
+    return validateIssue(withIssueBreadcrumbs(attributes, local, provided));
   }
 
   /**
