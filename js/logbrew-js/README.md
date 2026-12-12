@@ -116,28 +116,24 @@ const client = LogBrewClient.create({
 try {
   checkout();
 } catch (error) {
-  client.issue(
-    "evt_checkout_error",
-    new Date().toISOString(),
-    createIssueAttributesFromError(error, {
-      release: "web@1.2.3",
-      environment: "production",
-      service: "checkout-web",
-      runtime: "browser",
-      fingerprint: "checkout-runtime-error",
-      evidence: {
-        likelyRootCause: "The payment provider exhausted its retry budget.",
-        likelyFixArea: { file: "src/payments/gateway.js", function: "chargeOrder", line: 42 },
-        impact: { failedAction: "checkout.submit", userVisibleOutcome: "The order was not confirmed." },
-        capturedFields: ["provider.status", "retry.count"],
-        redactedFields: ["provider.message"]
-      },
-      debugIdMap: {
-        "https://cdn.example/assets/app.js": "11111111-2222-4333-8444-555555555555"
-      },
-      metadata: { routeTemplate: "/checkout" }
-    })
-  );
+  client.issue(createIssueAttributesFromError(error, {
+    release: "web@1.2.3",
+    environment: "production",
+    service: "checkout-web",
+    runtime: "browser",
+    fingerprint: "checkout-runtime-error",
+    evidence: {
+      likelyRootCause: "The payment provider exhausted its retry budget.",
+      likelyFixArea: { file: "src/payments/gateway.js", function: "chargeOrder", line: 42 },
+      impact: { failedAction: "checkout.submit", userVisibleOutcome: "The order was not confirmed." },
+      capturedFields: ["provider.status", "retry.count"],
+      redactedFields: ["provider.message"]
+    },
+    debugIdMap: {
+      "https://cdn.example/assets/app.js": "11111111-2222-4333-8444-555555555555"
+    },
+    metadata: { routeTemplate: "/checkout" }
+  }));
 }
 ```
 
@@ -184,7 +180,7 @@ const client = LogBrewClient.create({
   }
 });
 
-client.action("evt_checkout_started", new Date().toISOString(), {
+client.action({
   name: "checkout.started",
   status: "success",
   context: {
@@ -218,33 +214,33 @@ const client = LogBrewClient.create({
   sdkVersion: "0.1.0"
 });
 
-client.release("evt_release_001", "2026-06-02T10:00:00Z", {
+client.release({
   version: "1.2.3",
   commit: "abc123def456",
   notes: "Public release marker"
 });
-client.environment("evt_environment_001", "2026-06-02T10:00:01Z", {
+client.environment({
   name: "production",
   region: "global"
 });
-client.issue("evt_issue_001", "2026-06-02T10:00:02Z", {
+client.issue({
   title: "Checkout timeout",
   level: "error",
   message: "Request timed out after retry budget"
 });
-client.log("evt_log_001", "2026-06-02T10:00:03Z", {
+client.log({
   message: "worker started",
   level: "info",
   logger: "job-runner"
 });
-client.span("evt_span_001", "2026-06-02T10:00:04Z", {
+client.span({
   name: "GET /health",
   traceId: "trace_001",
   spanId: "span_001",
   status: "ok",
   durationMs: 12.5
 });
-client.action("evt_action_001", "2026-06-02T10:00:05Z", {
+client.action({
   name: "deploy",
   status: "success"
 });
@@ -255,6 +251,8 @@ const transport = RecordingTransport.alwaysAccept();
 const response = await client.shutdown(transport);
 console.error(JSON.stringify({ ok: true, status: response.statusCode, attempts: response.attempts, events: 6 }));
 ```
+
+Each capture method (`release`, `environment`, `issue`, `log`, `span`, `action`, and `metric`) takes the event attributes alone. The SDK then adds the event ID (`evt_<type>_` and 32 random hex characters) and the current time. For a span, the time is the span start: the current time minus `durationMs`. To set the ID and the time yourself, for example when you import past events, give them first: `client.log("evt_log_001", "2026-06-02T10:00:03Z", attributes)`. The timestamp must include a timezone offset. All other argument shapes throw an `SdkError` with code `validation_error`.
 
 ## Read Events Back
 
@@ -279,7 +277,7 @@ covers key kinds, empty results, and how to revoke the key.
 Use `client.metric()` when application code already knows the measurement name, value, unit, and aggregation shape. Metrics are queued like other events and are not collected automatically.
 
 ```js
-client.metric("evt_metric_001", "2026-06-02T10:00:06Z", {
+client.metric({
   name: "checkout.requests",
   description: "Number of checkout requests accepted by the application.",
   kind: "counter",
@@ -326,7 +324,7 @@ const span = spanAttributesFromTraceparent(incomingTraceparent, {
   }],
   metadata: { service: "checkout" }
 });
-client.span("evt_checkout_span", "2026-06-02T10:00:04Z", span);
+client.span(span);
 
 await fetch("https://example.invalid/payments", {
   headers: createTraceparentHeaders({
@@ -367,7 +365,7 @@ const client = LogBrewClient.create({
 
 const trace = logbrewTraceContextFromCurrentOpenTelemetrySpan();
 if (trace) {
-  client.log("evt_checkout_log", "2026-06-02T10:00:03Z", {
+  client.log({
     message: "checkout step rendered",
     level: "info",
     logger: "checkout",
@@ -493,7 +491,7 @@ const client = LogBrewClient.create({
   deliveryQueueThreshold: 50
 });
 
-client.log("evt_checkout_ready", new Date().toISOString(), {
+client.log({
   level: "info",
   message: "checkout ready"
 });
@@ -593,7 +591,7 @@ const client = LogBrewClient.create({
   sdkVersion: "1.0.0"
 });
 
-client.action("evt_checkout_submit", new Date().toISOString(), createProductActionAttributes({
+client.action(createProductActionAttributes({
   name: "checkout.submit",
   status: "running",
   sessionId: "sess_123",
@@ -604,7 +602,7 @@ client.action("evt_checkout_submit", new Date().toISOString(), createProductActi
   metadata: { service: "checkout" }
 }));
 
-client.action("evt_payment_api", new Date().toISOString(), createNetworkMilestoneAttributes({
+client.action(createNetworkMilestoneAttributes({
   routeTemplate: "/payments/:id",
   method: "POST",
   statusCode: 202,

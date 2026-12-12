@@ -20,16 +20,14 @@ const requireFromTest = createRequire(import.meta.url);
 
 /**
  * @this {LogBrewClient}
- * @param {string} id
- * @param {string} time
- * @param {unknown} value
+ * @param {readonly unknown[]} args
  * @returns {void}
  */
-function forwardIssue(id, time, value) {
+function forwardIssue(...args) {
   /** @type {unknown} */
   const prototypeIssue = Object.getOwnPropertyDescriptor(LogBrewClient.prototype, "issue")?.value;
   assert.ok(typeof prototypeIssue === "function");
-  Reflect.apply(prototypeIssue, this, [id, time, value]);
+  Reflect.apply(prototypeIssue, this, args);
 }
 
 /**
@@ -55,12 +53,11 @@ await test("custom instance issue overrides run once, preserve forwarding and er
 
   /**
    * @this {LogBrewClient}
-   * @param {string} id
-   * @param {string} time
-   * @param {unknown} value
+   * @param {readonly unknown[]} args
    * @returns {void}
    */
-  function customIssue(id, time, value) {
+  function customIssue(...args) {
+    const [id, time, value] = args;
     assert.equal(this, client);
     assert.equal(id, "evt_issue_001");
     assert.equal(time, TIMESTAMP);
