@@ -930,6 +930,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+Each span event takes the span's own start time as its timestamp, so child spans sort inside their root span. The exporter uses the timestamp you pass to `LogBrewOpenTelemetrySpanExporterConfig::new(...)` only for a span that starts before 1970 or after the year 9999.
+
 The exporter copies trace ID, span ID, parent span ID, sampled state, span kind, duration, instrumentation scope, and only primitive attributes explicitly allowlisted with `with_allowed_attribute_keys(...)`. It also maps configured or resource-provided OTel service name/version and deployment environment into the shared typed resource context, and writes the same exact trace/span/parent/sampled identity into typed trace context. Route-template strings are sanitized to remove query strings and hash fragments. It intentionally drops baggage, tracestate, arrays, payloads, arbitrary headers, full URLs, authorization values, exception messages, stack traces, SQL statements, and future unknown OTel value variants. Use this when you want LogBrew to receive spans from an existing OTel pipeline; use the `tracing-opentelemetry` context-copy helper when you only need IDs for child spans or outbound propagation.
 
 ## W3C Trace Context
