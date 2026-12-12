@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llama-index-observability-logbrew"
-version = "0.1.0"
+version = "0.1.1"
 description = "LlamaIndex instrumentation that sends agent, query, model, and tool traces, token counts, and errors to LogBrew."
 readme = "README.md"
 license = "MIT"

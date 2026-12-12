@@ -73,7 +73,7 @@ model = ToolCallingFakeModel(messages=iter([tool_call("lookup_order"), answer, t
 agent = create_agent(
     model,
     tools=[lookup_order, refund_order],
-    middleware=[LogBrewMiddleware(client, agent_name="support")],
+    middleware=[LogBrewMiddleware(client, agent_name="support", capture_metrics=True)],
 )
 
 traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"

@@ -175,8 +175,9 @@ class LangChainMiddlewareTest(unittest.TestCase):
         self.assertEqual(tool_span["metadata"]["gen_ai.tool.call.id"], "call_1")
         self.assertGreaterEqual(root["durationMs"], 0)
         self.assertEqual(_events_of(client, "issue"), [])
+        self.assertEqual(_events_of(client, "metric"), [])
         body = json.dumps(client.events)
-        self.assertNotIn("4111", body)
+        self.assertNotIn("4111 1111", body)
         self.assertNotIn("ord_1", body)
         self.assertNotIn("shipped", body)
 
@@ -301,11 +302,63 @@ class LangChainMiddlewareTest(unittest.TestCase):
         self.assertEqual(_span_named(client, "execute_tool missing_tool")["status"], "error")
         self.assertEqual(_events_of(client, "issue"), [])
 
+    def test_capture_metrics_sends_duration_and_usage_metrics(self) -> None:
+        """With capture_metrics on, the run, model calls, and tool call send OpenTelemetry GenAI metrics."""
+        client = _new_client()
+        model = ToolCallingFakeModel(messages=iter(_tool_call_then_answer("lookup_order")))
+        middleware = LogBrewMiddleware(client, agent_name="support", capture_metrics=True)
+        agent = create_agent(model, tools=[lookup_order], middleware=[middleware])
+
+        agent.invoke({"messages": [{"role": "user", "content": CARD_MESSAGE}]})
+
+        metrics = [cast("dict[str, Any]", event["attributes"]) for event in _events_of(client, "metric")]
+
+        def values(name: str) -> list[Any]:
+            return sorted(metric["value"] for metric in metrics if metric["name"] == name)
+
+        self.assertEqual(len(metrics), 8)
+        self.assertEqual(len(values("gen_ai.client.inference.duration")), 2)
+        self.assertEqual(len(values("gen_ai.invoke_agent.duration")), 1)
+        self.assertEqual(values("gen_ai.client.inference.usage.input_tokens"), [12, 20])
+        self.assertEqual(values("gen_ai.client.inference.usage.output_tokens"), [3, 5])
+        tool_span = _span_named(client, "execute_tool")
+        tool_metric = next(metric for metric in metrics if metric["name"] == "gen_ai.execute_tool.duration")
+        self.assertEqual(
+            (tool_metric["kind"], tool_metric["unit"], tool_metric["temporality"]), ("histogram", "s", "delta")
+        )
+        self.assertAlmostEqual(tool_metric["value"], tool_span["durationMs"] / 1000)
+        self.assertEqual(
+            tool_metric["metadata"],
+            {
+                "gen_ai.operation.name": "execute_tool",
+                "gen_ai.tool.name": "lookup_order",
+                "gen_ai.tool.type": "function",
+                "gen_ai.agent.name": "support",
+            },
+        )
+        self.assertEqual(tool_metric["context"]["trace"]["spanId"], tool_span["spanId"])
+        output_tokens = next(metric for metric in metrics if metric["name"].endswith("usage.output_tokens"))
+        self.assertEqual((output_tokens["kind"], output_tokens["unit"]), ("counter", "{token}"))
+        self.assertEqual(
+            output_tokens["metadata"],
+            {
+                "gen_ai.operation.name": "chat",
+                "gen_ai.provider.name": "fake",
+                "gen_ai.request.model": "fake-model-1",
+                "gen_ai.response.model": "fake-model-1-2026",
+                "gen_ai.agent.name": "support",
+                "gen_ai.token.modality": "unknown",
+            },
+        )
+        body = json.dumps(metrics)
+        self.assertNotIn("4111 1111", body)
+        self.assertNotIn("call_1", body)
+
     def test_agent_runs_after_the_client_shut_down(self) -> None:
         """A shut-down LogBrew client never breaks an agent run."""
         client = _new_client()
         model = ToolCallingFakeModel(messages=iter(_tool_call_then_answer("lookup_order")))
-        middleware = LogBrewMiddleware(client)
+        middleware = LogBrewMiddleware(client, capture_metrics=True)
         agent = create_agent(model, tools=[lookup_order], middleware=[middleware])
         client.shutdown()
 

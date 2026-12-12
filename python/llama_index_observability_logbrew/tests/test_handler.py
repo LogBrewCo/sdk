@@ -4,8 +4,11 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
+import inspect
 import itertools
 import json
+import logging
 import unittest
 from typing import TYPE_CHECKING, Any, cast
 
@@ -33,8 +36,10 @@ from llama_index.core.workflow import StartEvent, StopEvent, Workflow, step
 from llama_index_instrumentation import get_dispatcher
 from logbrew_sdk import (
     LogBrewClient,
+    LogBrewLoggingHandler,
     RecordingTransport,
     create_logbrew_trace_context,
+    get_active_logbrew_trace,
     set_logbrew_user,
     use_logbrew_trace,
 )
@@ -44,7 +49,7 @@ from typing_extensions import override
 from llama_index.observability.logbrew import LogBrewSpanHandler, instrument_llama_index
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Callable, Generator, Iterator, Sequence
+    from collections.abc import AsyncGenerator, Awaitable, Callable, Generator, Iterator, Sequence
 
     from llama_index.core.tools.types import BaseTool
 
@@ -255,13 +260,13 @@ def _span_ids() -> Callable[[], str]:
     return lambda: f"{next(counter):016x}"
 
 
-def _new_client() -> LogBrewClient:
+def _new_client(*, breadcrumbs: bool = False) -> LogBrewClient:
     return LogBrewClient.create(
         api_key="lb_test_key",
         transport=RecordingTransport.always_accept(),
         automatic_delivery=False,
         capture_runtime_context=False,
-        breadcrumbs=False,
+        breadcrumbs=breadcrumbs,
     )
 
 
@@ -281,7 +286,7 @@ def _span_named(client: LogBrewClient, name: str) -> dict[str, Any]:
     return matches[0]
 
 
-def _run_agent(llm: ScriptedLLM, tool: Callable[[str], str], text: str) -> str:
+def _run_agent(llm: ScriptedLLM, tool: Callable[[str], str | Awaitable[str]], text: str) -> str:
     agent = FunctionAgent(
         tools=[FunctionTool.from_defaults(tool)], llm=llm, name="support", description="Answers order questions."
     )
@@ -325,6 +330,7 @@ class LlamaIndexHandlerTest(unittest.TestCase):
         self.assertEqual(first_chat["gen_ai.response.finish_reasons"], "tool_calls")
         self.assertEqual(tool_span["metadata"]["gen_ai.tool.name"], "lookup_order")
         self.assertEqual(_events_of(client, "issue"), [])
+        self.assertEqual(_events_of(client, "metric"), [])
         body = json.dumps(client.events)
         for private in (CARD, ORDER_ID, "shipped", "where is my order"):
             self.assertNotIn(private, body)
@@ -538,6 +544,122 @@ class LlamaIndexHandlerTest(unittest.TestCase):
         self.assertEqual(_run_agent(llm, reinstrument, "where is my order?"), "Sorry.")
         self.assertEqual(_events_of(replacement, "issue"), [])
         self.assertEqual([span["name"] for span in _spans(replacement)], [f"chat {MODEL}"])
+
+    def test_log_in_a_tool_call_joins_its_trace_and_its_issue(self) -> None:
+        """A record logged in a tool call carries the call's trace and span and is a breadcrumb of its issue.
+
+        The tool is async: before 0.14.22, llama-index-core ran a sync tool in a thread without the trace.
+        """
+        client = _new_client(breadcrumbs=True)
+        instrument_llama_index(client)
+        logger = logging.getLogger("llama-index-logbrew-test")
+        log_handler = LogBrewLoggingHandler(client)
+        logger.addHandler(log_handler)
+        logger.setLevel(logging.INFO)
+
+        async def logged_lookup(order_id: str) -> str:
+            """Log a warning, then fail.
+
+            Raises:
+                ConnectionError: Always.
+
+            """
+            await asyncio.sleep(0)  # A tool call waits on the network.
+            logger.warning("order database unreachable")
+            message = f"database is down for {order_id}"
+            raise ConnectionError(message)
+
+        _run_agent(ScriptedLLM([_tool_call("logged_lookup"), _answer("Sorry.")]), logged_lookup, "where is my order?")
+
+        tool_span = _span_named(client, "execute_tool logged_lookup")
+        trace = _events_of(client, "log")[0]["attributes"]["context"]["trace"]
+        self.assertEqual((trace["traceId"], trace["spanId"]), (tool_span["traceId"], tool_span["spanId"]))
+        breadcrumbs = _events_of(client, "issue")[0]["attributes"]["breadcrumbs"]
+        self.assertIn("order database unreachable", [breadcrumb.get("message") for breadcrumb in breadcrumbs])
+        logger.removeHandler(log_handler)
+
+    def test_finished_operations_leave_no_active_trace(self) -> None:
+        """A finished call or run leaves no trace active, so the next run starts its own trace."""
+        client = _new_client()
+        handler = instrument_llama_index(client)
+        llm = ScriptedLLM([_answer("one"), _answer("two"), _answer("three")])
+        agent = FunctionAgent(llm=llm, name="support", description="Answers order questions.")
+
+        async def run_twice() -> None:
+            await agent.run(user_msg="hi")
+            self.assertIsNone(get_active_logbrew_trace())
+            await agent.run(user_msg="hi again")
+
+        llm.chat([])
+        self.assertIsNone(get_active_logbrew_trace())
+        asyncio.run(run_twice())
+
+        roots = [span for span in _spans(client) if span["name"] == "invoke_agent support"]
+        self.assertEqual(len({root["traceId"] for root in roots}), 2)
+        self.assertEqual([root.get("parentSpanId") for root in roots], [None, None])
+
+        # An operation that ends in another context than it started in still sends its span.
+        tool = FunctionTool.from_defaults(lookup_order)
+        no_arguments = inspect.signature(lambda: None).bind()
+        contextvars.copy_context().run(handler.new_span, "FunctionTool.call-1", no_arguments, tool)
+        handler.prepare_to_exit_span("FunctionTool.call-1", no_arguments, tool)
+        self.assertEqual(_span_named(client, "execute_tool lookup_order")["status"], "ok")
+
+    def test_capture_metrics_sends_duration_and_usage_metrics(self) -> None:
+        """With capture_metrics on, runs, model calls, and tool calls send OpenTelemetry GenAI metrics."""
+        client = _new_client()
+        instrument_llama_index(client, capture_metrics=True)
+        llm = ScriptedLLM([_tool_call("broken_lookup"), _answer("The order service is down.")])
+
+        _run_agent(llm, broken_lookup, f"card {CARD}, where is my order?")
+
+        metrics = [cast("dict[str, Any]", event["attributes"]) for event in _events_of(client, "metric")]
+        self.assertEqual(
+            sorted(metric["name"] for metric in metrics),
+            [
+                "gen_ai.client.inference.duration",
+                "gen_ai.client.inference.duration",
+                "gen_ai.client.inference.usage.input_tokens",
+                "gen_ai.client.inference.usage.input_tokens",
+                "gen_ai.client.inference.usage.output_tokens",
+                "gen_ai.client.inference.usage.output_tokens",
+                "gen_ai.execute_tool.duration",
+                "gen_ai.invoke_agent.duration",
+            ],
+        )
+        tool_span = _span_named(client, "execute_tool broken_lookup")
+        tool_metric = next(metric for metric in metrics if metric["name"] == "gen_ai.execute_tool.duration")
+        self.assertEqual(
+            (tool_metric["kind"], tool_metric["unit"], tool_metric["temporality"]), ("histogram", "s", "delta")
+        )
+        self.assertAlmostEqual(tool_metric["value"], tool_span["durationMs"] / 1000)
+        self.assertEqual(
+            tool_metric["metadata"],
+            {
+                "gen_ai.operation.name": "execute_tool",
+                "gen_ai.tool.name": "broken_lookup",
+                "gen_ai.tool.type": "function",
+                "error.type": "ConnectionError",
+            },
+        )
+        self.assertEqual(tool_metric["context"]["trace"]["spanId"], tool_span["spanId"])
+        input_tokens = next(metric for metric in metrics if metric["name"].endswith("usage.input_tokens"))
+        self.assertEqual(
+            (input_tokens["kind"], input_tokens["value"], input_tokens["unit"]), ("counter", 12, "{token}")
+        )
+        self.assertEqual(
+            input_tokens["metadata"],
+            {
+                "gen_ai.operation.name": "chat",
+                "gen_ai.provider.name": "openai",
+                "gen_ai.request.model": MODEL,
+                "gen_ai.response.model": f"{MODEL}-2026",
+                "gen_ai.token.modality": "unknown",
+            },
+        )
+        body = json.dumps(metrics)
+        for private in (CARD, ORDER_ID):
+            self.assertNotIn(private, body)
 
     def test_completion_and_unfinished_stream_spans(self) -> None:
         """Completion calls are text_completion spans; an unfinished stream still gets its span."""

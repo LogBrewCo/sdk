@@ -7,6 +7,7 @@ import time
 import uuid
 from collections import OrderedDict
 from collections.abc import Mapping
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
@@ -16,6 +17,7 @@ from logbrew_sdk import (
     LogBrewClient,
     LogBrewTraceContext,
     Metadata,
+    MetricAttributes,
     SdkError,
     create_issue_attributes_from_exception,
     default_span_id_factory,
@@ -47,7 +49,7 @@ if TYPE_CHECKING:
 
     from llama_index.core.instrumentation.events import BaseEvent
 
-LLAMA_INDEX_LOGBREW_SDK_VERSION = "0.1.0"
+LLAMA_INDEX_LOGBREW_SDK_VERSION = "0.1.1"
 
 # A streamed model call ends when its stream does, so its span waits for the end event.
 _STREAMING_LIMIT = 1024
@@ -88,6 +90,33 @@ _PROVIDERS = {
 _INPUT_TOKEN_KEYS = ("prompt_tokens", "input_tokens", "prompt_token_count", "inputTokens")
 _OUTPUT_TOKEN_KEYS = ("completion_tokens", "output_tokens", "candidates_token_count", "outputTokens")
 _CACHED_INPUT_TOKEN_KEYS = ("cache_read_input_tokens", "cache_creation_input_tokens")
+
+# The active trace of each open operation, by LlamaIndex span ID. It is module state, so the
+# handler that replaces another one mid-operation still ends that trace in the operation's context.
+_active_traces: dict[str, ExitStack] = {}
+
+# The OpenTelemetry GenAI duration metric of each operation.
+_DURATION_METRICS = {
+    "chat": "gen_ai.client.inference.duration",
+    "text_completion": "gen_ai.client.inference.duration",
+    "execute_tool": "gen_ai.execute_tool.duration",
+    "invoke_agent": "gen_ai.invoke_agent.duration",
+}
+_USAGE_METRICS = {
+    "gen_ai.usage.input_tokens": "gen_ai.client.inference.usage.input_tokens",
+    "gen_ai.usage.output_tokens": "gen_ai.client.inference.usage.output_tokens",
+}
+# The span metadata that metrics keep. Each key has few values, so a metric series stays small.
+_METRIC_DIMENSIONS = (
+    "gen_ai.operation.name",
+    "gen_ai.provider.name",
+    "gen_ai.request.model",
+    "gen_ai.response.model",
+    "gen_ai.agent.name",
+    "gen_ai.tool.name",
+    "gen_ai.tool.type",
+    "error.type",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,6 +273,44 @@ def _usage_metadata(response: ChatResponse | CompletionResponse) -> Metadata:
     return metadata
 
 
+def _metrics(metadata: Metadata, duration_ms: float) -> list[MetricAttributes]:
+    """Describe one finished GenAI operation as OpenTelemetry metrics.
+
+    Returns:
+        The duration metric of the operation and, for a model call, its token metrics.
+
+    """
+    name = _DURATION_METRICS.get(str(metadata.get("gen_ai.operation.name")))
+    if name is None:
+        return []
+    dimensions: Metadata = {key: metadata[key] for key in _METRIC_DIMENSIONS if key in metadata}
+    metrics: list[MetricAttributes] = [
+        {
+            "name": name,
+            "description": "Duration of one GenAI operation.",
+            "kind": "histogram",
+            "value": duration_ms / 1000,
+            "unit": "s",
+            "temporality": "delta",
+            "metadata": dimensions,
+        }
+    ]
+    for key, usage_metric in _USAGE_METRICS.items():
+        count = metadata.get(key)
+        if isinstance(count, int):
+            metrics.append({
+                "name": usage_metric,
+                "description": "Input or output tokens used by one model call.",
+                "kind": "counter",
+                "value": count,
+                "unit": "{token}",
+                "temporality": "delta",
+                # The provider reports one total for all modalities.
+                "metadata": {**dimensions, "gen_ai.token.modality": "unknown"},
+            })
+    return metrics
+
+
 def _root_anchor() -> _Anchor:
     request = get_active_logbrew_trace()
     if request is None:
@@ -261,12 +328,14 @@ class LogBrewSpanHandler(BaseSpanHandler[BaseSpan]):
 
     Agent and workflow runs, query and chat engine calls, retrievals, model calls, and tool
     calls each become a span. Model spans carry the provider, model, token counts, and finish
-    reason. An exception from one of them becomes an issue in the same trace. Prompts, model
-    output, documents, and tool arguments are never sent.
+    reason. An exception from one of them becomes an issue in the same trace. The trace of an
+    operation is active while it runs, so LogBrew logs and breadcrumbs from it join that trace.
+    Prompts, model output, documents, and tool arguments are never sent.
     """
 
     _client: LogBrewClient = PrivateAttr()
     _capture_errors: bool = PrivateAttr()
+    _capture_metrics: bool = PrivateAttr()
     _span_id_factory: Callable[[], str] = PrivateAttr()
     _nodes: dict[str, _Node] = PrivateAttr(default_factory=dict)
     _streaming: OrderedDict[str, _Node] = PrivateAttr(default_factory=OrderedDict)
@@ -277,6 +346,7 @@ class LogBrewSpanHandler(BaseSpanHandler[BaseSpan]):
         client: LogBrewClient,
         *,
         capture_errors: bool = True,
+        capture_metrics: bool = False,
         span_id_factory: Callable[[], str] | None = None,
     ) -> None:
         """Send LlamaIndex telemetry through an existing LogBrew client.
@@ -284,12 +354,15 @@ class LogBrewSpanHandler(BaseSpanHandler[BaseSpan]):
         Args:
             client: The LogBrew client that queues and delivers the events.
             capture_errors: Send exceptions as issues. Spans still get the error status when off.
+            capture_metrics: Send a duration metric for each agent run, model call, and tool call,
+                and token metrics for each model call.
             span_id_factory: Optional span ID source, for deterministic tests.
 
         """
         super().__init__(open_spans={}, completed_spans=[], dropped_spans=[], current_span_ids={})
         self._client = client
         self._capture_errors = capture_errors
+        self._capture_metrics = capture_metrics
         self._span_id_factory = span_id_factory or default_span_id_factory
         self._event_handler = _ModelEndEventHandler(self._on_event)
 
@@ -325,6 +398,8 @@ class LogBrewSpanHandler(BaseSpanHandler[BaseSpan]):
                 sampled=anchor.sampled,
             )
             sent = _Sent(trace, operation, _utc_timestamp(), time.perf_counter())
+            _active_traces[id_] = ExitStack()
+            _active_traces[id_].enter_context(use_logbrew_trace(trace))
             anchor = _Anchor(trace.trace_id, trace.span_id, trace.sampled, operation, anchor.reported)
             self._nodes[id_] = _Node(anchor, sent)
         else:
@@ -340,6 +415,7 @@ class LogBrewSpanHandler(BaseSpanHandler[BaseSpan]):
         result: object = None,
         **kwargs: object,
     ) -> BaseSpan | None:
+        _end_active_trace(id_)
         node = self._nodes.pop(id_, None)
         if node is None or node.sent is None:
             return None
@@ -362,6 +438,7 @@ class LogBrewSpanHandler(BaseSpanHandler[BaseSpan]):
         err: BaseException | None = None,
         **kwargs: object,
     ) -> BaseSpan | None:
+        _end_active_trace(id_)
         node = self._nodes.pop(id_, None)
         if node is not None:
             self._fail(node, err)
@@ -400,16 +477,25 @@ class LogBrewSpanHandler(BaseSpanHandler[BaseSpan]):
 
     def _send_span(self, sent: _Sent, status: str, metadata: Metadata) -> None:
         ended = sent.ended if sent.ended is not None else time.perf_counter()
+        duration_ms = max(0.0, (ended - sent.started) * 1000)
+        merged = {**sent.operation.metadata, **metadata}
         attributes = span_attributes_from_trace_context(
             sent.trace,
             name=sent.operation.name,
             status=status,
-            duration_ms=max(0.0, (ended - sent.started) * 1000),
-            metadata={**sent.operation.metadata, **metadata},
+            duration_ms=duration_ms,
+            metadata=merged,
         )
         self._send(
             sent, lambda: self._client.span(f"evt_llama_index_span_{uuid.uuid4().hex}", sent.timestamp, attributes)
         )
+        if self._capture_metrics:
+            self._send(sent, lambda: self._send_metrics(_metrics(merged, duration_ms)))
+
+    def _send_metrics(self, metrics: list[MetricAttributes]) -> None:
+        timestamp = _utc_timestamp()
+        for metric in metrics:
+            self._client.metric(f"evt_llama_index_metric_{uuid.uuid4().hex}", timestamp, metric)
 
     def _send_issue(self, sent: _Sent, error: BaseException) -> None:
         attributes = create_issue_attributes_from_exception(
@@ -425,14 +511,23 @@ class LogBrewSpanHandler(BaseSpanHandler[BaseSpan]):
 
     @staticmethod
     def _send(sent: _Sent, send: Callable[[], None]) -> None:
-        # Inside the span's trace, the client links an issue to the trace and adds the user that
-        # the request set for it.
+        # Inside the span's trace, the client links an issue or metric to the trace and adds the
+        # user that the request set for it.
         try:
             with use_logbrew_trace(sent.trace):
                 send()
         except SdkError:
             # LlamaIndex calls this handler inside the user's call; telemetry must not fail it.
             return
+
+
+def _end_active_trace(id_: str) -> None:
+    active = _active_traces.pop(id_, None)
+    if active is not None:
+        # An operation that ends in another context cannot reset the trace there. Its span is
+        # still sent.
+        with suppress(ValueError):
+            active.close()
 
 
 class _ModelEndEventHandler(BaseEventHandler):
@@ -453,6 +548,7 @@ def instrument_llama_index(
     client: LogBrewClient,
     *,
     capture_errors: bool = True,
+    capture_metrics: bool = False,
     span_id_factory: Callable[[], str] | None = None,
 ) -> LogBrewSpanHandler:
     """Send every LlamaIndex run in this process to LogBrew.
@@ -463,6 +559,8 @@ def instrument_llama_index(
     Args:
         client: The LogBrew client that queues and delivers the events.
         capture_errors: Send exceptions as issues. Spans still get the error status when off.
+        capture_metrics: Send a duration metric for each agent run, model call, and tool call, and
+            token metrics for each model call.
         span_id_factory: Optional span ID source, for deterministic tests.
 
     Returns:
@@ -472,7 +570,9 @@ def instrument_llama_index(
     dispatcher = get_dispatcher()
     dispatcher.span_handlers[:] = [h for h in dispatcher.span_handlers if not isinstance(h, LogBrewSpanHandler)]
     dispatcher.event_handlers[:] = [h for h in dispatcher.event_handlers if not isinstance(h, _ModelEndEventHandler)]
-    handler = LogBrewSpanHandler(client, capture_errors=capture_errors, span_id_factory=span_id_factory)
+    handler = LogBrewSpanHandler(
+        client, capture_errors=capture_errors, capture_metrics=capture_metrics, span_id_factory=span_id_factory
+    )
     dispatcher.add_span_handler(handler)
     dispatcher.add_event_handler(handler.event_handler)
     return handler

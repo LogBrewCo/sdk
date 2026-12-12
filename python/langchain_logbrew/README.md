@@ -7,12 +7,13 @@ Add one middleware to `create_agent` and every agent run shows up in LogBrew as 
 - one `chat` span per model call, with the provider, model, input and output tokens, and finish reason
 - one `execute_tool` span per tool call, with the tool name and call ID
 - one issue, with the stack trace, for each model or tool exception, linked to the run's trace
+- with `capture_metrics`, duration metrics for the run, model calls, and tool calls, and token metrics for model calls
 
 The middleware never sends prompts, model output, or tool arguments.
 Span metadata uses the OpenTelemetry GenAI names (`gen_ai.request.model`,
 `gen_ai.usage.input_tokens`, and so on).
 
-LogBrew has a free plan that needs no card.
+LogBrew has a generous free tier, no card needed.
 
 ## Install
 
@@ -68,6 +69,7 @@ fallback, and other middleware inside it have finished.
 | --- | --- | --- |
 | `agent_name` | `None` | Names the agent in span names and in `gen_ai.agent.name`. |
 | `capture_errors` | `True` | Sends model and tool exceptions as LogBrew issues. Spans still get the `error` status when it is off. |
+| `capture_metrics` | `False` | Sends a duration metric for each agent run, model call, and tool call, and token metrics for each model call. |
 
 ## How errors work
 
@@ -79,6 +81,21 @@ LogBrew.
 A tool that returns an error message (a `ToolMessage` with the `error` status)
 marks its span as `error` and sends no issue, because the agent can still
 recover from it.
+
+## Metrics
+
+Set `capture_metrics=True` to also send metrics with the OpenTelemetry GenAI names:
+
+| Metric | Sent for | Unit |
+| --- | --- | --- |
+| `gen_ai.invoke_agent.duration` | each agent run | `s` |
+| `gen_ai.client.inference.duration` | each model call | `s` |
+| `gen_ai.execute_tool.duration` | each tool call | `s` |
+| `gen_ai.client.inference.usage.input_tokens` | each model call that reports its tokens | `{token}` |
+| `gen_ai.client.inference.usage.output_tokens` | each model call that reports its tokens | `{token}` |
+
+Each metric carries the trace and span IDs of its span, and the span's operation, provider,
+model, agent name, tool name, and error type. It carries no tool call ID and no content.
 
 ## Join a request trace
 

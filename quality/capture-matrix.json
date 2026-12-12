@@ -1134,7 +1134,7 @@
       "inputs": "0be87ae2d2965b880a372fb7c1419b329378b37ae28107c383cd5e3038bcbad3"
     },
     "python/langchain_logbrew": {
-      "share": 90.9,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
@@ -1142,7 +1142,7 @@
         "logs": "sent",
         "requests": "sent",
         "traces": "sent",
-        "metrics": "missing",
+        "metrics": "sent",
         "user": "sent",
         "session": "n/a",
         "source": "n/a",
@@ -1154,28 +1154,27 @@
         "session": "an agent run has no client session",
         "source": "an agent run handles no inbound HTTP request; the Django, Flask, and FastAPI packages record the visit source"
       },
-      "missing": [
-        "metrics"
-      ],
+      "missing": [],
       "events": {
         "issue": 1,
         "log": 2,
+        "metric": 13,
         "span": 7
       },
-      "method": "LangChain create_agent with LogBrewMiddleware first in the middleware list on a LogBrewClient with HttpTransport, a fake tool-calling chat model in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises",
+      "method": "LangChain create_agent with LogBrewMiddleware (capture_metrics on) first in the middleware list on a LogBrewClient with HttpTransport, a fake tool-calling chat model in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises",
       "probe": "tools/capture-matrix/probes/python/langchain_logbrew",
-      "inputs": "b487860d7428c5b7449e37b62454d08490078bf88443d458ed0b6289a1f981ea"
+      "inputs": "882d52503da9b9c0c3919592b47feb12dc5107786df8e4ebb4d5bd6722314675"
     },
     "python/llama_index_observability_logbrew": {
-      "share": 72.7,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
-        "breadcrumbs": "missing",
-        "logs": "missing",
+        "breadcrumbs": "sent",
+        "logs": "sent",
         "requests": "sent",
         "traces": "sent",
-        "metrics": "missing",
+        "metrics": "sent",
         "user": "sent",
         "session": "n/a",
         "source": "n/a",
@@ -1187,18 +1186,16 @@
         "session": "an agent or query run in a server process has no client session",
         "source": "the package handles no inbound HTTP request; the Django, Flask, and FastAPI packages record the visit source"
       },
-      "missing": [
-        "breadcrumbs",
-        "logs",
-        "metrics"
-      ],
+      "missing": [],
       "events": {
         "issue": 1,
+        "log": 1,
+        "metric": 5,
         "span": 7
       },
-      "method": "LogBrewClient with HttpTransport and instrument_llama_index; inside a request trace from an incoming traceparent with set_logbrew_user, a LlamaIndex query engine over a vector index (mock embeddings and model) and a FunctionAgent whose tool raises, which the agent handles",
+      "method": "LogBrewClient with HttpTransport, instrument_llama_index with capture_metrics, and a LogBrewLoggingHandler on the tool's logger; inside a request trace from an incoming traceparent with set_logbrew_user, a LlamaIndex query engine over a vector index (mock embeddings and model) and a FunctionAgent whose tool raises, which the agent handles",
       "probe": "tools/capture-matrix/probes/python/llama_index_observability_logbrew",
-      "inputs": "979f5990013f4535ce89c77b2a905a67ab91e43b43bb0c187abcf3174c74fe64"
+      "inputs": "0ca011054e8ff3545768a836ef9e23377d0a7ae6797f16c10e7957e9e07d264c"
     },
     "python/logbrew_django": {
       "share": 100.0,

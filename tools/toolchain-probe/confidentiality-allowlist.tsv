@@ -539,7 +539,7 @@ python/logbrew_py/src/logbrew_sdk/_user_context.py	hostname	line	domain = _clean
 python/logbrew_py/src/logbrew_sdk/_user_context.py	hostname	line	if referrer.scheme in ("http", "https") and domain is not None and domain != page.hostname:
 
 # LLM framework packages record model token usage (GenAI usage counts), never credentials.
-{python/langchain_logbrew/**,python/llama_index_observability_logbrew/**,tools/capture-matrix/probes/python/{langchain_logbrew,llama_index_observability_logbrew}/**}	token	re	(?i)(?:input|output|total|prompt|completion|candidates|max)_tokens?(?:_count|_keys)?\b|\b(?:input|output)Tokens\b|token[ _]counts|\boutput tokens\b|\binput tokens\b
+{python/langchain_logbrew/**,python/llama_index_observability_logbrew/**,tools/capture-matrix/probes/python/{langchain_logbrew,llama_index_observability_logbrew}/**}	token	re	(?i)(?:input|output|total|prompt|completion|candidates|max)_tokens?(?:_count|_keys)?\b|\b(?:input|output)Tokens\b|token[ _]counts|\boutput tokens\b|\binput tokens\b|\btoken metrics\b|\{token\}|gen_ai\.token\.modality
 
 # Bundled TanStack Intent agent skills state secret-hygiene guidance, never values.
 js/*/skills/*/SKILL.md	secret	line	app's secret configuration.

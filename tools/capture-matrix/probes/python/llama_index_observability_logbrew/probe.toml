@@ -1,5 +1,5 @@
 family = "python_llama_index"
-method = "LogBrewClient with HttpTransport and instrument_llama_index; inside a request trace from an incoming traceparent with set_logbrew_user, a LlamaIndex query engine over a vector index (mock embeddings and model) and a FunctionAgent whose tool raises, which the agent handles"
+method = "LogBrewClient with HttpTransport, instrument_llama_index with capture_metrics, and a LogBrewLoggingHandler on the tool's logger; inside a request trace from an incoming traceparent with set_logbrew_user, a LlamaIndex query engine over a vector index (mock embeddings and model) and a FunctionAgent whose tool raises, which the agent handles"
 run = ["{work}/venv/bin/python", "-I", "probe.py"]
 inputs = ["python/llama_index_observability_logbrew", "python/logbrew_py"]
 
