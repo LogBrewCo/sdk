@@ -41,6 +41,7 @@ test -f "$node_tgz"
 test -f "$prisma_tgz"
 
 tar -tzf "$prisma_tgz" > "$tmp_dir/prisma-tarball.txt"
+npm_refuse_child_process "$prisma_tgz"
 grep -q '^package/README.md$' "$tmp_dir/prisma-tarball.txt"
 grep -q '^package/index.js$' "$tmp_dir/prisma-tarball.txt"
 grep -q '^package/index.cjs$' "$tmp_dir/prisma-tarball.txt"

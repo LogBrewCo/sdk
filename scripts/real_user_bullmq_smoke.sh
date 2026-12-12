@@ -41,6 +41,7 @@ test -f "$node_tgz"
 test -f "$bullmq_tgz"
 
 tar -tzf "$bullmq_tgz" > "$tmp_dir/bullmq-tarball.txt"
+npm_refuse_child_process "$bullmq_tgz"
 grep -q '^package/README.md$' "$tmp_dir/bullmq-tarball.txt"
 grep -q '^package/index.js$' "$tmp_dir/bullmq-tarball.txt"
 grep -q '^package/index.cjs$' "$tmp_dir/bullmq-tarball.txt"

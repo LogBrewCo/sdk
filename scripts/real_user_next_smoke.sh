@@ -58,6 +58,7 @@ test -f "$node_tgz"
 test -f "$next_tgz"
 
 tar -tzf "$next_tgz" > "$tmp_dir/next-tarball.txt"
+npm_refuse_child_process "$next_tgz"
 grep -q '^package/README.md$' "$tmp_dir/next-tarball.txt"
 grep -q '^package/index.js$' "$tmp_dir/next-tarball.txt"
 grep -q '^package/index.cjs$' "$tmp_dir/next-tarball.txt"

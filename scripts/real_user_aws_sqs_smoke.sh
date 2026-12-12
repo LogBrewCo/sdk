@@ -41,6 +41,7 @@ test -f "$node_tgz"
 test -f "$sqs_tgz"
 
 tar -tzf "$sqs_tgz" > "$tmp_dir/aws-sqs-tarball.txt"
+npm_refuse_child_process "$sqs_tgz"
 grep -q '^package/README.md$' "$tmp_dir/aws-sqs-tarball.txt"
 grep -q '^package/index.js$' "$tmp_dir/aws-sqs-tarball.txt"
 grep -q '^package/index.cjs$' "$tmp_dir/aws-sqs-tarball.txt"
