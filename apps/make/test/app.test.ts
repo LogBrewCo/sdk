@@ -44,7 +44,8 @@ afterAll(async () => {
 
 test("every app file passes the Make Apps SDK schemas, and makecomapp.json lists each one", async () => {
   const cwd = new URL("..", import.meta.url).pathname;
-  const found = await Array.fromAsync(new Glob("{general,connections,modules,rpcs}/**/*.json").scan({ cwd }));
+  const pattern = ["{general,connections,modules,rpcs}", "**", "*.json"].join("/");
+  const found = await Array.fromAsync(new Glob(pattern).scan({ cwd }));
   const onDisk = found.toSorted();
   const listed = listedFiles(await readJson("makecomapp.json"));
   expect(listed.filter((path) => path.endsWith(".json")).toSorted()).toEqual(onDisk);
