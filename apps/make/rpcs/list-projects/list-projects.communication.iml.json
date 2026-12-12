@@ -1,0 +1,13 @@
+{
+	"url": "/api/projects",
+	"response": {
+		"iterate": {
+			"container": "{{body}}",
+			"condition": "{{item.is_active != false}}"
+		},
+		"output": {
+			"label": "{{item.name}}",
+			"value": "{{item.id}}"
+		}
+	}
+}

@@ -1,0 +1,4 @@
+[
+	{ "name": "logs", "type": "uinteger", "label": "Logs Accepted" },
+	{ "name": "already_accepted", "type": "uinteger", "label": "Already Accepted" }
+]

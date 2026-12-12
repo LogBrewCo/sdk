@@ -1340,6 +1340,7 @@
     },
     {
       "files": [
+        "**/apps/make/**",
         "**/apps/n8n/**"
       ],
       "rules": {
@@ -1512,6 +1513,7 @@
     },
     {
       "files": [
+        "**/apps/make/test/fixture.ts",
         "**/apps/zapier/src/fixture.ts"
       ],
       "rules": {

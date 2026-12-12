@@ -1,0 +1,9 @@
+{
+	"response": {
+		"limit": 300,
+		"output": {
+			"label": "{{item.title}}",
+			"date": "{{item.first_seen_at}}"
+		}
+	}
+}

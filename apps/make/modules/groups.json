@@ -1,0 +1,6 @@
+[
+	{
+		"label": "Other",
+		"modules": ["watchNewIssues", "watchNewAlerts", "sendLog", "resolveIssue", "makeApiCall"]
+	}
+]

@@ -1,0 +1,52 @@
+[
+	{
+		"name": "projectId",
+		"type": "select",
+		"label": "Project",
+		"help": "The project that receives the log.",
+		"options": "rpc://listProjects",
+		"required": true
+	},
+	{ "name": "message", "type": "text", "label": "Message", "multiline": true, "required": true },
+	{
+		"name": "level",
+		"type": "select",
+		"label": "Level",
+		"options": [
+			{ "label": "Debug", "value": "debug" },
+			{ "label": "Info", "value": "info" },
+			{ "label": "Warning", "value": "warning" },
+			{ "label": "Error", "value": "error" },
+			{ "label": "Critical", "value": "critical" }
+		],
+		"default": "info",
+		"required": true
+	},
+	{
+		"name": "serviceName",
+		"type": "text",
+		"label": "Service",
+		"help": "The service that LogBrew groups this log under.",
+		"default": "make",
+		"required": true
+	},
+	{
+		"name": "release",
+		"type": "text",
+		"label": "Release",
+		"help": "The release, version, or commit of the service.",
+		"default": "make",
+		"required": true
+	},
+	{ "name": "environment", "type": "text", "label": "Environment", "default": "production" },
+	{
+		"name": "attributes",
+		"type": "array",
+		"label": "Attributes",
+		"help": "Extra fields to store with the log, such as an order ID.",
+		"spec": [
+			{ "name": "key", "type": "text", "label": "Key", "required": true },
+			{ "name": "value", "type": "text", "label": "Value" }
+		]
+	}
+]

@@ -480,7 +480,7 @@ js/logbrew-react-native/metadata.cjs	secret	item	secret
 js/logbrew-react-native/metadata.cjs	password	item	password
 
 # Lock files pin package integrity hashes, which can spell a listed word by chance.
-{js/bun.lock,apps/raycast/bun.lock,apps/vscode/bun.lock,apps/zapier/bun.lock,apps/n8n/bun.lock,benchmarks/bun.lock,tools/npm-publish/bun.lock}	*	re	^    "[@a-z0-9/._-]+": \["[@a-z0-9/._-]+@[0-9][0-9a-z.+-]*", "", \{[^\[\]]*\}, "sha512-[A-Za-z0-9+/]{86}=="\],$
+{js/bun.lock,apps/raycast/bun.lock,apps/vscode/bun.lock,apps/zapier/bun.lock,apps/n8n/bun.lock,apps/make/bun.lock,benchmarks/bun.lock,tools/npm-publish/bun.lock}	*	re	^    "[@a-z0-9/._-]+": \["[@a-z0-9/._-]+@[0-9][0-9a-z.+-]*", "", \{[^\[\]]*\}, "sha512-[A-Za-z0-9+/]{86}=="\],$
 
 # Expo's CLI depends on dnssd-advertise, whose name starts with a listed word.
 js/bun.lock	dns	has	"dnssd-advertise": "^
@@ -493,10 +493,11 @@ apps/zapier/bun.lock	secret	has	"@zapier/secret-scrubber": "^
 apps/raycast/src/http.ts	token	re	\brequest\.token\b
 apps/raycast/src/sign-in.ts	token	re	expired_token|/api/auth/device/token
 {apps/raycast/src/logbrew.ts,apps/raycast/src/sign-in.ts}	password	re	url\.password [!=]== ""
-# The Zapier integration names the LogBrew API token field, its password inputs, and the error a wrong token gets; its test fixture listens on the loopback address.
-{apps/zapier/README.md,apps/zapier/src/*.ts}	token	re	(?i)\bapiToken\b|API Tokens?\b|create a token|Bearer <token>|invalid_token|expired token
+# The Zapier and Make integrations name the LogBrew API token field, its password inputs, and the error a wrong token gets; their test fixtures listen on the loopback address.
+{apps/zapier/README.md,apps/zapier/src/*.ts,apps/make/README.md,apps/make/**/*.json,apps/make/test/*.ts}	token	re	(?i)\bapiToken\b|API Tokens?\b|create a token|Bearer <token>|invalid_token|expired token
 apps/zapier/src/index.ts	password	has	type: "password"
-apps/zapier/src/fixture.ts	*	line	hostname: "127.0.0.1",
+apps/make/connections/logbrew/logbrew.params.iml.json	password	line	"type": "password",
+{apps/zapier/src/fixture.ts,apps/make/test/fixture.ts}	*	line	hostname: "127.0.0.1",
 # The VS Code extension's lint exceptions name VS Code API types.
 # The VS Code extension keeps the session in the editor's SecretStorage and stops the sign-in when its cancellation token fires.
 apps/vscode/src/extension.ts	secret	re	\b(?:SecretStorage|secrets)\b

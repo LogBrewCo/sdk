@@ -1,0 +1,27 @@
+{
+	"url": "/api/telemetry/issues/{{encodeURL(parameters.issueId)}}",
+	"method": "PATCH",
+	"qs": {
+		"response_version": "5"
+	},
+	"body": {
+		"status": "resolved"
+	},
+	"response": {
+		"output": {
+			"id": "{{body.id}}",
+			"title": "{{body.title}}",
+			"message": "{{body.message}}",
+			"severity": "{{ifempty(body.triage.effective_severity, body.severity)}}",
+			"status": "{{body.status}}",
+			"occurrence_count": "{{body.occurrence_count}}",
+			"first_seen_at": "{{body.first_seen_at}}",
+			"last_seen_at": "{{body.last_seen_at}}",
+			"service_name": "{{body.service_name}}",
+			"environment": "{{body.environment}}",
+			"release": "{{body.release}}",
+			"project_id": "{{body.project_id}}",
+			"url": "https://logbrew.co/dashboard/issues/{{encodeURL(body.id)}}"
+		}
+	}
+}

@@ -1,0 +1,42 @@
+{
+	"url": "/api/telemetry/issues",
+	"qs": {
+		"project_id": "{{parameters.projectId}}",
+		"since": "168h",
+		"limit": "500",
+		"pagination": "cursor",
+		"response_version": "7"
+	},
+	"response": {
+		"limit": "{{parameters.limit}}",
+		"iterate": "{{body.issues}}",
+		"trigger": {
+			"id": "{{item.id}}",
+			"date": "{{item.first_seen_at}}",
+			"type": "date",
+			"order": "unordered"
+		},
+		"output": {
+			"id": "{{item.id}}",
+			"title": "{{item.title}}",
+			"message": "{{item.message}}",
+			"severity": "{{ifempty(item.triage.effective_severity, item.severity)}}",
+			"status": "{{item.status}}",
+			"occurrence_count": "{{item.occurrence_count}}",
+			"first_seen_at": "{{item.first_seen_at}}",
+			"last_seen_at": "{{item.last_seen_at}}",
+			"service_name": "{{item.service_name}}",
+			"environment": "{{item.environment}}",
+			"release": "{{item.release}}",
+			"project_id": "{{item.project_id}}",
+			"url": "https://logbrew.co/dashboard/issues/{{encodeURL(item.id)}}"
+		}
+	},
+	"pagination": {
+		"qs": {
+			"cursor_time": "{{body.next_cursor.time}}",
+			"cursor_id": "{{body.next_cursor.id}}"
+		},
+		"condition": "{{body.next_cursor}}"
+	}
+}

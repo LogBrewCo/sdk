@@ -1,0 +1,117 @@
+{
+	"fileVersion": 1,
+	"generalCodeFiles": {
+		"base": "general/base.iml.json",
+		"common": null,
+		"readme": "README.md",
+		"groups": "modules/groups.json"
+	},
+	"components": {
+		"connection": {
+			"logbrew": {
+				"label": "LogBrew",
+				"connectionType": "basic",
+				"codeFiles": {
+					"communication": "connections/logbrew/logbrew.communication.iml.json",
+					"params": "connections/logbrew/logbrew.params.iml.json"
+				}
+			}
+		},
+		"webhook": {},
+		"module": {
+			"watchNewIssues": {
+				"label": "Watch New Issues",
+				"description": "Triggers when LogBrew sees an error for the first time in a project.",
+				"moduleType": "trigger",
+				"connection": "logbrew",
+				"codeFiles": {
+					"communication": "modules/watch-new-issues/watch-new-issues.communication.iml.json",
+					"epoch": "modules/watch-new-issues/watch-new-issues.epoch.iml.json",
+					"staticParams": "modules/watch-new-issues/watch-new-issues.static-params.iml.json",
+					"interface": "modules/watch-new-issues/watch-new-issues.interface.iml.json",
+					"samples": "modules/watch-new-issues/watch-new-issues.samples.iml.json"
+				}
+			},
+			"watchNewAlerts": {
+				"label": "Watch New Alerts",
+				"description": "Triggers when one of a project's alert rules fires.",
+				"moduleType": "trigger",
+				"connection": "logbrew",
+				"codeFiles": {
+					"communication": "modules/watch-new-alerts/watch-new-alerts.communication.iml.json",
+					"epoch": "modules/watch-new-alerts/watch-new-alerts.epoch.iml.json",
+					"staticParams": "modules/watch-new-alerts/watch-new-alerts.static-params.iml.json",
+					"interface": "modules/watch-new-alerts/watch-new-alerts.interface.iml.json",
+					"samples": "modules/watch-new-alerts/watch-new-alerts.samples.iml.json"
+				}
+			},
+			"sendLog": {
+				"label": "Send a Log",
+				"description": "Sends a log line with a level, a message, and your own attributes.",
+				"moduleType": "action",
+				"actionCrud": "create",
+				"connection": "logbrew",
+				"codeFiles": {
+					"communication": "modules/send-log/send-log.communication.iml.json",
+					"mappableParams": "modules/send-log/send-log.mappable-params.iml.json",
+					"interface": "modules/send-log/send-log.interface.iml.json",
+					"samples": "modules/send-log/send-log.samples.iml.json"
+				}
+			},
+			"resolveIssue": {
+				"label": "Resolve an Issue",
+				"description": "Marks a LogBrew issue resolved. LogBrew reopens it if the error comes back.",
+				"moduleType": "action",
+				"actionCrud": "update",
+				"connection": "logbrew",
+				"codeFiles": {
+					"communication": "modules/resolve-issue/resolve-issue.communication.iml.json",
+					"mappableParams": "modules/resolve-issue/resolve-issue.mappable-params.iml.json",
+					"interface": "modules/resolve-issue/resolve-issue.interface.iml.json",
+					"samples": "modules/resolve-issue/resolve-issue.samples.iml.json"
+				}
+			},
+			"makeApiCall": {
+				"label": "Make an API Call",
+				"description": "Performs an arbitrary authorized API call.",
+				"moduleType": "universal",
+				"connection": "logbrew",
+				"codeFiles": {
+					"communication": "modules/make-api-call/make-api-call.communication.iml.json",
+					"mappableParams": "modules/make-api-call/make-api-call.mappable-params.iml.json",
+					"interface": "modules/make-api-call/make-api-call.interface.iml.json",
+					"samples": "modules/make-api-call/make-api-call.samples.iml.json"
+				}
+			}
+		},
+		"rpc": {
+			"listProjects": {
+				"label": "List Projects",
+				"connection": "logbrew",
+				"codeFiles": {
+					"communication": "rpcs/list-projects/list-projects.communication.iml.json",
+					"params": "rpcs/list-projects/list-projects.params.iml.json"
+				}
+			},
+			"listIssues": {
+				"label": "List Unresolved Issues",
+				"connection": "logbrew",
+				"codeFiles": {
+					"communication": "rpcs/list-issues/list-issues.communication.iml.json",
+					"params": "rpcs/list-issues/list-issues.params.iml.json"
+				}
+			}
+		},
+		"function": {},
+		"endpoint": {}
+	},
+	"origins": [
+		{
+			"label": "LogBrew on Make",
+			"baseUrl": "https://eu1.make.com/api",
+			"appId": "logbrew",
+			"appVersion": 1,
+			"apikeyFile": ".makeapikey"
+		}
+	]
+}

@@ -1,0 +1,17 @@
+{
+	"url": "/api/telemetry/issues",
+	"qs": {
+		"status": "unresolved",
+		"limit": "100",
+		"pagination": "cursor",
+		"response_version": "7"
+	},
+	"response": {
+		"limit": 100,
+		"iterate": "{{body.issues}}",
+		"output": {
+			"label": "{{item.title}}",
+			"value": "{{item.id}}"
+		}
+	}
+}
