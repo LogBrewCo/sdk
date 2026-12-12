@@ -182,6 +182,7 @@ jobs:
             js/logbrew-angular
             js/logbrew-astro
             js/logbrew-vue
+            js/logbrew-nuxt
             js/logbrew-svelte
             js/logbrew-react
             js/logbrew-react-native
@@ -719,7 +720,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
         with:
-          ruby-version: "3.3"
+          ruby-version: "4.0"
 
       - name: Build gem
         shell: bash
@@ -874,7 +875,7 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: "8.4"
+          php-version: "8.5"
           tools: composer
 
       - name: Validate Composer packages

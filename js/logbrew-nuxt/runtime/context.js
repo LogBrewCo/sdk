@@ -1,0 +1,40 @@
+/**
+ * @import { TelemetryContext } from "@logbrew/sdk"
+ * @import { LogBrewNuxtPublicConfig } from "@logbrew/nuxt"
+ */
+
+const SDK = { sdkName: "logbrew-nuxt", sdkVersion: "0.1.0" };
+
+/**
+ * @param {Readonly<LogBrewNuxtPublicConfig>} config
+ * @returns {{ context?: TelemetryContext }}
+ */
+function telemetryContext({ environment = "", release = "", serviceName = "" }) {
+  if (environment === "" && release === "" && serviceName === "") {
+    return {};
+  }
+  return {
+    context: {
+      resource: {
+        ...(serviceName === "" ? {} : { service: { name: serviceName } }),
+        deployment: { ...(environment === "" ? {} : { environment }), ...(release === "" ? {} : { release }) }
+      },
+      schemaVersion: 1
+    }
+  };
+}
+
+/**
+ * @param {() => Promise<unknown>} capture
+ * @returns {Promise<boolean>}
+ */
+async function quietly(capture) {
+  try {
+    await capture();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export { SDK, quietly, telemetryContext };

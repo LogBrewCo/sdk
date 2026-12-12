@@ -34,7 +34,7 @@ function createLogBrewNextClient({
   serverApiKey,
   context,
   sdkName = "logbrew-next",
-  sdkVersion = "0.1.24",
+  sdkVersion = "0.1.25",
   maxRetries = 2
 } = {}) {
   const authKey = serverApiKey ?? apiKey ?? readEnvServerApiKey() ?? readEnvApiKey();
@@ -473,7 +473,18 @@ function resolveRouteTemplate(options, request, context) {
 }
 
 function routeTemplateOnly(value) {
-  return nextRoutePath(value);
+  return nextRoutePath(value ?? nextMatchedRoute());
+}
+
+// Next.js keeps the route that the running request matched, for example /api/orders/[orderId], in
+// this store. This package never reads the request path, because a rewrite can serve a path that
+// holds identifiers from a route that has no dynamic segment.
+function nextMatchedRoute() {
+  try {
+    return require("next/dist/server/app-render/work-async-storage.external.js").workAsyncStorage.getStore()?.route;
+  } catch {
+    return undefined;
+  }
 }
 
 function statusCodeClass(statusCode) {

@@ -256,6 +256,14 @@
             ]
           },
           {
+            "from": "file",
+            "name": [
+              "H3Event",
+              "NitroApp",
+              "Nuxt"
+            ]
+          },
+          {
             "from": "package",
             "name": "FastifyError",
             "package": "@fastify/error"
@@ -674,6 +682,8 @@
         "logbrew-fastify/**",
         "logbrew-astro/**",
         "logbrew-hono/**",
+        "logbrew-nuxt/test/**",
+        "logbrew-nuxt/nuxt-shims.d.ts",
         "logbrew-nestjs/**",
         "logbrew-express/**",
         "logbrew-node/**",
@@ -745,6 +755,7 @@
       "files": [
         "logbrew-astro/test/preload.js",
         "logbrew-hono/test/preload.js",
+        "logbrew-nuxt/test/*.js",
         "logbrew-js/examples/*",
         "logbrew-js/test/issue-admission-overrides.test.js"
       ],
@@ -845,6 +856,7 @@
     {
       "files": [
         "logbrew-vue/examples/real-user-smoke.mjs",
+        "logbrew-nuxt/test/nuxt.test.js",
         "logbrew-vue/test/browser-capture.test.mjs",
         "logbrew-vue/test/error-handler-ownership.test.mjs"
       ],
@@ -1112,6 +1124,9 @@
     },
     {
       "files": [
+        "logbrew-nuxt/examples/nuxt.config.js",
+        "logbrew-nuxt/runtime/client.js",
+        "logbrew-nuxt/runtime/server.js",
         "logbrew-react-native/instrumentation.js",
         "logbrew-react-native/native-bridge.js"
       ],
@@ -1401,7 +1416,9 @@
     },
     {
       "files": [
-        "**/apps/raycast/raycast-eslint-config.d.ts"
+        "**/apps/raycast/raycast-eslint-config.d.ts",
+        "logbrew-nuxt/examples/app/app.vue",
+        "logbrew-nuxt/nuxt-shims.d.ts"
       ],
       "rules": {
         "import/unambiguous": "off"

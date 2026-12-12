@@ -35,6 +35,7 @@
       "@logbrew/hono": ["./logbrew-hono/index.d.ts"],
       "@logbrew/nestjs": ["./logbrew-nestjs/index.d.ts"],
       "@logbrew/node": ["./logbrew-node/index.d.ts"],
+      "@logbrew/nuxt": ["./logbrew-nuxt/index.d.ts"],
       "@logbrew/prisma": ["./logbrew-prisma/index.d.ts"],
       "@logbrew/sdk": ["./logbrew-js/index.d.ts"],
       "@logbrew/svelte": ["./logbrew-svelte/index.d.ts"],

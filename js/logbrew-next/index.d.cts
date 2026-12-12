@@ -194,7 +194,11 @@ export type LogBrewRouteOptions<TContext = LogBrewRouteContext> = CreateLogBrewN
   includeErrorStack?: boolean;
   includeSearchParams?: boolean;
   metricName?: string;
-  /** Supply a stable route template. Missing or invalid templates use "/" without reading the request pathname. */
+  /**
+   * Set the route name. Without it, the events use the route that Next.js matched, for example
+   * "/api/orders/[orderId]". The wrapper never reads the request pathname. An invalid template,
+   * or a call outside a Next.js request, gives "/".
+   */
   routeTemplate?: string | ((request: Request, context: TContext) => string | null | undefined);
   now?: () => string;
   nowMs?: () => number;

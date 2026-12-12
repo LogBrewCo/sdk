@@ -523,6 +523,7 @@ scripts/lockfiles/npm/*/package-lock.json	*	re	^ *"[@a-z0-9/._-]+": "[\^~<>=|* 0
 tools/pin-check/go.sum	*	re	^[a-z0-9./_-]+ v[0-9][0-9a-z.+-]*(/go\.mod)? h1:[A-Za-z0-9+/]{43}=$
 tools/pin-check/go.mod	*	re	^\t[a-z0-9./_-]+ v[0-9][0-9a-z.+-]*( // indirect)?$
 scripts/lockfiles/python/*.txt	secret	only	secretstorage
+scripts/lockfiles/python/*.txt	token	only	tiktoken
 quality/unpinned-installs.tsv	restore	re	^[a-z0-9_./-]+\tdotnet restore 
 # Dependabot names its job credentials in a config comment, never values.
 .github/dependabot.yml	credential	ihas	fetches lockfile hashes once for each job credential

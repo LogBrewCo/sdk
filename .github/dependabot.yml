@@ -65,6 +65,8 @@ updates:
       - /js/logbrew-next
       - /js/logbrew-next/examples
       - /js/logbrew-node
+      - /js/logbrew-nuxt
+      - /js/logbrew-nuxt/examples
       - /js/logbrew-node/examples
       - /js/logbrew-prisma
       - /js/logbrew-react
@@ -328,3 +330,8 @@ updates:
       # Remove this when Python 3.10 support ends.
       - dependency-name: httpx2
         versions: [">= 2.15"]
+      # The Flask, LlamaIndex, and LangChain packages name the exact Ruff version
+      # in pyproject.toml (required-version), and that file ships in each source
+      # distribution. Raise Ruff by hand together with a release of those
+      # packages.
+      - dependency-name: ruff

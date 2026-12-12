@@ -9,11 +9,11 @@ mkdir -p "$cache_dir"
 tool_python="$tool_env/bin/python"
 tool_ruff="$tool_env/bin/ruff"
 if [[ ! -x "$tool_python" || ! -x "$tool_ruff" ]]; then
-  printf '%s\n' "provision the Python static-analysis environment from scripts/python_static_tools.txt" >&2
+  printf '%s\n' "provision the Python static-analysis environment from scripts/lockfiles/python/requirements-static-tools.txt" >&2
   exit 1
 fi
 
-"$tool_python" - "$repo_root/scripts/python_static_tools.txt" <<'PY'
+"$tool_python" - "$repo_root/scripts/lockfiles/python/requirements-static-tools.in" <<'PY'
 from importlib.metadata import version
 from pathlib import Path
 import sys
