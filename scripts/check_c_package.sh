@@ -158,12 +158,14 @@ tar -xzf "$archive" -C "$extracted_dir"
 make --no-print-directory -C "$extracted_dir" CC="$cc_command"
 
 python3 - "$archive" <<'PY'
+import re
 import sys
 import tarfile
 
 with tarfile.open(sys.argv[1], "r:gz") as archive:
     readme = archive.extractfile("README.md").read().decode()
     header = archive.extractfile("include/logbrew.h").read().decode()
+    makefile = archive.extractfile("Makefile").read().decode()
 readme_needles = (
     "LOGBREW_API_KEY",
     "copy into your own native application",
@@ -208,6 +210,32 @@ for needle in readme_needles:
 for needle in header_needles:
     if needle not in header:
         raise SystemExit(f"missing public header symbol: {needle}")
+
+sdk_src_match = re.search(r"^SDK_SRC\s*=\s*(.+)$", makefile, re.MULTILINE)
+if not sdk_src_match:
+    raise SystemExit("Makefile is missing SDK_SRC")
+expected_core_sources = sdk_src_match.group(1).split()
+expected_http_sources = [*expected_core_sources, "src/logbrew_http_transport.c"]
+
+cc_blocks = [
+    re.sub(r"\\\n\s*", " ", block).strip()
+    for block in re.findall(r"```bash\n(.*?)```", readme, re.DOTALL)
+    if block.lstrip().startswith("cc ")
+]
+core_blocks = [block for block in cc_blocks if "src/logbrew_http_transport.c" not in block]
+http_blocks = [block for block in cc_blocks if "src/logbrew_http_transport.c" in block]
+if not core_blocks or not http_blocks:
+    raise SystemExit("README.md must include both core and libcurl cc build commands")
+for label, blocks, expected in (
+    ("core", core_blocks, expected_core_sources),
+    ("libcurl", http_blocks, expected_http_sources),
+):
+    for block in blocks:
+        actual = [part for part in block.split() if part.startswith("src/") and part.endswith(".c")]
+        missing = [src for src in expected if src not in actual]
+        extra = [src for src in actual if src not in expected]
+        if missing or extra:
+            raise SystemExit(f"README.md {label} cc command source mismatch: missing={missing} extra={extra}")
 PY
 
 echo "c package checks passed with $($cc_command --version | head -n 1); C++ header consumer passed with $($cxx_command --version | head -n 1)"
