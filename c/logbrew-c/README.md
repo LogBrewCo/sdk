@@ -420,7 +420,8 @@ Compile the optional transport with libcurl:
 
 ```bash
 cc -std=c99 -Wall -Wextra -Wpedantic -Iinclude \
-  src/logbrew.c src/logbrew_metric.c src/logbrew_recording_transport.c src/logbrew_timeline.c src/logbrew_trace.c \
+  src/logbrew.c src/logbrew_json.c src/logbrew_context.c src/logbrew_evidence.c \
+  src/logbrew_metric.c src/logbrew_recording_transport.c src/logbrew_timeline.c src/logbrew_trace.c \
   src/logbrew_http_transport.c \
   your_app.c -o your_app $(curl-config --libs)
 ```
