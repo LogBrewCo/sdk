@@ -31,13 +31,20 @@ const {
 } = require("./index-trace.cjs");
 const { createReactNativeFetchTransport, registerClientDeliveryEndpoint } = require("./index-transport.cjs");
 const { getReactNativeContext } = require("./index-values.cjs");
+const {
+  createReactNativeVisitSourceListener,
+  createVisitSource,
+  registerVisitSource,
+  setReactNativeVisitSource,
+  visitSourceContextTags
+} = require("./visit-source.cjs");
 
 /**
  * @import { CreateLogBrewReactNativeClientConfig } from "./index.cjs"
  */
 
 const DEFAULT_SDK_NAME = "logbrew-react-native";
-const DEFAULT_SDK_VERSION = "0.1.54";
+const DEFAULT_SDK_VERSION = "0.1.55";
 const CONTEXT_PROVIDER = Symbol.for("@logbrew/sdk.contextProvider");
 const DEFAULT_REACT_NATIVE_DELIVERY_INTERVAL_MS = 1000;
 const DEFAULT_MAX_RETRIES = 2;
@@ -51,17 +58,23 @@ function isPresentKey(key) {
 }
 
 /**
- * Adds the active trace and the app session to every event.
+ * Adds the active trace, the app session, and the visit source to every event.
  *
  * @param {{ id: () => string } | undefined} session
+ * @param {Readonly<Record<string, string>> | undefined} sourceTags
  * @returns {Record<string, unknown> | undefined}
  */
-function reactNativeEventContext(session) {
+function reactNativeEventContext(session, sourceTags) {
   const traceContext = getReactNativeTraceTelemetryContext();
-  if (session === undefined) {
+  if (session === undefined && sourceTags === undefined) {
     return traceContext;
   }
-  return { ...traceContext, schemaVersion: 1, session: { id: session.id() } };
+  return {
+    ...traceContext,
+    schemaVersion: 1,
+    ...(session === undefined ? {} : { session: { id: session.id() } }),
+    ...(sourceTags === undefined ? {} : { tags: sourceTags })
+  };
 }
 
 /**
@@ -93,9 +106,11 @@ function createLogBrewReactNativeClient({
   }
   // A session the app sets in its own context wins.
   const appSession = session === false || context?.session !== undefined ? undefined : createLogBrewSession();
+  const visitSource = createVisitSource();
   const client = LogBrewClient.create({
     apiKey: authKey,
-    [CONTEXT_PROVIDER]: () => reactNativeEventContext(appSession),
+    // Tags the app sets in its own context win over the visit source.
+    [CONTEXT_PROVIDER]: () => reactNativeEventContext(appSession, visitSourceContextTags(visitSource, context?.tags)),
     deliveryIntervalMs: deliveryIntervalMs ?? DEFAULT_REACT_NATIVE_DELIVERY_INTERVAL_MS,
     maxRetries,
     sdkName,
@@ -112,6 +127,7 @@ function createLogBrewReactNativeClient({
     ...(transport === undefined ? {} : { transport })
   });
   registerClientDeliveryEndpoint(client, transport);
+  registerVisitSource(client, visitSource);
   return client;
 }
 
@@ -135,6 +151,7 @@ const defaultExport = {
   createReactNativeSpanAttributes,
   createReactNativeTraceContext,
   createReactNativeTraceHeaders,
+  createReactNativeVisitSourceListener,
 
   createReactNativeActionEvent,
   createReactNativeErrorEvent,
@@ -147,6 +164,7 @@ const defaultExport = {
   getActiveLogBrewTrace,
   getReactNativeContext,
   getReactNativeTraceMetadata,
+  setReactNativeVisitSource,
   shouldPropagateTraceparent,
   useLogBrewNative,
   useLogBrewNativeActions,

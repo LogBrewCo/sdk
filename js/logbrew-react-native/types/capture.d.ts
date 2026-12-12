@@ -15,7 +15,7 @@ import type {
   ReactNavigationSpanListenerOptions
 } from "./events.js";
 import type { LogBrewClient, Metadata } from "@logbrew/sdk";
-import type { ReactNativeAppStateLike } from "./config.js";
+import type { ReactNativeAppStateLike, ReactNativeLinkingLike } from "./config.js";
 
 declare function getReactNativeContext(options?: ReactNativeContextOptions): Metadata;
 declare function captureScreenView(
@@ -75,6 +75,25 @@ declare function createAppStateListener(
   appState: ReactNativeAppStateLike,
   options?: CreateAppStateListenerOptions
 ): () => void;
+/**
+ * Record where the app was opened from, so every later event of the client carries the `utm_source`,
+ * `utm_medium`, `utm_campaign`, and `referrer_domain` tags. Pass the link that opened the app. Only those
+ * 3 query values and the host of an outside web `referrer` are read, each at most 100 characters. Each
+ * call replaces the source of the previous link. Tags in the client or event `context` win.
+ */
+declare function setReactNativeVisitSource(
+  client: LogBrewClient,
+  url: string,
+  options?: { referrer?: string }
+): void;
+/**
+ * Call `setReactNativeVisitSource()` with `Linking.getInitialURL()` and with each later `url` event.
+ * The returned function stops it.
+ */
+declare function createReactNativeVisitSourceListener(
+  client: LogBrewClient,
+  linking: ReactNativeLinkingLike
+): () => void;
 
 export {
   captureAppStateChange,
@@ -90,6 +109,8 @@ export {
   createReactNativeNavigationSpanEvent,
   createReactNativeNetworkEvent,
   createReactNativeResourceSpanEvent,
+  createReactNativeVisitSourceListener,
   createReactNavigationSpanListener,
-  getReactNativeContext
+  getReactNativeContext,
+  setReactNativeVisitSource
 };

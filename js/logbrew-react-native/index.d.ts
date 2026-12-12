@@ -29,8 +29,10 @@ import type {
   createReactNativeNavigationSpanEvent,
   createReactNativeNetworkEvent,
   createReactNativeResourceSpanEvent,
+  createReactNativeVisitSourceListener,
   createReactNavigationSpanListener,
-  getReactNativeContext
+  getReactNativeContext,
+  setReactNativeVisitSource
 } from "./types/capture.js";
 import type {
   createLogBrewReactNativeClient,
@@ -54,6 +56,7 @@ declare const defaultExport: {
   createReactNativeSpanAttributes: typeof createReactNativeSpanAttributes;
   createReactNativeTraceContext: typeof createReactNativeTraceContext;
   createReactNativeTraceHeaders: typeof createReactNativeTraceHeaders;
+  createReactNativeVisitSourceListener: typeof createReactNativeVisitSourceListener;
   createReactNativeActionEvent: typeof createReactNativeActionEvent;
   createReactNativeErrorEvent: typeof createReactNativeErrorEvent;
   createReactNativeNetworkEvent: typeof createReactNativeNetworkEvent;
@@ -64,6 +67,7 @@ declare const defaultExport: {
   getActiveLogBrewTrace: typeof getActiveLogBrewTrace;
   getReactNativeContext: typeof getReactNativeContext;
   getReactNativeTraceMetadata: typeof getReactNativeTraceMetadata;
+  setReactNativeVisitSource: typeof setReactNativeVisitSource;
   shouldPropagateTraceparent: typeof shouldPropagateTraceparent;
   useLogBrewNative: typeof useLogBrewNative;
   useLogBrewNativeActions: typeof useLogBrewNativeActions;
@@ -76,6 +80,7 @@ export type {
   ReactNativeFetchLike,
   ReactNativeFetchResponseLike,
   ReactNativeFetchTransportConfig,
+  ReactNativeLinkingLike,
   ReactNativePlatformLike
 } from "./types/config.js";
 export {
@@ -140,8 +145,10 @@ export {
   createReactNativeNavigationSpanEvent,
   createReactNativeNetworkEvent,
   createReactNativeResourceSpanEvent,
+  createReactNativeVisitSourceListener,
   createReactNavigationSpanListener,
-  getReactNativeContext
+  getReactNativeContext,
+  setReactNativeVisitSource
 } from "./types/capture.js";
 export type {
   LogBrewNativeActions,
