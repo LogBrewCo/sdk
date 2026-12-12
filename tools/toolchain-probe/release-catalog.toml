@@ -6,7 +6,7 @@ rust = "0.2.3"
 rubygems = "0.1.21"
 packagist = "0.1.23"
 unity = "0.2.2"
-maven = "0.2.3"
+maven = "0.2.4"
 java_maven = "0.1.16"
 
 # [directory, npm package]
