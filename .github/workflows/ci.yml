@@ -1058,8 +1058,8 @@ jobs:
         include:
           - swift: "6.1.2"
             image: swift:6.1.2-jammy@sha256:1122c18e938491180820e9b4902c489dadd5a89f7e6bd99ff9b64e7f1b18f41f
-          - swift: "6.2"
-            image: swift:6.2-jammy@sha256:9cb110feda69fca69d50fb7dd4657b7504a1d92f8a5b3a221308228e4a488f8e
+          - swift: "6.4.3"
+            image: swift:6.4.3-jammy@sha256:a76121ceda0315af40b7c15e71a8447248a318787b0d8b41b212a2812279542f
     container:
       image: ${{ matrix.image }}
 
