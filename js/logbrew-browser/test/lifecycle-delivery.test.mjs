@@ -349,6 +349,55 @@ test("failed shutdown restores lifecycle delivery after an in-flight exit reques
   }
 });
 
+test("shutdown ignores later capture, rejects later flush or shutdown, and keeps lifecycle listeners removed", async () => {
+  const packages = await loadBrowserPackage();
+  for (const [format, browser] of Object.entries(packages)) {
+    const browserWindow = createBrowserWindow();
+    const requests = [];
+    const context = browser.installLogBrewBrowser({
+      browserWindow,
+      captureGlobalErrors: false,
+      capturePageViews: false,
+      captureUnhandledRejections: false,
+      clientKey: CLIENT_KEY,
+      fetchImpl: async (url, init) => {
+        requests.push({ init, url });
+        return response(202);
+      },
+      flushOnOnline: false,
+      maxRetries: 0
+    });
+    queueLog(context.client, "evt_browser_before_shutdown_001");
+
+    const shutdownResponse = await context.shutdown();
+    assert.equal(shutdownResponse.statusCode, 202, format);
+    assert.equal(requests.length, 1, format);
+    assert.deepEqual(eventIds(requests[0].init.body), ["evt_browser_before_shutdown_001"], format);
+    assert.equal(context.client.pendingEvents(), 0, format);
+    assert.equal(browserWindow.listenerCount("pagehide"), 0, format);
+    assert.equal(browserWindow.document.listenerCount("visibilitychange"), 0, format);
+
+    assert.doesNotThrow(() => {
+      queueLog(context.client, "evt_browser_after_shutdown_001");
+      context.client.addBreadcrumb({ category: "checkout", message: "after shutdown" }, "2026-07-18T00:00:01Z");
+    }, format);
+    assert.equal(context.client.pendingEvents(), 0, format);
+
+    await assert.rejects(() => context.shutdown(), { code: "shutdown_error" }, format);
+    await assert.rejects(() => context.flush(), { code: "shutdown_error" }, format);
+    assert.equal(browserWindow.listenerCount("pagehide"), 0, format);
+    assert.equal(browserWindow.document.listenerCount("visibilitychange"), 0, format);
+
+    browserWindow.dispatchEvent({ type: "pagehide" });
+    browserWindow.document.visibilityState = "hidden";
+    browserWindow.document.dispatchEvent({ type: "visibilitychange" });
+    await nextTask();
+    assert.equal(requests.length, 1, format);
+
+    context.uninstall();
+  }
+});
+
 test("a page exit sends its batch once when the exit request fails, and keeps the batch for the next flush", async () => {
   const { imported, removeTempDir } = await importBrowserPackage();
   const browserWindow = createBrowserWindow();
