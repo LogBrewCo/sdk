@@ -23,6 +23,9 @@ class LogBrewClient private constructor(
     private var droppedEvents = 0
     private var closed = false
 
+    @Volatile
+    private var visitSource = emptyMap<String, String>()
+
     fun pendingEvents(): Int = synchronized(stateLock) { events.size }
 
     /** Returns the encoded UTF-8 bytes of the queued events. */
@@ -119,6 +122,21 @@ class LogBrewClient private constructor(
         pushEvent("action", id, timestamp, resolved.toJsonObject())
     }
 
+    /**
+     * Records where the app was opened from, so every later event carries it as the `utm_source`,
+     * `utm_medium`, `utm_campaign`, and `referrer_domain` tags. Call it with the link that opened the app:
+     * `intent.dataString` in an Android activity, and `referrer?.toString()` as the [referrer]. It reads
+     * only those 3 query values and the host of an outside web [referrer], and skips values over 100
+     * characters. Each call replaces the source of the previous link. Tags the app sets win.
+     */
+    @JvmOverloads
+    fun setVisitSource(
+        url: String,
+        referrer: String? = null,
+    ) {
+        visitSource = visitSourceTags(url, referrer)
+    }
+
     /** Adds one privacy-bounded breadcrumb to future issue snapshots. */
     fun addBreadcrumb(breadcrumb: IssueBreadcrumb) {
         synchronized(stateLock) {
@@ -206,7 +224,7 @@ class LogBrewClient private constructor(
         if (activeTrace != null) {
             value = TelemetryContext.merge(value, TelemetryContext(trace = activeTrace))
         }
-        return TelemetryContext.merge(value, eventContext)
+        return TelemetryContext.merge(value, eventContext).withVisitSource(visitSource)
     }
 
     private fun resolvedSpanContext(
@@ -215,7 +233,7 @@ class LogBrewClient private constructor(
     ): TelemetryContext? {
         var value = TelemetryContext.merge(context.withoutTrace(), LogBrewTelemetry.currentContext().withoutTrace())
         value = TelemetryContext.merge(value, eventContext.withoutTrace())
-        return TelemetryContext.merge(value, signalTrace?.let { TelemetryContext(trace = it) })
+        return TelemetryContext.merge(value, signalTrace?.let { TelemetryContext(trace = it) }).withVisitSource(visitSource)
     }
 
     private fun requireOpen() {
