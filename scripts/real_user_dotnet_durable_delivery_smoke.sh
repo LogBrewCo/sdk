@@ -567,8 +567,9 @@ require_empty_stage "asset inspection output" "$tmp_dir/asset-inspector.stdout"
 require_empty_stage "asset inspection output" "$tmp_dir/asset-inspector.stderr"
 
 server_dir="$tmp_dir/intake"
+intake_api_key=lbw_ingest_dotnet_durable_fake
 mkdir -p "$server_dir"
-python3 "$verifier" serve-intake "$server_dir" "Bearer lbw_ingest_dotnet_durable_fake" \
+python3 "$verifier" serve-intake "$server_dir" "Bearer $intake_api_key" \
   >"$tmp_dir/intake.stdout" 2>"$tmp_dir/intake.stderr" &
 server_pid=$!
 for _ in {1..200}; do
