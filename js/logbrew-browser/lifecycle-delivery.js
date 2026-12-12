@@ -12,9 +12,9 @@ import { lifecycleTransportFor } from "./lifecycle-transport.js";
  * @typedef {{
  *   readonly browserWindow: LifecycleWindow,
  *   readonly client: LogBrewClient,
- *   readonly deliver: (transport: Transport, reason: LifecycleReason) => unknown,
  *   readonly flushOnPageHide: boolean,
  *   readonly flushOnVisibilityHidden: boolean,
+ *   readonly report: (delivery: Promise<unknown>, reason: LifecycleReason) => Promise<unknown>,
  *   readonly transport: Transport | undefined
  * }} LifecycleDeliveryOptions
  * @typedef {{
@@ -42,6 +42,7 @@ import { lifecycleTransportFor } from "./lifecycle-transport.js";
 
 const NO_PENDING_EVENTS = 0;
 const NEXT_GENERATION = 1;
+const SEND_AHEAD = Symbol.for("@logbrew/sdk.sendAhead");
 
 /**
  * @param {unknown} error
@@ -82,7 +83,6 @@ function canRequest(core) {
   const { state } = core;
   return state.installed
     && pauseEnded(core)
-    && state.inFlight === undefined
     && core.lifecycleTransport !== undefined
     && core.options.client.pendingEvents() !== NO_PENDING_EVENTS;
 }
@@ -108,16 +108,34 @@ async function trackDelivery(core, pendingDelivery) {
 }
 
 /**
+ * While any batch is in flight, a signal sends only the queued events that no request carries, at once, so later
+ * events leave before the page closes and no batch leaves twice. A client from an older `@logbrew/sdk` cannot send
+ * them ahead.
+ * @param {LifecycleCore} core
+ * @param {Transport} transport
+ * @returns {unknown} The pending delivery, or undefined when the signal starts none.
+ */
+function startDelivery(core, transport) {
+  const { client } = core.options;
+  return callMethod(client, SEND_AHEAD, [transport]) ?? (core.state.inFlight === undefined ? client.flush(transport) : undefined);
+}
+
+/**
  * @param {LifecycleCore} core
  * @param {LifecycleReason} reason
  * @returns {void}
  */
 function request(core, reason) {
-  if (!canRequest(core) || core.lifecycleTransport === undefined) {
+  const transport = core.lifecycleTransport;
+  if (!canRequest(core) || transport === undefined) {
+    return;
+  }
+  const delivery = startDelivery(core, transport);
+  if (delivery === undefined) {
     return;
   }
   const { generation } = core.state;
-  const pending = Promise.resolve(core.options.deliver(core.lifecycleTransport, reason));
+  const pending = core.options.report(Promise.resolve(delivery), reason);
   const marker = {};
   core.state.inFlight = marker;
   void trackDelivery(core, { generation, marker, pending });
@@ -189,12 +207,12 @@ function createDelivery(options) {
 function installBrowserLifecycleDelivery({
   browserWindow,
   client,
-  deliver,
   flushOnPageHide,
   flushOnVisibilityHidden,
+  report,
   transport
 }) {
-  const delivery = createDelivery({ browserWindow, client, deliver, flushOnPageHide, flushOnVisibilityHidden, transport });
+  const delivery = createDelivery({ browserWindow, client, flushOnPageHide, flushOnVisibilityHidden, report, transport });
   const { state } = delivery.core;
   install(delivery);
   return Object.freeze({

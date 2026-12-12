@@ -1,11 +1,19 @@
-import { bodyEventIds, deliverUnchecked, field, heldTransport, previewEventIds, sampleClient } from "./batch-helpers.js";
+import { bodyEventIds, deliverUnchecked, field, heldTransport, pendingResponse, previewEventIds, sampleClient, sendAhead } from "./batch-helpers.js";
 import { RecordingTransport } from "@logbrew/sdk";
 import assert from "node:assert/strict";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import test from "node:test";
 
 /**
  * @import { LogBrewClient, TransportResponse } from "@logbrew/sdk"
- * @import { HeldTransport } from "./batch-helpers.js"
+ * @import { HeldTransport, PendingResponse, StatusTransport } from "./batch-helpers.js"
+ * @typedef {Readonly<{
+ *   ahead: unknown,
+ *   aheadAnswer: PendingResponse,
+ *   flush: Promise<unknown>,
+ *   flushAnswer: PendingResponse,
+ *   sentBodies: readonly string[]
+ * }>} HeldFlushAndAhead
  */
 
 const ACCEPTED = 202;
@@ -106,6 +114,40 @@ await test("flush acknowledges only its snapshot and keeps events captured durin
 
   assertSnapshotAcknowledged(client, held, await flushPromise);
   await assertRetryDeliversDuringFlushEvent(client);
+});
+
+/**
+ * @param {LogBrewClient} client
+ * @returns {Promise<HeldFlushAndAhead>}
+ */
+async function holdFlushAndAhead(client) {
+  const flushAnswer = pendingResponse();
+  const aheadAnswer = pendingResponse();
+  /** @type {string[]} */
+  const sentBodies = [];
+  /** @type {StatusTransport} */
+  const transport = {
+    async send(_apiKey, body) {
+      sentBodies.push(body);
+      return (sentBodies.length === ONE ? flushAnswer : aheadAnswer).promise;
+    }
+  };
+  const flush = deliverUnchecked(client, "flush", transport);
+  await nextTurn();
+  return { ahead: sendAhead(client, transport), aheadAnswer, flush, flushAnswer, sentBodies };
+}
+
+await test("a flush waits for the batch sent ahead of it and leaves later events for the next flush", async () => {
+  const client = sampleClient({ maxBatchEvents: ONE });
+  queueLogs(client, ["evt_flush_001", "evt_ahead_001"]);
+  const { ahead, aheadAnswer, flush, flushAnswer, sentBodies } = await holdFlushAndAhead(client);
+  queueLogs(client, ["evt_later_001"]);
+  flushAnswer.resolve({ statusCode: ACCEPTED });
+  await nextTurn();
+  assert.equal(field(client.deliveryHealth(), "pendingOperations"), TWO);
+  aheadAnswer.resolve({ statusCode: ACCEPTED });
+  await Promise.all([flush, ahead]);
+  assert.deepEqual([sentBodies.flatMap((body) => bodyEventIds(body)), previewEventIds(client)], [["evt_flush_001", "evt_ahead_001"], ["evt_later_001"]]);
 });
 
 await test("concurrent flush calls serialize without duplicating a queue prefix", async () => {
