@@ -2,8 +2,9 @@
 
 User-visible changes to the `logbrew` Rust crate.
 
-## Unreleased
+## 0.2.4
 
+- Add the opt-in `persistence` feature with `DiskQueueConfig` and `ClientBuilder::disk_queue`. Queued events stay in owner-only files on disk, survive crashes and process restarts, and send in order when delivery recovers.
 - Trim spaces and line breaks from the start and end of the API key, from `api_key` or `LOGBREW_SERVER_API_KEY`. A key read from a file that ends with a line break now works.
 - Send each OpenTelemetry span's start time as its event timestamp in `LogBrewOpenTelemetrySpanExporter`. Before, every exported span carried the fixed timestamp from `LogBrewOpenTelemetrySpanExporterConfig::new`.
 
