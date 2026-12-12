@@ -64,7 +64,11 @@ class SwiftWatchdogContractTests(unittest.TestCase):
 
         self.assertIn("hangWatchdog: NativeHangWatchdogConfiguration?", public_api)
         self.assertIn("artifactIdentity: NativeArtifactIdentity?", public_api)
-        self.assertIn("deadlockWatchdogInterval = 0", engine)
+        self.assertIn("var monitors: MonitorType = []", engine)
+        self.assertIn("engineConfiguration.monitors = monitors", engine)
+        self.assertNotIn(".watchdog", engine)
+        self.assertNotIn("MonitorTypeWatchdog", engine)
+        self.assertNotIn("deadlockWatchdogInterval", engine)
 
     def test_runtime_identity_uses_exact_backend_tuple_names(self) -> None:
         identity = (SOURCE / "NativeArtifactIdentity.swift").read_text(encoding="utf-8")
