@@ -116,7 +116,7 @@ final class SymfonyTelemetry
         }
         $this->level = self::normalizeLevel($level);
 
-        $this->apiKey = trim($apiKey ?? self::environmentApiKey());
+        $this->apiKey = trim(LogBrewClient::serverApiKey($apiKey) ?? '');
         $resolvedSdkVersion = trim($sdkVersion ?? self::installedSdkVersion());
         $this->sdkVersion = $resolvedSdkVersion === '' ? 'unversioned' : $resolvedSdkVersion;
         $this->timestampProvider = $timestampProvider === null ? null : Closure::fromCallable($timestampProvider);
@@ -459,21 +459,6 @@ final class SymfonyTelemetry
             $this->reportError($error);
             return null;
         }
-    }
-
-    private static function environmentApiKey(): string
-    {
-        foreach ([
-            $_SERVER['LOGBREW_SERVER_API_KEY'] ?? null,
-            $_ENV['LOGBREW_SERVER_API_KEY'] ?? null,
-            getenv('LOGBREW_SERVER_API_KEY'),
-        ] as $value) {
-            if (is_string($value)) {
-                return $value;
-            }
-        }
-
-        return '';
     }
 
     private static function installedSdkVersion(): string

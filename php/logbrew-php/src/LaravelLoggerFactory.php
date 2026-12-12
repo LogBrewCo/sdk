@@ -117,8 +117,9 @@ final class LaravelLoggerFactory
     /**
      * Register queue-job traces and failure issues from the same scalar channel configuration.
      *
-     * Without an API key this registers nothing and returns null, so the application
-     * still boots and config:cache still runs where the key is not available.
+     * Without api_key in the configuration or LOGBREW_SERVER_API_KEY in the environment,
+     * this registers nothing and returns null, so the application still boots and
+     * config:cache still runs where the key is not available.
      *
      * @param array<string, mixed> $config
      * @param callable(\Throwable): void|null $onCaptureError
@@ -178,7 +179,7 @@ final class LaravelLoggerFactory
     /** @param array<string, mixed> $config */
     private static function apiKey(array $config): string
     {
-        return trim(self::stringValue($config, 'api_key', ''));
+        return trim(LogBrewClient::serverApiKey(self::stringValue($config, 'api_key', '')) ?? '');
     }
 
     /** @param array<string, mixed> $config */

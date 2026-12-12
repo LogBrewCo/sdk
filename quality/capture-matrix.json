@@ -1187,7 +1187,7 @@
       },
       "method": "Plain PHP request handling under the PHP built-in server: per request, LogBrewHttpRequestTelemetry from the incoming traceparent with setRequestSource from the query string, Referer, and Host, the documented client context for service, environment, and release, LogBrewTelemetry with the request user, LogBrewPsrLogger, an issue from IssueDiagnostics::fromThrowable for the thrown error, finishSpanAndMetric, and shutdown through HttpTransport; one request that succeeds and one that throws; the package's framework bridges are Symfony and Laravel, and plain PHP has no framework that catches errors, so the documented helpers are the capture path",
       "probe": "tools/capture-matrix/probes/php/logbrew-php",
-      "inputs": "4c76f9f9a885cc9e22dbf41cec3b19676f74f0ecc3c582949dfec8ef29f6801c"
+      "inputs": "62a5583da8070fa5043126b6ddaa6b76780ee0ce6178f25534b5e6bc60306e1b"
     },
     "python/langchain_logbrew": {
       "share": 100.0,
