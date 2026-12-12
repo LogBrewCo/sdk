@@ -1096,7 +1096,7 @@
       },
       "method": "LogBrewAndroid client with the documented service, deployment, and subject context, setVisitSource with the campaign link that opened the app, a W3C trace and session restored by LogBrewCoroutines on Dispatchers.IO, HttpURLConnection request spans against a local API, Android log capture, a breadcrumb, a metric, and an issue from captureThrowable for the failed call; the core has no framework hooks, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin",
-      "inputs": "35cb8eaef90c9937893ef2459618bb07538425334ce2d3e4edcd55af65df54c4"
+      "inputs": "b0dcbb5fe4f6282cc2baa351b28e1e1a43ebdc1d6a0e2f747662416d4c9b7d10"
     },
     "kotlin/logbrew-kotlin-okhttp": {
       "share": 100.0,
@@ -1127,7 +1127,7 @@
       },
       "method": "OkHttp 4 client with LogBrewOkHttpInterceptor, phase timings, and LogBrewOkHttpCallFactory under a W3C trace and session, on a LogBrewAndroid client with the documented service, deployment, and subject context; one call that succeeds against a local API and one that fails to connect, so the interceptor sends a span, a breadcrumb, and a duration metric for each call and an issue for the failed one; Android log capture from the core for each",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin-okhttp",
-      "inputs": "0693bc2360fd60293a609957c7b742858310beaae98d8fef8208dbe73e5709df"
+      "inputs": "f1f13b7dce642d5cbe900b508955de32222b1965048d638beea203d43eeba410"
     },
     "objc/logbrew-objc": {
       "share": 100.0,

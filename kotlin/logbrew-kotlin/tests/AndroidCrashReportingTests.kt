@@ -2,6 +2,7 @@ import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import co.logbrew.sdk.AndroidCrashReporter
+import co.logbrew.sdk.HttpTransport
 import co.logbrew.sdk.IssueBreadcrumb
 import co.logbrew.sdk.LogAttributes
 import co.logbrew.sdk.LogBrewAndroid
@@ -17,10 +18,16 @@ import co.logbrew.sdk.TransportException
 import co.logbrew.sdk.TransportResponse
 import co.logbrew.sdk.androidCrashDirectory
 import co.logbrew.sdk.androidExitRecords
+import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.net.InetSocketAddress
 import java.nio.file.Files
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -68,6 +75,7 @@ object AndroidCrashReportingTests {
             "store_keeps_the_newest_batches_and_drops_only_delivered_or_rejected_ones",
             ::storeKeepsTheNewestBatchesAndDropsOnlyDeliveredOrRejectedOnes,
         )
+        run("rate_limited_store_waits_and_sends_the_same_batch_or_pauses", ::rateLimitedStoreWaitsAndSendsTheSameBatchOrPauses)
         run("second_process_leaves_the_store_to_the_first", ::secondProcessLeavesTheStoreToTheFirst)
         run("install_chains_one_handler_and_sends_stored_crashes_in_the_background", ::installChainsOneHandlerAndSendsStoredCrashes)
     }
@@ -258,6 +266,71 @@ object AndroidCrashReportingTests {
         check(transport.sentBodies.size == 3) { "a batch that must wait stops the launch's sends" }
         check("\"timestamp\": \"1970-01-01T00:00:00.003Z\"" in transport.sentBodies.first()) { "the 2 oldest crashes leave a full store" }
         check(batches(directory).size == MAX_STORED_BATCHES - 2)
+    }
+
+    private class Reply(
+        val status: Int = 429,
+        val retryAfter: String? = null,
+        val body: String = "",
+    )
+
+    private fun rateLimitedStoreWaitsAndSendsTheSameBatchOrPauses() {
+        val gmt = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.US)
+
+        fun httpDate(secondsFromNow: Long) = gmt.format(ZonedDateTime.now(ZoneOffset.UTC).plusSeconds(secondsFromNow))
+        val replies =
+            ArrayDeque(
+                listOf(
+                    Reply(retryAfter = "7"),
+                    Reply(retryAfter = httpDate(120)),
+                    Reply(body = """{"code":"rate_limited"}"""),
+                    Reply(retryAfter = httpDate(-60)),
+                    Reply(status = 202),
+                    Reply(retryAfter = "7", body = """{"code":"usage_limit_exceeded"}"""),
+                    Reply(retryAfter = "soon", body = """{"code":"rate_limited","pad":"${"x".repeat(4_096)}"}"""),
+                    Reply(status = 202),
+                ),
+            )
+        val bodies = mutableListOf<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/events") { exchange ->
+            bodies += exchange.requestBody.readBytes().decodeToString()
+            val reply = replies.removeFirst()
+            reply.retryAfter?.let { exchange.responseHeaders.add("Retry-After", it) }
+            val bytes = reply.body.toByteArray()
+            exchange.sendResponseHeaders(reply.status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val directory = temporaryDirectory()
+            var clock = 0L
+            withPreviousHandler(null) {
+                AndroidCrashReporter(directory, client(), RecordingTransport(), now = { ++clock }).install()
+                repeat(2) { crashOnThisThread(IllegalStateException()) }
+            }
+            val transport = HttpTransport(endpoint = "http://127.0.0.1:${server.address.port}/v1/events")
+            val waits = mutableListOf<Long>()
+            val reporter = AndroidCrashReporter(directory, client(), transport, sleep = { waits += it })
+
+            reporter.reportEarlierLaunches { emptyList() }
+            check(bodies.size == 6 && bodies.take(5).distinct().size == 1) { "the oldest batch is sent again unchanged after each wait" }
+            check(waits.size == 4) { "waits: $waits" }
+            check(waits[0] in 7_000..7_700) { "Retry-After seconds plus at most 10% jitter: ${waits[0]}" }
+            check(waits[1] in 118_000..132_000) { "Retry-After GMT date: ${waits[1]}" }
+            check(waits[2] in 4_000..4_400) { "rate_limited with no Retry-After backs off 4 seconds on the 3rd wait: ${waits[2]}" }
+            check(waits[3] in 1_000..1_100) { "a past date waits the 1 second minimum: ${waits[3]}" }
+            check(batches(directory).size == 1) { "usage_limit_exceeded pauses even with a Retry-After" }
+
+            reporter.reportEarlierLaunches { emptyList() }
+            check(bodies.size == 7 && waits.size == 4) { "an unreadable Retry-After and a code past 4 KiB pause" }
+            check(batches(directory).size == 1)
+
+            reporter.reportEarlierLaunches { emptyList() }
+            check(bodies.size == 8 && bodies[7] == bodies[5] && batches(directory).isEmpty())
+        } finally {
+            server.stop(0)
+        }
     }
 
     private fun secondProcessLeavesTheStoreToTheFirst() {

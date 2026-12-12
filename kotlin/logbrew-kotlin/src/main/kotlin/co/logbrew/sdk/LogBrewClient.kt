@@ -1,5 +1,6 @@
 package co.logbrew.sdk
 
+import java.time.Duration
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -136,14 +137,16 @@ class LogBrewClient private constructor(
         body: String,
     ): StoredBatchOutcome =
         try {
-            when (deliver(transport, body).statusCode) {
-                in 200..299 -> StoredBatchOutcome.DELIVERED
-                401, 403, 408, 429 -> StoredBatchOutcome.RETRY_LATER
-                in 400..499 -> StoredBatchOutcome.REJECTED
-                else -> StoredBatchOutcome.RETRY_LATER
+            val response = deliver(transport, body)
+            when (response.statusCode) {
+                in 200..299 -> StoredBatchOutcome.Delivered
+                TOO_MANY_REQUESTS -> StoredBatchOutcome.RateLimited(response.retryAfter, response.code)
+                401, 403, 408 -> StoredBatchOutcome.RetryLater
+                in 400..499 -> StoredBatchOutcome.Rejected
+                else -> StoredBatchOutcome.RetryLater
             }
         } catch (_: SdkException) {
-            StoredBatchOutcome.RETRY_LATER
+            StoredBatchOutcome.RetryLater
         }
 
     fun log(
@@ -477,12 +480,20 @@ internal class StoredIssue(
     val attributes: IssueAttributes,
 )
 
-internal enum class StoredBatchOutcome {
-    DELIVERED,
+internal sealed interface StoredBatchOutcome {
+    data object Delivered : StoredBatchOutcome
 
     /** The batch can never be accepted, so the store drops it. */
-    REJECTED,
-    RETRY_LATER,
+    data object Rejected : StoredBatchOutcome
+
+    /** The store keeps the batch and sends nothing more until the next launch. */
+    data object RetryLater : StoredBatchOutcome
+
+    /** A 429, which [rateLimitWaitMillis] turns into a timed wait or a pause until the next launch. */
+    class RateLimited(
+        val retryAfter: Duration?,
+        val code: String?,
+    ) : StoredBatchOutcome
 }
 
 private data class Event(

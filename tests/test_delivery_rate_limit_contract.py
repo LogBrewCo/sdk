@@ -48,6 +48,8 @@ FAMILIES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "js/logbrew-react-native/test/delivery.test.js",
         ),
     ),
+    # Kotlin sends on its own only from the Android crash store; `flush` leaves a 429 to the application.
+    "kotlin": (("kotlin/logbrew-kotlin/",), ("kotlin/logbrew-kotlin/tests/AndroidCrashReportingTests.kt",)),
     "objc": (
         ("objc/logbrew-objc/",),
         ("objc/logbrew-objc/tests/test_automatic_delivery.m", "objc/logbrew-objc/tests/test_logbrew.m"),
