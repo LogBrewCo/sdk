@@ -26,6 +26,7 @@ from logbrew_sdk import (
     LogBrewTraceContext,
     RecordingTransport,
     SdkError,
+    TransportResponse,
     create_logbrew_trace_context,
     set_logbrew_user,
     use_logbrew_trace,
@@ -267,12 +268,22 @@ class FlaskIntegrationTests(_FlaskTestCase):
         self.assertNotIn("private", self.transport.sent_bodies[0])
         config.client.shutdown()
 
-    def test_init_logbrew_requires_a_server_ingest_key_without_reflecting_values(self) -> None:
-        """Reject an empty key without placing its value in the error."""
-        self.app.config["LOGBREW_SERVER_API_KEY"] = ""
+    def test_init_logbrew_treats_a_blank_configured_key_as_no_key(self) -> None:
+        """Send with the server key variable, and without it raise an error that names it."""
+        self.app.config["LOGBREW_SERVER_API_KEY"] = " "
+        transport = Mock()
+        transport.send.return_value = TransportResponse(status_code=202, attempts=1)
 
-        with self.assertRaises(SdkError) as raised:
-            init_logbrew(self.app)
+        with patch.dict("os.environ", {"LOGBREW_SERVER_API_KEY": "env-server-key"}):
+            config = init_logbrew(self.app, transport=transport)
+        config.client.log("evt_flask_key_001", "2026-11-27T10:00:00Z", {"message": "first event", "level": "info"})
+        config.client.shutdown()
+        self.assertEqual(transport.send.call_args.args[0], "env-server-key")
+
+        missing_key_app = Flask("missing_key_app")
+        missing_key_app.config["LOGBREW_SERVER_API_KEY"] = ""
+        with patch.dict("os.environ", {"LOGBREW_SERVER_API_KEY": ""}), self.assertRaises(SdkError) as raised:
+            init_logbrew(missing_key_app)
 
         self.assertEqual(raised.exception.code, "configuration_error")
         self.assertIn("LOGBREW_SERVER_API_KEY", str(raised.exception))

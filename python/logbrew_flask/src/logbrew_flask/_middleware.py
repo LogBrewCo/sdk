@@ -198,11 +198,10 @@ def init_logbrew(
     if existing is not None:
         return existing
 
-    resolved_api_key = _resolve_setting(
-        app,
-        "LOGBREW_SERVER_API_KEY",
-        api_key,
-        required=True,
+    configured_api_key: object = app.config.get("LOGBREW_SERVER_API_KEY")
+    code_api_key = next(
+        (key for key in (api_key, configured_api_key) if isinstance(key, str) and key.strip()),
+        None,
     )
     resolved_service_name = _resolve_setting(
         app,
@@ -210,9 +209,8 @@ def init_logbrew(
         service_name,
         fallback=app.import_name,
     )
-    if resolved_api_key is None or resolved_service_name is None:
-        missing = "LOGBREW_SERVER_API_KEY" if resolved_api_key is None else "LOGBREW_SERVICE_NAME"
-        raise SdkError(_CONFIGURATION_ERROR, f"{missing} is required")
+    if resolved_service_name is None:
+        raise SdkError(_CONFIGURATION_ERROR, "LOGBREW_SERVICE_NAME is required")
     resolved_environment = _resolve_setting(app, "LOGBREW_ENVIRONMENT", environment)
     resolved_release = _resolve_setting(app, "LOGBREW_RELEASE", release)
 
@@ -229,7 +227,7 @@ def init_logbrew(
         resource["deployment"] = deployment
     selected_transport = transport if transport is not None else HttpTransport()
     client = LogBrewClient.create(
-        api_key=resolved_api_key,
+        api_key=code_api_key,
         sdk_name="logbrew-flask",
         sdk_version=LOGBREW_FLASK_SDK_VERSION,
         context={"schemaVersion": 1, "resource": resource},
@@ -258,7 +256,6 @@ def _resolve_setting(
     explicit: str | None,
     *,
     fallback: str | None = None,
-    required: bool = False,
 ) -> str | None:
     value: object = explicit
     if value is None:
@@ -268,8 +265,6 @@ def _resolve_setting(
     if value is None:
         value = fallback
     if value is None:
-        if required:
-            raise SdkError(_CONFIGURATION_ERROR, f"{name} is required")
         return None
     if not isinstance(value, str) or not value.strip():
         raise SdkError(_CONFIGURATION_ERROR, f"{name} must be a non-empty string")

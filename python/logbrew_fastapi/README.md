@@ -36,9 +36,10 @@ covers key kinds, empty results, and how to revoke the key.
 
 ## Production setup
 
+Set `LOGBREW_SERVER_API_KEY` to a project server ingest key. `init_logbrew` reads it when you pass no `api_key`.
+
 ```python
 import logging
-import os
 
 from fastapi import FastAPI
 from logbrew_fastapi import init_logbrew
@@ -46,7 +47,6 @@ from logbrew_fastapi import init_logbrew
 app = FastAPI()
 logbrew = init_logbrew(
     app,
-    api_key=os.environ["LOGBREW_API_KEY"],
     service_name="checkout-api",
 )
 client = logbrew.client
@@ -228,7 +228,6 @@ Request duration metrics are opt-in. Set `capture_request_metrics=True` to emit 
 ```python
 logbrew = init_logbrew(
     app,
-    api_key=os.environ["LOGBREW_API_KEY"],
     service_name="checkout-api",
     capture_request_metrics=True,
 )

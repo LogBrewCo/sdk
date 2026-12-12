@@ -196,11 +196,12 @@ covers key kinds, empty results, and how to revoke the key.
 
 ## Usage
 
+`LogBrew::Client.create` reads `LOGBREW_SERVER_API_KEY` when you pass no `api_key`.
+
 ```ruby
 require "logbrew"
 
 client = LogBrew::Client.create(
-  api_key: ENV.fetch("LOGBREW_SERVER_API_KEY"),
   sdk_name: "my-ruby-app",
   sdk_version: "1.0.0"
 )
@@ -242,7 +243,6 @@ client_context = LogBrew::TelemetryContext.create
   .build
 
 client = LogBrew::Client.create(
-  api_key: ENV.fetch("LOGBREW_SERVER_API_KEY"),
   sdk_name: "checkout-api",
   sdk_version: "1.4.0",
   context: client_context
@@ -300,7 +300,6 @@ one work item at a time and needs an explicit telemetry boundary:
 
 ```ruby
 client = LogBrew::Client.create(
-  api_key: ENV.fetch("LOGBREW_SERVER_API_KEY"),
   sdk_name: "checkout-worker",
   sdk_version: "1.0.0"
 )
@@ -683,7 +682,6 @@ Use `LogBrew::HttpTransport` when you want the SDK to POST queued batches to Log
 require "logbrew"
 
 client = LogBrew::Client.create(
-  api_key: ENV.fetch("LOGBREW_SERVER_API_KEY"),
   sdk_name: "my-ruby-app",
   sdk_version: "1.0.0"
 )
@@ -708,7 +706,6 @@ The client bounds queued telemetry and each transport request independently. Que
 ```ruby
 dropped = 0
 client = LogBrew::Client.create(
-  api_key: ENV.fetch("LOGBREW_SERVER_API_KEY"),
   sdk_name: "my-ruby-app",
   sdk_version: "1.0.0",
   max_queue_size: 1_000,
@@ -737,7 +734,6 @@ Applications that own their transport can opt into one lazy delivery worker. Man
 ```ruby
 transport = LogBrew::HttpTransport.new(timeout: 10)
 client = LogBrew::Client.create_automatic(
-  api_key: ENV.fetch("LOGBREW_SERVER_API_KEY"),
   sdk_name: "checkout-worker",
   sdk_version: "1.0.0",
   transport: transport,
@@ -774,7 +770,6 @@ require "sidekiq"
 
 transport = LogBrew::HttpTransport.new(timeout: 10)
 client = LogBrew::Client.create_automatic(
-  api_key: ENV.fetch("LOGBREW_SERVER_API_KEY"),
   sdk_name: "checkout-worker",
   sdk_version: "1.0.0",
   transport: transport
@@ -814,7 +809,6 @@ Server workers that need restart recovery can opt into an app-owned persistent q
 queue_path = ENV.fetch("LOGBREW_PERSISTENT_QUEUE_PATH")
 
 client = LogBrew::Client.create(
-  api_key: ENV.fetch("LOGBREW_SERVER_API_KEY"),
   sdk_name: "checkout-worker",
   sdk_version: "1.0.0",
   persistent_queue_path: queue_path,
@@ -848,7 +842,6 @@ errors in your own Ruby app.
 require "logbrew"
 
 client = LogBrew::Client.create(
-  api_key: ENV.fetch("LOGBREW_SERVER_API_KEY"),
   sdk_name: "my-ruby-app",
   sdk_version: "1.0.0"
 )
@@ -878,7 +871,6 @@ that intentionally owns custom middleware wiring.
 require "logbrew"
 
 client = LogBrew::Client.create(
-  api_key: ENV.fetch("LOGBREW_SERVER_API_KEY"),
   sdk_name: "my-rails-app",
   sdk_version: "1.0.0"
 )
@@ -928,7 +920,6 @@ custom Rails error-reporting lifecycle.
 require "logbrew"
 
 client = LogBrew::Client.create(
-  api_key: ENV.fetch("LOGBREW_SERVER_API_KEY"),
   sdk_name: "my-rails-app",
   sdk_version: "1.0.0"
 )

@@ -1660,10 +1660,10 @@ def _default_http_ssl_context() -> ssl.SSLContext:
 
 
 def resolve_server_api_key(api_key: str | None) -> str:
-    """Return the explicit key, else ``LOGBREW_SERVER_API_KEY``, else raise a configuration error."""
+    """Return the trimmed explicit key or ``LOGBREW_SERVER_API_KEY``, else raise a configuration error."""
     for candidate in (api_key, os.environ.get(SERVER_API_KEY_VARIABLE)):
         if isinstance(candidate, str) and candidate.strip():
-            return candidate
+            return candidate.strip()
     raise SdkError("configuration_error", f"set {SERVER_API_KEY_VARIABLE} or pass api_key")
 
 

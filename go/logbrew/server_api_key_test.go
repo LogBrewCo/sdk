@@ -2,21 +2,15 @@ package logbrew
 
 import (
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
-type keyRecordingTransport struct {
-	apiKeys []string
-}
-
-func (t *keyRecordingTransport) Send(apiKey string, _ []byte) (*TransportResponse, error) {
-	t.apiKeys = append(t.apiKeys, apiKey)
-	return &TransportResponse{StatusCode: 202, Attempts: 1}, nil
-}
-
-func sentAPIKeys(t *testing.T, config Config) []string {
+func sentAuthorization(t *testing.T, serverAPIKey string, config Config) string {
 	t.Helper()
+	t.Setenv(ServerAPIKeyVariable, serverAPIKey)
 	client, err := NewClient(config)
 	if err != nil {
 		t.Fatalf("build client: %v", err)
@@ -24,26 +18,35 @@ func sentAPIKeys(t *testing.T, config Config) []string {
 	if err := client.Log("evt_server_key_001", "2026-11-27T10:00:00Z", LogAttributes{Message: "first event", Level: "info"}); err != nil {
 		t.Fatalf("log: %v", err)
 	}
-	transport := &keyRecordingTransport{}
-	if _, err := client.Flush(transport); err != nil {
-		t.Fatalf("flush: %v", err)
+	authorizations := make(chan string, 1)
+	intake := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		authorizations <- request.Header.Get("authorization")
+		writer.WriteHeader(http.StatusAccepted)
+	}))
+	defer intake.Close()
+	transport, err := NewHTTPTransport(HTTPTransportConfig{Endpoint: intake.URL + "/v1/events"})
+	if err != nil {
+		t.Fatalf("build transport: %v", err)
 	}
-	return transport.apiKeys
+	response, err := client.Flush(transport)
+	if err != nil || response.StatusCode != http.StatusAccepted {
+		t.Fatalf("flush = %v, %v, want HTTP 202", response, err)
+	}
+	return <-authorizations
 }
 
 func TestServerAPIKeyResolution(t *testing.T) {
-	t.Setenv("LOGBREW_SERVER_API_KEY", "env-server-key")
-	if got := sentAPIKeys(t, Config{}); len(got) != 1 || got[0] != "env-server-key" {
-		t.Fatalf("sent keys = %v, want [env-server-key]", got)
+	if got := sentAuthorization(t, " env-server-key\n", Config{}); got != "Bearer env-server-key" {
+		t.Fatalf("authorization = %q, want Bearer env-server-key", got)
 	}
-	if got := sentAPIKeys(t, Config{APIKey: "explicit-key"}); len(got) != 1 || got[0] != "explicit-key" {
-		t.Fatalf("sent keys = %v, want [explicit-key]", got)
+	if got := sentAuthorization(t, "env-server-key", Config{APIKey: "explicit-key"}); got != "Bearer explicit-key" {
+		t.Fatalf("authorization = %q, want Bearer explicit-key", got)
 	}
 
-	t.Setenv("LOGBREW_SERVER_API_KEY", " ")
+	t.Setenv(ServerAPIKeyVariable, " ")
 	_, err := NewClient(Config{})
 	var sdkErr *SdkError
-	if !errors.As(err, &sdkErr) || sdkErr.Code != "configuration_error" || !strings.Contains(sdkErr.Message, "LOGBREW_SERVER_API_KEY") {
-		t.Fatalf("err = %v, want configuration_error naming LOGBREW_SERVER_API_KEY", err)
+	if !errors.As(err, &sdkErr) || sdkErr.Code != "configuration_error" || !strings.Contains(sdkErr.Message, ServerAPIKeyVariable) {
+		t.Fatalf("err = %v, want configuration_error naming %s", err, ServerAPIKeyVariable)
 	}
 }

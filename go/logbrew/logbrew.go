@@ -259,8 +259,9 @@ func (t *HTTPTransport) sendWithRetryAfter(apiKey string, body []byte, maximum t
 // Config describes the public SDK identity, API key, and retry behavior for a
 // Go LogBrew client.
 type Config struct {
-	// APIKey is the public LogBrew API key sent to the transport. Empty reads
-	// the ServerAPIKeyVariable environment variable.
+	// APIKey is the public LogBrew API key sent to the transport. Empty or
+	// blank reads the ServerAPIKeyVariable environment variable. The client
+	// trims the key it sends.
 	APIKey string
 	// SDKName identifies the SDK in emitted payloads. Empty defaults to
 	// "logbrew-go".
@@ -1031,13 +1032,13 @@ func hexValue(value byte) int {
 }
 
 // ServerAPIKeyVariable is the environment variable a client reads when
-// Config.APIKey is empty.
+// Config.APIKey is empty or blank.
 const ServerAPIKeyVariable = "LOGBREW_SERVER_API_KEY"
 
 func resolveServerAPIKey(explicit string) (string, error) {
 	for _, candidate := range []string{explicit, os.Getenv(ServerAPIKeyVariable)} {
-		if strings.TrimSpace(candidate) != "" {
-			return candidate, nil
+		if key := strings.TrimSpace(candidate); key != "" {
+			return key, nil
 		}
 	}
 	return "", &SdkError{Code: "configuration_error", Message: "set " + ServerAPIKeyVariable + " or pass Config.APIKey"}
