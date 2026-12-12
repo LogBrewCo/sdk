@@ -419,6 +419,8 @@ internal static partial class DurableDeliveryContractTests
         using var root = new TemporaryDirectory();
         using var persisted = new ManualResetEventSlim(false);
         using var release = new ManualResetEventSlim(false);
+        var transport = new RecordingTransport(new object[] { 202 });
+        var client = CreateDurableClient(root.Path, transport: transport);
         var hooks = typeof(LogBrewClient).Assembly.GetType("LogBrew.DurableStoreTestHooks", throwOnError: true)!;
         var checkpoint = hooks.GetProperty("Checkpoint", BindingFlags.Static | BindingFlags.NonPublic)!;
         checkpoint.SetValue(null, new Action<string>(name =>
@@ -430,13 +432,12 @@ internal static partial class DurableDeliveryContractTests
             }
         }));
 
+        Task<TransportResponse>? shutdown = null;
         try
         {
-            var transport = new RecordingTransport(new object[] { 202 });
-            var client = CreateDurableClient(root.Path, transport: transport);
             var capture = Task.Run(() => client.Log("evt_persist_shutdown", "2026-06-02T10:00:03Z", LogAttributes.Create("persist race", "info")));
             AssertTrue(persisted.Wait(TimeSpan.FromSeconds(2)), "durable admission did not reach persisted checkpoint");
-            var shutdown = Task.Run(client.Shutdown);
+            shutdown = Task.Run(client.Shutdown);
             var shutdownPassedReservation = shutdown.Wait(TimeSpan.FromMilliseconds(300));
             release.Set();
             AssertTrue(capture.Wait(TimeSpan.FromSeconds(2)), "durable admission did not commit");
@@ -450,6 +451,9 @@ internal static partial class DurableDeliveryContractTests
         {
             release.Set();
             checkpoint.SetValue(null, null);
+            // Windows cannot delete root while the store holds .owner open, and shutdown closes it. Wait for
+            // shutdown, so a failed check above reports itself instead of an IOException from deleting root.
+            _ = Task.WaitAny(new Task[] { shutdown ?? Task.Run(client.Shutdown) }, TimeSpan.FromSeconds(30));
         }
     }
 

@@ -3,7 +3,9 @@ const { validateIssueDiagnostics } = require("./issue-diagnostics.cjs");
 const { validateIssueStackFrames, validateNativeStackFrames } = require("./issue-stack.cjs");
 const { validateMetric } = require("./metric-validation.cjs");
 const { validateSpan } = require("./span-validation.cjs");
-const { optionalEntry, requireAllowedValue, requireNonEmpty } = require("./validation.cjs");
+const { randomHex } = require("./random-hex.cjs");
+const { SdkError } = require("./sdk-error.cjs");
+const { isRecord, optionalEntry, requireAllowedValue, requireNonEmpty } = require("./validation.cjs");
 
 /**
  * @import {
@@ -18,6 +20,7 @@ const { optionalEntry, requireAllowedValue, requireNonEmpty } = require("./valid
  * } from "./index.cjs"
  * @import { IssueDiagnostics } from "./issue-diagnostics.cjs"
  * @typedef {"release" | "environment" | "issue" | "log" | "span" | "action" | "metric"} EventType
+ * @typedef {Readonly<{ type: EventType, id: unknown, timestamp: unknown }>} EventHead
  * @typedef {IssueDiagnostics & {
  *   [key: string]: unknown,
  *   context?: TelemetryContext,
@@ -45,6 +48,7 @@ const SEVERITY_ALIASES = new Map([
 const SEVERITY_VALUES = new Set(SEVERITY_ALIASES.keys());
 /** @type {ReadonlySet<ActionAttributes["status"]>} */
 const ACTION_STATUSES = new Set(["queued", "running", "success", "failure"]);
+const EVENT_ID_BYTES = 16;
 
 /**
  * @param {string} label
@@ -127,6 +131,35 @@ function validateAction(attributes) {
   return withMetadata({ name, status }, attributes["metadata"], attributes["context"]);
 }
 
+/**
+ * @param {Readonly<Record<string, unknown>>} attributes
+ * @returns {string}
+ */
+function startTimestamp(attributes) {
+  const now = Date.now();
+  const { durationMs } = attributes;
+  const start = new Date(typeof durationMs === "number" ? now - durationMs : now);
+  return Number.isNaN(start.getTime()) ? new Date(now).toISOString() : start.toISOString();
+}
+
+/**
+ * @param {EventType} type
+ * @param {readonly unknown[]} args
+ * @param {EventValidator} validate
+ * @returns {readonly [EventHead, EventAttributes]}
+ */
+function captureArguments(type, args, validate) {
+  const [first, timestamp, attributes] = args;
+  if (isRecord(first) && timestamp === undefined && attributes === undefined) {
+    const validated = validate(first);
+    return [{ id: `evt_${type}_${randomHex(EVENT_ID_BYTES)}`, timestamp: startTimestamp(validated), type }, validated];
+  }
+  if (isRecord(attributes)) {
+    return [{ id: first, timestamp, type }, validate(attributes)];
+  }
+  throw new SdkError("validation_error", `${type} takes (attributes) or (id, timestamp, attributes)`);
+}
+
 /** @type {ReadonlyMap<string, EventValidator>} */
 const EVENT_VALIDATORS = new Map([
   ["release", validateRelease],
@@ -149,6 +182,7 @@ function isEventType(type) {
 module.exports = {
   ACTION_STATUSES,
   EVENT_VALIDATORS,
+  captureArguments,
   isEventType,
   normalizeSeverity,
   validateAction,
