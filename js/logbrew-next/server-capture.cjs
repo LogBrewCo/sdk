@@ -25,7 +25,7 @@ function installLogBrewNextServerCapture(options) {
     headers: options.headers,
     transport: options.transport,
     sdkName: options.sdkName ?? "logbrew-next",
-    sdkVersion: options.sdkVersion ?? "0.1.27",
+    sdkVersion: options.sdkVersion ?? "0.1.28",
     maxRetries: options.maxRetries
   });
   installLogBrewProcessErrorCapture({ client, includeErrorStack, onCaptureError });
