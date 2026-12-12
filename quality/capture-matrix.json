@@ -827,7 +827,7 @@
       },
       "method": "Next.js 16 App Router production build (next build, next start) with the documented instrumentation onRequestError hook with its user hook, wrapped Route Handlers with request metrics and the request user, and Pino capture from @logbrew/node; one route that succeeds, one that throws, and one server component that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-next",
-      "inputs": "92c1b528279f39b3489b0c03dd1aeaad6dcdc743c92d4bb66a0b4da61424d162"
+      "inputs": "6cd2cad661ff3915d2a2e17d7c43d73a5cd94244bc7dec9ab8ccb8f633738ff8"
     },
     "js/logbrew-node": {
       "share": 100.0,

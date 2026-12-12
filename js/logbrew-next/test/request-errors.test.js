@@ -714,6 +714,50 @@ test("Automatic route metadata keeps concrete paths out when no stable template 
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
+test("Route Handler events take the route Next.js matched when no routeTemplate is supplied", () => {
+  const result = runInstalledConsumer(`
+    import assert from "node:assert/strict";
+    import fs from "node:fs";
+    import { createRequire } from "node:module";
+    import { RecordingTransport } from "@logbrew/sdk";
+
+    // Stands in for the Next.js module that holds the route of the running request.
+    const storeModule = "next/dist/server/app-render/work-async-storage.external.js";
+    fs.mkdirSync("node_modules/next/dist/server/app-render", { recursive: true });
+    fs.writeFileSync("node_modules/" + storeModule, 'exports.workAsyncStorage = new (require("node:async_hooks").AsyncLocalStorage)();');
+    const { workAsyncStorage } = createRequire(import.meta.url)(storeModule);
+    const { withLogBrewRouteHandler } = await import("@logbrew/next");
+
+    // A rewrite serves this path from another route, so the path cannot name the route.
+    const request = new Request("https://example.com/shop/private-value?private-query=value");
+    const failure = new Error("route failed");
+    const capture = async (store, options = {}) => {
+      const transport = RecordingTransport.alwaysAccept();
+      const route = withLogBrewRouteHandler(async () => {
+        await Promise.resolve();
+        throw failure;
+      }, { serverApiKey: "local-preview-key", captureRequestMetrics: true, transport, ...options });
+      const call = () => route(request, { params: Promise.resolve({ orderId: "private-value" }) });
+      await assert.rejects(store ? workAsyncStorage.run(store, call) : call(), error => error === failure);
+      assert.equal(transport.lastBody().includes("private-value"), false);
+      const { events } = JSON.parse(transport.lastBody());
+      assert.deepEqual(events.map(event => event.type).sort(), ["issue", "metric", "span"]);
+      return events;
+    };
+
+    const matched = await capture({ route: "/api/orders/[orderId]" });
+    for (const event of matched) assert.equal(event.attributes.metadata.routeTemplate, "/api/orders/[orderId]");
+    assert.equal(matched.find(event => event.type === "span").attributes.name, "GET /api/orders/[orderId]");
+    assert.equal(matched.find(event => event.type === "issue").attributes.title, "GET /api/orders/[orderId] failed");
+
+    for (const event of await capture({ route: "/api/orders/[orderId]" }, { routeTemplate: "/api/custom" })) {
+      assert.equal(event.attributes.metadata.routeTemplate, "/api/custom");
+    }
+    for (const event of await capture(undefined)) assert.equal(event.attributes.metadata.routeTemplate, "/");
+  `);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
 test("Route Handler setUser tags the route span and error issue of its own request only", () => {
   const result = runInstalledConsumer(`
     import assert from "node:assert/strict";
