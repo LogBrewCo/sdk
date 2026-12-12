@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use LogBrew\LaravelLoggerFactory;
 use LogBrew\LogBrewLaravelQueueTelemetry;
 use LogBrew\LogBrewTrace;
 use LogBrew\RecordingTransport;
@@ -123,3 +124,36 @@ assertTrue(($errorSpan['spanId'] ?? null) === ($issueTrace['spanId'] ?? null), '
 foreach (['PRIVATE_JOB_PAYLOAD', 'PRIVATE_FAILED_PAYLOAD', 'PRIVATE_EXCEPTION_MESSAGE'] as $privateValue) {
     assertTrue(!str_contains(implode('', $transport->sentBodies), $privateValue), 'expected Laravel queue telemetry to omit private values');
 }
+
+$unkeyedQueue = new TestLaravelQueue();
+$unkeyedTransport = RecordingTransport::alwaysAccept();
+foreach ([null, '', " \t"] as $missingKey) {
+    $unkeyed = (new LaravelLoggerFactory($unkeyedTransport))->registerQueueTelemetry(
+        $unkeyedQueue,
+        LaravelLoggerFactory::configuration(apiKey: $missingKey)
+    );
+    assertTrue($unkeyed === null, 'expected no Laravel queue telemetry without an API key');
+}
+$unkeyedJob = new TestLaravelJob('App\\Jobs\\SendReceipt', 'PRIVATE_JOB_PAYLOAD');
+$unkeyedQueue->fire('before', new TestLaravelQueueEvent($unkeyedJob));
+assertTrue(LogBrewTrace::current() === null, 'expected no Laravel job trace without an API key');
+$unkeyedQueue->fire('exception', new TestLaravelQueueEvent($unkeyedJob, exception: new RuntimeException('PRIVATE_EXCEPTION_MESSAGE')));
+$unkeyedQueue->fire('after', new TestLaravelQueueEvent($unkeyedJob));
+assertTrue($unkeyedTransport->sentBodies === [], 'expected no Laravel queue request without an API key');
+
+$keyedQueue = new TestLaravelQueue();
+$keyedTransport = RecordingTransport::alwaysAccept();
+$keyed = (new LaravelLoggerFactory($keyedTransport))->registerQueueTelemetry(
+    $keyedQueue,
+    LaravelLoggerFactory::configuration(apiKey: 'LOGBREW_SERVER_API_KEY', service: 'queue-app')
+);
+assertTrue($keyed instanceof LogBrewLaravelQueueTelemetry, 'expected Laravel queue telemetry with an API key');
+$keyedJob = new TestLaravelJob('App\\Jobs\\SendReceipt', 'PRIVATE_JOB_PAYLOAD');
+$keyedQueue->fire('before', new TestLaravelQueueEvent($keyedJob));
+$keyedQueue->fire('after', new TestLaravelQueueEvent($keyedJob));
+assertTrue(count($keyedTransport->sentBodies) === 1, 'expected one Laravel queue request with an API key');
+$keyedBatch = testStringMap(json_decode($keyedTransport->sentBodies[0], true, 512, JSON_THROW_ON_ERROR), 'keyed Laravel batch');
+$keyedEvents = testList($keyedBatch['events'] ?? null, 'keyed Laravel events');
+$keyedSpan = testStringMap(testStringMap($keyedEvents[0] ?? null, 'keyed Laravel span')['attributes'] ?? null, 'keyed Laravel span attributes');
+assertTrue(count($keyedEvents) === 1 && ($keyedSpan['name'] ?? null) === 'App\\Jobs\\SendReceipt' && ($keyedSpan['status'] ?? null) === 'ok', 'expected the Laravel job span from the channel configuration');
+assertTrue((testStringMap($keyedBatch['sdk'] ?? null, 'keyed Laravel SDK')['name'] ?? null) === 'logbrew-php-laravel', 'expected Laravel integration identity on queue telemetry');
