@@ -1344,7 +1344,7 @@
       },
       "method": "Flask 3 app with init_logbrew, an HttpTransport, capture_request_metrics, LogBrewLoggingHandler on app.logger, and set_logbrew_user in a before_request hook; one request that succeeds and one that raises, through Werkzeug's test client",
       "probe": "tools/capture-matrix/probes/python/logbrew_flask",
-      "inputs": "283103f9ce9207b27a6fd26dd83e3e0cd9bce0e9e8ef0e6c9f2c22af84630aa6"
+      "inputs": "54f92d9358f8204e13eea9c9631c839067f30a23d2328b8117c48bd0d567b03e"
     },
     "python/logbrew_py": {
       "share": 100.0,
