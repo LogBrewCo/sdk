@@ -1,6 +1,7 @@
 package logbrewgin
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -136,6 +137,43 @@ func TestMiddlewareCapturesRouteTraceAndOptInMetricWithoutSensitiveRequestData(t
 		if strings.Contains(payload, unsafe) {
 			t.Fatalf("Gin telemetry leaked %q: %s", unsafe, payload)
 		}
+	}
+}
+
+func TestMiddlewareSpanStartsWhenTheRequestStartsAndContainsItsChildSpan(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	client := testClient(t)
+	base := time.Date(2026, 8, 1, 10, 0, 0, 0, time.UTC)
+	now := base
+	clock := func() time.Time { return now }
+	middleware, err := NewMiddleware(Config{Client: client, Now: clock})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := gin.New()
+	router.Use(middleware)
+	router.GET("/articles/:slug", func(c *gin.Context) {
+		now = now.Add(3 * time.Millisecond)
+		if _, queryErr := logbrew.DatabaseOperationWithLogBrewSpan(c.Request.Context(), client, "articles.find", func(context.Context) (struct{}, error) {
+			now = now.Add(20 * time.Millisecond)
+			return struct{}{}, nil
+		}, logbrew.DatabaseOperationConfig{System: "postgresql", Now: clock}); queryErr != nil {
+			t.Fatal(queryErr)
+		}
+		now = now.Add(2 * time.Millisecond)
+		c.Status(http.StatusNoContent)
+	})
+
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/articles/opening-hours", nil))
+
+	events, payload := previewEvents(t, client)
+	if len(events) != 2 || events[0].Attributes["name"] != "database:articles.find" || events[1].Attributes["name"] != "GET /articles/:slug" {
+		t.Fatalf("expected a child database span and a Gin request span: %s", payload)
+	}
+	child, request := events[0], events[1]
+	if request.Timestamp != base.Format(time.RFC3339Nano) || request.Attributes["durationMs"] != float64(25) ||
+		child.Timestamp != base.Add(3*time.Millisecond).Format(time.RFC3339Nano) || child.Attributes["durationMs"] != float64(20) {
+		t.Fatalf("spans must start when their work starts, inside the request: %s", payload)
 	}
 }
 
