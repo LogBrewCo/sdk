@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicLong
 private const val TELEMETRY_CONTEXT_SCHEMA_VERSION = 1
 private const val MAX_CONTEXT_STRING_LENGTH = 256
 private const val MAX_CONTEXT_ID_LENGTH = 200
-private const val MAX_CONTEXT_TAGS = 32
+internal const val MAX_CONTEXT_TAGS = 32
 private const val TRACE_ID_LENGTH = 32
 private const val SPAN_ID_LENGTH = 16
 private val tagKeyPattern = Regex("^[A-Za-z][A-Za-z0-9_.-]{0,63}$")

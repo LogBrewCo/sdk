@@ -74,7 +74,8 @@ fun main(args: Array<String>) {
     AndroidRequestSpanTests.runAll()
     OperationTracingTests.runAll()
     RichInvestigationTests.runAll()
-    println("kotlin package tests ok (42 tests)")
+    VisitSourceTests.runAll()
+    println("kotlin package tests ok (46 tests)")
 }
 
 private fun run(

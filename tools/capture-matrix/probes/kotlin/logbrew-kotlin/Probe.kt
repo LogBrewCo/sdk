@@ -50,6 +50,8 @@ fun main() {
                     subject = TelemetrySubjectContext("user_123", TelemetrySubjectKind.USER),
                 ),
         )
+    // The activity opens from a campaign link: intent.dataString.
+    client.setVisitSource("https://shop.example/checkout?utm_source=newsletter&utm_medium=email&utm_campaign=spring")
     val screen = AndroidContext.create().withActivityName("CheckoutActivity").withScreenName("Checkout")
     val trace = LogBrewTrace.continueOrCreate(TRACEPARENT)
     val session = TelemetryContext(session = TelemetrySessionContext("sess_123"))

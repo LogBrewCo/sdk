@@ -148,6 +148,34 @@ For non-span signals, context merges in this order: conservative automatic Kotli
 
 `LogBrewAndroid.createClient(...)` additionally supplies Android framework and application-name context. `AndroidContext.withDeviceModel(...)`, `withOsVersion(...)`, `withSessionId(...)`, and `withApplication(...)` promote those explicit values into typed context while retaining the existing compact Android metadata used by older readers.
 
+## Campaign Attribution
+
+Call `setVisitSource` with the link that opened the app. The client then reads `utm_source`, `utm_medium`, and `utm_campaign` from the link, and the host name of the referring web site, if that site is not the link's own. These values become the `utm_source`, `utm_medium`, `utm_campaign`, and `referrer_domain` tags on every later event. This is the app version of the landing page that the browser SDK reads.
+
+```kotlin
+class CheckoutActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        recordVisitSource()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recordVisitSource()
+    }
+
+    private fun recordVisitSource() {
+        val link = intent?.dataString ?: return
+        client.setVisitSource(link, referrer?.toString())
+    }
+}
+```
+
+`intent.dataString` is the app link or deep link, and `Activity.getReferrer()` is the page or app that sent it. An `android-app://` referrer is not a web site, so it gives no `referrer_domain`. A start from the launcher has no link and changes nothing. Each call replaces the source of the previous link, so a link without campaign values clears it. From Java, call `client.setVisitSource(link)` or `client.setVisitSource(link, referrer)`.
+
+Nothing else from the link or the referrer is read: no other query values, no path, no referrer path, and no value longer than 100 characters. Tags you set in a `TelemetryContext` win over these. When the tags of an event and the source together are more than 32, the event keeps only its own tags. The client records nothing until you call `setVisitSource`.
+
 ## Structured Issue Evidence
 
 Create issue evidence directly from a caught exception and record the steps that preceded it:
