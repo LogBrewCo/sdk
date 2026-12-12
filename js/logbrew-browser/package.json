@@ -96,7 +96,7 @@
     "url": "git+https://github.com/LogBrewCo/sdk.git"
   },
   "peerDependencies": {
-    "@logbrew/sdk": "^0.1.57"
+    "@logbrew/sdk": "^0.1.58"
   },
   "scripts": {
     "test": "bun test"
