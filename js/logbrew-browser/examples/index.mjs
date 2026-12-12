@@ -1,18 +1,12 @@
 #!/usr/bin/env node
-
-import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
-
-const examplesDir = dirname(fileURLToPath(import.meta.url));
 const commands = {
   "readme-example": {
     description: "Run the README-style browser capture example.",
-    file: "readme-example.mjs"
+    load: () => import("./readme-example.mjs")
   },
   "real-user-smoke": {
     description: "Run the full browser capture example.",
-    file: "real-user-smoke.mjs"
+    load: () => import("./real-user-smoke.mjs")
   }
 };
 
@@ -35,10 +29,7 @@ if (!command) {
   process.exit(1);
 }
 
-const result = spawnSync(process.execPath, [join(examplesDir, command.file)], {
-  stdio: "inherit"
-});
-process.exit(result.status ?? 1);
+await command.load();
 
 function printHelp() {
   console.log("Usage: node node_modules/@logbrew/browser/examples/index.mjs [example]");

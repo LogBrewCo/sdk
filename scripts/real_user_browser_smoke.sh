@@ -45,6 +45,7 @@ test -f "$core_tgz"
 test -f "$browser_tgz"
 
 tar -tzf "$browser_tgz" > "$tmp_dir/browser-tarball.txt"
+npm_refuse_child_process "$browser_tgz"
 grep -q '^package/README.md$' "$tmp_dir/browser-tarball.txt"
 grep -q '^package/index.js$' "$tmp_dir/browser-tarball.txt"
 grep -q '^package/index.cjs$' "$tmp_dir/browser-tarball.txt"

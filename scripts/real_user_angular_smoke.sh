@@ -51,6 +51,7 @@ test -f "$browser_tgz"
 test -f "$angular_tgz"
 
 tar -tzf "$angular_tgz" > "$tmp_dir/angular-tarball.txt"
+npm_refuse_child_process "$angular_tgz"
 grep -q '^package/README.md$' "$tmp_dir/angular-tarball.txt"
 grep -q '^package/index.js$' "$tmp_dir/angular-tarball.txt"
 grep -q '^package/index.cjs$' "$tmp_dir/angular-tarball.txt"

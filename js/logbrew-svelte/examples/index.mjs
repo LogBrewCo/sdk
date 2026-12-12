@@ -1,12 +1,11 @@
 #!/usr/bin/env node
-import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import process from "node:process";
 
 const COMMAND_ARGUMENT = 2;
 const FAILURE = 1;
 const commands = new Map([
-  ["readme-example", "readme-example.mjs"],
-  ["real-user-smoke", "real-user-smoke.mjs"]
+  ["readme-example", async () => import("./readme-example.mjs")],
+  ["real-user-smoke", async () => import("./real-user-smoke.mjs")]
 ]);
 const help = [
   "Usage: node node_modules/@logbrew/svelte/examples/index.mjs [command]",
@@ -29,36 +28,21 @@ function printLines(lines) {
   process.stdout.write(`${lines.join("\n")}\n`);
 }
 
-/**
- * @param {string} file
- * @returns {void}
- */
-function runExample(file) {
-  const child = spawn(process.execPath, [fileURLToPath(new URL(file, import.meta.url))], { stdio: "inherit" });
-  child.on("exit", (code, signal) => {
-    if (signal === null) {
-      process.exitCode = code ?? FAILURE;
-      return;
-    }
-    process.kill(process.pid, signal);
-  });
-}
-
 const command = process.argv[COMMAND_ARGUMENT] ?? "real-user-smoke";
-const file = commands.get(command);
+const runExample = commands.get(command);
 
 if (command === "--help" || command === "-h") {
   printLines(help);
 } else if (command === "--list") {
   /** @type {string[]} */
   const lines = [];
-  for (const [name, example] of commands) {
-    lines.push(`${name} -> node node_modules/@logbrew/svelte/examples/index.mjs ${name} (${example})`);
+  for (const name of commands.keys()) {
+    lines.push(`${name} -> node node_modules/@logbrew/svelte/examples/index.mjs ${name} (${name}.mjs)`);
   }
   printLines(lines);
-} else if (file === undefined) {
+} else if (runExample === undefined) {
   process.stderr.write(`Unknown command: ${command}\n`);
   process.exitCode = FAILURE;
 } else {
-  runExample(file);
+  await runExample();
 }
