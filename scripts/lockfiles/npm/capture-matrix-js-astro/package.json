@@ -1,0 +1,9 @@
+{
+  "name": "capture-matrix-js-astro",
+  "private": true,
+  "dependencies": {
+    "@astrojs/node": "11.1.15",
+    "astro": "7.4.14",
+    "happy-dom": "21.0.4"
+  }
+}

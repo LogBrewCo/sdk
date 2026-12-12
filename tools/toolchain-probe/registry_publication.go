@@ -35,7 +35,7 @@ const (
 
 var (
 	registryTargets = []string{"all", "npm", "pypi", "rubygems", "nuget", "packagist", "crates", "maven", "openupm", "go"}
-	registryNPM     = []string{"@logbrew/amqplib", "@logbrew/angular", "@logbrew/aws-sqs", "@logbrew/browser",
+	registryNPM     = []string{"@logbrew/amqplib", "@logbrew/angular", "@logbrew/astro", "@logbrew/aws-sqs", "@logbrew/browser",
 		"@logbrew/bullmq", "@logbrew/express", "@logbrew/fastify", "@logbrew/hono", "@logbrew/kafkajs", "@logbrew/nestjs",
 		"@logbrew/next", "@logbrew/node", "@logbrew/prisma", "@logbrew/react", "@logbrew/react-native",
 		"@logbrew/sdk", "@logbrew/svelte", "@logbrew/vue"}

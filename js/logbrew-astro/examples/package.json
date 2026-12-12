@@ -1,0 +1,5 @@
+{
+  "name": "@logbrew/astro-examples",
+  "private": true,
+  "type": "module"
+}

@@ -29,7 +29,10 @@ from typing import Any
 import capture_matrix
 
 # Lockfile directories outside the packages that a family setup installs from.
-FAMILY_LOCKFILES: dict[str, tuple[str, ...]] = {"js": ("scripts/lockfiles/npm/capture-matrix-js",)}
+FAMILY_LOCKFILES: dict[str, tuple[str, ...]] = {
+    "js": ("scripts/lockfiles/npm/capture-matrix-js",),
+    "js_astro": ("scripts/lockfiles/npm/capture-matrix-js-astro",),
+}
 
 
 def _is_dependency_file(name: str) -> bool:

@@ -203,6 +203,15 @@
           },
           {
             "from": "file",
+            "name": [
+              "LogBrewAstroClientOptions",
+              "LogBrewAstroMiddlewareOptions",
+              "LogBrewAstroOptions",
+              "LogBrewAstroRequestContext"
+            ]
+          },
+          {
+            "from": "file",
             "name": "LogBrewClient",
             "path": "../logbrew-js/types/client.d.ts"
           },
@@ -613,6 +622,7 @@
     },
     {
       "files": [
+        "logbrew-astro/examples/astro.config.mjs",
         "logbrew-*/index.cjs",
         "logbrew-*/index.d.cts",
         "logbrew-*/index.d.ts",
@@ -662,6 +672,7 @@
         "logbrew-amqplib/**",
         "logbrew-kafkajs/**",
         "logbrew-fastify/**",
+        "logbrew-astro/**",
         "logbrew-hono/**",
         "logbrew-nestjs/**",
         "logbrew-express/**",
@@ -732,6 +743,7 @@
     },
     {
       "files": [
+        "logbrew-astro/test/preload.js",
         "logbrew-hono/test/preload.js",
         "logbrew-js/examples/*",
         "logbrew-js/test/issue-admission-overrides.test.js"

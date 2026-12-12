@@ -180,6 +180,7 @@ jobs:
             js/logbrew-hono
             js/logbrew-nestjs
             js/logbrew-angular
+            js/logbrew-astro
             js/logbrew-vue
             js/logbrew-svelte
             js/logbrew-react

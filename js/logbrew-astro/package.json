@@ -1,0 +1,32 @@
+{
+  "name": "@logbrew/astro",
+  "version": "0.1.0",
+  "description": "LogBrew for Astro: page views, visit sources, and browser errors with one line in astro.config, plus server request and error tracking for SSR.",
+  "type": "module",
+  "main": "./index.cjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "import": { "types": "./index.d.ts", "default": "./index.js" },
+      "require": { "types": "./index.d.cts", "default": "./index.cjs" },
+      "default": "./index.js"
+    },
+    "./client": { "types": "./client.d.ts", "default": "./client.js" },
+    "./middleware": { "types": "./middleware.d.ts", "default": "./middleware.js" }
+  },
+  "files": ["index.cjs", "index.js", "index.d.ts", "index.d.cts", "client.js", "client.d.ts", "middleware.js", "middleware.d.ts", "README.md", "examples"],
+  "keywords": ["astro-integration", "withastro", "analytics", "logbrew", "error-tracking", "observability", "monitoring", "page-views", "logs", "traces", "apm"],
+  "sideEffects": false,
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "homepage": "https://logbrew.co",
+  "repository": { "type": "git", "url": "git+https://github.com/LogBrewCo/sdk.git", "directory": "js/logbrew-astro" },
+  "peerDependencies": {
+    "@logbrew/browser": "^0.1.29",
+    "@logbrew/node": "^0.1.38",
+    "@logbrew/sdk": "^0.1.55",
+    "astro": ">=5"
+  },
+  "peerDependenciesMeta": { "@logbrew/node": { "optional": true } },
+  "scripts": { "test": "bun test" }
+}

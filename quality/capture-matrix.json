@@ -518,6 +518,35 @@
       "probe": "tools/capture-matrix/probes/js/logbrew-angular",
       "inputs": "f5380d6622924dcf841bdcc0dda20ff57dc37e8b8da14a15bda061f6856314a4"
     },
+    "js/logbrew-astro": {
+      "share": 100.0,
+      "signals": {
+        "errors": "sent",
+        "stack": "sent",
+        "breadcrumbs": "sent",
+        "logs": "sent",
+        "requests": "sent",
+        "traces": "sent",
+        "metrics": "sent",
+        "user": "sent",
+        "session": "sent",
+        "source": "sent",
+        "release": "sent",
+        "environment": "sent",
+        "service": "sent"
+      },
+      "not_applicable": {},
+      "missing": [],
+      "events": {
+        "issue": 2,
+        "log": 2,
+        "metric": 4,
+        "span": 5
+      },
+      "method": "Astro 7 site with the documented integration in astro.config (client key, service, release, environment, anonymous visitor ID, console logs, fetch spans, and the server middleware) and the @astrojs/node adapter, built with astro build and served by its standalone server; the prerendered page opens under happy-dom on a campaign URL, logs to the console, calls an on-demand endpoint, and a click handler throws; one on-demand page that sets the request user renders and one throws",
+      "probe": "tools/capture-matrix/probes/js/logbrew-astro",
+      "inputs": "7e030e404ad225acf5088cebe17ddfc087ac49e4e1ed74d5d5919cb7c6091f1a"
+    },
     "js/logbrew-aws-sqs": {
       "share": 100.0,
       "signals": {

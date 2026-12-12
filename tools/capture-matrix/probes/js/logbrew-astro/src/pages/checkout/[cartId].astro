@@ -1,0 +1,7 @@
+---
+import { setLogBrewUser } from "@logbrew/node";
+
+export const prerender = false;
+setLogBrewUser("user_123");
+---
+<html><body><h1>Cart {Astro.params.cartId}</h1></body></html>

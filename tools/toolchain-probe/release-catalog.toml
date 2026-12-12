@@ -13,6 +13,7 @@ java_maven = "0.1.16"
 npm = [
   ["js/logbrew-angular", "@logbrew/angular"],
   ["js/logbrew-amqplib", "@logbrew/amqplib"],
+  ["js/logbrew-astro", "@logbrew/astro"],
   ["js/logbrew-aws-sqs", "@logbrew/aws-sqs"],
   ["js/logbrew-browser", "@logbrew/browser"],
   ["js/logbrew-bullmq", "@logbrew/bullmq"],

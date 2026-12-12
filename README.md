@@ -69,6 +69,7 @@ npm install @logbrew/sdk @logbrew/node @logbrew/next next react react-dom
 | Hono | [`@logbrew/hono`](js/logbrew-hono) | Hono v5 request spans, unhandled exception capture, W3C trace propagation, and correlated request logs |
 | NestJS | [`@logbrew/nestjs`](js/logbrew-nestjs) | NestJS interceptor capture |
 | Angular | [`@logbrew/angular`](js/logbrew-angular) | Angular providers, injection helpers, optional error capture |
+| Astro | [`@logbrew/astro`](js/logbrew-astro) | Astro integration: page views, visit sources, and browser errors from `astro.config`, plus opt-in request and error capture for pages rendered on demand |
 | Vue | [`@logbrew/vue`](js/logbrew-vue) | Vue plugin/composable capture |
 | Svelte | [`@logbrew/svelte`](js/logbrew-svelte) | Svelte context and error helpers |
 | React | [`@logbrew/react`](js/logbrew-react) | Provider, hook, error boundary, handled error helpers |
