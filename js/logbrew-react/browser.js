@@ -1,3 +1,4 @@
+/* @ts-self-types="./browser.d.ts" */
 import React from "react";
 import {
   createLogBrewBrowserContext,

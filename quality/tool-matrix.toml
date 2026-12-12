@@ -475,19 +475,19 @@ checked = 2026-12-08
 
 [[tool]]
 id = "jsr-publish"
-risk = "a browser SDK release that reaches npm but not JSR, or a JSR package that fails to type-check for Deno users"
+risk = "a JavaScript SDK release that reaches npm but not JSR, or a JSR package that fails slow-type or CommonJS checks for Deno users"
 tool = "scripts/jsr_publish.sh with the JSR CLI pinned in tools/jsr-publish/package.json"
 version = "repository"
 unpinned = "repository script, versioned by commit; the JSR CLI is pinned in tools/jsr-publish/bun.lock"
 commands = ["scripts/jsr_publish.sh"]
-runs_in = "CI Contract checks: jsr_publish.sh check dry-runs every package with a jsr.json (pull requests); Release npm Packages workflow: jsr_publish.sh publish after the npm job, signed in through GitHub OIDC"
-config = "each package's jsr.json: name, version from package.json, and the exported entry files"
+runs_in = "CI Contract checks: jsr_publish.sh check dry-runs every package with a jsr.json (pull requests); Release npm Packages workflow: jsr_publish.sh publish-all after the npm release job, signed in through GitHub OIDC; Publish Packages workflow: jsr_publish.sh publish on manual dispatches"
+config = "each package's jsr.json: name, version from package.json, npm: import ranges matching package.json, and exported ESM entry files"
 conflicts = "none known"
 exceptions = "none"
-runtime = "unmeasured; added 2026-11-25"
-findings = "2026-11-25: @logbrew/browser dry-runs with no slow-type warnings; @logbrew/sdk and @logbrew/node stay off JSR because their ESM entry files import CommonJS"
+runtime = "local 2026-12-12: 6.4 s for 7 packages"
+findings = "2026-12-12: @logbrew/amqplib, @logbrew/angular, @logbrew/astro, @logbrew/browser, @logbrew/kafkajs, @logbrew/react, and @logbrew/svelte dry-run with zero slow-type warnings and clean ESM tarballs; @logbrew/sdk, @logbrew/node, @logbrew/aws-sqs, @logbrew/bullmq, @logbrew/express, @logbrew/fastify, @logbrew/hono, @logbrew/nestjs, @logbrew/next, @logbrew/prisma, and @logbrew/react-native stay off JSR because their ESM entry files import CommonJS (and express, fastify, hono, nestjs, node, and vue declare global or ambient module augmentations); @logbrew/nuxt stays off JSR because its runtime plugins import Nuxt virtual #imports"
 replaces = "none"
-checked = 2026-11-25
+checked = 2026-12-12
 
 [[tool]]
 id = "vsce"

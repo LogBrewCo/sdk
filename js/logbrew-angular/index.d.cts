@@ -1,3 +1,16 @@
+/**
+ * Capture Angular errors, page views, and traced requests with LogBrew.
+ *
+ * @example
+ * ```js
+ * import { provideLogBrew } from "@logbrew/angular";
+ *
+ * const providers = [provideLogBrew({ clientKey: "LOGBREW_BROWSER_KEY" })];
+ * ```
+ *
+ * @module
+ */
+
 import type { BrowserTraceContext, LogBrewBrowserOptions } from "@logbrew/browser";
 import type { ErrorHandler, FactoryProvider, InjectionToken, Injector } from "@angular/core";
 import type {

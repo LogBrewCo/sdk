@@ -1,3 +1,4 @@
+/* @ts-self-types="./index.d.ts" */
 import React from "react";
 import {
   addBrowserAttributionContext,
@@ -23,7 +24,7 @@ export function createLogBrewReactClient({
   context,
   eventFilter,
   sdkName = "logbrew-react",
-  sdkVersion = "0.1.10",
+  sdkVersion = "0.1.11",
   maxQueueSize,
   maxRetries = 2,
   onEventDropped,

@@ -1,3 +1,16 @@
+/**
+ * Trace RabbitMQ publishes and consumers in amqplib with LogBrew.
+ *
+ * @example
+ * ```js
+ * import { instrumentLogBrewAmqplibChannel } from "@logbrew/amqplib";
+ *
+ * instrumentLogBrewAmqplibChannel(channel, { client, transport });
+ * ```
+ *
+ * @module
+ */
+
 import type { LogBrewClient } from "@logbrew/sdk";
 import type { QueueOperationWithLogBrewSpanOptions } from "@logbrew/node";
 

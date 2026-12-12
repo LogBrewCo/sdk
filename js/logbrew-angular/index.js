@@ -1,3 +1,4 @@
+/* @ts-self-types="./index.d.ts" */
 import { DestroyRef, ErrorHandler, InjectionToken, Injector, inject } from "@angular/core";
 import { LogBrewClient, SdkError, createIssueAttributesFromError } from "@logbrew/sdk";
 import { createAutomaticBrowserEventId, createFetchTransport } from "@logbrew/browser";

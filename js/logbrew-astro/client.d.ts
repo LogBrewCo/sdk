@@ -1,3 +1,9 @@
+/**
+ * Browser entrypoint for `@logbrew/astro`.
+ *
+ * @module
+ */
+
 import type { LogBrewBrowserContext, LogBrewBrowserOptions } from "@logbrew/browser";
 import type { ConsoleMethodName } from "@logbrew/sdk";
 

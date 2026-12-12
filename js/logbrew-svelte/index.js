@@ -1,3 +1,4 @@
+/* @ts-self-types="./index.d.ts" */
 import { LogBrewClient, SdkError } from "@logbrew/sdk";
 import { captureSvelteError, createSvelteErrorEvent, currentTime, isLogBrewSvelteContext, readField } from "./capture.js";
 import { createAutomaticBrowserEventId, createBrowserTraceparent, createFetchTransport, createTraceparentFetch, shouldPropagateTraceparent } from "@logbrew/browser";

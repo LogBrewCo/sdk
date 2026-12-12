@@ -1,3 +1,16 @@
+/**
+ * Capture React errors, page views, actions, and traced requests with LogBrew.
+ *
+ * @example
+ * ```js
+ * import { createLogBrewReactClient } from "@logbrew/react";
+ *
+ * const client = createLogBrewReactClient({ clientKey: "LOGBREW_BROWSER_KEY" });
+ * ```
+ *
+ * @module
+ */
+
 import type * as React from "react";
 import type {
   ActionAttributes,

@@ -1,3 +1,4 @@
+/* @ts-self-types="./index.d.ts" */
 import { SdkError, parseTraceparent } from "@logbrew/sdk";
 import { createLogBrewQueueTraceHeaders, queueOperationWithLogBrewSpan } from "@logbrew/node";
 

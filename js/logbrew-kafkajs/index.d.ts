@@ -1,3 +1,16 @@
+/**
+ * Trace KafkaJS producers, consumers, and client logs with LogBrew.
+ *
+ * @example
+ * ```js
+ * import { instrumentLogBrewKafkaJsProducer } from "@logbrew/kafkajs";
+ *
+ * instrumentLogBrewKafkaJsProducer(producer, { client, transport });
+ * ```
+ *
+ * @module
+ */
+
 import type {
   Consumer,
   EachBatchPayload,
