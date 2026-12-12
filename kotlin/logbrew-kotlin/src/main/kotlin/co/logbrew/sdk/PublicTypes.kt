@@ -5,6 +5,8 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import java.time.Duration
+import java.time.Instant
 
 class SdkException(
     val code: String,
@@ -29,10 +31,25 @@ data class EventDrop(
     val droppedEvents: Int,
 )
 
-data class TransportResponse(
-    val statusCode: Int,
-    val attempts: Int,
-)
+/**
+ * A transport's final status. For a 429, [retryAfter] is the readable `Retry-After` delay (a past HTTP date is
+ * zero) and [code] is the `code` string from the JSON body. Either is null when the response has none. The
+ * Android crash store uses them to wait and send again, or to keep the reports for the next launch.
+ */
+data class TransportResponse
+    @JvmOverloads
+    constructor(
+        val statusCode: Int,
+        val attempts: Int,
+        val retryAfter: Duration? = null,
+        val code: String? = null,
+    ) {
+        init {
+            if (retryAfter?.isNegative == true) {
+                throw SdkException("validation_error", "retry_after must be non-negative")
+            }
+        }
+    }
 
 fun interface Transport {
     fun send(
@@ -81,8 +98,7 @@ class HttpTransport(
                 connectTimeoutMillis = connectTimeoutMillis,
                 readTimeoutMillis = readTimeoutMillis,
             )
-        val statusCode = requester?.send(request) ?: sendWithHttpURLConnection(request)
-        return TransportResponse(statusCode, 1)
+        return requester?.let { TransportResponse(it.send(request), 1) } ?: sendWithHttpURLConnection(request)
     }
 
     private fun requestHeaders(apiKey: String): Map<String, String> {
@@ -95,7 +111,7 @@ class HttpTransport(
         return values
     }
 
-    private fun sendWithHttpURLConnection(request: HttpTransportRequest): Int {
+    private fun sendWithHttpURLConnection(request: HttpTransportRequest): TransportResponse {
         val connection = endpointUrl.openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
@@ -109,7 +125,21 @@ class HttpTransport(
             connection.outputStream.use { output ->
                 output.write(bytes)
             }
-            return connection.responseCode
+            val statusCode = connection.responseCode
+            if (statusCode != TOO_MANY_REQUESTS) {
+                return TransportResponse(statusCode, 1)
+            }
+            val retryAfter =
+                connection.headerFields
+                    .filterKeys { it?.equals("retry-after", ignoreCase = true) == true }
+                    .values
+                    .flatten()
+            return TransportResponse(
+                statusCode,
+                1,
+                parseRetryAfter(retryAfter, Instant.now()),
+                readRateLimitCode(connection.errorStream),
+            )
         } catch (error: IOException) {
             throw TransportException.network("http transport failed: ${error.message ?: error.javaClass.simpleName}")
         } finally {

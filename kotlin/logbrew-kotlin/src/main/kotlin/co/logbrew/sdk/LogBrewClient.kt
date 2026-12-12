@@ -1,5 +1,10 @@
 package co.logbrew.sdk
 
+import java.time.Duration
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+
 class LogBrewClient private constructor(
     private val apiKey: String,
     sdkName: String,
@@ -15,7 +20,7 @@ class LogBrewClient private constructor(
             .add("name", sdkName)
             .add("language", "kotlin")
             .add("version", sdkVersion)
-    private val stateLock = Any()
+    private val stateLock = ReentrantLock()
     private val events = mutableListOf<Event>()
     private val breadcrumbStore = IssueBreadcrumbStore()
     private val reportingDrop = ThreadLocal<Boolean>()
@@ -26,21 +31,21 @@ class LogBrewClient private constructor(
     @Volatile
     private var visitSource = emptyMap<String, String>()
 
-    fun pendingEvents(): Int = synchronized(stateLock) { events.size }
+    fun pendingEvents(): Int = stateLock.withLock { events.size }
 
     /** Returns the encoded UTF-8 bytes of the queued events. */
-    fun pendingEventBytes(): Long = synchronized(stateLock) { pendingEventBytes }
+    fun pendingEventBytes(): Long = stateLock.withLock { pendingEventBytes }
 
     /** Returns how many events the bounded queue rejected since the client was created. */
-    fun droppedEvents(): Int = synchronized(stateLock) { droppedEvents }
+    fun droppedEvents(): Int = stateLock.withLock { droppedEvents }
 
-    fun previewJson(): String = synchronized(stateLock) { previewJsonLocked() }
+    fun previewJson(): String = stateLock.withLock { batchJson(events) }
 
-    private fun previewJsonLocked(): String =
+    private fun batchJson(batch: List<Event>): String =
         JsonWriter.write(
             OrderedJsonObject()
                 .add("sdk", sdk)
-                .add("events", events.map { it.toJsonObject() }),
+                .add("events", batch.map { it.toJsonObject() }),
         )
 
     fun release(
@@ -64,15 +69,85 @@ class LogBrewClient private constructor(
         timestamp: String,
         attributes: IssueAttributes,
     ) {
-        val snapshot = synchronized(stateLock) { breadcrumbStore.snapshot() }
-        val resolvedContext = resolvedContext(attributes.context)
-        val resolved =
-            attributes
-                .withBreadcrumbSnapshot(snapshot)
-                .withResolvedTraceMetadata(resolvedContext?.trace)
-                .copy(context = resolvedContext)
-        pushEvent("issue", id, timestamp, resolved.toJsonObject())
+        val snapshot = stateLock.withLock { breadcrumbStore.snapshot() }
+        pushEvent("issue", id, timestamp, resolvedIssue(attributes, snapshot).toJsonObject())
     }
+
+    private fun resolvedIssue(
+        attributes: IssueAttributes,
+        snapshot: BreadcrumbSnapshot,
+    ): IssueAttributes {
+        val resolvedContext = resolvedContext(attributes.context)
+        return attributes
+            .withBreadcrumbSnapshot(snapshot)
+            .withResolvedTraceMetadata(resolvedContext?.trace)
+            .copy(context = resolvedContext)
+    }
+
+    /**
+     * Encodes [issue] with the queued events and hands the batch to [write]. The queue empties after
+     * [write] returns, so a process that survives the crash sends no event twice. When another thread
+     * holds the client for longer than [lockWaitMillis], the batch holds the issue alone.
+     */
+    internal fun moveToCrashBatch(
+        issue: StoredIssue,
+        lockWaitMillis: Long,
+        write: (String) -> Unit,
+    ) {
+        val locked =
+            try {
+                stateLock.tryLock(lockWaitMillis, TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+                false
+            }
+        try {
+            val snapshot = if (locked) breadcrumbStore.snapshot() else BreadcrumbSnapshot(emptyList(), truncated = false)
+            val crash = Event("issue", issue.timestamp, issue.id, resolvedIssue(issue.attributes, snapshot).toJsonObject())
+            write(batchJson(if (locked) events + crash else listOf(crash)))
+            if (locked) {
+                events.clear()
+                pendingEventBytes = 0
+            }
+        } finally {
+            if (locked) {
+                stateLock.unlock()
+            }
+        }
+    }
+
+    /** The client context as JSON, which the next launch attaches to this launch's exit records. */
+    internal fun launchContextJson(): String? = context?.let { JsonWriter.write(it.toJsonObject()) }
+
+    /** Encodes one issue from an earlier launch with that launch's context and no breadcrumbs. */
+    internal fun exitBatchJson(
+        issue: StoredIssue,
+        launchContextJson: String?,
+    ): String {
+        val attributes =
+            issue.attributes
+                .copy(context = null)
+                .toJsonObject()
+                .addIfNotNull("context", launchContextJson?.let(::RawJson) ?: context?.toJsonObject())
+        return batchJson(listOf(Event("issue", issue.timestamp, issue.id, attributes)))
+    }
+
+    /** Sends a batch from the crash store with the retry budget of [flush], outside the queue. */
+    internal fun sendStoredBatch(
+        transport: Transport,
+        body: String,
+    ): StoredBatchOutcome =
+        try {
+            val response = deliver(transport, body)
+            when (response.statusCode) {
+                in 200..299 -> StoredBatchOutcome.Delivered
+                TOO_MANY_REQUESTS -> StoredBatchOutcome.RateLimited(response.retryAfter, response.code)
+                401, 403, 408 -> StoredBatchOutcome.RetryLater
+                in 400..499 -> StoredBatchOutcome.Rejected
+                else -> StoredBatchOutcome.RetryLater
+            }
+        } catch (_: SdkException) {
+            StoredBatchOutcome.RetryLater
+        }
 
     fun log(
         id: String,
@@ -139,7 +214,7 @@ class LogBrewClient private constructor(
 
     /** Adds one privacy-bounded breadcrumb to future issue snapshots. */
     fun addBreadcrumb(breadcrumb: IssueBreadcrumb) {
-        synchronized(stateLock) {
+        stateLock.withLock {
             requireOpen()
             breadcrumbStore.add(breadcrumb)
         }
@@ -147,14 +222,14 @@ class LogBrewClient private constructor(
 
     /** Clears all client breadcrumbs and their truncation marker. */
     fun clearBreadcrumbs() {
-        synchronized(stateLock) {
+        stateLock.withLock {
             requireOpen()
             breadcrumbStore.clear()
         }
     }
 
     fun flush(transport: Transport): TransportResponse {
-        synchronized(stateLock) {
+        stateLock.withLock {
             if (closed) {
                 throw SdkException("shutdown_error", "client is already shut down")
             }
@@ -163,7 +238,7 @@ class LogBrewClient private constructor(
     }
 
     fun shutdown(transport: Transport): TransportResponse {
-        synchronized(stateLock) {
+        stateLock.withLock {
             if (closed) {
                 throw SdkException("shutdown_error", "client is already shut down")
             }
@@ -184,7 +259,7 @@ class LogBrewClient private constructor(
         val event = Event(type, timestamp, id, attributes)
         val eventBytes = JsonWriter.write(event.toJsonObject()).toByteArray(Charsets.UTF_8).size
         val drop =
-            synchronized(stateLock) {
+            stateLock.withLock {
                 requireOpen()
                 val reason =
                     when {
@@ -247,28 +322,34 @@ class LogBrewClient private constructor(
             return TransportResponse(204, 0)
         }
 
-        val body = previewJsonLocked()
+        val response = deliver(transport, batchJson(events))
+        if (response.statusCode == 401) {
+            throw SdkException("unauthenticated", "transport rejected the API key")
+        }
+        if (response.statusCode !in 200..299) {
+            throw SdkException("transport_error", "unexpected transport status ${response.statusCode}")
+        }
+        events.clear()
+        pendingEventBytes = 0
+        return response
+    }
+
+    /** Sends [body] and retries network failures and 5xx responses up to the retry budget. */
+    private fun deliver(
+        transport: Transport,
+        body: String,
+    ): TransportResponse {
         val maxAttempts = maxRetries + 1
         for (attempt in 1..maxAttempts) {
             try {
                 val response = transport.send(apiKey, body)
-                if (response.statusCode == 401) {
-                    throw SdkException("unauthenticated", "transport rejected the API key")
-                }
-                if (response.statusCode in 200..299) {
-                    events.clear()
-                    pendingEventBytes = 0
+                if (response.statusCode < 500 || attempt == maxAttempts) {
                     return response.copy(attempts = attempt)
                 }
-                if (response.statusCode >= 500 && attempt < maxAttempts) {
-                    continue
-                }
-                throw SdkException("transport_error", "unexpected transport status ${response.statusCode}")
             } catch (error: TransportException) {
-                if (error.retryable && attempt < maxAttempts) {
-                    continue
+                if (!error.retryable || attempt == maxAttempts) {
+                    throw SdkException(error.code, error.message ?: error.code)
                 }
-                throw SdkException(error.code, error.message ?: error.code)
             }
         }
 
@@ -390,6 +471,29 @@ private fun resolvedTraceMetadata(
         merged["traceSampled"] = sampled
     }
     return merged.toMap()
+}
+
+/** One issue that goes to the crash store, not to the queue. */
+internal class StoredIssue(
+    val id: String,
+    val timestamp: String,
+    val attributes: IssueAttributes,
+)
+
+internal sealed interface StoredBatchOutcome {
+    data object Delivered : StoredBatchOutcome
+
+    /** The batch can never be accepted, so the store drops it. */
+    data object Rejected : StoredBatchOutcome
+
+    /** The store keeps the batch and sends nothing more until the next launch. */
+    data object RetryLater : StoredBatchOutcome
+
+    /** A 429, which [rateLimitWaitMillis] turns into a timed wait or a pause until the next launch. */
+    class RateLimited(
+        val retryAfter: Duration?,
+        val code: String?,
+    ) : StoredBatchOutcome
 }
 
 private data class Event(

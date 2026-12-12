@@ -161,8 +161,9 @@ data class IssueExceptionChainEntry(
                 IssueExceptionStackFramesState.CAPTURED,
                 IssueExceptionStackFramesState.TRUNCATED,
                 -> {
-                    normalizeIssueStackFrames(stackFrames)
-                        ?: throw issueError("issue exceptionChain stackFrames must match stackFramesState")
+                    normalizeIssueStackFrames(
+                        stackFrames ?: throw issueError("issue exceptionChain stackFrames must match stackFramesState"),
+                    )
                 }
 
                 IssueExceptionStackFramesState.NOT_CAPTURED -> {
@@ -192,6 +193,7 @@ data class IssueExceptionChainEntry(
                 },
             mechanism = mechanism?.normalized(),
             stackFrames = normalizedFrames,
+            stackFramesState = if (normalizedFrames == null) IssueExceptionStackFramesState.NOT_CAPTURED else stackFramesState,
         )
     }
 
@@ -357,6 +359,36 @@ internal fun issueAttributesFromThrowable(
     )
 }
 
+/** Creates an issue for a failure that left a stack but no `Throwable`, such as an ANR of an earlier launch. */
+internal fun issueAttributesFromStack(
+    title: String,
+    exceptionType: String,
+    mechanism: IssueExceptionMechanism,
+    elements: List<StackTraceElement>,
+): IssueAttributes {
+    val stack = stackEvidence(elements)
+    val frames = stack.frames.takeIf { it.isNotEmpty() }
+    return IssueAttributes(
+        title = title,
+        level = "fatal",
+        exception = IssueException(exceptionType, mechanism),
+        exceptionChain =
+            IssueExceptionChain(
+                listOf(
+                    IssueExceptionChainEntry(
+                        id = 0,
+                        relationship = IssueExceptionRelationship.REPORTED,
+                        type = exceptionType,
+                        mechanism = mechanism,
+                        stackFrames = frames,
+                        stackFramesState = stack.state,
+                    ),
+                ),
+            ),
+        stackFrames = frames,
+    )
+}
+
 internal fun IssueAttributes.withBreadcrumbSnapshot(snapshot: BreadcrumbSnapshot): IssueAttributes {
     if (snapshot.breadcrumbs.isEmpty()) {
         return this
@@ -379,7 +411,8 @@ internal fun normalizeIssueStackFrames(frames: List<IssueStackFrame>?): List<Iss
     if (frames.isEmpty() || frames.size > MAX_ISSUE_STACK_FRAMES) {
         throw issueError("issue stackFrames must contain 1-32 frames")
     }
-    return frames.map { it.normalized() }
+    // A frame without a line number, such as an R8 lambda in an ANR trace, is skipped and the issue stays valid.
+    return frames.filter { it.line >= 1 }.map { it.normalized() }.takeIf { it.isNotEmpty() }
 }
 
 internal fun normalizeIssueBreadcrumbs(breadcrumbs: List<IssueBreadcrumb>?): List<IssueBreadcrumb>? {
@@ -414,20 +447,30 @@ private fun safeThrowableType(throwable: Throwable): String {
 private data class ThrowableStackEvidence(
     val frames: List<IssueStackFrame>,
     val truncated: Boolean,
-)
+) {
+    val state: IssueExceptionStackFramesState
+        get() =
+            when {
+                frames.isEmpty() -> IssueExceptionStackFramesState.NOT_CAPTURED
+                truncated -> IssueExceptionStackFramesState.TRUNCATED
+                else -> IssueExceptionStackFramesState.CAPTURED
+            }
+}
 
-private fun safeThrowableStack(throwable: Throwable): ThrowableStackEvidence {
-    val elements =
+private fun safeThrowableStack(throwable: Throwable): ThrowableStackEvidence =
+    stackEvidence(
         try {
-            throwable.stackTrace
+            throwable.stackTrace.asList()
         } catch (_: Exception) {
-            return ThrowableStackEvidence(emptyList(), truncated = false)
-        }
-    return ThrowableStackEvidence(
+            emptyList()
+        },
+    )
+
+private fun stackEvidence(elements: List<StackTraceElement>): ThrowableStackEvidence =
+    ThrowableStackEvidence(
         frames = elements.take(MAX_ISSUE_STACK_FRAMES).mapNotNull(::safeStackFrame),
         truncated = elements.size > MAX_ISSUE_STACK_FRAMES,
     )
-}
 
 private fun exceptionChainFromThrowable(
     throwable: Throwable,
@@ -467,12 +510,7 @@ private fun exceptionChainFromThrowable(
                 module = safeThrowableModule(error),
                 mechanism = mechanism,
                 stackFrames = stack.frames.takeIf { it.isNotEmpty() },
-                stackFramesState =
-                    when {
-                        stack.frames.isEmpty() -> IssueExceptionStackFramesState.NOT_CAPTURED
-                        stack.truncated -> IssueExceptionStackFramesState.TRUNCATED
-                        else -> IssueExceptionStackFramesState.CAPTURED
-                    },
+                stackFramesState = stack.state,
             )
 
         safeThrowableCause(error)?.let { cause ->

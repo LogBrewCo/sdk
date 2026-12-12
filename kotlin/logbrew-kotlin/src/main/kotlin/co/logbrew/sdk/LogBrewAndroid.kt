@@ -3,6 +3,8 @@ package co.logbrew.sdk
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URISyntaxException
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 
 object AndroidLogPriority {
     const val VERBOSE: Int = 2
@@ -101,6 +103,7 @@ object LogBrewAndroid {
     private const val SDK_VERSION: String = "0.2.3"
     private const val PRODUCT_ANALYTICS_SCHEMA_VERSION: Int = 1
     private const val MAX_PRODUCT_ANALYTICS_SURFACE_LENGTH: Int = 256
+    private val crashReportingInstalled = AtomicBoolean()
 
     val sdkVersion: String
         get() = SDK_VERSION
@@ -428,6 +431,31 @@ object LogBrewAndroid {
         )
     }
 
+    /**
+     * Reports app crashes and ANRs. Call it once from `Application.onCreate` with the application
+     * `Context`; later calls do nothing.
+     *
+     * An uncaught exception is saved to app storage with the queued events, then passed to the handler
+     * that was installed before. The next launch sends it through [transport] on a background thread. On
+     * Android 11 or later, that launch also reports each ANR and native crash that Android recorded
+     * for the app since the last report, one time each.
+     */
+    @JvmOverloads
+    fun installCrashReporting(
+        context: Any,
+        client: LogBrewClient,
+        transport: Transport = HttpTransport(),
+    ) {
+        val reporter = AndroidCrashReporter(androidCrashDirectory(context), client, transport)
+        if (crashReportingInstalled.compareAndSet(false, true)) {
+            reporter.install()
+            thread(isDaemon = true, name = "logbrew-crash-reporting") {
+                reporter.reportEarlierLaunches { androidExitRecords(context) }
+            }
+        }
+    }
+
+    /** Set [handled] to false for a failure that your own crash handler caught. */
     fun captureThrowable(
         client: LogBrewClient,
         id: String,
@@ -437,6 +465,7 @@ object LogBrewAndroid {
         title: String = throwableTitle(throwable),
         includeStackTrace: Boolean = false,
         includeMessage: Boolean = false,
+        handled: Boolean = true,
     ) {
         Validation.requireNonEmpty("android throwable title", title)
         val metadata =
@@ -452,7 +481,7 @@ object LogBrewAndroid {
                     throwable = throwable,
                     title = title,
                     mechanismType = "android.exception",
-                    handled = true,
+                    handled = handled,
                     message = message,
                 ).withMetadata(metadata)
                 .withAndroidContext(context),
