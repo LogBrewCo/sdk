@@ -922,7 +922,7 @@
       "inputs": "5c236a6622b8eabfa5aa254afa1658288546b724b1088b28cddf255db61a4bc2"
     },
     "js/logbrew-react-native": {
-      "share": 92.3,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
@@ -933,24 +933,22 @@
         "metrics": "sent",
         "user": "sent",
         "session": "sent",
-        "source": "missing",
+        "source": "sent",
         "release": "sent",
         "environment": "sent",
         "service": "sent"
       },
       "not_applicable": {},
-      "missing": [
-        "source"
-      ],
+      "missing": [],
       "events": {
         "issue": 2,
         "log": 2,
         "metric": 1,
         "span": 6
       },
-      "method": "React Native client from the app entry Metro resolves (the react-native export condition, with a stand-in native module that reports the process start), the default app start metric, and the Platform, AppState, ErrorUtils, and navigation container shapes its own tests and examples use, createReactNativeFetchTransport, the reversible instrumentation (global fetch, navigation, and AppState spans) under an incoming W3C trace, the global error handler, and console capture; one API call that succeeds, one that fails, a handled error, and a global error",
+      "method": "React Native client from the app entry Metro resolves (the react-native export condition, with a stand-in native module that reports the process start), the default app start metric, and the Platform, AppState, ErrorUtils, and navigation container shapes its own tests and examples use, createReactNativeFetchTransport, createReactNativeVisitSourceListener with a Linking stand-in that reports the campaign link that opened the app, the reversible instrumentation (global fetch, navigation, and AppState spans) under an incoming W3C trace, the global error handler, and console capture; one API call that succeeds, one that fails, a handled error, and a global error",
       "probe": "tools/capture-matrix/probes/js/logbrew-react-native",
-      "inputs": "e470ff46aa97017cfa883bea8e25903cb9250dca048c492b752257c8a7c3da99"
+      "inputs": "667f6ad6024be220da0ea6e064bfbd1baf057f4eadafb17106908ddda0da7721"
     },
     "js/logbrew-svelte": {
       "share": 100.0,
@@ -1011,7 +1009,7 @@
       "inputs": "754de7e1271ad03bbc9fc8a9d2a41900516ae1ab6f67ede8b4ab75dad940023e"
     },
     "kotlin/logbrew-kotlin": {
-      "share": 92.3,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
@@ -1022,15 +1020,13 @@
         "metrics": "sent",
         "user": "sent",
         "session": "sent",
-        "source": "missing",
+        "source": "sent",
         "release": "sent",
         "environment": "sent",
         "service": "sent"
       },
       "not_applicable": {},
-      "missing": [
-        "source"
-      ],
+      "missing": [],
       "events": {
         "action": 1,
         "issue": 1,
@@ -1038,9 +1034,9 @@
         "metric": 1,
         "span": 2
       },
-      "method": "LogBrewAndroid client with the documented service, deployment, and subject context, a W3C trace and session restored by LogBrewCoroutines on Dispatchers.IO, HttpURLConnection request spans against a local API, Android log capture, a breadcrumb, a metric, and an issue from captureThrowable for the failed call; the core has no framework hooks, so its documented API is the capture path",
+      "method": "LogBrewAndroid client with the documented service, deployment, and subject context, setVisitSource with the campaign link that opened the app, a W3C trace and session restored by LogBrewCoroutines on Dispatchers.IO, HttpURLConnection request spans against a local API, Android log capture, a breadcrumb, a metric, and an issue from captureThrowable for the failed call; the core has no framework hooks, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin",
-      "inputs": "da9f5fe4ee5b94701ebdd84cd1508e01df114a29d6aec2a84e2ccca8f00500a0"
+      "inputs": "aafa1637b57afedd2d1485d2420a5810fd98ef50f1016099e47c71975be1bfb0"
     },
     "kotlin/logbrew-kotlin-okhttp": {
       "share": 100.0,
@@ -1071,7 +1067,7 @@
       },
       "method": "OkHttp 4 client with LogBrewOkHttpInterceptor, phase timings, and LogBrewOkHttpCallFactory under a W3C trace and session, on a LogBrewAndroid client with the documented service, deployment, and subject context; one call that succeeds against a local API and one that fails to connect, so the interceptor sends a span, a breadcrumb, and a duration metric for each call and an issue for the failed one; Android log capture from the core for each",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin-okhttp",
-      "inputs": "2c2737c1e8e2f4ec4b4559e7934c02fcc512c0aeaa91876b56591683d1fa811b"
+      "inputs": "4e6f9c51dc5d08538a445bf0d011556bc6ccc55e720a6a4e1f3ea6bdbe775e13"
     },
     "objc/logbrew-objc": {
       "share": 100.0,
@@ -1415,7 +1411,7 @@
       "inputs": "770f4db4f6cbbc42d81acb529f25e7dbfd4624a12a1af49f56f88d1e5c82c0fe"
     },
     "unity/logbrew-unity": {
-      "share": 92.3,
+      "share": 100.0,
       "signals": {
         "errors": "sent",
         "stack": "sent",
@@ -1426,15 +1422,13 @@
         "metrics": "sent",
         "user": "sent",
         "session": "sent",
-        "source": "missing",
+        "source": "sent",
         "release": "sent",
         "environment": "sent",
         "service": "sent"
       },
       "not_applicable": {},
-      "missing": [
-        "source"
-      ],
+      "missing": [],
       "events": {
         "action": 1,
         "issue": 1,
@@ -1442,9 +1436,9 @@
         "metric": 1,
         "span": 4
       },
-      "method": "No Unity editor runs here, so the package's Runtime sources compile into a .NET console player the way scripts/check_unity_package.sh tests them, with a small UnityEngine shim for Debug.Log and Application.logMessageReceived; the game wires the log callback to CaptureLogMessage, adds a breadcrumb, captures a caught exception, sends one request through UnityRequestTracker to a local HttpListener, runs a tracked coroutine, a pause, a scene load, and a frame metric under session, user, and incoming-trace context, then flushes through HttpTransport",
+      "method": "No Unity editor runs here, so the package's Runtime sources compile into a .NET console player the way scripts/check_unity_package.sh tests them, with a small UnityEngine shim for Debug.Log, Application.logMessageReceived, and Application.absoluteURL; the game calls SetVisitSource with the campaign link that started it, wires the log callback to CaptureLogMessage, adds a breadcrumb, captures a caught exception, sends one request through UnityRequestTracker to a local HttpListener, runs a tracked coroutine, a pause, a scene load, and a frame metric under session, user, and incoming-trace context, then flushes through HttpTransport",
       "probe": "tools/capture-matrix/probes/unity/logbrew-unity",
-      "inputs": "cb66a3bb81dc647ca388b33de301c84ded6dcb55aabbf8f0a7c927bc67debe60"
+      "inputs": "60f1cf7e4a754cd0344e9bd11d96791c1b35328b6e42fcb9d1b8aa235e65d5d2"
     }
   }
 }
