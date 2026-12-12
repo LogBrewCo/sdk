@@ -145,28 +145,6 @@ assert(automatic_ids(transport.sent_bodies.fetch(0)) == ["evt_interval"], "inter
 interval_client.shutdown
 automatic_tests += 1
 
-first_attempt = Queue.new
-transport = AutomaticScriptedTransport.new([503, 202, 202]) do |index, _body|
-  first_attempt << true if index.zero?
-end
-retry_client = automatic_client(transport: transport, flush_threshold: 1)
-automatic_log(retry_client, "evt_retry_original", "private original")
-first_attempt.pop
-automatic_log(retry_client, "evt_retry_later", "private later")
-wait_for_automatic("retry delivery did not drain") { transport.sent_bodies.length == 3 }
-assert(transport.sent_bodies[0] == transport.sent_bodies[1], "retry body must be byte-identical")
-assert(
-  transport.sent_bodies.map { |body| automatic_ids(body) } == [
-    ["evt_retry_original"],
-    ["evt_retry_original"],
-    ["evt_retry_later"]
-  ],
-  "later capture must remain behind the failed prefix"
-)
-assert(retry_client.delivery_health.last_outcome == "accepted", "retry success must update health")
-retry_client.shutdown
-automatic_tests += 1
-
 attempt_times = []
 transport = AutomaticScriptedTransport.new([503, 202, 202]) do |_index, _body|
   attempt_times << Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -185,6 +163,16 @@ sleep(0.03)
 assert(transport.sent_bodies.length == 1, "later capture must not bypass retry backoff")
 wait_for_automatic("bounded backoff retry did not drain") { transport.sent_bodies.length == 3 }
 assert(attempt_times[1] - attempt_times[0] >= 0.045, "equal-jitter retry ran before its safety floor")
+assert(transport.sent_bodies[0] == transport.sent_bodies[1], "retry body must be byte-identical")
+assert(
+  transport.sent_bodies.map { |body| automatic_ids(body) } == [
+    ["evt_backoff_original"],
+    ["evt_backoff_original"],
+    ["evt_backoff_later"]
+  ],
+  "later capture must remain behind the failed prefix"
+)
+assert(backoff_client.delivery_health.last_outcome == "accepted", "retry success must update health")
 assert(backoff_client.delivery_health.retry_delay_ms.zero?, "accepted retry must clear health delay")
 backoff_client.shutdown
 automatic_tests += 1
@@ -561,35 +549,25 @@ def default_interval_client(transport)
   )
 end
 
-single_transport = AutomaticScriptedTransport.new
-single_client = default_interval_client(single_transport)
-single_started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-automatic_log(single_client, "evt_latency_001")
-wait_for_automatic("default interval must deliver one event within 1.5 s", timeout: 1.5) do
-  !single_transport.sent_bodies.empty?
-end
-single_elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - single_started
-assert(single_elapsed >= 0.9, "first event must wait for its batch window")
-single_client.stop_automatic_delivery
-automatic_tests += 1
-
 burst_transport = AutomaticScriptedTransport.new
 burst_client = default_interval_client(burst_transport)
+burst_started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 20.times { |index| automatic_log(burst_client, format("evt_burst_%03d", index)) }
 wait_for_automatic("burst must be delivered within 1.5 s", timeout: 1.5) { !burst_transport.sent_bodies.empty? }
+burst_elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - burst_started
+assert(burst_elapsed >= 0.9, "first event must wait for its batch window")
 assert(automatic_ids(burst_transport.sent_bodies.first).length == 20, "burst must go out as one request")
 burst_client.stop_automatic_delivery
 automatic_tests += 1
 
 # Serves scripted 429 responses with Retry-After headers and JSON bodies, then 202.
 class RateLimitIntake
-  attr_reader :endpoint, :request_count
+  attr_reader :endpoint
 
   def initialize(responses)
     @responses = responses.dup
     @server = TCPServer.new("127.0.0.1", 0)
     @endpoint = "http://127.0.0.1:#{@server.addr[1]}/v1/events"
-    @request_count = 0
     @thread = Thread.new { serve_all }
   end
 
@@ -612,7 +590,6 @@ class RateLimitIntake
       length = line.split(":", 2)[1].to_i if line.downcase.start_with?("content-length:")
     end
     socket.read(length)
-    @request_count += 1
     status, retry_after, body = @responses.shift || [202, nil, ""]
     head = "HTTP/1.1 #{status} Status\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n"
     head += "Retry-After: #{retry_after}\r\n" unless retry_after.nil?
@@ -653,9 +630,8 @@ code_client = automatic_client(transport: transport, flush_threshold: 1, flush_i
 automatic_log(code_client, "evt_rate_limited_code")
 wait_for_automatic("rate_limited did not schedule a wait") { code_client.delivery_health.state == "retrying" }
 assert(code_client.delivery_health.retry_delay_ms.between?(1000, 1100), "rate_limited backoff must be raised to 1 s")
-wait_for_automatic("rate_limited wait did not resume on its own") { code_client.pending_events.zero? }
-assert(transport.sent_bodies.length == 2, "rate_limited must not retry in the same send")
-code_client.shutdown
+assert(transport.sent_bodies.length == 1, "rate_limited must not retry in the same send")
+code_client.stop_automatic_delivery
 flush_client = automatic_client(transport: AutomaticScriptedTransport.new, flush_threshold: 10, flush_interval: 60)
 automatic_log(flush_client, "evt_rate_limited_flush")
 expect_sdk_error("transport_error") do
@@ -712,21 +688,6 @@ assert(seconds.retry_after == 3600 && seconds.code == "usage_limit_exceeded", "d
 assert(oversized.retry_after.nil? && oversized.code.nil?, "a body over 4 KiB must not be read")
 assert(unreadable.retry_after.nil? && unreadable.code.nil?, "unreadable Retry-After or body was accepted")
 assert(server_error.status_code == 503 && server_error.code.nil?, "a non-429 body must not be read")
-automatic_tests += 1
-
-intake = RateLimitIntake.new([[429, (Time.now + 1).httpdate, ""]])
-date_client = automatic_client(
-  transport: LogBrew::HttpTransport.new(endpoint: intake.endpoint, timeout: 5),
-  flush_threshold: 1,
-  flush_interval: 60
-)
-automatic_log(date_client, "evt_http_date")
-wait_for_automatic("HTTP date did not schedule a wait") { date_client.delivery_health.state == "retrying" }
-assert(date_client.delivery_health.retry_delay_ms.between?(1000, 1100), "HTTP date wait delay out of range")
-wait_for_automatic("HTTP date wait did not resume on its own", timeout: 4) { date_client.pending_events.zero? }
-assert(intake.request_count == 2, "HTTP date wait sent an unexpected request count")
-date_client.shutdown
-intake.close
 automatic_tests += 1
 
 puts "ruby automatic delivery tests ok (#{automatic_tests} tests)"

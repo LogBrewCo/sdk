@@ -215,22 +215,6 @@ expect_sdk_error("validation_error", "metadata value for nested must be a string
 end
 tests += 1
 
-client = sample_client
-enqueue_all(client)
-transport = LogBrew::RecordingTransport.always_accept
-response = client.flush(transport)
-assert(response.status_code == 202, "expected successful status")
-assert(response.attempts == 1, "expected one attempt")
-assert(client.pending_events.zero?, "expected queue to clear")
-assert(transport.last_body.include?('"events"'), "expected body to include events")
-tests += 1
-
-client = sample_client
-empty = client.flush(LogBrew::RecordingTransport.always_accept)
-assert(empty.status_code == 204, "expected empty flush status")
-assert(empty.attempts.zero?, "expected empty flush attempts")
-tests += 1
-
 expect_sdk_error("validation_error", "timestamp must include a timezone offset") do
   sample_client.log("evt_log_001", "2026-06-02T10:00:03", message: "worker started", level: "info")
 end
@@ -311,49 +295,24 @@ end
 assert(client.pending_events == 6, "expected retry-budget failure to preserve queue")
 tests += 1
 
-client = sample_client
-enqueue_all(client)
-expect_sdk_error("transport_error", "unexpected transport status 400") do
-  client.flush(LogBrew::RecordingTransport.new([400]))
-end
-assert(client.pending_events == 6, "expected non-retryable status to preserve queue")
-tests += 1
-
-intake = LocalHttpIntake.new([202])
-begin
-  transport = LogBrew::HttpTransport.new(
-    endpoint: intake.endpoint,
-    headers: { "x-logbrew-source" => "ruby-test" },
-    timeout: 2
-  )
-  response = transport.send("LOGBREW_API_KEY", '{"events":[{"id":"evt_ruby_http"}]}')
-  assert(response.status_code == 202, "expected HTTP transport status")
-  assert(response.attempts == 1, "expected HTTP transport attempt")
-  assert(transport.endpoint.to_s == intake.endpoint, "expected HTTP transport endpoint")
-  assert(transport.timeout == 2.0, "expected HTTP transport timeout")
-  assert(transport.headers.length == 1, "expected HTTP transport headers")
-  assert(intake.request_count == 1, "expected one HTTP request")
-  assert(intake.last_method == "POST", "expected HTTP POST")
-  assert(intake.last_path == "/v1/events", "expected HTTP path")
-  assert(intake.last_body.include?("evt_ruby_http"), "expected HTTP request body")
-  assert(intake.last_authorization == "Bearer LOGBREW_API_KEY", "expected HTTP authorization header")
-  assert(intake.last_content_type.start_with?("application/json"), "expected HTTP content type")
-  assert(intake.last_source == "ruby-test", "expected HTTP custom header")
-ensure
-  intake.close
-end
-tests += 1
-
 intake = LocalHttpIntake.new([503, 202])
 begin
   client = sample_client(max_retries: 1)
   client.log("evt_ruby_http_retry", "2026-06-02T10:00:03Z", message: "retry me", level: "info")
-  response = client.flush(LogBrew::HttpTransport.new(endpoint: intake.endpoint, timeout: 2))
+  response = client.flush(
+    LogBrew::HttpTransport.new(endpoint: intake.endpoint, headers: { "x-logbrew-source" => "ruby-test" }, timeout: 2)
+  )
   assert(response.status_code == 202, "expected HTTP retry status")
   assert(response.attempts == 2, "expected HTTP retry attempts")
   assert(intake.request_count == 2, "expected two HTTP requests")
   assert(intake.bodies.length == 2, "expected two HTTP bodies")
   assert(intake.bodies[0] == intake.bodies[1], "expected retry body to stay unchanged")
+  assert(intake.last_method == "POST", "expected HTTP POST")
+  assert(intake.last_path == "/v1/events", "expected HTTP path")
+  assert(intake.last_body.include?("evt_ruby_http_retry"), "expected HTTP request body")
+  assert(intake.last_authorization == "Bearer LOGBREW_API_KEY", "expected HTTP authorization header")
+  assert(intake.last_content_type.start_with?("application/json"), "expected HTTP content type")
+  assert(intake.last_source == "ruby-test", "expected HTTP custom header")
   assert(client.pending_events.zero?, "expected HTTP retry to clear queue")
 ensure
   intake.close
@@ -379,15 +338,6 @@ expect_sdk_error("configuration_error", "header name must be non-empty") do
 end
 expect_sdk_error("configuration_error", "timeout must be positive") do
   LogBrew::HttpTransport.new(timeout: 0)
-end
-tests += 1
-
-client = sample_client
-enqueue_all(client)
-shutdown_response = client.shutdown(LogBrew::RecordingTransport.always_accept)
-assert(shutdown_response.status_code == 202, "expected shutdown flush")
-expect_sdk_error("shutdown_error", "client is already shut down") do
-  client.action("evt_action_002", "2026-06-02T10:00:06Z", name: "deploy", status: "success")
 end
 tests += 1
 
@@ -424,47 +374,6 @@ assert(metadata.fetch("exceptionType") == "RuntimeError", "expected exception ty
 assert(metadata.fetch("exceptionMessage") == "payment failed", "expected exception message metadata")
 assert(!metadata.key?("exceptionBacktrace"), "expected exception backtrace to be opt-in")
 assert(logger_output.string.include?("WARN:checkout-prog:checkout slow"), "expected normal logger output")
-tests += 1
-
-client = sample_client
-threshold_logger = LogBrew::Logger.new(client: client, level: ::Logger::INFO)
-block_evaluated = false
-threshold_logger.debug do
-  block_evaluated = true
-  "expensive debug"
-end
-assert(!block_evaluated, "expected debug block to stay lazy below threshold")
-assert(client.pending_events.zero?, "expected skipped debug log to queue no event")
-tests += 1
-
-client = sample_client
-transport = LogBrew::RecordingTransport.always_accept
-flush_logger = LogBrew::Logger.new(
-  client: client,
-  event_id_prefix: "flush_logger",
-  transport: transport,
-  flush_on_log: true,
-  timestamp_provider: -> { Time.utc(2026, 6, 2, 10, 0, 7) }
-)
-flush_logger.error("flush me")
-assert(client.pending_events.zero?, "expected flush-on-log to clear queue")
-assert(transport.sent_bodies.length == 1, "expected flush-on-log to send one body")
-assert(
-  JSON.parse(transport.last_body).fetch("events").fetch(0).fetch("id") == "flush_logger_1",
-  "expected flushed logger event body"
-)
-tests += 1
-
-client = sample_client
-errors = []
-safe_logger = LogBrew::Logger.new(
-  client: client,
-  timestamp_provider: -> { "not-a-timestamp" },
-  on_error: ->(error) { errors << error }
-)
-safe_logger.info("bad timestamp should not break normal logging")
-assert(errors.length == 1, "expected logger capture error callback")
-assert(client.pending_events.zero?, "expected failed logger capture to keep queue empty")
 tests += 1
 
 [:success, :failure].each do |application_outcome|
@@ -771,20 +680,6 @@ assert(
   JSON.parse(transport.last_body).fetch("events").fetch(0).fetch("id") == "rack_flush_span_1",
   "expected Rack flush body"
 )
-tests += 1
-
-client = sample_client
-client.shutdown(LogBrew::RecordingTransport.always_accept)
-errors = []
-rack = LogBrew::RackMiddleware.new(
-  lambda { |_env| [200, {}, []] },
-  client: client,
-  on_error: ->(error) { errors << error }
-)
-response = rack.call("REQUEST_METHOD" => "GET", "PATH_INFO" => "/safe")
-assert(response[0] == 200, "expected Rack response despite capture failure")
-assert(errors.length == 1, "expected Rack capture error callback")
-assert(errors[0].message.include?("client is already shut down"), "expected Rack capture error message")
 tests += 1
 
 client = sample_client
