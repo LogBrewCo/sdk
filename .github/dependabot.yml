@@ -287,6 +287,7 @@ updates:
       - /python/logbrew_flask
       - /python/llama_index_observability_logbrew
       - /python/langchain_logbrew
+      - /python/openai_agents_logbrew
       - /python/logbrew_py
     schedule:
       interval: daily
@@ -338,8 +339,8 @@ updates:
       # compile fails. Remove this when arq supports redis 6 or later.
       - dependency-name: redis
         versions: [">= 6"]
-      # The Flask, LlamaIndex, and LangChain packages name the exact Ruff version
-      # in pyproject.toml (required-version), and that file ships in each source
-      # distribution. Raise Ruff by hand together with a release of those
+      # The Flask, LlamaIndex, LangChain, and OpenAI Agents packages name the
+      # exact Ruff version in pyproject.toml (required-version), and that file
+      # ships in each source distribution. Raise Ruff by hand together with a release of those
       # packages.
       - dependency-name: ruff
