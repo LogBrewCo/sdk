@@ -545,7 +545,7 @@ int main(void) {
   LogBrewTransportResponse response;
   LogBrewHttpHeader headers[] = {{"x-logbrew-source", "c-consumer"}};
   LogBrewHttpTransport transport;
-  LogBrewConfig config = {"LOGBREW_API_KEY", "native-http-app", LOGBREW_C_VERSION, 1U};
+  LogBrewConfig config = {NULL, "native-http-app", LOGBREW_C_VERSION, 1U};
 
   logbrew_error_clear(&error);
   must(logbrew_client_new(config, &client, &error), &error);
@@ -660,7 +660,7 @@ PY
     "$app_dir/http_app.c" \
     ${curl_libs[@]+"${curl_libs[@]}"} \
     -o "$app_dir/http_app"
-  LOGBREW_C_HTTP_ENDPOINT="http://127.0.0.1:$http_port/v1/events" \
+  LOGBREW_C_HTTP_ENDPOINT="http://127.0.0.1:$http_port/v1/events" LOGBREW_SERVER_API_KEY=$'env-server-key\n' \
     "$app_dir/http_app" > "$tmp_dir/http-app.stdout.json" 2> "$tmp_dir/http-app.stderr.json"
   wait "$intake_pid"
   grep -q '"httpAttempts":2' "$tmp_dir/http-app.stderr.json"
@@ -673,7 +673,7 @@ requests = [json.loads(line) for line in Path(sys.argv[1]).read_text(encoding="u
 if len(requests) != 2:
     raise SystemExit(f"expected 2 C HTTP delivery attempts, got {len(requests)}")
 for request in requests:
-    if request["authorization"] != "Bearer LOGBREW_API_KEY":
+    if request["authorization"] != "Bearer env-server-key":
         raise SystemExit(f"unexpected authorization header: {request['authorization']}")
     if request["contentType"] != "application/json":
         raise SystemExit(f"unexpected content type: {request['contentType']}")

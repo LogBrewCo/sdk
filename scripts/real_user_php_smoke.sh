@@ -1526,7 +1526,7 @@ try {
 
 $intake = new LocalHttpIntake([503, 202]);
 try {
-    $client = LogBrewClient::create('LOGBREW_API_KEY', 'smoke-http-transport', '0.1.0', 1);
+    $client = LogBrewClient::create(null, 'smoke-http-transport', '0.1.0', 1);
     $client->release('evt_release_http', '2026-06-02T10:00:00Z', ['version' => '1.2.3']);
     $response = $client->flush(new HttpTransport(endpoint: $intake->endpoint, timeout: 2.0));
     requireTrue($response->statusCode === 202, 'expected HTTP retry status');
@@ -1535,6 +1535,7 @@ try {
     $requests = $intake->requests();
     requireTrue(count($requests) === 2, 'expected two HTTP retry requests');
     requireTrue($requests[0]['body'] === $requests[1]['body'], 'expected unchanged HTTP retry body');
+    requireTrue(($requests[1]['headers']['authorization'] ?? '') === 'Bearer env-server-key', 'expected the LOGBREW_SERVER_API_KEY authorization header');
 } finally {
     $intake->close();
 }
@@ -1697,7 +1698,7 @@ composer run --no-interaction smoke-laravel-logger > laravel-logger.stdout.json 
 grep -q '"type":"log"' laravel-logger.stdout.json
 grep -q '"laravelLoggerFactory":true' laravel-logger.stderr.json
 grep -q '"queueTraces":2' laravel-logger.stderr.json
-composer run --no-interaction smoke-http-transport > http-transport.stdout.json 2> http-transport.stderr.json
+LOGBREW_SERVER_API_KEY=$'env-server-key\n' composer run --no-interaction smoke-http-transport > http-transport.stdout.json 2> http-transport.stderr.json
 grep -q '"httpTransport":true' http-transport.stderr.json
 grep -q '"httpAttempts":2' http-transport.stderr.json
 grep -q '"httpRequests":2' http-transport.stderr.json
@@ -1929,7 +1930,7 @@ composer run --no-interaction smoke-laravel-logger > laravel-logger-reinstall.st
 grep -q '"type":"log"' laravel-logger-reinstall.stdout.json
 grep -q '"laravelLoggerFactory":true' laravel-logger-reinstall.stderr.json
 grep -q '"queueTraces":2' laravel-logger-reinstall.stderr.json
-composer run --no-interaction smoke-http-transport > http-transport-reinstall.stdout.json 2> http-transport-reinstall.stderr.json
+LOGBREW_SERVER_API_KEY=$'env-server-key\n' composer run --no-interaction smoke-http-transport > http-transport-reinstall.stdout.json 2> http-transport-reinstall.stderr.json
 grep -q '"httpTransport":true' http-transport-reinstall.stderr.json
 grep -q '"httpAttempts":2' http-transport-reinstall.stderr.json
 grep -q '"httpRequests":2' http-transport-reinstall.stderr.json

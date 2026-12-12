@@ -592,6 +592,97 @@ test("Instrumentation runtime detection failures stay inside the telemetry bound
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
+test("The register hook sends server console warnings and errors as logs and a process crash as an issue", () => {
+  for (const extension of ["mjs", "cjs"]) {
+    const importLine = extension === "mjs"
+      ? 'import { createLogBrewNextRegister } from "@logbrew/next/instrumentation";'
+      : 'const { createLogBrewNextRegister } = require("@logbrew/next/instrumentation");';
+    const result = runInstalledConsumer(`
+      ${importLine}
+      const { writeFileSync, writeSync } = process.getBuiltinModule("node:fs");
+      writeFileSync("package.json", JSON.stringify({ name: "checkout-web" }));
+      for (const name of ["LOGBREW_API_KEY", "LOGBREW_ENVIRONMENT", "LOGBREW_RELEASE", "LOGBREW_SERVICE_NAME"]) {
+        delete process.env[name];
+      }
+      process.env.NEXT_RUNTIME = "nodejs";
+      process.env.LOGBREW_SERVER_API_KEY = " LOGBREW_SERVER_API_KEY\\n";
+      process.env.VERCEL_GIT_COMMIT_SHA = "4f0c2d1";
+      process.env.VERCEL_ENV = "preview";
+      const register = createLogBrewNextRegister({
+        transport: {
+          async send(apiKey, body) {
+            writeSync(1, JSON.stringify({ apiKey, body }) + "\\n");
+            return { statusCode: 202, attempts: 1 };
+          }
+        },
+        onCaptureError: (error) => writeSync(1, "capture failed: " + String(error) + "\\n")
+      });
+      (async () => {
+        await register();
+        await register();
+        console.info("checkout started");
+        console.warn("checkout slow");
+        console.error("payment failed");
+        setTimeout(() => {
+          throw new Error("worker crashed");
+        });
+      })();
+    `, { extension });
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(result.stdout.includes("capture failed"), false, result.stdout);
+    const batches = result.stdout.split("\n").filter((line) => line.startsWith('{"apiKey"')).map((line) => JSON.parse(line));
+    assert.deepEqual([...new Set(batches.map((batch) => batch.apiKey))], ["LOGBREW_SERVER_API_KEY"]);
+    const events = batches.flatMap((batch) => JSON.parse(batch.body).events);
+    assert.deepEqual(
+      events.filter((event) => event.type === "log").map((event) => [event.attributes.level, event.attributes.message]),
+      [["warning", "checkout slow"], ["error", "payment failed"]]
+    );
+    const issues = events.filter((event) => event.type === "issue");
+    assert.deepEqual(issues.map((event) => event.attributes.exception.mechanism.type), ["node.uncaught_exception"]);
+    assert.deepEqual(issues[0].attributes.context.resource.deployment, { environment: "preview", release: "4f0c2d1" });
+    assert.equal(issues[0].attributes.context.resource.service.name, "checkout-web");
+  }
+});
+
+test("The register hook never throws and loads no module without a key or in the Edge runtime", () => {
+  for (const extension of ["mjs", "cjs"]) {
+    const importLine = extension === "mjs"
+      ? 'const { createLogBrewNextRegister } = await import("@logbrew/next/instrumentation");'
+      : 'const { createLogBrewNextRegister } = require("@logbrew/next/instrumentation");';
+    const result = runInstalledConsumer(`
+      const assert = process.getBuiltinModule("node:assert/strict");
+      const loaded = [];
+      process.getBuiltinModule("node:module").registerHooks({
+        resolve(specifier, context, nextResolve) {
+          loaded.push(specifier);
+          return nextResolve(specifier, context);
+        }
+      });
+      ${importLine}
+      const { warn, error } = console;
+      const failures = [];
+      const register = createLogBrewNextRegister({ onCaptureError: (failure) => failures.push(failure) });
+      process.env.LOGBREW_API_KEY = "LOGBREW_API_KEY";
+      (async () => {
+        const before = loaded.length;
+        for (const [runtime, key] of [["nodejs", " \\n"], ["edge", "LOGBREW_SERVER_API_KEY"]]) {
+          process.env.NEXT_RUNTIME = runtime;
+          process.env.LOGBREW_SERVER_API_KEY = key;
+          await register();
+        }
+        assert.deepEqual(loaded.slice(before), []);
+        assert.deepEqual(failures, []);
+        assert.equal(console.warn, warn);
+        assert.equal(console.error, error);
+        assert.equal(process.listenerCount("uncaughtException") + process.listenerCount("unhandledRejection"), 0);
+        process.env.NEXT_RUNTIME = "nodejs";
+        await register();
+        assert.equal(failures.length, 1);
+      })();
+    `, { extension, linkDependencies: false });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+  }
+});
 
 test("Request-error hooks finalize manual events after issue capture fails", () => {
   const result = runInstalledConsumer(`

@@ -11,8 +11,8 @@ int main() {
   }
 
   try {
-    logbrew::LogBrewClient client(
-        logbrew::Config{"LOGBREW_API_KEY", "native-cpp-http-app", logbrew::version, 1});
+    // An empty key reads LOGBREW_SERVER_API_KEY from the environment.
+    logbrew::LogBrewClient client(logbrew::Config{"", "native-cpp-http-app", logbrew::version, 1});
     client.log(
         "evt_cpp_http_transport",
         "2026-06-02T10:00:06Z",

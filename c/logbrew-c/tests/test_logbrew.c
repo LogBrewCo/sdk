@@ -127,9 +127,9 @@ static void server_api_key_variable_is_the_fallback(void) {
   LogBrewClient *client = NULL;
   LogBrewError error;
   LogBrewConfig config = {NULL, "logbrew-c-test", "1.0.0", 0U};
-  EXPECT_TRUE(setenv("LOGBREW_SERVER_API_KEY", "env-server-key", 1) == 0);
+  EXPECT_TRUE(setenv("LOGBREW_SERVER_API_KEY", " env-server-key\n", 1) == 0);
   expect_sent_api_key(NULL, "env-server-key");
-  expect_sent_api_key("explicit-key", "explicit-key");
+  expect_sent_api_key(" explicit-key ", "explicit-key");
   EXPECT_TRUE(setenv("LOGBREW_SERVER_API_KEY", " ", 1) == 0);
   logbrew_error_clear(&error);
   EXPECT_TRUE(logbrew_client_new(config, &client, &error) == LOGBREW_CONFIG_ERROR);

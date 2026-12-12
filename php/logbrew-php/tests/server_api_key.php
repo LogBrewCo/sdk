@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use LogBrew\LaravelLoggerFactory;
 use LogBrew\LogBrewClient;
+use LogBrew\Symfony\SymfonyTelemetry;
 use LogBrew\Transport;
 use LogBrew\TransportResponse;
+use Monolog\Logger;
 
 final class ServerApiKeyRecordingTransport implements Transport
 {
@@ -51,9 +54,19 @@ function withServerApiKey(string $value, callable $callback): void
     }
 }
 
-withServerApiKey('env-server-key', static function (): void {
-    assertTrue(serverApiKeysSent(null) === ['env-server-key'], 'client without key sends with LOGBREW_SERVER_API_KEY');
-    assertTrue(serverApiKeysSent('explicit-key') === ['explicit-key'], 'explicit key wins over LOGBREW_SERVER_API_KEY');
+withServerApiKey(" env-server-key\n", static function (): void {
+    assertTrue(serverApiKeysSent(null) === ['env-server-key'], 'client without key sends with the trimmed LOGBREW_SERVER_API_KEY');
+    assertTrue(serverApiKeysSent(' explicit-key ') === ['explicit-key'], 'trimmed explicit key wins over LOGBREW_SERVER_API_KEY');
+
+    $laravelTransport = new ServerApiKeyRecordingTransport();
+    $laravelLogger = (new LaravelLoggerFactory($laravelTransport))(LaravelLoggerFactory::configuration(apiKey: null, bufferSize: 1));
+    $laravelLogger->warning('cached configuration without a key');
+    assertTrue($laravelTransport->apiKeys === ['env-server-key'], 'Laravel channel without api_key sends with LOGBREW_SERVER_API_KEY');
+
+    $symfonyTransport = new ServerApiKeyRecordingTransport();
+    $symfony = new SymfonyTelemetry(apiKey: '', transport: $symfonyTransport);
+    (new Logger('app', [$symfony->monologHandler()]))->warning('blank bundle key');
+    assertTrue($symfonyTransport->apiKeys === ['env-server-key'], 'Symfony with a blank api_key sends with LOGBREW_SERVER_API_KEY');
 });
 
 withServerApiKey(' ', static function (): void {

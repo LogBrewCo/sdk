@@ -527,7 +527,11 @@ Console.WriteLine(
 
 CS
 
-if ! dotnet restore "$app_dir/InstalledDurableApp.csproj" --configfile "$tmp_dir/NuGet.config" \
+if ! python3 "$repo_root/scripts/nuget_locked.py" "$app_dir/InstalledDurableApp.csproj" "$nupkg" \
+  >"$tmp_dir/lock.stdout" 2>"$tmp_dir/lock.stderr"; then
+  fail_stage "installed app dependency resolution"
+fi
+if ! dotnet restore "$app_dir/InstalledDurableApp.csproj" --configfile "$tmp_dir/NuGet.config" --locked-mode \
   >"$tmp_dir/restore.stdout" 2>"$tmp_dir/restore.stderr"; then
   fail_stage "installed app dependency resolution"
 fi

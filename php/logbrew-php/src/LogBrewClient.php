@@ -1245,9 +1245,19 @@ final class LogBrewClient
         return true;
     }
 
+    /**
+     * Return the trimmed $apiKey when it is not blank, else the trimmed LOGBREW_SERVER_API_KEY, else null.
+     */
+    public static function serverApiKey(?string $apiKey): ?string
+    {
+        $key = $apiKey !== null && trim($apiKey) !== '' ? $apiKey : self::environmentValue(self::SERVER_API_KEY_VARIABLE);
+
+        return $key === null ? null : trim($key);
+    }
+
     private static function resolveServerApiKey(?string $apiKey): string
     {
-        $resolved = $apiKey !== null && trim($apiKey) !== '' ? $apiKey : self::environmentValue(self::SERVER_API_KEY_VARIABLE);
+        $resolved = self::serverApiKey($apiKey);
         if ($resolved === null) {
             throw new SdkError('configuration_error', sprintf('set %s or pass apiKey', self::SERVER_API_KEY_VARIABLE));
         }

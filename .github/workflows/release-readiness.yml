@@ -247,31 +247,6 @@ jobs:
           corepack install --global "pnpm@12.27.0+sha512.49a274cf0cd4b3674b4f03c089f686cd7437083d35f4393146f9262c1b3bb7cede18743b849b4d28c48b693952597e8f59da02115c53142b691e38e852088d05"
           pnpm --version
 
-      - name: Install dependencies
-        run: |
-          while IFS= read -r dir; do
-            if [ -f "$dir/package-lock.json" ]; then
-              (cd "$dir" && npm ci)
-            elif [ -f "$dir/pnpm-lock.yaml" ]; then
-              (cd "$dir" && pnpm install --frozen-lockfile)
-            elif [ -f "$dir/yarn.lock" ]; then
-              (cd "$dir" && yarn install --immutable)
-            else
-              (cd "$dir" && npm install --package-lock-only --legacy-peer-deps)
-            fi
-          done < <(
-            python3 - <<'PY'
-          import json
-          from pathlib import Path
-
-          for manifest in sorted(Path("js").glob("logbrew-*/package.json")):
-              payload = json.loads(manifest.read_text())
-              if payload.get("private"):
-                  continue
-              print(manifest.parent)
-          PY
-          )
-
       - name: Run Node package tests
         run: |
           while IFS= read -r dir; do

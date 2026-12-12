@@ -731,7 +731,7 @@ namespace LogBrew
             delivery.StartOwnedDelivery();
         }
 
-        /// <summary>Creates a client. A null or blank apiKey reads LOGBREW_SERVER_API_KEY.</summary>
+        /// <summary>Creates a client. A null or blank apiKey reads LOGBREW_SERVER_API_KEY. The client trims the key it sends.</summary>
         public static LogBrewClient Create(
             string? apiKey,
             string sdkName,
@@ -1157,18 +1157,18 @@ namespace LogBrew
 
         internal static string ResolveServerApiKey(string? apiKey)
         {
-            if (!string.IsNullOrWhiteSpace(apiKey))
+            var key = apiKey?.Trim();
+            if (string.IsNullOrEmpty(key))
             {
-                return apiKey!;
+                key = System.Environment.GetEnvironmentVariable(ServerApiKeyVariable)?.Trim();
             }
 
-            var environmentKey = System.Environment.GetEnvironmentVariable(ServerApiKeyVariable);
-            if (!string.IsNullOrWhiteSpace(environmentKey))
+            if (string.IsNullOrEmpty(key))
             {
-                return environmentKey!;
+                throw new SdkException("configuration_error", "set " + ServerApiKeyVariable + " or pass apiKey");
             }
 
-            throw new SdkException("configuration_error", "set " + ServerApiKeyVariable + " or pass apiKey");
+            return key!;
         }
 
         internal static void RequireNonEmpty(string label, string? value)

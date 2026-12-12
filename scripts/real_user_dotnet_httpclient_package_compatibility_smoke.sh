@@ -176,9 +176,17 @@ if [[ "$package_source" != "$public_source" ]]; then
   restore_sources+=(--source "$public_source")
 fi
 
+# The release under test published both LogBrew packages, so the lock file takes
+# their hashes from the feed. The checks below match the package to the release.
+python3 "$repo_root/scripts/nuget_locked.py" "$app_dir/HttpClientCompatibility.csproj" \
+  --runtime "$runtime_id" \
+  "${restore_sources[@]}" \
+  --from-feed LogBrew \
+  --from-feed LogBrew.HttpClient
 dotnet restore "$app_dir/HttpClientCompatibility.csproj" \
   --runtime "$runtime_id" \
-  "${restore_sources[@]}" >/dev/null
+  "${restore_sources[@]}" \
+  --locked-mode >/dev/null
 
 installed_package="$NUGET_PACKAGES/logbrew.httpclient/$httpclient_version/logbrew.httpclient.$httpclient_version.nupkg"
 expected_range="$(run_native_verifier release-checks nuget-range "$core_version")"

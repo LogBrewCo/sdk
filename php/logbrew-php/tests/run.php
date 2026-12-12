@@ -21,6 +21,10 @@ use Monolog\LogRecord;
 use Monolog\Logger as MonologLogger;
 use Psr\Log\LogLevel;
 
+// A test that needs LOGBREW_SERVER_API_KEY sets it, so a key in the shell cannot change results.
+unset($_SERVER['LOGBREW_SERVER_API_KEY'], $_ENV['LOGBREW_SERVER_API_KEY']);
+putenv('LOGBREW_SERVER_API_KEY');
+
 function assertTrue(bool $condition, string $message): void
 {
     if (!$condition) {

@@ -111,6 +111,8 @@ public final class App {
 }
 ```
 
+Pass `null` as the key to read `LOGBREW_SERVER_API_KEY` from the environment. A key that you pass in code wins over the variable. If neither is set, `create` throws an `SdkException` with the `configuration_error` code, and its message names `LOGBREW_SERVER_API_KEY`. The client removes spaces and line breaks from the start and end of the key, so a key file that ends with a line break works.
+
 ## Read Events Back
 
 A successful send shows that LogBrew accepted the request. It does not show
@@ -767,7 +769,7 @@ import org.springframework.context.annotation.Configuration;
 class LogBrewConfig {
     @Bean
     LogBrewClient logbrewClient() {
-        return LogBrewClient.create(System.getenv("LOGBREW_INGEST_KEY"), "checkout-api", "1.0.0");
+        return LogBrewClient.create(null, "checkout-api", "1.0.0");
     }
 }
 ```

@@ -907,7 +907,7 @@ module LogBrew
 
     SERVER_API_KEY_VARIABLE = "LOGBREW_SERVER_API_KEY"
 
-    # A nil or blank api_key reads LOGBREW_SERVER_API_KEY.
+    # A nil or blank api_key reads LOGBREW_SERVER_API_KEY. The client trims the key it sends.
     def self.create(
       sdk_name:,
       sdk_version:,
@@ -995,7 +995,7 @@ module LogBrew
     end
 
     def self.resolve_server_api_key(api_key)
-      [api_key, ENV.fetch(SERVER_API_KEY_VARIABLE, nil)].find { |key| key.is_a?(String) && !key.strip.empty? } ||
+      [api_key, ENV.fetch(SERVER_API_KEY_VARIABLE, nil)].find { |key| key.is_a?(String) && !key.strip.empty? }&.strip ||
         raise(SdkError.new("configuration_error", "set #{SERVER_API_KEY_VARIABLE} or pass api_key"))
     end
     private_class_method :resolve_server_api_key

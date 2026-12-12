@@ -76,6 +76,7 @@ export type LogBrewNextRequestErrorOptions = CreateLogBrewNextClientConfig & Nod
   /** Opt into a query-free concrete pathname. Stable routePath metadata remains the default. */
   includePathname?: boolean;
   /** Include raw stack text in issue metadata. Structured frames are always captured. Defaults to false. */
+  includeErrorStack?: boolean;
   now?: () => string;
   idFactory?: (
     error: LogBrewNextRequestError,

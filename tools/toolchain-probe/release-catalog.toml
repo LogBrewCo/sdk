@@ -2,7 +2,7 @@
 # release-versions checks expect. Release preparation updates the versions here.
 
 public_version = "0.1.0"
-rust = "0.2.3"
+rust = "0.2.4"
 rubygems = "0.1.21"
 packagist = "0.1.23"
 unity = "0.2.2"
@@ -140,7 +140,7 @@ dependencies = [
 [[pypi]]
 dir = "python/logbrew_django"
 name = "logbrew-django"
-version = "0.1.13"
+version = "0.1.14"
 package = "logbrew_django"
 examples = true
 description = "Django integration"
@@ -150,7 +150,7 @@ dependencies = ["Django", "logbrew-sdk>=0.1.31,<0.2.0"]
 [[pypi]]
 dir = "python/logbrew_fastapi"
 name = "logbrew-fastapi"
-version = "0.1.17"
+version = "0.1.18"
 package = "logbrew_fastapi"
 examples = true
 description = "FastAPI integration"
@@ -161,7 +161,7 @@ optional_dependencies = { celery = ["logbrew-sdk[celery]>=0.1.31,<0.2.0"] }
 [[pypi]]
 dir = "python/logbrew_flask"
 name = "logbrew-flask"
-version = "0.1.10"
+version = "0.1.11"
 package = "logbrew_flask"
 examples = true
 description = "Flask integration"
@@ -171,7 +171,7 @@ dependencies = ["Flask", "logbrew-sdk>=0.1.31,<0.2.0"]
 [[pypi]]
 dir = "python/logbrew_py"
 name = "logbrew-sdk"
-version = "0.1.32"
+version = "0.1.33"
 package = "logbrew_sdk"
 examples = true
 description = "Public LogBrew Python SDK"

@@ -80,6 +80,9 @@ quality/tool-matrix.toml	credential	re	^(?:uses|commands) = \[(?i:.*"rubygems/co
 python/llama_index_observability_logbrew/tests/test_handler.py	secret	line	ORDER_ID = "ord_secret_77"
 python/langchain_logbrew/tests/test_middleware.py	customer	line	CARD_MESSAGE = "customer card 4111 1111 1111 1111"
 quality/tool-matrix.toml	restore	re	^(?:uses|commands) = \[(?i:.*"dotnet restore")
+quality/tool-matrix.toml	restore	has	a .NET smoke or release restore that takes a NuGet package other than the one its lock file names
+quality/tool-matrix.toml	restore	has	before the LogBrew.HttpClient restore; the .NET real-user smoke scripts
+quality/tool-matrix.toml	restore	has	and project-reference restores; dotnet restore --locked-mode fails with NU1403
 quality/tool-matrix.toml	credential,restore	re	^(?:uses|commands) = \[(?i:.*"rubygems/configure-rubygems-credentials".*"dotnet restore"|.*"dotnet restore".*"rubygems/configure-rubygems-credentials")
 quality/tool-matrix.toml	token	has	endpoints, options, tokens, and intake status sequences
 quality/tool-matrix.toml	token	has	a token that is not ASCII is sent as UTF-8
@@ -446,6 +449,7 @@ tools/toolchain-probe/**/*.go	<=cleanup,credential,token	any	-
 js/**/*.{cjs,cts,js,mjs,ts}	restore	any	-
 {python/logbrew_py/src/logbrew_sdk/_arq_client.py,python/logbrew_py/src/logbrew_sdk/_queue_client.py,python/logbrew_py/src/logbrew_sdk/_rq_client.py}	restore	any	-
 scripts/real_user_**.sh	restore	any	-
+{scripts/nuget_locked.py,tests/test_nuget_locked.py,scripts/lockfiles/nuget/**}	restore	any	-
 python/logbrew_py/README.md	*	line	For Requests, HTTPX, and aiohttp, `uninstall()` restores the original method only if LogBrew's wrapper is still installed. If your application replaces that method afterward, removal preserves the replacement. Uninstall and reinstall instrumentation to capture calls through the new method.
 python/logbrew_py/src/logbrew_sdk/_http_instrumentation.py	*	line	self._restore_request = _instrumentation.patch_instance_attributes(
 python/logbrew_py/src/logbrew_sdk/_http_instrumentation.py	*	line	self._restore_request()

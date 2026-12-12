@@ -118,6 +118,7 @@ public extension IssueAttributes {
             module: fileModule,
             inApp: true,
         )
+        let postgres = PostgresServerDiagnostics(error)
         return IssueAttributes(
             title: title ?? exceptionType,
             level: level,
@@ -135,8 +136,8 @@ public extension IssueAttributes {
             stackFrames: [rootFrame],
             breadcrumbs: breadcrumbs,
             breadcrumbsTruncated: breadcrumbsTruncated,
-            evidence: evidence,
-            metadata: metadata,
+            evidence: postgres?.evidence(merging: evidence) ?? evidence,
+            metadata: postgres?.metadata(merging: metadata) ?? metadata,
             context: context,
         )
     }
