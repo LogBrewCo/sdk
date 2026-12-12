@@ -6,6 +6,7 @@ from __future__ import annotations
 import time
 import uuid
 from collections import deque
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Annotated, Any, TypedDict, cast
@@ -34,7 +35,7 @@ if TYPE_CHECKING:
     from langgraph.runtime import Runtime
     from langgraph.types import Command
 
-LANGCHAIN_LOGBREW_SDK_VERSION = "0.1.0"
+LANGCHAIN_LOGBREW_SDK_VERSION = "0.1.1"
 
 _RUN_STATE_KEY = "logbrew_run"
 _FAILED_RUN_LIMIT = 1024
@@ -374,17 +375,19 @@ class LogBrewMiddleware(AgentMiddleware[LogBrewAgentState, Any]):
         metadata: Metadata,
         timestamp: str,
     ) -> None:
-        self.client.span(
-            event_id,
-            timestamp,
-            span_attributes_from_trace_context(
-                trace,
-                name=name,
-                status=status,
-                duration_ms=duration_ms,
-                metadata=metadata,
-            ),
-        )
+        # A LogBrew error must not fail the agent's call.
+        with suppress(SdkError):
+            self.client.span(
+                event_id,
+                timestamp,
+                span_attributes_from_trace_context(
+                    trace,
+                    name=name,
+                    status=status,
+                    duration_ms=duration_ms,
+                    metadata=metadata,
+                ),
+            )
 
 
 def _run_state(state: object) -> _RunState | None:

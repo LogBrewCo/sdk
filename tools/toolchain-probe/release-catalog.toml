@@ -114,7 +114,7 @@ version_output = "otel_version"
 [[pypi]]
 dir = "python/langchain_logbrew"
 name = "langchain-logbrew"
-version = "0.1.0"
+version = "0.1.1"
 package = "langchain_logbrew"
 description = "LangChain agent middleware"
 requires_python = ">=3.10"
