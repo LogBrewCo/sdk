@@ -176,6 +176,10 @@ updates:
     groups:
       maven:
         patterns: ["*"]
+    ignore:
+      # The Kotlin SDK declares the oldest kotlin-stdlib it supports, so apps on
+      # the Kotlin 2.2 compiler can read it.
+      - dependency-name: org.jetbrains.kotlin:kotlin-stdlib
   # The smoke scripts install third-party packages with npm ci from these
   # lockfiles, the way a user installs them with npm.
   # Each directory's .npmrc sets min-release-age=7, the same wait as the

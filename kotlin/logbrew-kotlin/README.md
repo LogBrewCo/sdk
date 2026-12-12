@@ -16,6 +16,8 @@ For Maven or Gradle publishing, use the package coordinates:
 co.logbrew:logbrew-kotlin:0.2.3
 ```
 
+Your app needs Kotlin 2.2 or later. The built-in Kotlin of Android Gradle Plugin 9.5 meets this, so an Android app needs no extra Kotlin plugin.
+
 ## Usage
 
 ```kotlin

@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 
+# Compiles the sources of a published jar. Language and API version 2.3 keep the jar readable by
+# the Kotlin 2.2 compiler and later, and kotlin/logbrew-kotlin/pom.xml declares the kotlin-stdlib
+# of that version.
+kotlinc_library() {
+  kotlinc "$@" -jvm-target 11 -Xjdk-release=11 -language-version 2.3 -api-version 2.3 -Werror
+}
+
 # Prints the runtime classpath that Maven resolves for the third-party dependencies of the
 # package pom in $1, the way it does for a Maven app that adds the package. The co.logbrew
 # dependencies stay out because the checks compile them from source.

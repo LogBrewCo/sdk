@@ -73,16 +73,9 @@ fi
 mkdir -p "$tmp_dir/classes" "$tmp_dir/test-classes" "$tmp_dir/jar-stage/META-INF/maven/co.logbrew/logbrew-kotlin"
 mkdir -p "$tmp_dir/okhttp-jar-stage/META-INF/maven/co.logbrew/logbrew-kotlin-okhttp"
 
-kotlinc "$package_dir"/src/main/kotlin/co/logbrew/sdk/*.kt \
-  -jvm-target 11 \
-  -Xjdk-release=11 \
-  -Werror \
-  -d "$tmp_dir/classes"
+kotlinc_library "$package_dir"/src/main/kotlin/co/logbrew/sdk/*.kt -d "$tmp_dir/classes"
 
-kotlinc "$package_dir"/src/main/kotlin/co/logbrew/sdk/*.kt "$package_dir"/tests/*.kt \
-  -jvm-target 11 \
-  -Xjdk-release=11 \
-  -Werror \
+kotlinc_library "$package_dir"/src/main/kotlin/co/logbrew/sdk/*.kt "$package_dir"/tests/*.kt \
   -include-runtime \
   -d "$tmp_dir/logbrew-kotlin-tests.jar"
 java -jar "$tmp_dir/logbrew-kotlin-tests.jar"
@@ -95,12 +88,7 @@ if [[ -d "$okhttp_package_dir/src/main/kotlin" ]]; then
   done < <(find "$okhttp_package_dir/src/main/kotlin" -name '*.kt' -print0 | sort -z)
 fi
 if [[ "${#okhttp_sources[@]}" -gt 0 ]]; then
-  kotlinc "${okhttp_sources[@]}" \
-    -classpath "$okhttp_classpath" \
-    -jvm-target 11 \
-    -Xjdk-release=11 \
-    -Werror \
-    -d "$tmp_dir/okhttp-classes"
+  kotlinc_library "${okhttp_sources[@]}" -classpath "$okhttp_classpath" -d "$tmp_dir/okhttp-classes"
   okhttp_classpath="$tmp_dir/okhttp-classes:$okhttp_classpath"
 fi
 kotlinc "$okhttp_package_dir"/tests/*.kt \
