@@ -35,6 +35,7 @@ var (
 		},
 		"python": {
 			"check_fastapi_", "check_flask_", "check_django_", "check_llama_index_", "check_langchain_",
+			"check_openai_agents_",
 			"real_user_fastapi_", "real_user_flask_",
 			"real_user_django_",
 		},
