@@ -58,7 +58,9 @@ type SpanExporterConfig struct {
 	// Metadata is merged into every exported span after primitive-only
 	// filtering.
 	Metadata map[string]any
-	// Now supplies event timestamps. Empty defaults to time.Now().UTC.
+	// Now supplies issue timestamps and the timestamp of a span without a start
+	// time. A span otherwise uses its start time. Empty defaults to
+	// time.Now().UTC.
 	Now func() time.Time
 }
 
@@ -168,6 +170,9 @@ func (exporter *SpanExporter) ExportSpans(ctx context.Context, spans []sdktrace.
 		eventID, timestamp, err := exporter.nextEvent("span")
 		if err != nil {
 			return err
+		}
+		if started := span.StartTime(); !started.IsZero() {
+			timestamp = started.UTC().Format(time.RFC3339Nano)
 		}
 		attributes := exporter.spanAttributes(span)
 		if err := exporter.client.Span(eventID, timestamp, attributes); err != nil {

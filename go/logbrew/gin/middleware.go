@@ -297,13 +297,13 @@ func (m *middleware) capture(
 		DurationMs: &durationMs,
 		Metadata:   metadata,
 	})
-	timestamp := finished.UTC().Format(time.RFC3339Nano)
 	if spanErr != nil {
 		m.report(spanErr)
-	} else if err := m.client.Span(m.eventID("span"), timestamp, logbrew.SpanAttributesWithUser(c.Request.Context(), span)); err != nil {
+	} else if err := m.client.Span(m.eventID("span"), started.UTC().Format(time.RFC3339Nano), logbrew.SpanAttributesWithUser(c.Request.Context(), span)); err != nil {
 		m.report(err)
 	}
 
+	timestamp := finished.UTC().Format(time.RFC3339Nano)
 	if recovered != nil || (m.captureServerErrorIssues && statusCode >= http.StatusInternalServerError) {
 		issueAttributes := logbrew.IssueAttributes{
 			Title:    "Gin request returned a server error",

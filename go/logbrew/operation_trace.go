@@ -348,20 +348,20 @@ func operationWithLogBrewSpan[T any](
 	operationCtx := ContextWithLogBrewTrace(ctxWithDefault(ctx), trace)
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			finished := now()
+			duration := now().Sub(start)
 			if enrich != nil {
 				config.metadata = mergeMetadata(config.metadata, enrich(zero, nil))
 			}
-			captureOperationPanicSpan(operationCtx, client, operationName, trace, recovered, finished.Sub(start), finished, config)
+			captureOperationPanicSpan(operationCtx, client, operationName, trace, recovered, duration, start, config)
 			panic(recovered)
 		}
 	}()
 	result, operationErr := operation(operationCtx)
-	finished := now()
+	duration := now().Sub(start)
 	if enrich != nil {
 		config.metadata = mergeMetadata(config.metadata, enrich(result, operationErr))
 	}
-	captureOperationSpan(operationCtx, client, operationName, trace, operationErr, finished.Sub(start), finished, config)
+	captureOperationSpan(operationCtx, client, operationName, trace, operationErr, duration, start, config)
 	return result, operationErr
 }
 
@@ -550,7 +550,7 @@ func captureOperationSpan(
 	trace TraceContext,
 	operationErr error,
 	duration time.Duration,
-	finished time.Time,
+	started time.Time,
 	config operationSpanConfig,
 ) {
 	extraMetadata := map[string]any{}
@@ -564,7 +564,7 @@ func captureOperationSpan(
 		trace,
 		operationSpanStatus(operationErr),
 		duration,
-		finished,
+		started,
 		config,
 		extraMetadata,
 	)
@@ -577,7 +577,7 @@ func captureOperationPanicSpan(
 	trace TraceContext,
 	recovered any,
 	duration time.Duration,
-	finished time.Time,
+	started time.Time,
 	config operationSpanConfig,
 ) {
 	captureOperationSpanWithMetadata(
@@ -587,7 +587,7 @@ func captureOperationPanicSpan(
 		trace,
 		"error",
 		duration,
-		finished,
+		started,
 		config,
 		panicMetadata(recovered),
 	)
@@ -600,7 +600,7 @@ func captureOperationSpanWithMetadata(
 	trace TraceContext,
 	status string,
 	duration time.Duration,
-	finished time.Time,
+	started time.Time,
 	config operationSpanConfig,
 	extraMetadata map[string]any,
 ) {
@@ -622,7 +622,7 @@ func captureOperationSpanWithMetadata(
 		reportOperationSpanError(config.onError, err)
 		return
 	}
-	if err := client.Span(operationEventID(config.eventIDPrefix, trace.SpanID), finished.UTC().Format(time.RFC3339Nano), SpanAttributesWithUser(ctx, span)); err != nil {
+	if err := client.Span(operationEventID(config.eventIDPrefix, trace.SpanID), started.UTC().Format(time.RFC3339Nano), SpanAttributesWithUser(ctx, span)); err != nil {
 		reportOperationSpanError(config.onError, err)
 	}
 }

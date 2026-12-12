@@ -251,11 +251,11 @@ func (h *httpTraceHandler) captureRequestTelemetry(
 		h.report(err)
 		return
 	}
-	timestamp := finished.UTC().Format(time.RFC3339Nano)
-	if err := h.config.Client.Span(h.eventID("span"), timestamp, SpanAttributesWithUser(request.Context(), span)); err != nil {
+	if err := h.config.Client.Span(h.eventID("span"), start.UTC().Format(time.RFC3339Nano), SpanAttributesWithUser(request.Context(), span)); err != nil {
 		h.report(err)
 	}
 
+	timestamp := finished.UTC().Format(time.RFC3339Nano)
 	h.captureRequestIssue(request, statusCode, metadata, timestamp, panicValue, panicType, panicFrames)
 	h.captureRequestMetric(request.Context(), trace, metadata, timestamp, durationMs)
 }
