@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openai-agents-logbrew"
+version = "0.1.0"
+description = "OpenAI Agents SDK tracing processor that sends agent, model, tool, and handoff spans, token counts, and errors to LogBrew."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+  { name = "LogBrew" }
+]
+keywords = ["openai", "openai-agents", "agents-sdk", "logbrew", "tracing", "agents", "llm", "observability", "error-tracking", "monitoring"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: System :: Logging",
+  "Topic :: System :: Monitoring",
+  "Typing :: Typed"
+]
+dependencies = [
+  "openai-agents>=0.2.0,<1",
+  "logbrew-sdk>=0.1.31,<0.2.0",
+  "typing-extensions>=4.12"
+]
+
+[project.urls]
+Homepage = "https://logbrew.co"
+Documentation = "https://docs.logbrew.co"
+Repository = "https://github.com/LogBrewCo/sdk"
+Issues = "https://github.com/LogBrewCo/sdk/issues"
+
+[tool.ruff]
+required-version = "==0.17.5"
+target-version = "py310"
+line-length = 120
+preview = true
+
+[tool.ruff.lint]
+select = ["ALL"]
+# Ruff declares D203/D211 and D212/D213 mutually exclusive. Keep D211/D212.
+# Its formatter owns trailing commas; Ruff documents COM812 as conflicting.
+ignore = ["COM812", "D203", "D213"]
+
+[tool.ruff.lint.per-file-ignores]
+# The tests run with stdlib unittest, including Python -O, so they keep unittest assertions.
+# PT009/PT027 recommend pytest style, not stronger runtime validation:
+# https://docs.astral.sh/ruff/rules/pytest-unittest-assertion/
+# https://docs.astral.sh/ruff/rules/pytest-unittest-raises-assertion/
+"tests/test_processor.py" = ["PT009", "PT027"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+openai_agents_logbrew = ["py.typed"]
