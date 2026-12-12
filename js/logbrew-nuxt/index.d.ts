@@ -4,7 +4,10 @@ import type { LogBrewNodeContext } from "@logbrew/node";
 type LogBrewNuxtOptions = {
   /** Browser key. Nuxt sends it to the browser. Set it at runtime with `NUXT_PUBLIC_LOGBREW_CLIENT_KEY`. */
   clientKey?: string | undefined;
-  /** Server key. It stays in private runtime config. Set it at runtime with `NUXT_LOGBREW_SERVER_API_KEY`. */
+  /**
+   * Server key. It stays in private runtime config. Set it at runtime with `NUXT_LOGBREW_SERVER_API_KEY`.
+   * When both are empty, the server reads `LOGBREW_SERVER_API_KEY`.
+   */
   serverApiKey?: string | undefined;
   /** Where events go. Defaults to the LogBrew API. */
   endpoint?: string | undefined;

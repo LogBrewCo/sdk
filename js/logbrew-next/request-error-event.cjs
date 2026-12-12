@@ -155,12 +155,15 @@ function randomHex(byteLength) {
   return /^0+$/.test(value) ? "0000000000000001" : value;
 }
 
-function readEnvApiKey() {
-  return globalThis.process?.env?.LOGBREW_API_KEY;
-}
-
-function readEnvServerApiKey() {
-  return globalThis.process?.env?.LOGBREW_SERVER_API_KEY;
+// The first non-blank key, trimmed: serverApiKey, apiKey, LOGBREW_SERVER_API_KEY, then LOGBREW_API_KEY.
+function resolveServerApiKey({ serverApiKey, apiKey }) {
+  const env = globalThis.process?.env ?? {};
+  for (const key of [serverApiKey, apiKey, env.LOGBREW_SERVER_API_KEY, env.LOGBREW_API_KEY]) {
+    if (typeof key === "string" && key.trim() !== "") {
+      return key.trim();
+    }
+  }
+  return undefined;
 }
 
 // Release, environment, and service from LOGBREW_* variables, then Vercel's system variables.
@@ -216,6 +219,5 @@ module.exports = {
   nextDeploymentContext,
   nextRoutePath,
   randomHex,
-  readEnvApiKey,
-  readEnvServerApiKey
+  resolveServerApiKey
 };

@@ -157,14 +157,16 @@ private func normalizeMetricDescription(_ value: String) throws -> String {
 
 let serverAPIKeyVariable = "LOGBREW_SERVER_API_KEY"
 
-/// Returns a non-empty explicit key. Server platforms then read `LOGBREW_SERVER_API_KEY`; mobile apps never do.
+/// Returns the trimmed explicit key. Server platforms then read `LOGBREW_SERVER_API_KEY`; mobile apps never do.
 func resolveServerAPIKey(_ apiKey: String?) throws -> String {
-    let isPresent = { (key: String) in !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    if let apiKey, isPresent(apiKey) {
-        return apiKey
+    let explicitKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    if !explicitKey.isEmpty {
+        return explicitKey
     }
     #if os(macOS) || os(Linux) || os(Windows)
-        if let environmentKey = ProcessInfo.processInfo.environment[serverAPIKeyVariable], isPresent(environmentKey) {
+        let environmentKey = ProcessInfo.processInfo.environment[serverAPIKeyVariable]?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !environmentKey.isEmpty {
             return environmentKey
         }
         throw SdkError(code: "configuration_error", message: "set \(serverAPIKeyVariable) or pass apiKey")

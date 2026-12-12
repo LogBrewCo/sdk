@@ -18,9 +18,7 @@ const {
   getTraceparentHeader,
   nextDeploymentContext,
   nextRoutePath,
-  randomHex,
-  readEnvApiKey,
-  readEnvServerApiKey
+  randomHex
 } = require("./request-error-event.cjs");
 
 // Next.js calls onRequestError after a wrapped Route Handler has returned, outside its trace scope,
@@ -34,18 +32,12 @@ function createLogBrewNextClient({
   serverApiKey,
   context,
   sdkName = "logbrew-next",
-  sdkVersion = "0.1.27",
+  sdkVersion = "0.1.28",
   maxRetries = 2
 } = {}) {
-  const authKey = serverApiKey ?? apiKey ?? readEnvServerApiKey() ?? readEnvApiKey();
-  if (!authKey) {
-    throw new SdkError(
-      "configuration_error",
-      "createLogBrewNextClient requires serverApiKey, apiKey, LOGBREW_SERVER_API_KEY, or LOGBREW_API_KEY"
-    );
-  }
   return createLogBrewNodeClient({
-    serverApiKey: authKey,
+    serverApiKey,
+    apiKey,
     automaticDelivery: false,
     context: addLogBrewPackageService(nextDeploymentContext(context)),
     sdkName,

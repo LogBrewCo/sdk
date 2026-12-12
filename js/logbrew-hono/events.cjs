@@ -1,8 +1,8 @@
 "use strict";
 
-const { createTraceparentRequestSpan, getHeader, getRequestMethod, getRequestPath, getRouteTemplate, getStatusCode, readEnvAuthKey, readField, slugify, statusCodeClass } = require("./internal.cjs");
+const { createTraceparentRequestSpan, getHeader, getRequestMethod, getRequestPath, getRouteTemplate, getStatusCode, readField, slugify, statusCodeClass } = require("./internal.cjs");
 const { createLogBrewNodeClient, createLogBrewTraceContext, getActiveLogBrewTrace, setLogBrewRequestSource } = require("@logbrew/node");
-const { SdkError, createIssueAttributesFromError } = require("@logbrew/sdk");
+const { createIssueAttributesFromError } = require("@logbrew/sdk");
 
 /**
  * @import { Context } from "hono"
@@ -26,7 +26,7 @@ const { SdkError, createIssueAttributesFromError } = require("@logbrew/sdk");
  */
 
 const DEFAULT_SDK_NAME = "logbrew-hono";
-const DEFAULT_SDK_VERSION = "0.1.0";
+const DEFAULT_SDK_VERSION = "0.1.1";
 const DEFAULT_MAX_RETRIES = 2;
 const DEFAULT_METRIC_NAME = "http.server.duration";
 const ZERO = 0;
@@ -38,11 +38,7 @@ const MIN_SERVER_ERROR = 500;
  * @returns {LogBrewClient}
  */
 function createLogBrewHonoClient({ apiKey, captureRuntimeContext = true, context, maxRetries = DEFAULT_MAX_RETRIES, sdkName = DEFAULT_SDK_NAME, sdkVersion = DEFAULT_SDK_VERSION, serverApiKey } = {}) {
-  const authKey = serverApiKey ?? apiKey ?? readEnvAuthKey();
-  if (authKey === undefined || authKey === "") {
-    throw new SdkError("configuration_error", "createLogBrewHonoClient requires serverApiKey, apiKey, LOGBREW_SERVER_API_KEY, or LOGBREW_API_KEY");
-  }
-  return createLogBrewNodeClient({ automaticDelivery: false, captureRuntimeContext, ...(context === undefined ? {} : { context }), maxRetries, sdkName, sdkVersion, serverApiKey: authKey });
+  return createLogBrewNodeClient({ apiKey, automaticDelivery: false, captureRuntimeContext, ...(context === undefined ? {} : { context }), maxRetries, sdkName, sdkVersion, serverApiKey });
 }
 
 /**

@@ -236,20 +236,6 @@ function createTraceparentRequestSpan(traceContext, fields) {
 }
 
 /**
- * @returns {string | undefined}
- */
-function readEnvApiKey() {
-  return process.env["LOGBREW_API_KEY"];
-}
-
-/**
- * @returns {string | undefined}
- */
-function readEnvServerApiKey() {
-  return process.env["LOGBREW_SERVER_API_KEY"];
-}
-
-/**
  * @param {unknown} error
  * @returns {boolean}
  */
@@ -268,8 +254,6 @@ module.exports = {
   getTraceparentHeader,
   isClientError,
   markReportedError,
-  readEnvApiKey,
-  readEnvServerApiKey,
   readField,
   slugify,
   statusCodeClass,

@@ -5,9 +5,9 @@
 
     @Suite("Server API key", .serialized)
     struct ServerAPIKeyTests {
-        @Test("client without a key sends with LOGBREW_SERVER_API_KEY")
+        @Test("client without a key sends with the trimmed LOGBREW_SERVER_API_KEY")
         func clientWithoutKeySendsWithServerAPIKeyVariable() throws {
-            try withServerAPIKey("env-server-key") {
+            try withServerAPIKey(" env-server-key\n") {
                 let sentKeys = try sentAPIKeys(explicitKey: nil)
                 #expect(sentKeys == ["env-server-key"])
             }

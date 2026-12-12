@@ -525,6 +525,31 @@ test("Next request-error instrumentation exposes the CommonJS package entry", ()
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
+test("a Route Handler client without a key sends with the trimmed LOGBREW_SERVER_API_KEY", () => {
+  const result = runInstalledConsumer(`
+    import assert from "node:assert/strict";
+    import { once } from "node:events";
+    import { createServer } from "node:http";
+    import { createNodeFetchTransport } from "@logbrew/node";
+    import { createLogBrewNextClient } from "@logbrew/next";
+
+    const authorizations = [];
+    const ingest = createServer((request, response) => {
+      authorizations.push(request.headers.authorization);
+      response.writeHead(202).end();
+    }).listen(0, "127.0.0.1");
+    await once(ingest, "listening");
+    process.env.LOGBREW_SERVER_API_KEY = " next-server-key\\n";
+    const client = createLogBrewNextClient();
+    client.log("evt_server_api_key", "2026-12-12T10:00:00Z", { level: "info", message: "first event" });
+    const endpoint = "http://127.0.0.1:" + ingest.address().port + "/v1/events";
+    const response = await client.flush(createNodeFetchTransport({ endpoint }));
+    ingest.close();
+    assert.deepEqual([response.statusCode, authorizations], [202, ["Bearer next-server-key"]]);
+  `);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
 test("Edge runtime request errors are sent with fetch and without Node.js-only packages", () => {
   for (const extension of ["mjs", "cjs"]) {
     const importLine = extension === "mjs"
@@ -535,7 +560,7 @@ test("Edge runtime request errors are sent with fetch and without Node.js-only p
       const assert = require_assert();
       function require_assert() { return globalThis.process.getBuiltinModule("node:assert/strict"); }
       process.env.NEXT_RUNTIME = "edge";
-      process.env.LOGBREW_SERVER_API_KEY = "LOGBREW_SERVER_API_KEY";
+      process.env.LOGBREW_SERVER_API_KEY = " edge-server-key\\n";
       process.env.VERCEL_GIT_COMMIT_SHA = "4f0c2d1";
       process.env.VERCEL_ENV = "preview";
       const sent = [];
@@ -551,7 +576,7 @@ test("Edge runtime request errors are sent with fetch and without Node.js-only p
         assert.equal(failures, 0);
         assert.equal(sent.length, 1);
         assert.equal(sent[0].url, "https://api.logbrew.co/v1/events");
-        assert.equal(sent[0].init.headers.authorization, ["Bearer", process.env.LOGBREW_SERVER_API_KEY].join(" "));
+        assert.equal(sent[0].init.headers.authorization, "Bearer edge-server-key");
         const issue = JSON.parse(sent[0].init.body).events[0].attributes;
         assert.equal(issue.exception.type, "TypeError");
         assert.equal(issue.exception.mechanism.type, "nextjs.on_request_error");
