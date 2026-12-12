@@ -243,7 +243,7 @@ await test("the middleware sends a span and a metric for a rendered request, on 
   const transport = RecordingTransport.alwaysAccept();
   const onRequest = logbrewMiddleware({ flushOnRequest: true, serverApiKey: SERVER_KEY, transport });
   const headers = { host: "shop.example.test", referer: `${ORIGIN}/cart`, traceparent: `00-${TRACE_ID}-${PARENT_SPAN_ID}-01` };
-  const response = await onRequest(requestContext("http://localhost/checkout/cart-1?utm_source=newsletter&token=secret", headers), renderPage);
+  const response = await onRequest(requestContext("http://localhost/checkout/cart-1?utm_source=newsletter&cursor=redacted", headers), renderPage);
   assert.equal(response.status, OK);
   const tags = ["attributes", "context", "tags"];
   const fields = [["type"], ["attributes", "name"], ["attributes", "traceId"], ["attributes", "parentSpanId"], ["attributes", "status"], ["attributes", "metadata", "statusCode"], tags];
