@@ -464,6 +464,7 @@ The next launch sends the stored reports on a background thread. The default tra
 - LogBrew reports each ANR and native crash one time. The SDK keeps the time of the last reported exit in app storage, and each issue ID comes from the time and process ID of the exit.
 - An ANR or native crash keeps the context of the launch that it ended. An ANR before an app update shows the version that had the ANR.
 - A report that LogBrew cannot send stays in app storage for a later launch. The store keeps the 16 newest reports. The SDK deletes a report only after the API accepts it or rejects it as invalid.
+- When the API answers 429 with a readable `Retry-After` or `code: "rate_limited"`, the SDK waits and sends the same report again. The wait is the `Retry-After` delay, or a backoff that doubles from 1 second to 30 seconds, kept between 1 second and 1 hour, plus up to 10 percent jitter. A 429 with `code: "usage_limit_exceeded"`, or with neither value, keeps the reports for the next launch.
 - The first launch with crash reporting reports no earlier ANRs or native crashes.
 - The SDK does not send the exception message or the ANR description from Android.
 - If the SDK cannot save a crash, the handler that was installed before still runs. When a flush is in progress, the crash waits at most 2 seconds for it.
@@ -546,7 +547,7 @@ The `examples` directory contains copyable snippets for creating a client, sendi
 - The queue holds at most 1,000 events and 4 MiB of encoded event JSON by default; set `maxQueueEvents` and `maxQueueBytes` in `LogBrewClient.create(...)` to change them. When a bound is full, LogBrew drops the new event and keeps queued ones. `droppedEvents()` counts drops, and the optional `onEventDropped` callback receives an `EventDrop` with the event ID, type, reason (`queue_overflow`, `queue_bytes_overflow`, or `event_too_large`), and total count. Callback exceptions never reach your code.
 - `flush(transport)` sends queued events, retries retryable failures, and clears the queue only after a 2xx response.
 - `shutdown(transport)` flushes queued events and rejects later writes.
-- `HttpTransport` uses JDK `HttpURLConnection`, supports endpoint/header/connect-timeout/read-timeout settings, and maps request failures to retryable `TransportException.network(...)` failures.
+- `HttpTransport` uses JDK `HttpURLConnection`, supports endpoint/header/connect-timeout/read-timeout settings, and maps request failures to retryable `TransportException.network(...)` failures. On a 429 it puts the `Retry-After` delay and the JSON `code` in `TransportResponse.retryAfter` and `TransportResponse.code`. It reads at most 4 KiB of that body, only to find `code`, and never keeps or logs it. A custom `requester` returns only a status, so its 429 keeps crash reports for the next launch.
 - `RecordingTransport.alwaysAccept()` is useful when you want to inspect queued JSON before network delivery.
 - `SdkException` exposes stable `code` and `detailMessage` values.
 - `LogBrewAndroid` helpers capture activity lifecycle, screen views, Android `Log` priority-style messages, caught `Throwable`s, and logcat-style messages without importing Android classes.

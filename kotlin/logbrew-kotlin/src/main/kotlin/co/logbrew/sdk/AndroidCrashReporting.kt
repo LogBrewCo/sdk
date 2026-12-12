@@ -49,6 +49,7 @@ internal class AndroidCrashReporter(
     private val transport: Transport,
     private val now: () -> Long = System::currentTimeMillis,
     private val lockWaitMillis: Long = CRASH_LOCK_WAIT_MILLIS,
+    private val sleep: (Long) -> Unit = Thread::sleep,
 ) : Thread.UncaughtExceptionHandler {
     private var previous: Thread.UncaughtExceptionHandler? = null
 
@@ -165,12 +166,21 @@ internal class AndroidCrashReporter(
         )
     }
 
+    /** Sends the oldest batch first. After a timed rate-limit wait, it sends the same batch again. */
     private fun sendStoredBatches() {
+        var waitsInARow = 0
         for (batch in storedBatches()) {
-            when (client.sendStoredBatch(transport, batch.readText())) {
-                StoredBatchOutcome.DELIVERED, StoredBatchOutcome.REJECTED -> batch.delete()
-                StoredBatchOutcome.RETRY_LATER -> return
+            val body = batch.readText()
+            var outcome = client.sendStoredBatch(transport, body)
+            while (outcome is StoredBatchOutcome.RateLimited) {
+                sleep(rateLimitWaitMillis(outcome.retryAfter, outcome.code, waitsInARow++) ?: return)
+                outcome = client.sendStoredBatch(transport, body)
             }
+            if (outcome == StoredBatchOutcome.RetryLater) {
+                return
+            }
+            waitsInARow = 0
+            batch.delete()
         }
     }
 
