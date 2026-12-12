@@ -123,7 +123,7 @@ dependencies = ["langchain", "logbrew-sdk>=0.1.31,<0.2.0", "typing-extensions"]
 [[pypi]]
 dir = "python/llama_index_observability_logbrew"
 name = "llama-index-observability-logbrew"
-version = "0.1.0"
+version = "0.1.1"
 package = "llama_index.observability.logbrew"
 description = "LlamaIndex instrumentation"
 requires_python = ">=3.10"

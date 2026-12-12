@@ -1,5 +1,5 @@
 family = "python"
-method = "LangChain create_agent with LogBrewMiddleware first in the middleware list on a LogBrewClient with HttpTransport, a fake tool-calling chat model in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises"
+method = "LangChain create_agent with LogBrewMiddleware (capture_metrics on) first in the middleware list on a LogBrewClient with HttpTransport, a fake tool-calling chat model in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises"
 run = ["{work}/venv/bin/python", "-I", "probe.py"]
 inputs = ["python/langchain_logbrew", "python/logbrew_py"]
 

@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 
 from llama_index.core import Document, VectorStoreIndex
@@ -6,7 +7,14 @@ from llama_index.core.agent.workflow import FunctionAgent
 from llama_index.core.embeddings.mock_embed_model import MockEmbedding
 from llama_index.core.llms.mock import MockFunctionCallingLLM, MockLLM
 from llama_index.core.tools import FunctionTool
-from logbrew_sdk import HttpTransport, LogBrewClient, create_logbrew_trace_context, set_logbrew_user, use_logbrew_trace
+from logbrew_sdk import (
+    HttpTransport,
+    LogBrewClient,
+    LogBrewLoggingHandler,
+    create_logbrew_trace_context,
+    set_logbrew_user,
+    use_logbrew_trace,
+)
 
 from llama_index.observability.logbrew import instrument_llama_index
 
@@ -18,7 +26,10 @@ client = LogBrewClient.create(
     api_key="LOGBREW_SERVER_API_KEY",
     transport=HttpTransport(endpoint=os.environ["LOGBREW_CAPTURE_ENDPOINT"]),
 )
-instrument_llama_index(client)
+instrument_llama_index(client, capture_metrics=True)
+logger = logging.getLogger("checkout-agent")
+logger.addHandler(LogBrewLoggingHandler(client))
+logger.setLevel(logging.INFO)
 
 index = VectorStoreIndex.from_documents([Document(text="Orders ship in 2 days.")], embed_model=MockEmbedding(embed_dim=8))
 engine = index.as_query_engine(llm=MockLLM(max_tokens=4))
@@ -26,6 +37,7 @@ engine = index.as_query_engine(llm=MockLLM(max_tokens=4))
 
 def lookup_order() -> str:
     """Look up the order."""
+    logger.warning("order lookup failing")
     raise ConnectionError("order service is down")
 
 

@@ -18,6 +18,7 @@ from logbrew_sdk import (
     LogBrewClient,
     LogBrewTraceContext,
     Metadata,
+    MetricAttributes,
     SdkError,
     create_issue_attributes_from_exception,
     create_logbrew_trace_context,
@@ -39,6 +40,28 @@ LANGCHAIN_LOGBREW_SDK_VERSION = "0.1.1"
 
 _RUN_STATE_KEY = "logbrew_run"
 _FAILED_RUN_LIMIT = 1024
+
+# The OpenTelemetry GenAI duration metric of each operation.
+_DURATION_METRICS = {
+    "chat": "gen_ai.client.inference.duration",
+    "execute_tool": "gen_ai.execute_tool.duration",
+    "invoke_agent": "gen_ai.invoke_agent.duration",
+}
+_USAGE_METRICS = {
+    "gen_ai.usage.input_tokens": "gen_ai.client.inference.usage.input_tokens",
+    "gen_ai.usage.output_tokens": "gen_ai.client.inference.usage.output_tokens",
+}
+# The span metadata that metrics keep. Each key has few values, so a metric series stays small.
+_METRIC_DIMENSIONS = (
+    "gen_ai.operation.name",
+    "gen_ai.provider.name",
+    "gen_ai.request.model",
+    "gen_ai.response.model",
+    "gen_ai.agent.name",
+    "gen_ai.tool.name",
+    "gen_ai.tool.type",
+    "error.type",
+)
 
 
 class _RunState(TypedDict):
@@ -121,6 +144,41 @@ def _response_metadata(result: object) -> Metadata:
     return metadata
 
 
+def _metrics(metadata: Metadata, duration_ms: float) -> list[MetricAttributes]:
+    """Describe one finished GenAI operation as OpenTelemetry metrics.
+
+    Returns:
+        The duration metric of the operation and, for a model call, its token metrics.
+
+    """
+    dimensions: Metadata = {key: metadata[key] for key in _METRIC_DIMENSIONS if key in metadata}
+    metrics: list[MetricAttributes] = [
+        {
+            "name": _DURATION_METRICS[str(metadata["gen_ai.operation.name"])],
+            "description": "Duration of one GenAI operation.",
+            "kind": "histogram",
+            "value": duration_ms / 1000,
+            "unit": "s",
+            "temporality": "delta",
+            "metadata": dimensions,
+        }
+    ]
+    for key, usage_metric in _USAGE_METRICS.items():
+        count = metadata.get(key)
+        if isinstance(count, int):
+            metrics.append({
+                "name": usage_metric,
+                "description": "Input or output tokens used by one model call.",
+                "kind": "counter",
+                "value": count,
+                "unit": "{token}",
+                "temporality": "delta",
+                # The provider reports one total for all modalities.
+                "metadata": {**dimensions, "gen_ai.token.modality": "unknown"},
+            })
+    return metrics
+
+
 class LogBrewMiddleware(AgentMiddleware[LogBrewAgentState, Any]):
     """Capture LangChain agent runs as LogBrew traces and failed calls as LogBrew issues.
 
@@ -139,6 +197,7 @@ class LogBrewMiddleware(AgentMiddleware[LogBrewAgentState, Any]):
         *,
         agent_name: str | None = None,
         capture_errors: bool = True,
+        capture_metrics: bool = False,
         span_id_factory: Callable[[], str] | None = None,
     ) -> None:
         """Send agent telemetry through an existing LogBrew client.
@@ -147,6 +206,8 @@ class LogBrewMiddleware(AgentMiddleware[LogBrewAgentState, Any]):
             client: The LogBrew client that queues and delivers the events.
             agent_name: Optional name sent as ``gen_ai.agent.name``.
             capture_errors: Send model and tool exceptions as issues.
+            capture_metrics: Send a duration metric for each agent run, model call, and tool call,
+                and token metrics for each model call.
             span_id_factory: Optional span ID source, for deterministic tests.
 
         """
@@ -154,6 +215,7 @@ class LogBrewMiddleware(AgentMiddleware[LogBrewAgentState, Any]):
         self.client = client
         self.agent_name = agent_name
         self.capture_errors = capture_errors
+        self.capture_metrics = capture_metrics
         self._span_id_factory = span_id_factory or default_span_id_factory
         self._failed_runs: deque[str] = deque(maxlen=_FAILED_RUN_LIMIT)
 
@@ -375,8 +437,9 @@ class LogBrewMiddleware(AgentMiddleware[LogBrewAgentState, Any]):
         metadata: Metadata,
         timestamp: str,
     ) -> None:
-        # A LogBrew error must not fail the agent's call.
-        with suppress(SdkError):
+        # A LogBrew error must not fail the agent's call. Inside the span's trace, the client
+        # links each metric to the span.
+        with suppress(SdkError), use_logbrew_trace(trace):
             self.client.span(
                 event_id,
                 timestamp,
@@ -388,6 +451,10 @@ class LogBrewMiddleware(AgentMiddleware[LogBrewAgentState, Any]):
                     metadata=metadata,
                 ),
             )
+            if self.capture_metrics:
+                metric_timestamp = _utc_timestamp()
+                for metric in _metrics(metadata, duration_ms):
+                    self.client.metric(f"evt_langchain_metric_{uuid.uuid4().hex}", metric_timestamp, metric)
 
 
 def _run_state(state: object) -> _RunState | None:

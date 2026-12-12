@@ -8,6 +8,7 @@ Call one function and every LlamaIndex run in your process shows up in LogBrew a
 - one `chat` or `text_completion` span for each model call, with the provider, model, input and output tokens, and finish reason, streamed calls included
 - one `execute_tool` span for each tool call
 - one issue, with the stack trace, for each exception from these operations, linked to the run's trace
+- with `capture_metrics`, duration metrics for agent runs, model calls, and tool calls, and token metrics for model calls
 
 The package never sends prompts, model output, documents, or tool arguments.
 Span metadata uses the OpenTelemetry GenAI names (`gen_ai.request.model`,
@@ -15,7 +16,7 @@ Span metadata uses the OpenTelemetry GenAI names (`gen_ai.request.model`,
 [instrumentation module](https://developers.llamaindex.ai/python/framework/module_guides/observability/instrumentation/),
 not the legacy callback manager.
 
-LogBrew has a free plan that needs no card.
+LogBrew has a generous free tier, no card needed.
 
 ## Install
 
@@ -77,6 +78,7 @@ sent once, through the newest client.
 | Option | Default | What it does |
 | --- | --- | --- |
 | `capture_errors` | `True` | Sends exceptions as LogBrew issues. Spans still get the `error` status when it is off. |
+| `capture_metrics` | `False` | Sends a duration metric for each agent run, model call, and tool call, and token metrics for each model call. |
 
 ## How errors work
 
@@ -87,6 +89,43 @@ exception, or with an exception raised from it, gets the `error` status but no s
 
 An agent catches tool exceptions and gives the error to the model. The tool span and the
 issue still show the failure, and the run span stays `ok` when the agent recovers.
+
+## Metrics
+
+Set `capture_metrics=True` to also send metrics with the OpenTelemetry GenAI names:
+
+| Metric | Sent for | Unit |
+| --- | --- | --- |
+| `gen_ai.invoke_agent.duration` | each agent run | `s` |
+| `gen_ai.client.inference.duration` | each model call | `s` |
+| `gen_ai.execute_tool.duration` | each tool call | `s` |
+| `gen_ai.client.inference.usage.input_tokens` | each model call that reports its tokens | `{token}` |
+| `gen_ai.client.inference.usage.output_tokens` | each model call that reports its tokens | `{token}` |
+
+Each metric carries the trace and span IDs of its span, and the span's operation, provider,
+model, agent name, tool name, and error type. It carries no tool call ID and no content.
+
+## Logs and breadcrumbs
+
+To send your log records to LogBrew, add the `logbrew-sdk` logging handler to your logger:
+
+```python
+import logging
+
+from logbrew_sdk import LogBrewLoggingHandler
+
+logger = logging.getLogger("support-agent")
+logger.addHandler(LogBrewLoggingHandler(client))
+logger.setLevel(logging.INFO)
+```
+
+A record written during a run, model call, tool call, retrieval, query engine call, or chat
+engine call carries the trace and span IDs of the innermost one. When one of them fails, its
+issue lists the log records and outgoing HTTP requests of the trace so far as breadcrumbs.
+
+An agent runs a sync tool function in a worker thread. `llama-index-core` 0.14.22 and newer
+carry the trace into that thread. With an older release, write the tool as `async def` to
+keep its records in the trace.
 
 ## Join a request trace
 
