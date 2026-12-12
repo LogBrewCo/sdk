@@ -1,4 +1,5 @@
 const { createIssueAttributesFromError } = require("@logbrew/sdk");
+const { axiosRequestMetadata } = require("./axios-error.cjs");
 const {
   runtimeReactNativeDebugIdMap,
   sanitizeReactNativeIssueExceptionChain,
@@ -120,8 +121,9 @@ function createReactNativeErrorEvent(error, {
   platform, appState, release, runtime, screen, service, timestamp, trace
 } = {}) {
   const details = errorDetails(error);
+  const candidate = errorCandidate(error);
   const traceContext = getReactNativeTraceTelemetryContext(trace ?? getActiveLogBrewTrace());
-  const attributes = createIssueAttributes(errorCandidate(error), {
+  const attributes = createIssueAttributes(candidate, {
     debugIdMap: debugIdMap === undefined ? runtimeReactNativeDebugIdMap() : debugIdMap,
     evidence,
 
@@ -135,6 +137,7 @@ function createReactNativeErrorEvent(error, {
       ...getReactNativeContext({ appState, platform }),
       errorValueType: details.valueType,
       screen,
+      ...axiosRequestMetadata(candidate),
       ...metadata
     },
     release,
