@@ -84,11 +84,71 @@ cp "$root/scripts/jsr_publish.sh" "$repo/scripts/"
 mkdir -p "$repo/tools/jsr-publish/node_modules/.bin" "$work/bin"
 printf '#!/bin/sh\n' >"$repo/tools/jsr-publish/node_modules/.bin/jsr"
 printf '#!/bin/sh\necho "${PWD##*/} $*" >>"%s"\n' "$work/jsr.log" >"$work/bin/bun"
-chmod +x "$repo/tools/jsr-publish/node_modules/.bin/jsr" "$work/bin/bun"
-jq '{name, version: "0.0.1"}' "$repo/js/logbrew-adapter/package.json" >"$repo/js/logbrew-adapter/jsr.json"
+cat >"$work/bin/curl" <<'EOF'
+#!/bin/sh
+out=""
+url=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -o) out="$2"; shift 2 ;;
+        -w) shift 2 ;;
+        http*://*) url="$1"; shift ;;
+        *) shift ;;
+    esac
+done
+case "$url" in
+    */packages/adapter)
+        printf '%s' '{"scope":"logbrew","name":"adapter","githubRepository":{"owner":"LogBrewCo","name":"sdk"}}' >"$out"
+        printf '200'
+        ;;
+    */packages/unlinked)
+        printf '%s' '{"scope":"logbrew","name":"unlinked","githubRepository":null}' >"$out"
+        printf '200'
+        ;;
+    *)
+        printf '%s' '{"code":"packageNotFound"}' >"$out"
+        printf '404'
+        ;;
+esac
+EOF
+chmod +x "$repo/tools/jsr-publish/node_modules/.bin/jsr" "$work/bin/bun" "$work/bin/curl"
+jq '{name, exports: "./index.js", imports: {"@logbrew/core": "npm:@logbrew/core@^1.0.0"}}' \
+    "$repo/js/logbrew-adapter/package.json" >"$repo/js/logbrew-adapter/jsr.json"
+printf 'export const ok = true;\n' >"$repo/js/logbrew-adapter/index.js"
 jq '.version = "1.0.1"' "$repo/js/logbrew-adapter/package.json" >"$work/m" && mv "$work/m" "$repo/js/logbrew-adapter/package.json"
-PATH="$work/bin:$PATH" bash "$repo/scripts/jsr_publish.sh" publish-all
+mkdir -p "$repo/js/logbrew-missing" "$repo/js/logbrew-unlinked"
+manifest @logbrew/missing 1.0.0 '{}' >"$repo/js/logbrew-missing/package.json"
+jq '{name, exports: "./index.js"}' "$repo/js/logbrew-missing/package.json" >"$repo/js/logbrew-missing/jsr.json"
+printf 'export const missing = true;\n' >"$repo/js/logbrew-missing/index.js"
+manifest @logbrew/unlinked 1.0.0 '{}' >"$repo/js/logbrew-unlinked/package.json"
+jq '{name, exports: "./index.js"}' "$repo/js/logbrew-unlinked/package.json" >"$repo/js/logbrew-unlinked/jsr.json"
+printf 'export const unlinked = true;\n' >"$repo/js/logbrew-unlinked/index.js"
+
+jsr_out="$(PATH="$work/bin:$PATH" bash "$repo/scripts/jsr_publish.sh" publish-all 2>&1)"
 [[ "$(cat "$work/jsr.log")" == "logbrew-adapter ../../tools/jsr-publish/node_modules/.bin/jsr publish --set-version 1.0.1" ]] ||
     { printf 'FAIL: publish-all ran %s\n' "$(cat "$work/jsr.log")" >&2; exit 1; }
+grep -qF '::warning::@logbrew/missing has no JSR package page yet.' <<<"$jsr_out" ||
+    { printf 'FAIL: missing JSR package warning absent: %s\n' "$jsr_out" >&2; exit 1; }
+grep -qF '::warning::@logbrew/unlinked is not linked to a GitHub repository on jsr.io yet.' <<<"$jsr_out" ||
+    { printf 'FAIL: unlinked JSR package warning absent: %s\n' "$jsr_out" >&2; exit 1; }
+
+jq '.imports["@logbrew/core"] = "npm:@logbrew/core@^9.0.0"' "$repo/js/logbrew-adapter/jsr.json" >"$work/m" &&
+    mv "$work/m" "$repo/js/logbrew-adapter/jsr.json"
+if drift_out="$(PATH="$work/bin:$PATH" bash "$repo/scripts/jsr_publish.sh" check 2>&1)"; then
+    printf 'FAIL: drifted jsr.json import range should fail check\n' >&2
+    exit 1
+fi
+grep -qF 'expected npm:@logbrew/core@^1.0.0 to match package.json' <<<"$drift_out" ||
+    { printf 'FAIL: unexpected drift error: %s\n' "$drift_out" >&2; exit 1; }
+
+jq '.imports["@logbrew/core"] = "npm:@logbrew/core@^1.0.0"' "$repo/js/logbrew-adapter/jsr.json" >"$work/m" &&
+    mv "$work/m" "$repo/js/logbrew-adapter/jsr.json"
+printf 'import x from "./index.cjs";\nexport { x };\n' >"$repo/js/logbrew-adapter/index.js"
+if cjs_out="$(PATH="$work/bin:$PATH" bash "$repo/scripts/jsr_publish.sh" check 2>&1)"; then
+    printf 'FAIL: CommonJS import in ESM file should fail check\n' >&2
+    exit 1
+fi
+grep -qF 'imports a CommonJS module, which JSR rejects on publish' <<<"$cjs_out" ||
+    { printf 'FAIL: unexpected CJS check error: %s\n' "$cjs_out" >&2; exit 1; }
 
 echo "npm release checks ok"

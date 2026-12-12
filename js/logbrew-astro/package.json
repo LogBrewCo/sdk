@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/astro",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "LogBrew for Astro: page views, visit sources, and browser errors with one line in astro.config, plus server request and error tracking for SSR.",
   "type": "module",
   "main": "./index.cjs",

@@ -1,3 +1,4 @@
+/* @ts-self-types="./middleware.d.ts" */
 import { createLogBrewNodeClient, createLogBrewTraceContext, createNodeFetchTransport, runWithLogBrewTrace, setLogBrewRequestSource } from "@logbrew/node";
 import { createIssueAttributesFromError } from "@logbrew/sdk";
 
@@ -24,7 +25,7 @@ const SERVER_ERROR = 500;
 function createDelivery(options) {
   const { flushOnRequest = false, transport = createNodeFetchTransport(options), ...clientOptions } = options;
   try {
-    const client = createLogBrewNodeClient({ sdkName: "logbrew-astro", sdkVersion: "0.1.0", ...clientOptions, transport });
+    const client = createLogBrewNodeClient({ sdkName: "logbrew-astro", sdkVersion: "0.1.1", ...clientOptions, transport });
     return { client, flushOnRequest, transport };
   } catch {
     return undefined;

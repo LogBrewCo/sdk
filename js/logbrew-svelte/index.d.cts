@@ -1,3 +1,17 @@
+/**
+ * Capture Svelte and SvelteKit errors, page views, and traced requests with
+ * LogBrew.
+ *
+ * @example
+ * ```js
+ * import { createLogBrewSvelteClient } from "@logbrew/svelte";
+ *
+ * const client = createLogBrewSvelteClient({ clientKey: "LOGBREW_BROWSER_KEY" });
+ * ```
+ *
+ * @module
+ */
+
 import type {
   TracePropagationTarget as BrowserTracePropagationTarget,
   BrowserTraceparentConfig,

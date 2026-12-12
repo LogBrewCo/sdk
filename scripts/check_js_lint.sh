@@ -283,6 +283,7 @@ comment_findings() {
     awk -v file="$file" '
       function report(message) { printf "%s:%d: %s\n", file, FNR, message }
       FNR == 1 && /^#!/ { next }
+      FNR == 1 && /^\/\* @ts-self-types="\.\/[A-Za-z0-9._-]+\.d\.ts" \*\/$/ { next }
       inside {
         line = $0
         sub(/^[ \t]*\*\/.*$/, "", line)

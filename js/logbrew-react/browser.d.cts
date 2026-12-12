@@ -1,3 +1,10 @@
+/**
+ * Browser instrumentation hooks for `@logbrew/react`, covering fetch spans,
+ * interaction timing, and web vitals.
+ *
+ * @module
+ */
+
 import type {
   BrowserFetchInstrumentation,
   BrowserFetchOptions,

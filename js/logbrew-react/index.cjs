@@ -23,7 +23,7 @@ function createLogBrewReactClient({
   context,
   eventFilter,
   sdkName = "logbrew-react",
-  sdkVersion = "0.1.10",
+  sdkVersion = "0.1.11",
   maxQueueSize,
   maxRetries = 2,
   onEventDropped,

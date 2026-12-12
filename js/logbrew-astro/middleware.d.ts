@@ -1,3 +1,9 @@
+/**
+ * Server request middleware for `@logbrew/astro`.
+ *
+ * @module
+ */
+
 import type { CreateLogBrewNodeClientConfig } from "@logbrew/node";
 
 type LogBrewAstroMiddlewareOptions = CreateLogBrewNodeClientConfig & {
