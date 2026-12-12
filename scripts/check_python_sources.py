@@ -23,6 +23,8 @@ DEFAULT_PATHS = (
     ROOT / "python" / "llama_index_observability_logbrew" / "tests",
     ROOT / "python" / "langchain_logbrew" / "src",
     ROOT / "python" / "langchain_logbrew" / "tests",
+    ROOT / "python" / "openai_agents_logbrew" / "src",
+    ROOT / "python" / "openai_agents_logbrew" / "tests",
     ROOT / "apps" / "huggingface",
     ROOT / "apps" / "open-webui",
     ROOT / "apps" / "dify",

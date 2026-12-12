@@ -1377,6 +1377,38 @@
       "probe": "tools/capture-matrix/probes/python/logbrew_py",
       "inputs": "2785a9dfd782753f487c2f4b53c196319dd35ab985d7b4452e9b1e727fd3756e"
     },
+    "python/openai_agents_logbrew": {
+      "share": 100.0,
+      "signals": {
+        "errors": "sent",
+        "stack": "sent",
+        "breadcrumbs": "sent",
+        "logs": "sent",
+        "requests": "sent",
+        "traces": "sent",
+        "metrics": "sent",
+        "user": "sent",
+        "session": "n/a",
+        "source": "n/a",
+        "release": "sent",
+        "environment": "sent",
+        "service": "sent"
+      },
+      "not_applicable": {
+        "session": "an agent run has no client session",
+        "source": "an agent run handles no inbound HTTP request; the Django, Flask, and FastAPI packages record the visit source"
+      },
+      "missing": [],
+      "events": {
+        "issue": 1,
+        "log": 2,
+        "metric": 13,
+        "span": 14
+      },
+      "method": "LogBrewTracingProcessor (capture_metrics on) in place of the SDK's trace processors on a LogBrewClient with HttpTransport, a real OpenAI Agents Runner with OpenAIChatCompletionsModel against a local scripted Chat Completions server in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises",
+      "probe": "tools/capture-matrix/probes/python/openai_agents_logbrew",
+      "inputs": "45e1bee47845023ca1432de5d1cb925a14342409df4fde22a66d4429fb23cb42"
+    },
     "ruby/logbrew-ruby": {
       "share": 100.0,
       "signals": {
