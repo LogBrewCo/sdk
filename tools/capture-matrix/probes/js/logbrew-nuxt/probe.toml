@@ -1,0 +1,7 @@
+family = "js"
+method = "Nuxt 4 production build (nuxt build, then the Nitro Node server) with the module in nuxt.config, request metrics, the request user from a server middleware, and Pino capture from @logbrew/node; one page that renders, one API route that succeeds, one that throws, and one page that throws during the server render"
+run = ["node", "probe.mjs"]
+inputs = ["js/logbrew-nuxt", "js/logbrew-node", "js/logbrew-js"]
+
+[not_applicable]
+session = "a server request has no client session"

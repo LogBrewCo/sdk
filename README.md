@@ -53,6 +53,7 @@ npm install @logbrew/sdk @logbrew/node @logbrew/fastify fastify
 npm install @logbrew/sdk @logbrew/node @logbrew/hono hono
 npm install @logbrew/sdk @logbrew/node @logbrew/nestjs @nestjs/common @nestjs/core @nestjs/platform-express reflect-metadata rxjs
 npm install @logbrew/sdk @logbrew/node @logbrew/next next react react-dom
+npm install @logbrew/sdk @logbrew/node @logbrew/browser @logbrew/vue @logbrew/nuxt nuxt
 ```
 
 | Ecosystem | Package | Use it for |
@@ -70,6 +71,7 @@ npm install @logbrew/sdk @logbrew/node @logbrew/next next react react-dom
 | NestJS | [`@logbrew/nestjs`](js/logbrew-nestjs) | NestJS interceptor capture |
 | Angular | [`@logbrew/angular`](js/logbrew-angular) | Angular providers, injection helpers, optional error capture |
 | Vue | [`@logbrew/vue`](js/logbrew-vue) | Vue plugin/composable capture |
+| Nuxt | [`@logbrew/nuxt`](js/logbrew-nuxt) | Nuxt module: page views, Vue component errors, Nitro server errors, and request traces |
 | Svelte | [`@logbrew/svelte`](js/logbrew-svelte) | Svelte context and error helpers |
 | React | [`@logbrew/react`](js/logbrew-react) | Provider, hook, error boundary, handled error helpers |
 | React Native | [`@logbrew/react-native`](js/logbrew-react-native) | Hosted fetch delivery, app-private offline/restart queueing, mobile context, handled errors, and app-owned Promise rejection reports |

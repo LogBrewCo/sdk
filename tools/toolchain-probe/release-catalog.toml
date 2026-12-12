@@ -24,6 +24,7 @@ npm = [
   ["js/logbrew-nestjs", "@logbrew/nestjs"],
   ["js/logbrew-next", "@logbrew/next"],
   ["js/logbrew-node", "@logbrew/node"],
+  ["js/logbrew-nuxt", "@logbrew/nuxt"],
   ["js/logbrew-prisma", "@logbrew/prisma"],
   ["js/logbrew-react", "@logbrew/react"],
   ["js/logbrew-react-native", "@logbrew/react-native"],

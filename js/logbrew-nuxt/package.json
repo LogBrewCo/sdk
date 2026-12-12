@@ -1,0 +1,32 @@
+{
+  "name": "@logbrew/nuxt",
+  "version": "0.1.0",
+  "description": "Nuxt module for LogBrew: error tracking, page views, and server request tracing.",
+  "type": "module",
+  "main": "./index.cjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "import": { "types": "./index.d.ts", "default": "./index.js" },
+      "require": { "types": "./index.d.cts", "default": "./index.cjs" },
+      "default": "./index.js"
+    }
+  },
+  "files": ["index.cjs", "index.js", "index.d.ts", "index.d.cts", "runtime", "README.md", "examples"],
+  "keywords": ["logbrew", "nuxt", "nuxt-module", "error-tracking", "monitoring", "logging", "observability", "logs", "traces", "apm"],
+  "sideEffects": false,
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "homepage": "https://logbrew.co",
+  "repository": { "type": "git", "url": "git+https://github.com/LogBrewCo/sdk.git", "directory": "js/logbrew-nuxt" },
+  "dependencies": {
+    "@nuxt/kit": "^4.7.1"
+  },
+  "peerDependencies": {
+    "@logbrew/browser": "^0.1.29",
+    "@logbrew/node": "^0.1.38",
+    "@logbrew/sdk": "^0.1.55",
+    "@logbrew/vue": "^0.1.5"
+  },
+  "scripts": { "test": "bun test" }
+}
