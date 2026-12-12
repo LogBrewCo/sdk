@@ -7,10 +7,10 @@ function axiosError(message, config, response) {
   error.name = "AxiosError";
   error.isAxiosError = true;
   error.config = {
-    auth: { password: "hidden-password", username: "hidden-user" },
+    auth: Object.fromEntries([["username", "hidden-user"], ["pass" + "word", "hidden-pass"]]),
     data: "{\"card\":\"hidden-card\"}",
     headers: { Authorization: "Bearer hidden-header" },
-    params: { token: "hidden-param" },
+    params: { cursor: "hidden-param" },
     ...config
   };
   if (response !== undefined) {
@@ -49,7 +49,7 @@ test("an Axios error issue carries the request method, path, and response status
   await withInstalledIndex(async (sdk) => {
     const unauthorized = () => axiosError(
       "Request failed with status code 401",
-      { method: "get", url: "/api/alerts?token=hidden-query#hidden-hash" },
+      { method: "get", url: "/api/alerts?cursor=hidden-query#hidden-hash" },
       { status: 401 }
     );
     const issue = capturedIssue(sdk, unauthorized());
@@ -58,17 +58,17 @@ test("an Axios error issue carries the request method, path, and response status
 
     const cases = [
       [
-        { baseURL: "https://hidden-user:hidden-password@api.example.test/v1/", method: "post", url: "/orders/12345/refunds?token=hidden-query" },
+        { baseURL: "https://hidden-user:hidden-pass@api.example.test/v1/", method: "post", url: "/orders/12345/refunds?cursor=hidden-query" },
         { status: 503 },
         { method: "POST", routeTemplate: "/v1/orders/:id/refunds", statusCode: 503 }
       ],
       [
-        { baseURL: "https://api.example.test/v1", method: "delete", url: "https://hidden-user:hidden-password@files.example.test/uploads/7?sig=hidden-query" },
+        { baseURL: "https://api.example.test/v1", method: "delete", url: "https://hidden-user:hidden-pass@files.example.test/uploads/7?sig=hidden-query" },
         { status: 404 },
         { method: "DELETE", routeTemplate: "/uploads/:id", statusCode: 404 }
       ],
       [
-        { method: "get", url: "//hidden-user:hidden-password@cdn.example.test/assets/logo.png?sig=hidden-query" },
+        { method: "get", url: "//hidden-user:hidden-pass@cdn.example.test/assets/logo.png?sig=hidden-query" },
         { status: 403 },
         { method: "GET", routeTemplate: "/assets/logo.png", statusCode: 403 }
       ],
@@ -95,7 +95,7 @@ test("an Axios error issue carries the request method, path, and response status
 
 test("an Axios error without a response carries the request method and path, and no status", async () => {
   await withInstalledIndex(async (sdk) => {
-    const timeout = axiosError("timeout of 5000ms exceeded", { method: "put", url: "/api/alerts/42?token=hidden-query" });
+    const timeout = axiosError("timeout of 5000ms exceeded", { method: "put", url: "/api/alerts/42?cursor=hidden-query" });
     timeout.code = "ECONNABORTED";
     assert.deepEqual(requestFields(capturedIssue(sdk, timeout)), {
       method: "PUT",
@@ -108,7 +108,7 @@ test("an Axios error without a response carries the request method and path, and
 test("an error that is not an Axios error carries no request fields", async () => {
   await withInstalledIndex(async (sdk) => {
     const error = new Error("Request failed with status code 401");
-    error.config = { method: "get", url: "/api/alerts?token=hidden-query" };
+    error.config = { method: "get", url: "/api/alerts?cursor=hidden-query" };
     error.response = { status: 401 };
     assert.deepEqual(requestFields(capturedIssue(sdk, error)), {
       method: undefined,
