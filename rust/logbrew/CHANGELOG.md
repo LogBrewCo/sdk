@@ -4,6 +4,7 @@ User-visible changes to the `logbrew` Rust crate.
 
 ## Unreleased
 
+- Trim spaces and line breaks from the start and end of the API key, from `api_key` or `LOGBREW_SERVER_API_KEY`. A key read from a file that ends with a line break now works.
 - Send each OpenTelemetry span's start time as its event timestamp in `LogBrewOpenTelemetrySpanExporter`. Before, every exported span carried the fixed timestamp from `LogBrewOpenTelemetrySpanExporterConfig::new`.
 
 ## 0.2.3

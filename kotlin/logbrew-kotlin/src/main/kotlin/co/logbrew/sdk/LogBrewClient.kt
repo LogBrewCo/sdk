@@ -366,7 +366,7 @@ class LogBrewClient private constructor(
         const val DEFAULT_MAX_QUEUE_EVENTS = 1_000
         const val DEFAULT_MAX_QUEUE_BYTES = 4L * 1024 * 1024
 
-        /** Creates a client. A null or blank [apiKey] reads `LOGBREW_SERVER_API_KEY`. */
+        /** Creates a client. A null or blank [apiKey] reads `LOGBREW_SERVER_API_KEY`. The client trims the key it sends. */
         @JvmOverloads
         fun create(
             apiKey: String? = null,
