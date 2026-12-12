@@ -304,6 +304,8 @@ try {
 
 Set `includeStack: true` only when your app has decided stack text is safe to send. Non-`Error` thrown values are accepted and converted into issue messages so app error handlers do not need custom guards.
 
+When the error is an Axios error (`isAxiosError`), the issue metadata also carries the request `method`, the `routeTemplate`, and the response `statusCode` when the server answered. The route template is the URL path, joined with `baseURL`, with no host, credentials, query string, or hash, and with numeric, UUID, and long hex segments replaced by `:id`. Request and response bodies, headers, and params stay out. Metadata that you pass overrides these fields.
+
 ### Reversible global JavaScript reports
 
 Install the optional global JavaScript handler before root registration when you want supported nonfatal `ErrorUtils` failures captured without an app-owned capture call:
