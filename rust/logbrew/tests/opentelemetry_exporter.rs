@@ -4,12 +4,13 @@
 
 extern crate alloc;
 use alloc::sync::Arc;
+use core::time::Duration;
 use logbrew::{
     LogBrewClient, LogBrewOpenTelemetrySpanExporter, LogBrewOpenTelemetrySpanExporterConfig,
 };
 use opentelemetry::{
-    KeyValue,
-    trace::{Span as _, SpanKind, Status, Tracer as _, TracerProvider as _},
+    Context, KeyValue,
+    trace::{Span as _, SpanKind, Status, TraceContextExt as _, Tracer as _, TracerProvider as _},
 };
 use opentelemetry_sdk::{
     Resource,
@@ -17,6 +18,7 @@ use opentelemetry_sdk::{
 };
 use serde_json::Value;
 use std::sync::Mutex;
+use std::time::UNIX_EPOCH;
 
 fn sample_client() -> Arc<Mutex<LogBrewClient>> {
     Arc::new(Mutex::new(
@@ -86,7 +88,6 @@ fn opentelemetry_exporter_queues_privacy_bounded_spans_from_standard_processor()
         &[
             ("/0/type", Value::from("span")),
             ("/0/id", Value::from("evt_rust_otel_1")),
-            ("/0/timestamp", Value::from("2026-06-02T10:00:30Z")),
         ],
     );
 
@@ -194,6 +195,53 @@ fn opentelemetry_exporter_records_error_status_exception_type_and_drops_error_me
     let text = payload.to_string().to_ascii_lowercase();
     assert!(!text.contains("sample@example.com"));
     assert!(!text.contains("timeout talking to database"));
+}
+
+#[test]
+fn opentelemetry_exporter_sends_each_span_start_time_as_its_timestamp() {
+    let client = sample_client();
+    let exporter = LogBrewOpenTelemetrySpanExporter::new(
+        Arc::clone(&client),
+        LogBrewOpenTelemetrySpanExporterConfig::new("2026-06-02T10:00:30Z"),
+    );
+    let provider = SdkTracerProvider::builder()
+        .with_span_processor(SimpleSpanProcessor::new(exporter))
+        .build();
+    let tracer = provider.tracer("checkout-instrumentation");
+    let started = UNIX_EPOCH + Duration::from_secs(1_780_394_400);
+
+    let mut root = tracer
+        .span_builder("GET /checkout")
+        .with_start_time(started)
+        .start(&tracer);
+    let parent = Context::new().with_remote_span_context(root.span_context().clone());
+    let mut child = tracer
+        .span_builder("SELECT checkout")
+        .with_start_time(started + Duration::from_nanos(40_000_123))
+        .start_with_context(&tracer, &parent);
+    child.end_with_timestamp(started + Duration::from_nanos(190_000_123));
+    root.end_with_timestamp(started + Duration::from_millis(250));
+    let mut skewed = tracer
+        .span_builder("clock.skewed")
+        .with_start_time(UNIX_EPOCH - Duration::from_secs(1))
+        .start(&tracer);
+    skewed.end_with_timestamp(UNIX_EPOCH);
+    provider.force_flush().expect("force flush should succeed");
+
+    let payload: Value =
+        serde_json::from_str(&client.lock().unwrap().preview_json().unwrap()).unwrap();
+    let [child_event, root_event, skewed_event] = &payload["events"].as_array().unwrap()[..] else {
+        panic!("expected 3 span events: {payload}");
+    };
+    assert_eq!(child_event["timestamp"], "2026-06-02T10:00:00.040000123Z");
+    assert_eq!(child_event["attributes"]["durationMs"], 150.0_f64);
+    assert_eq!(
+        child_event["attributes"]["parentSpanId"],
+        root_event["attributes"]["spanId"]
+    );
+    assert_eq!(root_event["timestamp"], "2026-06-02T10:00:00.000000000Z");
+    assert_eq!(root_event["attributes"]["durationMs"], 250.0_f64);
+    assert_eq!(skewed_event["timestamp"], "2026-06-02T10:00:30Z");
 }
 
 fn assert_fields(object: &Value, expected: &[(&str, Value)]) {

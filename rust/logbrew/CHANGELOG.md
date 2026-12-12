@@ -2,6 +2,10 @@
 
 User-visible changes to the `logbrew` Rust crate.
 
+## Unreleased
+
+- Send each OpenTelemetry span's start time as its event timestamp in `LogBrewOpenTelemetrySpanExporter`. Before, every exported span carried the fixed timestamp from `LogBrewOpenTelemetrySpanExporterConfig::new`.
+
 ## 0.2.3
 
 - Record visit source tags on `TowerRequestTelemetryLayer` request spans, metrics, error issues, and handler logs. The layer captures `utm_source`, `utm_medium`, `utm_campaign`, and external `Referer` hosts.

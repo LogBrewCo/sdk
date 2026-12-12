@@ -19,7 +19,7 @@ use opentelemetry_sdk::{
 };
 use serde_json::Number;
 use std::sync::Mutex;
-use std::time::SystemTime;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Configuration for the feature-gated OpenTelemetry span exporter.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,7 +33,10 @@ pub struct LogBrewOpenTelemetrySpanExporterConfig {
 }
 
 impl LogBrewOpenTelemetrySpanExporterConfig {
-    /// Build exporter configuration with a fixed LogBrew event timestamp.
+    /// Build exporter configuration.
+    ///
+    /// Each span event takes the span's own start time as its timestamp. The exporter uses
+    /// `timestamp` only for a span that starts before 1970 or after the year 9999.
     #[inline]
     pub fn new<Timestamp>(timestamp: Timestamp) -> Self
     where
@@ -240,7 +243,8 @@ impl LogBrewOpenTelemetrySpanExporter {
 
         let sequence = self.next_id.fetch_add(1, Ordering::Relaxed);
         let event_id = format!("{}_{}", self.config.event_id_prefix.trim(), sequence);
-        let timestamp = self.config.timestamp.clone();
+        let timestamp =
+            rfc3339_timestamp(span.start_time).unwrap_or_else(|| self.config.timestamp.clone());
         let span_event = self.span_event(span);
         self.client
             .lock()
@@ -372,6 +376,54 @@ fn insert_string(metadata: &mut Metadata, key: &str, value: Option<&str>) {
 
 fn duration_ms(start: SystemTime, end: SystemTime) -> f64 {
     end.duration_since(start).map_or(0.0, duration_millis)
+}
+
+/// Formats `time` as an RFC 3339 UTC timestamp with nanoseconds, or `None` outside 1970 to 9999.
+fn rfc3339_timestamp(time: SystemTime) -> Option<String> {
+    let since_epoch = time.duration_since(UNIX_EPOCH).ok()?;
+    let seconds = since_epoch.as_secs();
+    let second_of_day = seconds.checked_rem(86_400)?;
+    // Civil date from days since 1970-01-01, after Howard Hinnant's `civil_from_days`.
+    let shifted_days = seconds.checked_div(86_400)?.checked_add(719_468)?;
+    let day_of_era = shifted_days.checked_rem(146_097)?;
+    let year_of_era = day_of_era
+        .checked_sub(day_of_era.checked_div(1_460)?)?
+        .checked_add(day_of_era.checked_div(36_524)?)?
+        .checked_sub(day_of_era.checked_div(146_096)?)?
+        .checked_div(365)?;
+    let day_of_year = day_of_era.checked_sub(
+        year_of_era
+            .checked_mul(365)?
+            .checked_add(year_of_era.checked_div(4)?)?
+            .checked_sub(year_of_era.checked_div(100)?)?,
+    )?;
+    let month_index = day_of_year
+        .checked_mul(5)?
+        .checked_add(2)?
+        .checked_div(153)?;
+    let day = day_of_year.checked_add(1)?.checked_sub(
+        month_index
+            .checked_mul(153)?
+            .checked_add(2)?
+            .checked_div(5)?,
+    )?;
+    let month = if month_index < 10 {
+        month_index.checked_add(3)?
+    } else {
+        month_index.checked_sub(9)?
+    };
+    let year = shifted_days
+        .checked_div(146_097)?
+        .checked_mul(400)?
+        .checked_add(year_of_era)?
+        .checked_add(u64::from(month <= 2))?;
+    let hour = second_of_day.checked_div(3_600)?;
+    let minute = second_of_day.checked_rem(3_600)?.checked_div(60)?;
+    let second = second_of_day.checked_rem(60)?;
+    let nanos = since_epoch.subsec_nanos();
+    (year <= 9_999).then(|| {
+        format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{nanos:09}Z")
+    })
 }
 
 const fn status_label(status: &Status) -> &'static str {
