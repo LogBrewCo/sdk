@@ -1008,7 +1008,7 @@
       },
       "method": "React Native client from the app entry Metro resolves (the react-native export condition, with a stand-in native module that reports the process start), the default app start metric, and the Platform, AppState, ErrorUtils, and navigation container shapes its own tests and examples use, createReactNativeFetchTransport, createReactNativeVisitSourceListener with a Linking stand-in that reports the campaign link that opened the app, the reversible instrumentation (global fetch, navigation, and AppState spans) under an incoming W3C trace, the global error handler, and console capture; one API call that succeeds, one that fails, a handled error, and a global error",
       "probe": "tools/capture-matrix/probes/js/logbrew-react-native",
-      "inputs": "60d45b963d2161a571402e85aecda55676758f44cb2f167ba3d892f86235597c"
+      "inputs": "cb1c2da0dfe14dab755e5fbccb98072a401f5b3db7d7203007e135955a4b57d0"
     },
     "js/logbrew-svelte": {
       "share": 100.0,
