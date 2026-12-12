@@ -2,10 +2,14 @@
 #
 # A scratch project takes its third-party packages from the lockfile in
 # scripts/lockfiles/npm/<name>, which Dependabot keeps on the newest stable
-# releases. LogBrew packages come from the build or release under test, so
-# npm_add_logbrew adds them to the lockfile with the hash of that build or
-# release before it installs. To add a third-party package:
+# releases. A floor lockfile in scripts/lockfiles/npm/floor/<name> locks the
+# oldest release that a LogBrew package supports. It has no package.json, so
+# Dependabot does not update it. LogBrew packages come from the build or
+# release under test, so npm_add_logbrew adds them to the lockfile with the
+# hash of that build or release before it installs. To add a third-party package:
 #   (cd scripts/lockfiles/npm/<name> && npm install --package-lock-only --save-exact PACKAGE@VERSION)
+# To make a floor lockfile, run the same command in an empty folder, then
+# delete the package.json that it writes.
 
 lockfiles_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lockfiles/npm"
 
@@ -14,11 +18,16 @@ lockfiles_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lockfiles/npm"
 npm_ci_locked() {
   local deps="$lockfiles_root/$1"
   shift
-  node - "$deps/package.json" package.json <<'JS'
+  node - "$deps" package.json <<'JS'
 const fs = require("node:fs");
+const path = require("node:path");
 const [locked, target] = process.argv.slice(2);
 const app = fs.existsSync(target) ? JSON.parse(fs.readFileSync(target, "utf8")) : {};
-const manifest = JSON.parse(fs.readFileSync(locked, "utf8"));
+const manifestPath = path.join(locked, "package.json");
+// A floor lockfile has no package.json, so its root entry names the packages.
+const manifest = fs.existsSync(manifestPath)
+  ? JSON.parse(fs.readFileSync(manifestPath, "utf8"))
+  : JSON.parse(fs.readFileSync(path.join(locked, "package-lock.json"), "utf8")).packages[""];
 app.dependencies = manifest.dependencies;
 app.devDependencies = manifest.devDependencies;
 app.overrides = manifest.overrides;
