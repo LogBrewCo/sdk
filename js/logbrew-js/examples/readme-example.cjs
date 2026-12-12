@@ -10,33 +10,33 @@ const client = LogBrewClient.create({
   sdkVersion: "0.1.0"
 });
 
-client.release({
+client.release("evt_release_001", "2026-06-02T10:00:00Z", {
   commit: "abc123def456",
   notes: "Public release marker",
   version: "1.2.3"
 });
-client.environment({
+client.environment("evt_environment_001", "2026-06-02T10:00:01Z", {
   name: "production",
   region: "global"
 });
-client.issue({
+client.issue("evt_issue_001", "2026-06-02T10:00:02Z", {
   level: "error",
   message: "Request timed out after retry budget",
   title: "Checkout timeout"
 });
-client.log({
+client.log("evt_log_001", "2026-06-02T10:00:03Z", {
   level: "info",
   logger: "job-runner",
   message: "worker started"
 });
-client.span({
+client.span("evt_span_001", "2026-06-02T10:00:04Z", {
   durationMs: 12.5,
   name: "GET /health",
   spanId: "span_001",
   status: "ok",
   traceId: "trace_001"
 });
-client.action({
+client.action("evt_action_001", "2026-06-02T10:00:05Z", {
   name: "deploy",
   status: "success"
 });
