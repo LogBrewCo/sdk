@@ -487,7 +487,7 @@
       },
       "method": "amqplib publish and consume through the documented amqplibSendToQueueWithLogBrewSpan and withLogBrewAmqplibConsumer, the publisher inside an active Node trace with a request user, and Pino capture from @logbrew/node; no RabbitMQ broker is installed, so the channel is an in-memory stand-in with the amqplib sendToQueue and consume shapes, as in the package's own examples; one message that succeeds and one whose consumer throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-amqplib",
-      "inputs": "bf7e9ef2f9e0aa6415de67165430f26fb3b1b13c1025014028b5a092964b20b2"
+      "inputs": "527b6a9443b7fff1a8ab8bba102d36ec709ed1115a30b4d41b9fc3e2af462cb9"
     },
     "js/logbrew-angular": {
       "share": 100.0,
@@ -516,7 +516,7 @@
       },
       "method": "Angular 22 standalone app bootstrapped with JIT and zoneless change detection under happy-dom, with provideLogBrew, which installs @logbrew/browser with its fetch transport, breadcrumbs, and request spans, its ErrorHandler, injectLogBrew, and console capture; one HttpClient call under tracePropagationTargets and a click handler that throws twice",
       "probe": "tools/capture-matrix/probes/js/logbrew-angular",
-      "inputs": "1d024e7282d0f7422611088bd1b410bb7139b449e9833f6ad3f31cdd50747d80"
+      "inputs": "f0497d60b3b3c92b814ec4a4d97caba97f8fd4953c5ce32eb00dcfd6e3e0d5d9"
     },
     "js/logbrew-astro": {
       "share": 100.0,
@@ -545,7 +545,7 @@
       },
       "method": "Astro 7 site with the documented integration in astro.config (client key, service, release, environment, anonymous visitor ID, console logs, fetch spans, and the server middleware) and the @astrojs/node adapter, built with astro build and served by its standalone server; the prerendered page opens under happy-dom on a campaign URL, logs to the console, calls an on-demand endpoint, and a click handler throws; one on-demand page that sets the request user renders and one throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-astro",
-      "inputs": "c16e5b06d806fcf08268a93eb1384a27c4504ec36ce33ecf07b31c214377faf0"
+      "inputs": "b0ca9b0e89fc67e0a737d90a3e2143eaf696c4f6ea8ab164e933e164364cc7ad"
     },
     "js/logbrew-aws-sqs": {
       "share": 100.0,
@@ -794,7 +794,7 @@
       },
       "method": "KafkaJS producer and consumer instrumented with the documented instrumentLogBrewKafkaJsProducer and instrumentLogBrewKafkaJsConsumer, the producer inside an active Node trace with a request user, and the KafkaJS logger through createLogBrewKafkaJsLogCreator; no broker is installed, so the producer and consumer are in-memory stand-ins with the KafkaJS send and run shapes, as in the package's own examples; one message that succeeds and one whose handler throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-kafkajs",
-      "inputs": "cab8442c2cedf83f2c3ac3f858900fe199c86f87312f1c94270c3836e0730471"
+      "inputs": "48cb37120e3e4f4ce4877fa83c0ceb39b18d2f896642d3aa190254d0f3f7c644"
     },
     "js/logbrew-nestjs": {
       "share": 100.0,
@@ -979,7 +979,7 @@
       },
       "method": "React 19 app rendered with react-dom under happy-dom, with LogBrewProvider, the React 19 root error options, LogBrewErrorBoundary, the React Router route observer, the @logbrew/react/browser hook with fetch timing, console capture, and the @logbrew/browser fetch transport; one API call through window.fetch, one route that renders and one whose component throws during render",
       "probe": "tools/capture-matrix/probes/js/logbrew-react",
-      "inputs": "c2827313ec467b34eaf37de835d5ef3e521fd39cd72ad3bff6ddd1bbd1728f68"
+      "inputs": "d68bf634f204071f524d4b909c90ddde47fe425fe0c76acd4a7a5a8963a9dc2c"
     },
     "js/logbrew-react-native": {
       "share": 100.0,
@@ -1037,7 +1037,7 @@
       },
       "method": "Svelte 5 component compiled with svelte/compiler and mounted under happy-dom, with installLogBrewBrowser and its fetch transport, setLogBrewContext, console capture, and captureSvelteError in a svelte:boundary handler around a render that throws; plus the SvelteKit handle and handleError hooks called with web Request events the way SvelteKit calls them, since a real SvelteKit server needs a Vite build",
       "probe": "tools/capture-matrix/probes/js/logbrew-svelte",
-      "inputs": "7627e3dff7041e0c89c3eee2bd26f451de9b5f21952a1de8b9f8e0bcb2bc8599"
+      "inputs": "954a33df9ae488dcf99c8d536a38714b54437bd7d304783508914e0b3a6bafb1"
     },
     "js/logbrew-vue": {
       "share": 100.0,
