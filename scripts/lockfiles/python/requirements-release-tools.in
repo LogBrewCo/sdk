@@ -1,5 +1,5 @@
 build==1.6.1
 setuptools==84.2.1
 twine==7.0.0
-uv==0.13.12
+uv==0.13.13
 wheel==0.48.0
