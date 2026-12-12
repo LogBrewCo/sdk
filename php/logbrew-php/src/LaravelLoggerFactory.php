@@ -11,7 +11,7 @@ use Monolog\Logger as MonologLogger;
 use RuntimeException;
 
 /**
- * Config-cache-safe Laravel custom-channel factory with bounded immediate delivery.
+ * Config-cache-safe Laravel custom-channel factory that sends buffered records after the response.
  *
  * @phpstan-type MetadataInput array<string, mixed>
  * @phpstan-type LaravelChannelConfig array{
@@ -25,7 +25,8 @@ use RuntimeException;
  *     service: string,
  *     release: string,
  *     environment: string,
- *     include_exception_trace: bool
+ *     include_exception_trace: bool,
+ *     buffer_size: int
  * }
  */
 final class LaravelLoggerFactory
@@ -50,7 +51,8 @@ final class LaravelLoggerFactory
         float $timeout = 2.0,
         int $maxRetries = 0,
         string $level = 'warning',
-        bool $includeExceptionTrace = false
+        bool $includeExceptionTrace = false,
+        int $bufferSize = 100
     ): array {
         return [
             'driver' => 'custom',
@@ -64,11 +66,12 @@ final class LaravelLoggerFactory
             'release' => $release,
             'environment' => $environment,
             'include_exception_trace' => $includeExceptionTrace,
+            'buffer_size' => $bufferSize,
         ];
     }
 
     /**
-     * Create the Laravel Monolog channel and flush every accepted record immediately.
+     * Create the Laravel Monolog channel. It buffers accepted records and sends them after the response.
      *
      * @param array<string, mixed> $config
      */
@@ -98,14 +101,17 @@ final class LaravelLoggerFactory
             loggerName: $service,
             eventIdPrefix: $eventIdPrefix,
             metadata: $metadata,
-            transport: $transport,
-            flushOnLog: true,
             includeExceptionTrace: self::boolValue($config, 'include_exception_trace', false),
             level: self::levelValue($config),
             bubble: self::boolValue($config, 'bubble', true)
         );
 
-        return new MonologLogger($service, [$handler]);
+        $bufferSize = self::intValue($config, 'buffer_size', 100);
+        if ($bufferSize < 1) {
+            throw new InvalidArgumentException('Laravel LogBrew buffer_size must be at least 1.');
+        }
+
+        return new MonologLogger($service, [new LaravelBufferedHandler($handler, $client, $transport, $bufferSize)]);
     }
 
     /**

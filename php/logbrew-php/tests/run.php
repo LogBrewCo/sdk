@@ -1186,7 +1186,8 @@ $laravelLogger->warning('Server {server} could not start.', [
     'server' => 'srv_123',
     'attempt' => 2,
 ]);
-assertTrue(count($transport->sentBodies) === 1, 'expected Laravel logger to deliver each accepted record');
+$laravelLogger->close();
+assertTrue(count($transport->sentBodies) === 1, 'expected Laravel logger to send the buffered record on close');
 $laravelBody = $transport->lastBody();
 if ($laravelBody === null) {
     fwrite(STDERR, 'expected Laravel logger transport body' . PHP_EOL);
@@ -1223,19 +1224,22 @@ $errorOnlyLogger = (new LaravelLoggerFactory($transport))(LaravelLoggerFactory::
     level: 'error'
 ));
 $errorOnlyLogger->warning('below the configured threshold');
-assertTrue(count($transport->sentBodies) === 0, 'expected Laravel logger to honor configured level');
 $errorOnlyLogger->error('accepted at the configured threshold');
-assertTrue(count($transport->sentBodies) === 1, 'expected Laravel logger error delivery');
-
-$failedTransport = new RecordingTransport([TransportError::network('LogBrew is unavailable.')]);
-$failureIsolatedLogger = (new LaravelLoggerFactory($failedTransport))($laravelConfig);
-$failureIsolatedLogger->error('application logging must continue');
-assertTrue(count($failedTransport->sentBodies) === 1, 'expected Laravel delivery attempt without app failure');
+$errorOnlyLogger->close();
+$errorOnlyBody = (string) $transport->lastBody();
+assertTrue(
+    count($transport->sentBodies) === 1
+        && str_contains($errorOnlyBody, 'accepted at the configured threshold')
+        && !str_contains($errorOnlyBody, 'below the configured threshold'),
+    'expected Laravel logger to honor configured level'
+);
 
 expectThrows(
     fn () => (new LaravelLoggerFactory())(LaravelLoggerFactory::configuration(apiKey: null)),
     'LOGBREW_SERVER_API_KEY must be configured'
 );
+
+require __DIR__ . '/laravel_buffered_delivery.php';
 
 $packageRoot = realpath(__DIR__ . '/..');
 if ($packageRoot === false) {

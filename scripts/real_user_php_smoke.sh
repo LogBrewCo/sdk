@@ -187,7 +187,7 @@ foreach ([
     "Laravel Quick Start" => "missing composer archive Laravel heading\n",
     "config:cache" => "missing composer archive Laravel config-cache guidance\n",
     "LOGBREW_SERVER_API_KEY" => "missing composer archive canonical Laravel server-key guidance\n",
-    "immediately flushes every accepted record" => "missing composer archive Laravel delivery-boundary guidance\n",
+    "sends them in one batch after the response" => "missing composer archive Laravel delivery-boundary guidance\n",
     "SupportTicketDraft" => "missing composer archive support ticket draft guidance\n",
     "It sends nothing." => "missing composer archive support ticket boundary guidance\n",
     "redacts diagnostics" => "missing composer archive support ticket diagnostics guidance\n",
@@ -463,7 +463,7 @@ foreach ([
     "Laravel Quick Start" => "missing installed README Laravel heading\n",
     "config:cache" => "missing installed README Laravel config-cache guidance\n",
     "LOGBREW_SERVER_API_KEY" => "missing installed README canonical Laravel server-key guidance\n",
-    "immediately flushes every accepted record" => "missing installed README Laravel delivery-boundary guidance\n",
+    "sends them in one batch after the response" => "missing installed README Laravel delivery-boundary guidance\n",
     "SupportTicketDraft" => "missing installed README support ticket draft guidance\n",
     "It sends nothing." => "missing installed README support ticket boundary guidance\n",
     "redacts diagnostics" => "missing installed README support ticket diagnostics guidance\n",
@@ -1118,8 +1118,10 @@ use Illuminate\Contracts\Bus\Dispatcher as BusDispatcherContract;
 use Illuminate\Contracts\Container\Container as ContainerContract;
 use Illuminate\Contracts\Events\Dispatcher as EventDispatcherContract;
 use Illuminate\Events\Dispatcher as EventDispatcher;
+use Illuminate\Foundation\Application;
 use Illuminate\Queue\QueueManager;
 use Illuminate\Queue\SyncQueue;
+use Illuminate\Support\Facades\Facade;
 use Psr\Log\LoggerInterface;
 
 final class InstalledSuccessfulLaravelJob
@@ -1167,11 +1169,18 @@ if (str_contains($exported, '::__set_state') || $roundTripped !== $config) {
 }
 
 $transport = RecordingTransport::alwaysAccept();
+$app = new Application(sys_get_temp_dir());
+Facade::setFacadeApplication($app);
 $factory = new LaravelLoggerFactory($transport);
 $logger = $factory($config);
 $logger->warning('Queue {queue} is delayed.', ['queue' => 'default', 'attempt' => 2]);
+if ($transport->sentBodies !== []) {
+    fwrite(STDERR, "Laravel logger sent a record before the application terminated\n");
+    exit(1);
+}
+$app->terminate();
 if (count($transport->sentBodies) !== 1) {
-    fwrite(STDERR, "Laravel logger did not immediately deliver the accepted record\n");
+    fwrite(STDERR, "Laravel logger did not send the buffered record when the application terminated\n");
     exit(1);
 }
 
@@ -1201,6 +1210,7 @@ if (str_contains($body, 'LOGBREW_SERVER_API_KEY')) {
 $failedTransport = new RecordingTransport([TransportError::network('LogBrew is unavailable.')]);
 $failureIsolatedLogger = (new LaravelLoggerFactory($failedTransport))($config);
 $failureIsolatedLogger->error('Application logging continues.');
+$app->terminate();
 if (count($failedTransport->sentBodies) !== 1) {
     fwrite(STDERR, "Laravel logger did not isolate a delivery failure\n");
     exit(1);
@@ -1228,6 +1238,7 @@ try {
     }
 }
 
+$app->terminate();
 $traces = [];
 $spanFacts = [];
 foreach ($transport->sentBodies as $sentBody) {
@@ -2244,7 +2255,7 @@ if (!$monologHandler->isSubclassOf(\Monolog\Handler\AbstractProcessingHandler::c
 
 $laravelLoggerFactory = new ReflectionClass(\LogBrew\LaravelLoggerFactory::class);
 $laravelLoggerFactoryDoc = $laravelLoggerFactory->getDocComment() ?: '';
-if (!str_contains($laravelLoggerFactoryDoc, 'Config-cache-safe Laravel custom-channel factory with bounded immediate delivery.')) {
+if (!str_contains($laravelLoggerFactoryDoc, 'Config-cache-safe Laravel custom-channel factory that sends buffered records after the response.')) {
     fwrite(STDERR, "missing LaravelLoggerFactory class doc summary\n");
     exit(1);
 }
