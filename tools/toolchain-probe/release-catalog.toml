@@ -43,7 +43,7 @@ maven_artifacts = [
 
 # Python package directories with no PyPI release yet. A directory moves to
 # repo_wide and [[pypi]] when its package is published.
-unreleased_pypi = ["python/openai_agents_logbrew"]
+unreleased_pypi = []
 
 # [ecosystem, package, manifest]: packages that a repo-wide vX.Y.Z GitHub
 # Release publishes, so each manifest version must equal the tag.
@@ -66,6 +66,7 @@ repo_wide = [
   ["pypi", "logbrew-django", "python/logbrew_django/pyproject.toml"],
   ["pypi", "llama-index-observability-logbrew", "python/llama_index_observability_logbrew/pyproject.toml"],
   ["pypi", "langchain-logbrew", "python/langchain_logbrew/pyproject.toml"],
+  ["pypi", "openai-agents-logbrew", "python/openai_agents_logbrew/pyproject.toml"],
   ["crates", "logbrew", "rust/logbrew/Cargo.toml"],
   ["rubygems", "logbrew-sdk", "ruby/logbrew-ruby/logbrew-sdk.gemspec"],
   ["nuget", "LogBrew", "dotnet/logbrew-dotnet/src/LogBrew/LogBrew.csproj"],
@@ -182,3 +183,12 @@ dependencies = [
   "typing-extensions; python_version < '3.11'",
 ]
 optional_dependencies = { arq = ["arq"], celery = ["celery"], dramatiq = ["dramatiq"], persistence = ["cryptography"], rq = ["rq"] }
+
+[[pypi]]
+dir = "python/openai_agents_logbrew"
+name = "openai-agents-logbrew"
+version = "0.1.0"
+package = "openai_agents_logbrew"
+description = "OpenAI Agents SDK tracing processor"
+requires_python = ">=3.10"
+dependencies = ["logbrew-sdk>=0.1.31,<0.2.0", "openai-agents", "typing-extensions"]

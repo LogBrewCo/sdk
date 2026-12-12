@@ -49,6 +49,7 @@ var (
 			"Verify packed Python distributions", "Upload Python release manifest", "Publish logbrew-sdk to PyPI",
 			"Publish logbrew-fastapi to PyPI", "Publish logbrew-flask to PyPI", "Publish logbrew-django to PyPI",
 			"Publish llama-index-observability-logbrew to PyPI", "Publish langchain-logbrew to PyPI",
+			"Publish openai-agents-logbrew to PyPI",
 			"Verify public PyPI packages", "=failure Verify public PyPI installs",
 		}},
 		"nuget": {"NuGet package / NuGet package", "PyPI packages", "Verify public NuGet package", []string{

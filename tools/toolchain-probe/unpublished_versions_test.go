@@ -61,11 +61,11 @@ func runUnpublishedVersions(replies map[string][]registryReply, arguments ...str
 
 func TestUnpublishedVersionsPassWhenEveryRegistryHasTheMergedVersion(t *testing.T) {
 	root, replies := mergedRoot(t)
-	if len(replies) != 19 {
-		t.Fatalf("checked %d packages, want 6 PyPI, 1 crates.io, 1 RubyGems, 3 Maven, 7 NuGet, and 1 VS Code", len(replies))
+	if len(replies) != 20 {
+		t.Fatalf("checked %d packages, want 7 PyPI, 1 crates.io, 1 RubyGems, 3 Maven, 7 NuGet, and 1 VS Code", len(replies))
 	}
 	code, output, diagnostic, _ := runUnpublishedVersions(replies, root)
-	if code != exitOK || output != "registries have the merged versions of 19 packages\n" || diagnostic != "" {
+	if code != exitOK || output != "registries have the merged versions of 20 packages\n" || diagnostic != "" {
 		t.Fatalf("code %d, output %q, diagnostic %q", code, output, diagnostic)
 	}
 }
