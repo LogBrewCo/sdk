@@ -1,0 +1,14 @@
+{
+	"baseUrl": "https://api.logbrew.co",
+	"headers": {
+		"Authorization": "Bearer {{connection.apiToken}}"
+	},
+	"response": {
+		"error": {
+			"message": "[{{statusCode}}] {{ifempty(body.error, 'LogBrew did not accept the request')}}{{if(body.next, '. ' + body.next, '')}}"
+		}
+	},
+	"log": {
+		"sanitize": ["request.headers.authorization"]
+	}
+}

@@ -1,0 +1,16 @@
+[
+	{
+		"name": "apiToken",
+		"type": "password",
+		"label": "API Token",
+		"help": "Create a token on the [API page](https://logbrew.co/account/api) of your LogBrew account. Set **Projects** to Read, **Issues, logs & traces** to Read & Write, **Alert rules** to Read, and **Sending logs & events** to Write.",
+		"required": true
+	},
+	{
+		"name": "ingestKey",
+		"type": "password",
+		"label": "Ingest Key",
+		"help": "Optional. Send a Log uses this key in place of the API token. Create one under **API Keys** in your LogBrew project.",
+		"required": false
+	}
+]

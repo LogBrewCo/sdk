@@ -1,0 +1,35 @@
+{
+	"url": "/api/telemetry/ingest",
+	"method": "POST",
+	"headers": {
+		"Authorization": "Bearer {{ifempty(connection.ingestKey, connection.apiToken)}}"
+	},
+	"body": {
+		"project_id": "{{parameters.projectId}}",
+		"environment": "{{ifempty(parameters.environment, 'production')}}",
+		"release": "{{ifempty(parameters.release, 'make')}}",
+		"service_name": "{{ifempty(parameters.serviceName, 'make')}}",
+		"sdk_name": "logbrew-make",
+		"sdk_version": "1.0.0",
+		"items": [
+			{
+				"type": "log",
+				"data": {
+					"level": "{{ifempty(parameters.level, 'info')}}",
+					"message": "{{parameters.message}}",
+					"source": "make",
+					"occurred_at": "{{now}}",
+					"attributes": {
+						"{{...}}": "{{toCollection(parameters.attributes, 'key', 'value')}}"
+					}
+				}
+			}
+		]
+	},
+	"response": {
+		"output": {
+			"logs": "{{body.logs}}",
+			"already_accepted": "{{body.already_accepted}}"
+		}
+	}
+}
