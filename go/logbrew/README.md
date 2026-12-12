@@ -66,24 +66,16 @@ package main
 
 import (
   "fmt"
-  "os"
-  "strings"
   "time"
 
   "github.com/LogBrewCo/sdk/go/logbrew"
 )
 
 func main() {
-  apiKey := strings.TrimSpace(os.Getenv("LOGBREW_SERVER_API_KEY"))
-  if apiKey == "" {
-    panic("LOGBREW_SERVER_API_KEY is required")
-  }
-
   transport, err := logbrew.NewHTTPTransport(logbrew.HTTPTransportConfig{})
   must(err)
-  client, err := logbrew.NewClient(logbrew.Config{
-    APIKey: apiKey,
-  })
+  // An empty Config.APIKey reads LOGBREW_SERVER_API_KEY.
+  client, err := logbrew.NewClient(logbrew.Config{})
   must(err)
 
   must(client.Log("evt_go_first_event", time.Now().UTC().Format(time.RFC3339Nano), logbrew.LogAttributes{

@@ -29,20 +29,18 @@ MIDDLEWARE = [
 ```python
 # app startup code, for example at the end of settings.py
 import logging
-import os
 
 from logbrew_django import configure_logbrew, get_active_logbrew_trace
 from logbrew_sdk import HttpTransport, LogBrewClient, LogBrewLoggingHandler
 
-client = LogBrewClient.create(
-    api_key=os.environ["LOGBREW_SERVER_API_KEY"],
-)
+client = LogBrewClient.create()
 logger = logging.getLogger("checkout-api")
 logger.addHandler(LogBrewLoggingHandler(client, metadata={"service": "checkout-api"}))
 configure_logbrew(client=client, transport=HttpTransport(), service_name="checkout-api")
 ```
 
-Use a project `server` ingest key from the environment, never from source. Set
+Put a project `server` ingest key in `LOGBREW_SERVER_API_KEY`, never in source.
+`LogBrewClient.create()` reads it when you pass no `api_key`. Set
 `LOGBREW_ENVIRONMENT` and `LOGBREW_RELEASE` (for example `checkout-api@1.4.0`)
 in the app's environment; the client adds them to every event, so issues show
 which deploy they belong to. The client reports the SDK's own name and version,

@@ -27,7 +27,7 @@ Each framework integration installs a compatible `logbrew-sdk` dependency and
 owns the framework request lifecycle. Use this core package directly for
 workers, framework-neutral services, or explicit app-owned instrumentation.
 
-The package includes `py.typed`, public type aliases such as `ReleaseAttributes`, `SpanAttributes`, `MetricAttributes`, `TelemetryContext`, and `TraceparentContext`, and copyable examples for wiring LogBrew into your Python service. Keep the real key in your app configuration and use `preview_json()` when you want to inspect queued JSON before sending. The client reports itself as `logbrew-sdk` with the installed package version; pass `sdk_name` and `sdk_version` only to override that.
+The package includes `py.typed`, public type aliases such as `ReleaseAttributes`, `SpanAttributes`, `MetricAttributes`, `TelemetryContext`, and `TraceparentContext`, and copyable examples for wiring LogBrew into your Python service. Keep the real key out of source. When you pass no `api_key`, the client reads the `LOGBREW_SERVER_API_KEY` environment variable. Use `preview_json()` when you want to inspect queued JSON before sending. The client reports itself as `logbrew-sdk` with the installed package version; pass `sdk_name` and `sdk_version` only to override that.
 
 ## Example
 
@@ -1277,7 +1277,6 @@ queue_root.mkdir(mode=0o700, parents=True, exist_ok=True)
 def create_worker_client() -> LogBrewClient:
     persistence_key = bytes.fromhex(os.environ["LOGBREW_PERSISTENCE_KEY_HEX"])
     return LogBrewClient.create(
-        api_key=os.environ["LOGBREW_API_KEY"],
         max_retries=2,
         persistent_queue_directory=celery_worker_persistent_queue_directory(queue_root),
         persistent_queue_encryption_key=persistence_key,
