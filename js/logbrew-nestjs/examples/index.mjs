@@ -1,14 +1,13 @@
 #!/usr/bin/env node
-import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import process from "node:process";
 
 const COMMAND_ARGUMENT = 2;
 const SUCCESS = 0;
 const FAILURE = 1;
 const launcher = "node_modules/@logbrew/nestjs/examples/index.mjs";
 const commands = new Map([
-  ["readme-example", "readme-example.mjs"],
-  ["real-user-smoke", "real-user-smoke.mjs"]
+  ["readme-example", async () => import("./readme-example.mjs")],
+  ["real-user-smoke", async () => import("./real-user-smoke.mjs")]
 ]);
 const command = process.argv[COMMAND_ARGUMENT] ?? "real-user-smoke";
 
@@ -32,26 +31,16 @@ if (command === "--help" || command === "-h") {
 }
 
 if (command === "--list") {
-  for (const [name, file] of commands) {
-    process.stdout.write(`${name} -> node ${launcher} ${name} (${file})\n`);
+  for (const name of commands.keys()) {
+    process.stdout.write(`${name} -> node ${launcher} ${name} (${name}.mjs)\n`);
   }
   process.exit(SUCCESS);
 }
 
-const file = commands.get(command);
-if (file === undefined) {
+const runExample = commands.get(command);
+if (runExample === undefined) {
   process.stderr.write(`Unknown command: ${command}\n`);
   process.exit(FAILURE);
 }
 
-const child = spawn(process.execPath, [fileURLToPath(new URL(file, import.meta.url))], {
-  stdio: "inherit"
-});
-
-child.on("exit", (code, signal) => {
-  if (signal !== null) {
-    process.kill(process.pid, signal);
-    return;
-  }
-  process.exit(code ?? FAILURE);
-});
+await runExample();

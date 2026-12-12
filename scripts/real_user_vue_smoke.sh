@@ -51,6 +51,7 @@ test -f "$browser_tgz"
 test -f "$vue_tgz"
 
 tar -tzf "$vue_tgz" > "$tmp_dir/vue-tarball.txt"
+npm_refuse_child_process "$vue_tgz"
 grep -q '^package/README.md$' "$tmp_dir/vue-tarball.txt"
 grep -q '^package/index.js$' "$tmp_dir/vue-tarball.txt"
 grep -q '^package/index.cjs$' "$tmp_dir/vue-tarball.txt"
