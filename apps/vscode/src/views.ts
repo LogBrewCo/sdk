@@ -1,4 +1,3 @@
-import type { Disposable, TreeDataProvider, TreeView } from "vscode";
 import {
   EventEmitter,
   MarkdownString,
@@ -13,6 +12,7 @@ import {
 } from "vscode";
 import type { Item, Message, Row, State } from "./model";
 import type { Mark, Topic } from "@logbrew/raycast/screens";
+import type { TreeDataProvider, TreeView } from "vscode";
 import { ago, errorRows, issueRows } from "./model";
 import type { Origins } from "@logbrew/raycast/logbrew";
 import type { Severity } from "@logbrew/raycast/api";
@@ -20,8 +20,10 @@ import { screenOf } from "@logbrew/raycast/screens";
 
 type Section = Readonly<{ changed: EventEmitter<undefined>; topic: Topic; view: TreeView<Row> }>;
 
+type DisposableLike = Readonly<{ dispose: () => void }>;
+
 type Views = Readonly<{
-  disposables: readonly Disposable[];
+  disposables: readonly DisposableLike[];
   show: (state: State, origins: Origins | undefined) => void;
   visible: () => boolean;
 }>;
@@ -121,7 +123,7 @@ function createViews(): Views {
   const sections = [section("issues", read), section("errors", read)];
   return {
     disposables: sections.flatMap((entry) => [entry.view, entry.changed]),
-    show: (state, origins) => {
+    show: (state, origins): void => {
       shown.state = state;
       shown.origins = origins;
       void commands.executeCommand("setContext", "logbrew.state", state.kind);

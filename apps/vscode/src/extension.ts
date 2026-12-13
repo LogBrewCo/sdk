@@ -55,12 +55,12 @@ function storeFor(show: (state: State) => void): Store {
   const cell: { generation: number; state: State } = { generation: 0, state: { kind: "loading" } };
   return {
     current: () => cell.generation,
-    next: () => {
+    next: (): number => {
       cell.generation += step;
       return cell.generation;
     },
     read: () => cell.state,
-    write: (state) => {
+    write: (state): void => {
       cell.state = state;
       show(state);
     },

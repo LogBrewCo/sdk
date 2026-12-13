@@ -30,6 +30,7 @@
     "vue": "3.5.47"
   },
   "patchedDependencies": {
+    "@nestjs/common@12.6.3": "patches/@nestjs%2Fcommon@12.6.3.patch",
     "thread-stream@4.2.0": "patches/thread-stream@4.2.0.patch"
   },
   "overrides": {

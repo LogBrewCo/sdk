@@ -4,28 +4,28 @@ set -Eeuo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp_dir="$(mktemp -d)"
 seeded_dir="$repo_root/js/.strict-gate-seeded"
-oxlint_version="1.94.0"
-tsgolint_version="7.0.2007"
+oxlint_version="1.96.0"
+tsgolint_version="7.0.2009"
 typescript_version="7.0.2"
 written=()
 trap 'rm -rf ${written[@]+"${written[@]}"}; find "$tmp_dir" -depth -delete' EXIT
 
 case "$(uname -s):$(uname -m)" in
   Darwin:arm64 | Darwin:aarch64)
-    target="aarch64-apple-darwin" expected_sha256="d31a59e3b11511075c13173f3c0b63fc0baa51477d73276dded7c308f4c26dc0"
-    npm_target="darwin-arm64" tsgolint_sha256="2366d0f0d1ddc601de717b1f15afe45a8c9c849a9198821fefd6c8db030126ea"
+    target="aarch64-apple-darwin" expected_sha256="de7912ef4965037145a36e20f64afbadd234e8913a824d2740cd372ab8e4d7e1"
+    npm_target="darwin-arm64" tsgolint_sha256="76bd672197280bf2f3e0abbc32444700636db15627c197f9ee48355011fd0b7a"
     typescript_sha256="902e2fe1cf0799198ef902c6b8c310a450fef629a6baba41d45641ef75c04ebd" ;;
   Darwin:x86_64)
-    target="x86_64-apple-darwin" expected_sha256="7fe811a85916436e786836b84f9b976b824cdc050c54f9359dbc31f16cfc5f44"
-    npm_target="darwin-x64" tsgolint_sha256="1b682cd735fe901054ea2bb9f1f9ca8d771a8ac37c29f15ded1ca5f9c56bfc2b"
+    target="x86_64-apple-darwin" expected_sha256="c0b91af9c9956cda3ccb06356d6e05e1ece6821bc4d5ebbfb8d64cc981d44b05"
+    npm_target="darwin-x64" tsgolint_sha256="b9eb88d1f6ed217b2bcd1bc2d8ba2e5a4adb229dd8dcdb6c84110d486b9e75a1"
     typescript_sha256="eba158cb54050f723d5ff781438f33de5640054440bb4f2bd170cfe9bc2eb551" ;;
   Linux:arm64 | Linux:aarch64)
-    target="aarch64-unknown-linux-gnu" expected_sha256="ae4f0f826d3a96f529e197e460c9e4ffb4450528f55f4c688f6f6936f4660159"
-    npm_target="linux-arm64" tsgolint_sha256="239f7f35483dbb711beb1cf565b46664bb4764d04f29bcf3e26e60e9c48a094d"
+    target="aarch64-unknown-linux-gnu" expected_sha256="6671370b54984d174fc27f3f40c52db9a8d6710407276b344ca75ca63af05acc"
+    npm_target="linux-arm64" tsgolint_sha256="a7343c5fc89915369c61a1dad10bfaefe45b12ec0e69cf31e8c9eeaef1843f6"
     typescript_sha256="c83d931ac9dd7549cde6e71246aa9d6a9812843023df3e277fe3b5dcf41dd0ea" ;;
   Linux:x86_64)
-    target="x86_64-unknown-linux-gnu" expected_sha256="fc1a189a35417ebda77cac83b8bfe9e9d10a7eb27e0d2fe005d222fa01261e64"
-    npm_target="linux-x64" tsgolint_sha256="279fc23cc6f33ea9a6c2c088adad7bc539f243f20c81800f89ca51dfb13c4b18"
+    target="x86_64-unknown-linux-gnu" expected_sha256="267b10565670f459d33fcb9978800e404f4a1e2393061a513d83e2bbe4e57978"
+    npm_target="linux-x64" tsgolint_sha256="c8343c10e1c5ac6ca883cd68d4a3a5c93f5c622d561de7724fe85cca1ad31f44"
     typescript_sha256="7ecad6f67377e831856367ab062ef394f21506a611405bf8ac0ff039348637d3" ;;
   *)
     printf 'unsupported Oxlint platform: %s\n' "$(uname -s):$(uname -m)" >&2

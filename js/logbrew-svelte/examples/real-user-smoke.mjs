@@ -145,7 +145,6 @@ if (!rendered.body.includes("LogBrew Svelte smoke")) {
 const payload = client.previewJson();
 await client.shutdown(requestTransport);
 
-const missingContext = { failed: false };
 const MissingContext = await compileComponent("MissingContext.svelte", `
 <script>
   import { useLogBrew } from "@logbrew/svelte";
@@ -153,15 +152,12 @@ const MissingContext = await compileComponent("MissingContext.svelte", `
 </script>
 `, ".logbrew-svelte-smoke-");
 try {
-  void render(MissingContext).body;
+  const { body } = render(MissingContext);
+  throw new Error(`expected missing Svelte context to fail, rendered: ${body}`);
 } catch (error) {
   if (readPath(error, ["code"]) !== "configuration_error") {
     throw error;
   }
-  missingContext.failed = true;
-}
-if (!missingContext.failed) {
-  throw new Error("expected missing Svelte context to fail");
 }
 
 /** @type {DeliveredRequest[]} */
@@ -313,7 +309,7 @@ process.stderr.write(`${JSON.stringify({
   defaultDelivery: deliveredRequests.length,
   events: eventCount,
   issueEvidence,
-  missingContextFailed: missingContext.failed,
+  missingContextFailed: true,
   propagatedTraceparent,
   rendered: true
 })}\n`);

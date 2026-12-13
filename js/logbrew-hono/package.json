@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/hono",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Hono v5 middleware helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",

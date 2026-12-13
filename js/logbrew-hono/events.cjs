@@ -26,7 +26,7 @@ const { createIssueAttributesFromError } = require("@logbrew/sdk");
  */
 
 const DEFAULT_SDK_NAME = "logbrew-hono";
-const DEFAULT_SDK_VERSION = "0.1.1";
+const DEFAULT_SDK_VERSION = "0.1.2";
 const DEFAULT_MAX_RETRIES = 2;
 const DEFAULT_METRIC_NAME = "http.server.duration";
 const ZERO = 0;
