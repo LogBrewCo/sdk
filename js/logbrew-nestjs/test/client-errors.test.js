@@ -4,6 +4,7 @@ import { LogBrewInterceptor, createLogBrewNestClient, createLogBrewNestLogger } 
 import { NestFactory } from "@nestjs/core";
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { setLogBrewUser } from "@logbrew/node";
 import test from "node:test";
 
 /**
@@ -18,6 +19,12 @@ import test from "node:test";
  *   readonly flushed: Promise<unknown>,
  *   readonly logger: LogBrewNestLogger | undefined
  * }} Run
+ * @typedef {{
+ *   readonly captureClientErrors?: boolean,
+ *   readonly middleware?: boolean,
+ *   readonly nestLogger?: boolean,
+ *   readonly options?: LogBrewNestOptions
+ * }} Setup
  */
 
 const SERVER_API_KEY = "LOGBREW_SERVER_API_KEY";
@@ -31,6 +38,8 @@ const NOT_FOUND = 404;
 const SERVER_ERROR = 500;
 const NONE = 0;
 const ONE = 1;
+const USER_ID = "user_123";
+const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 const itemsLogger = new Logger("Items");
 
 class ItemsController {
@@ -71,7 +80,8 @@ class SignedInGuard {
    * @returns {boolean}
    */
   canActivate(context) {
-    Object.assign(context.switchToHttp().getRequest(), { user: { accountId: "user_123" } });
+    Object.assign(context.switchToHttp().getRequest(), { user: { accountId: USER_ID } });
+    setLogBrewUser(USER_ID);
     return true;
   }
 }
@@ -152,12 +162,28 @@ function eventsOfType(delivery, type) {
 }
 
 /**
- * @param {boolean} captureClientErrors
- * @param {LogBrewNestOptions} [extra]
- * @param {boolean} [nestLogger]
+ * @param {Readonly<LogBrewInterceptor>} interceptor
+ * @param {Readonly<LogBrewNestLogger> | undefined} logger
+ * @param {boolean} middleware
+ * @returns {Promise<INestApplication>}
+ */
+async function createApp(interceptor, logger, middleware) {
+  const app = await NestFactory.create(ItemsModule, { logger: false });
+  if (logger !== undefined) {
+    app.useLogger(logger);
+  }
+  if (middleware) {
+    app.use(interceptor.middleware);
+  }
+  app.useGlobalInterceptors(interceptor);
+  return app;
+}
+
+/**
+ * @param {Setup} [setup]
  * @returns {Promise<Run>}
  */
-async function createRun(captureClientErrors, extra = {}, nestLogger = false) {
+async function createRun({ captureClientErrors = false, middleware = false, nestLogger = false, options = {} } = {}) {
   /** @type {string[]} */
   const bodies = [];
   const flushes = new EventTarget();
@@ -170,10 +196,9 @@ async function createRun(captureClientErrors, extra = {}, nestLogger = false) {
     }
   };
   const client = nestLogger ? createLogBrewNestClient({ serverApiKey: SERVER_API_KEY }) : undefined;
-  const logger = client === undefined ? undefined : createLogBrewNestLogger({ client, transport });
-  const app = await NestFactory.create(ItemsModule, { logger: logger ?? false });
-  app.useGlobalInterceptors(new LogBrewInterceptor({
-    ...extra,
+  const logger = client === undefined ? undefined : createLogBrewNestLogger({ baseLogger: new Logger("LogBrew"), client, transport });
+  const interceptor = new LogBrewInterceptor({
+    ...options,
     ...(client === undefined ? {} : { client }),
     captureClientErrors,
     onFlush: () => {
@@ -181,8 +206,8 @@ async function createRun(captureClientErrors, extra = {}, nestLogger = false) {
     },
     serverApiKey: SERVER_API_KEY,
     transport
-  }));
-  return { app, bodies, flushed, logger };
+  });
+  return { app: await createApp(interceptor, logger, middleware), bodies, flushed, logger };
 }
 
 /**
@@ -211,7 +236,7 @@ async function deliver(testContext, path, start) {
  * @returns {Promise<Delivery>}
  */
 async function send(testContext, captureClientErrors, path) {
-  return deliver(testContext, path, async () => createRun(captureClientErrors));
+  return deliver(testContext, path, async () => createRun({ captureClientErrors }));
 }
 
 /**
@@ -241,10 +266,13 @@ void test("captureClientErrors reports errors with a 4xx status as issues", asyn
   assert.equal(eventsOfType(invalid, "issue").length, ONE);
 });
 
-void test("a server error still becomes an issue", async (testContext) => {
+void test("a server error sends one issue and its request span with the error status", async (testContext) => {
   const broken = await send(testContext, false, "/broken");
+  const [span] = eventsOfType(broken, "span");
   assert.equal(broken.statusCode, SERVER_ERROR);
   assert.equal(eventsOfType(broken, "issue").length, ONE);
+  assert.equal(readPath(span, ["attributes", "status"]), "error");
+  assert.equal(readPath(span, ["attributes", "metadata", "statusCode"]), SERVER_ERROR);
 });
 
 void test("a server error issue carries the exception type, stack frames, cause, and route template", async (testContext) => {
@@ -268,14 +296,33 @@ void test("the user hook names the user a guard authenticated on the request spa
       return typeof accountId === "string" ? accountId : undefined;
     }
   };
-  const [issue] = eventsOfType(await deliver(testContext, "/orders/42", async () => createRun(false, options)), "issue");
-  const [span] = eventsOfType(await deliver(testContext, "/items/7", async () => createRun(false, options)), "span");
-  assert.equal(readPath(issue, ["attributes", "context", "subject", "id"]), "user_123");
-  assert.equal(readPath(span, ["attributes", "context", "subject", "id"]), "user_123");
+  const [issue] = eventsOfType(await deliver(testContext, "/orders/42", async () => createRun({ options })), "issue");
+  const [span] = eventsOfType(await deliver(testContext, "/items/7", async () => createRun({ options })), "span");
+  assert.equal(readPath(issue, ["attributes", "context", "subject", "id"]), USER_ID);
+  assert.equal(readPath(span, ["attributes", "context", "subject", "id"]), USER_ID);
 });
 
-void test("the logger keeps the reported error as a log and its lines as breadcrumbs on the one issue", async (testContext) => {
-  const delivery = await deliver(testContext, "/broken", async () => createRun(false, {}, true));
+void test("with the middleware, a user a guard sets reaches the trace of every event of a failed request", async (testContext) => {
+  const options = { traceIdFactory: () => TRACE_ID };
+  const delivery = await deliver(testContext, "/broken", async () => createRun({ middleware: true, nestLogger: true, options }));
+  const requestEvents = delivery.events.filter(
+    (event) =>
+      readPath(event, ["type"]) !== "log" ||
+      ["Items", "ExceptionsHandler"].includes(String(readPath(event, ["attributes", "metadata", "context"])))
+  );
+  const correlation = requestEvents.map((event) =>
+    [
+      readPath(event, ["type"]),
+      readPath(event, ["attributes", "context", "trace", "traceId"]),
+      readPath(event, ["attributes", "context", "subject", "id"])
+    ].join(" ")
+  );
+  correlation.sort();
+  assert.deepEqual(correlation, ["issue", "log", "log", "span"].map((type) => `${type} ${TRACE_ID} ${USER_ID}`));
+});
+
+void test("a logger over a Nest Logger keeps the reported error as a log and its lines as breadcrumbs on the one issue", async (testContext) => {
+  const delivery = await deliver(testContext, "/broken", async () => createRun({ nestLogger: true }));
   const issues = eventsOfType(delivery, "issue");
   const handlerLog = eventsOfType(delivery, "log").find(
     (event) => readPath(event, ["attributes", "metadata", "context"]) === "ExceptionsHandler"
