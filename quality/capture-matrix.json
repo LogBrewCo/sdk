@@ -669,7 +669,7 @@
       },
       "method": "Express 5 app with the documented middleware (request metrics and handler spans on), error handler, request user, and Pino capture; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-express",
-      "inputs": "acbe85eb8daf68667ba447fc27b0b0de112861df074cf33509a6896a2352696d"
+      "inputs": "62df33bdbd8a45798381034627f247feb1b79f8b37a4c875849ae5c1814f86fd"
     },
     "js/logbrew-fastify": {
       "share": 100.0,
@@ -700,7 +700,7 @@
       },
       "method": "Fastify 5 app with the documented plugin, application-log capture through Fastify's Pino logger, request metrics, and the Node request user; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-fastify",
-      "inputs": "f247c48acde7f3dc90fe0f9a66f7b2b3c8212541f298a35fe6e17ce0c33a93e7"
+      "inputs": "470dba6e267cd3769c701d86f17ea027fbda9f95b75692ea0b9c526db2f07a19"
     },
     "js/logbrew-hono": {
       "share": 100.0,
