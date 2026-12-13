@@ -69,7 +69,8 @@ base_scratch="$tmp_dir/base-build"
 swift build --package-path "$base_app_dir" --scratch-path "$base_scratch" --product BaseProbe >/dev/null
 "$base_scratch/debug/BaseProbe" > "$tmp_dir/base.json"
 grep -qx '{"ok":true,"crashEngine":false}' "$tmp_dir/base.json"
-if nm "$base_scratch/debug/BaseProbe" | grep -Eq 'KSCrash|kscrash_'; then
+base_symbols="$(nm "$base_scratch/debug/BaseProbe")"
+if grep -Eq 'KSCrash|kscrash_' <<<"$base_symbols"; then
   exit 1
 fi
 

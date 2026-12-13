@@ -203,7 +203,8 @@ cp "$package_dir/tests/LogBrew.Hangfire.Tests/Program.cs" "$hangfire_app/Program
 dotnet add "$hangfire_app/HangfireInstalledApp.csproj" package LogBrew.Hangfire --version "$hangfire_package_version" >/dev/null
 dotnet add "$hangfire_app/HangfireInstalledApp.csproj" package Hangfire.InMemory --version 1.0.0 >/dev/null
 dotnet add "$hangfire_app/HangfireInstalledApp.csproj" package Newtonsoft.Json --version 13.0.4 >/dev/null
-dotnet run --project "$hangfire_app/HangfireInstalledApp.csproj" --configuration Release | grep -q '"integration":"hangfire","ok":true'
+hangfire_output="$(dotnet run --project "$hangfire_app/HangfireInstalledApp.csproj" --configuration Release)"
+grep -q '"integration":"hangfire","ok":true' <<<"$hangfire_output"
 
 run_packaged_example() {
   local source_file="$1"

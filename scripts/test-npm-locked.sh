@@ -21,7 +21,8 @@ trap cleanup EXIT
 
 # shellcheck source=scripts/npm_locked.sh
 source "$root/scripts/npm_locked.sh"
-export npm_config_cache="$work/npm-cache" npm_config_update_notifier=false
+# Every download is local, and npm retries a refused one with backoff (about 140 s).
+export npm_config_cache="$work/npm-cache" npm_config_update_notifier=false npm_config_fetch_retries=0
 
 fail() {
   echo "test-npm-locked: $*" >&2

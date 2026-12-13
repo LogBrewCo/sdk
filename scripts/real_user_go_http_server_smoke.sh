@@ -585,7 +585,8 @@ func assertKeys(t *testing.T, values map[string]any, allowed ...string) {
 GO
 
 go test -race -run '^TestInstalledHTTPServerInstrumentation$' -count=1 -v
-go list -m all | grep -q '^github.com/LogBrewCo/sdk/go/logbrew v0.1.0$'
+modules="$(go list -m all)"
+grep -q '^github.com/LogBrewCo/sdk/go/logbrew v0.1.0$' <<<"$modules"
 go mod verify
 
 echo "go HTTP server installed-artifact smoke ok: version=v0.1.0 sha256=$module_digest events=32 spans=30 issues=2 processExit=true"
