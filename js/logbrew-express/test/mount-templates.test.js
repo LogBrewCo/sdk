@@ -1,6 +1,6 @@
-import { ANY_PORT, HOST, readField, serve } from "./support.js";
+import { ANY_PORT, HOST, createRecorder, readField, serve } from "./support.js";
+import { createRequestEvent, logbrewMiddleware } from "@logbrew/express";
 import assert from "node:assert/strict";
-import { createRequestEvent } from "@logbrew/express";
 import express from "express";
 import test from "node:test";
 
@@ -27,6 +27,7 @@ function sendRequestName(req, res) {
  */
 function createMountedApp(mountCase) {
   const app = express();
+  app.use(logbrewMiddleware({ captureRequests: false, serverApiKey: "LOGBREW_SERVER_API_KEY", transport: createRecorder().transport }));
   /** @type {Router} */
   const router = express.Router({ mergeParams: true });
   router.get(mountCase.route, sendRequestName);

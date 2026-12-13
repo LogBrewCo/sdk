@@ -19,6 +19,7 @@ const {
   settleWrappedHandler
 } = require("./lifecycle.cjs");
 const { notifyFlush, notifyLifecycleFailure } = require("./observers.cjs");
+const { subscribeRouterTracing, traceHandlerSpans } = require("./router-tracing.cjs");
 const {
   isClientError,
   isRequestHandler,
@@ -56,7 +57,7 @@ const { SdkError } = require("@logbrew/sdk");
  */
 
 const DEFAULT_SDK_NAME = "logbrew-express";
-const DEFAULT_SDK_VERSION = "0.1.19";
+const DEFAULT_SDK_VERSION = "0.1.20";
 const DEFAULT_MAX_RETRIES = 2;
 const NO_EVENTS = 0;
 
@@ -145,11 +146,28 @@ function createRequestContext(client, transport, trace) {
 }
 
 /**
+ * @param {LogBrewExpressOptions} options
+ * @param {RequestLifecycle} lifecycle
+ * @param {Readonly<LogBrewTraceContext>} trace
+ * @returns {void}
+ */
+function observeRequest(options, lifecycle, trace) {
+  if (lifecycle.captureOptions === undefined) {
+    return;
+  }
+  attachFinalizers(lifecycle);
+  if (options.captureHandlerSpans === true && options.captureRequests !== false) {
+    traceHandlerSpans(lifecycle.req, { client: lifecycle.client, isOpen: () => !lifecycle.released.get(), options, trace });
+  }
+}
+
+/**
  * @param {LogBrewExpressOptions} [options]
  * @returns {(req: Request, res: Response, next: NextFunction) => void}
  */
 function logbrewMiddleware(options = {}) {
   const defaultTransport = options.transport === undefined ? createNodeFetchTransport(options) : undefined;
+  subscribeRouterTracing();
 
   /**
    * @param {Request} req
@@ -174,9 +192,7 @@ function logbrewMiddleware(options = {}) {
       startedAt,
       transport
     });
-    if (capturesOnFinish) {
-      attachFinalizers(lifecycle);
-    }
+    observeRequest(options, lifecycle, trace);
     runWithLogBrewTrace(trace, next);
   }
 
@@ -334,6 +350,7 @@ function captureRequestError(options, error, delivery) {
  */
 function logbrewErrorHandler(options = {}) {
   const defaultTransport = options.transport === undefined ? createNodeFetchTransport(options) : undefined;
+  subscribeRouterTracing();
 
   /**
    * @param {unknown} error
