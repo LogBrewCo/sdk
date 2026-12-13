@@ -1,3 +1,18 @@
+/**
+ * Capture Vue errors, page views, and traced requests with LogBrew.
+ *
+ * @example
+ * ```js
+ * import { createApp } from "vue";
+ * import { createLogBrewVuePlugin } from "@logbrew/vue";
+ *
+ * createApp(App).use(createLogBrewVuePlugin({ clientKey: "LOGBREW_CLIENT_KEY" })).mount("#app");
+ * ```
+ *
+ * @module
+ */
+
+/// <reference path="./component-properties.d.ts" />
 import type { App, ComponentPublicInstance, InjectionKey } from "vue";
 import type { BrowserTraceContext, LogBrewBrowserOptions } from "@logbrew/browser";
 import type {
@@ -154,12 +169,6 @@ declare function captureVueError(
   context: LogBrewVueContext,
   options?: LogBrewVueOptions
 ): Promise<TransportResponse>;
-
-declare module "@vue/runtime-core" {
-  interface ComponentCustomProperties {
-    $logbrew: LogBrewVueContext;
-  }
-}
 
 declare const defaultExport: {
   captureVueError: typeof captureVueError;

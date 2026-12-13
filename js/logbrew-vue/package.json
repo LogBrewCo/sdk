@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/vue",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Vue plugin and composable helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
@@ -23,6 +23,7 @@
     "index.js",
     "index.d.ts",
     "index.d.cts",
+    "component-properties.d.ts",
     "browser-capture.cjs",
     "browser-capture.js",
     "trace-fetch.cjs",
