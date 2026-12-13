@@ -432,6 +432,124 @@ async fn tracing_error_issues_carry_only_their_own_request_breadcrumbs() {
     assert!(issues[2].get("breadcrumbs").is_none());
 }
 
+#[cfg(feature = "tracing")]
+#[tokio::test]
+async fn axum_5xx_response_queues_one_correlated_issue_with_request_breadcrumbs() {
+    use axum::Router;
+    use axum::extract::{MatchedPath, Path};
+    use axum::routing::get;
+    use core::sync::atomic::{AtomicUsize, Ordering};
+    use tracing::subscriber::set_default;
+    use tracing_subscriber::prelude::*;
+
+    async fn checkout(Path(cart): Path<String>) -> StatusCode {
+        tracing::info!(target: "checkout", "cart opened");
+        tracing::warn!(target: "checkout::payment", "payment retried");
+        match cart.as_str() {
+            "missing" => StatusCode::NOT_FOUND,
+            "down" => StatusCode::SERVICE_UNAVAILABLE,
+            _ => StatusCode::OK,
+        }
+    }
+
+    let client = Arc::new(Mutex::new(sample_client()));
+    let _subscriber = set_default(tracing_subscriber::registry().with(
+        logbrew::LogBrewTracingLayer::new(Arc::clone(&client), || {
+            "2026-06-02T10:00:01Z".to_owned()
+        }),
+    ));
+    let ticks = Arc::new(AtomicUsize::new(0));
+    let layer = TowerRequestTelemetryLayer::new(
+        Arc::clone(&client),
+        |request: &Request<Body>| {
+            request
+                .extensions()
+                .get::<MatchedPath>()
+                .map_or_else(|| "/unmatched".to_owned(), |path| path.as_str().to_owned())
+        },
+        || TowerRequestIds::new("11111111111111111111111111111111", "b7ad6b7169203331"),
+        move || {
+            format!(
+                "2026-06-02T10:00:0{}Z",
+                ticks.fetch_add(1, Ordering::Relaxed)
+            )
+        },
+    )
+    .with_error_issues();
+    let app = Router::new()
+        .route("/checkout/{cart_id}", get(checkout))
+        .route_layer(layer);
+    for cart in ["ok", "missing", "down"] {
+        let request = Request::builder()
+            .uri(format!("/checkout/{cart}?coupon=private-value"))
+            .body(Body::empty())
+            .unwrap();
+        drop(app.clone().oneshot(request).await.unwrap());
+    }
+
+    let payload = preview(&client);
+    let events = payload["events"].as_array().unwrap();
+    let issues = events
+        .iter()
+        .filter(|event| event["type"] == "issue")
+        .collect::<Vec<_>>();
+    assert_eq!(issues.len(), 1, "only the 503 response queues an issue");
+    let span_event = events
+        .iter()
+        .find(|event| {
+            event["type"] == "span" && event["attributes"]["metadata"]["statusCode"] == 503_i32
+        })
+        .unwrap();
+    let span = &span_event["attributes"];
+    assert_eq!(span_event["timestamp"], "2026-06-02T10:00:02Z");
+    assert_eq!(
+        issues[0]["timestamp"], "2026-06-02T10:00:03Z",
+        "the issue takes the completion time"
+    );
+    let issue = &issues[0]["attributes"];
+    assert_eq!(issue["title"], "GET /checkout/{cart_id} returned 503");
+    assert_eq!(issue["level"], "error");
+    assert!(issue.get("exception").is_none());
+    let metadata = &issue["metadata"];
+    assert_eq!(metadata["mechanism"], "tower.response");
+    assert_eq!(metadata["statusCode"], 503_i32);
+    assert_eq!(
+        metadata["issueGroupingKey"],
+        "rust.tower.response:503:GET /checkout/{cart_id}"
+    );
+    assert_eq!(metadata["issueMissingEvidence"], "exception,stackFrames");
+    assert_eq!(metadata["spanId"], span["spanId"]);
+    assert_eq!(issue["context"]["trace"]["traceId"], span["traceId"]);
+    assert_eq!(issue["context"]["trace"]["spanId"], span["spanId"]);
+    assert_eq!(
+        issue["breadcrumbs"],
+        serde_json::json!([
+            {
+                "timestamp": "2026-06-02T10:00:01Z",
+                "category": "checkout",
+                "type": "log",
+                "level": "info",
+                "message": "cart opened",
+            },
+            {
+                "timestamp": "2026-06-02T10:00:01Z",
+                "category": "checkout::payment",
+                "type": "log",
+                "level": "warning",
+                "message": "payment retried",
+            },
+            {
+                "timestamp": "2026-06-02T10:00:03Z",
+                "category": "http.request",
+                "type": "http",
+                "level": "error",
+                "data": {"routeTemplate": "/checkout/{cart_id}", "method": "GET", "statusCode": 503},
+            },
+        ])
+    );
+    assert_omits(&payload, &["private-value", "/checkout/down"]);
+}
+
 #[tokio::test]
 async fn tower_request_events_carry_the_visit_source_only() {
     let client = Arc::new(Mutex::new(sample_client()));

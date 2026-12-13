@@ -139,11 +139,14 @@ impl<R, I, T> TowerRequestTelemetryLayer<R, I, T> {
         self
     }
 
-    /// Opt in to one typed issue when the wrapped Tower service returns an error.
+    /// Opt in to one issue when the wrapped Tower service returns an error or a 5xx response.
     ///
-    /// The issue contains the concrete Rust error type, `tower.service`
-    /// mechanism, handled state, one request breadcrumb, and exact request-span
-    /// correlation. It does not format the error or capture request values.
+    /// A service error gives a typed issue with the concrete Rust error type, `tower.service`
+    /// mechanism, and handled state. A 5xx response, as an Axum handler returns, gives an issue
+    /// titled with the method, route template, and status, with `tower.response` mechanism.
+    /// Both carry exact request-span correlation, the completion timestamp, and the request's
+    /// breadcrumbs, ending with one `http.request` breadcrumb. They do not format the error or
+    /// capture request values.
     #[must_use]
     #[inline]
     pub const fn with_error_issues(mut self) -> Self {
@@ -392,6 +395,7 @@ where
             context: with_request_source(self.context.clone(), request_source(&req)),
         };
         let timestamp = (self.timestamp)();
+        let clock = self.timestamp.clone();
         let client = Arc::clone(&self.client);
         let span_event_id_prefix = self.span_event_id_prefix.clone();
         let metric_event_id_prefix = self.metric_event_id_prefix.clone();
@@ -429,21 +433,28 @@ where
             {
                 drop(response.headers_mut().insert("traceparent", value));
             }
+            let failure = match (telemetry.error_type.as_deref(), telemetry.status_code) {
+                (Some(error_type), _) => Some(RequestFailure::Error(error_type)),
+                (None, Some(status)) if status >= 500 => Some(RequestFailure::Status(status)),
+                (None, _) => None,
+            };
+            let issue = failure.filter(|_| capture_error_issues).map(|value| {
+                let finished = clock();
+                let issue =
+                    tower_request_issue(value, &finished, &telemetry, &events, &breadcrumbs);
+                (issue, finished)
+            });
             if let Ok(mut locked) = client.lock() {
                 let span_event_id = event_id(&span_event_id_prefix, &events.span_id);
                 let metric_event_id = event_id(&metric_event_id_prefix, &events.span_id);
-                let issue = telemetry.error_type.as_deref().and_then(|error_type| {
-                    capture_error_issues
-                        .then(|| tower_error_issue(error_type, &timestamp, &telemetry, &events))
-                });
                 let span_id = events.span_id.clone();
                 drop(locked.span(span_event_id, timestamp.clone(), events.span));
                 if let Some(metric) = events.metric {
-                    drop(locked.metric(metric_event_id, timestamp.clone(), metric));
+                    drop(locked.metric(metric_event_id, timestamp, metric));
                 }
-                if let Some(Ok(issue_event)) = issue {
+                if let Some((Ok(issue_event), finished)) = issue {
                     let issue_event_id = event_id(&error_issue_event_id_prefix, &span_id);
-                    drop(locked.issue(issue_event_id, timestamp, issue_event));
+                    drop(locked.issue(issue_event_id, finished, issue_event));
                 }
             }
             result
@@ -561,6 +572,12 @@ struct TowerRequestTelemetryInput {
     context: Option<TelemetryContext>,
 }
 
+#[derive(Clone, Copy)]
+enum RequestFailure<'error> {
+    Error(&'error str),
+    Status(u16),
+}
+
 struct TowerHttpClientSpanInput {
     route_template: String,
     method: String,
@@ -630,55 +647,83 @@ where
     result
 }
 
-fn tower_error_issue(
-    error_type: &str,
+fn tower_request_issue(
+    failure: RequestFailure<'_>,
     timestamp: &str,
     input: &TowerRequestTelemetryInput,
     events: &HttpRequestTelemetryEvents,
+    breadcrumbs: &RequestBreadcrumbs,
 ) -> Result<IssueEvent, SdkError> {
-    let exception_type = require_exception_type(error_type)?;
     let route_template =
         sanitize_route_template("tower request route_template", &input.route_template)?;
     let method = normalize_method("tower request method", &input.method)?;
-    let grouping_key = format!("rust.tower.service:{exception_type}:{method} {route_template}")
-        .chars()
-        .take(1024)
-        .collect::<String>();
-
-    let breadcrumb_data = Metadata::from_iter([
+    let route = format!("{method} {route_template}");
+    let mut breadcrumb_data = Metadata::from_iter([
         (
             "routeTemplate".to_owned(),
             Value::String(route_template.clone()),
         ),
         ("method".to_owned(), Value::String(method.clone())),
     ]);
-    let breadcrumb = IssueBreadcrumb::new(timestamp, "http.request")
-        .with_type("http")
-        .with_level("error")
-        .with_data(breadcrumb_data);
-
-    let mut metadata = [
-        ("source", "rust_tower"),
-        ("exceptionType", exception_type.as_str()),
-        ("errorName", exception_type.as_str()),
-        ("mechanism", "tower.service"),
-        ("traceId", events.trace_id.as_str()),
-        ("spanId", events.span_id.as_str()),
-        ("routeTemplate", route_template.as_str()),
-        ("method", method.as_str()),
-        ("issueGroupingKey", grouping_key.as_str()),
-        ("issueGroupingSource", "error_type_and_route"),
-        ("issueEvidenceCompleteness", "partial"),
-        ("issueMissingEvidence", "stackFrames"),
-        (
-            "issueRedactedEvidence",
-            "exception.message,stack.text,request.values",
-        ),
+    let bounded = |key: String| Value::String(key.chars().take(1024).collect());
+    let (bare_issue, fields): (IssueEvent, Vec<(&str, Value)>) = match failure {
+        RequestFailure::Error(error_type) => {
+            let exception_type = require_exception_type(error_type)?;
+            let fields = vec![
+                ("exceptionType", Value::String(exception_type.clone())),
+                ("errorName", Value::String(exception_type.clone())),
+                ("mechanism", "tower.service".into()),
+                ("handled", false.into()),
+                (
+                    "issueGroupingKey",
+                    bounded(format!("rust.tower.service:{exception_type}:{route}")),
+                ),
+                ("issueGroupingSource", "error_type_and_route".into()),
+                ("issueMissingEvidence", "stackFrames".into()),
+                (
+                    "issueRedactedEvidence",
+                    "exception.message,stack.text,request.values".into(),
+                ),
+            ];
+            let exception = IssueException::new(exception_type.clone())
+                .with_mechanism(IssueExceptionMechanism::new("tower.service", false));
+            (
+                IssueEvent::new(exception_type, "error").with_exception(exception),
+                fields,
+            )
+        }
+        RequestFailure::Status(status) => {
+            drop(breadcrumb_data.insert("statusCode".to_owned(), status.into()));
+            let fields = vec![
+                ("statusCode", status.into()),
+                ("mechanism", "tower.response".into()),
+                (
+                    "issueGroupingKey",
+                    bounded(format!("rust.tower.response:{status}:{route}")),
+                ),
+                ("issueGroupingSource", "status_and_route".into()),
+                ("issueMissingEvidence", "exception,stackFrames".into()),
+                (
+                    "issueRedactedEvidence",
+                    "request.values,response.body".into(),
+                ),
+            ];
+            let title = format!("{route} returned {status}");
+            (IssueEvent::new(title, "error"), fields)
+        }
+    };
+    let metadata = [
+        ("source", Value::from("rust_tower")),
+        ("traceId", events.trace_id.clone().into()),
+        ("spanId", events.span_id.clone().into()),
+        ("routeTemplate", route_template.into()),
+        ("method", method.into()),
+        ("issueEvidenceCompleteness", "partial".into()),
     ]
     .into_iter()
-    .map(|(key, value)| (key.to_owned(), Value::String(value.to_owned())))
+    .chain(fields)
+    .map(|(key, value)| (key.to_owned(), value))
     .collect::<Metadata>();
-    drop(metadata.insert("handled".to_owned(), Value::Bool(false)));
 
     let base_context = tower_base_context(None)?;
     let mut trace = TelemetryTraceContext::new(&events.trace_id)
@@ -693,15 +738,19 @@ fn tower_error_issue(
         input.context.clone(),
     ])?
     .unwrap_or_else(TelemetryContext::new);
+    let issue = bare_issue.with_metadata(metadata).with_context(context);
 
-    Ok(IssueEvent::new(exception_type.clone(), "error")
-        .with_exception(
-            IssueException::new(exception_type)
-                .with_mechanism(IssueExceptionMechanism::new("tower.service", false)),
-        )
-        .with_breadcrumb(breadcrumb)
-        .with_metadata(metadata)
-        .with_context(context))
+    let request = IssueBreadcrumb::new(timestamp, "http.request")
+        .with_type("http")
+        .with_level("error")
+        .with_data(breadcrumb_data);
+    Ok(match breadcrumbs.lock() {
+        Ok(mut history) => {
+            history.push(request);
+            history.apply_to(issue)
+        }
+        Err(_poisoned) => issue.with_breadcrumb(request),
+    })
 }
 
 fn tower_http_client_span(

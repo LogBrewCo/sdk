@@ -6,7 +6,9 @@ mod queue;
 #[cfg(test)]
 mod tests;
 
-use crate::telemetry_context::{context_from_value, context_to_value, merge_captured_contexts};
+use crate::telemetry_context::{
+    context_from_value, context_to_value, environment_variable_context, merge_captured_contexts,
+};
 use crate::{
     ActionEvent, EnvironmentEvent, Event, EventBatch, IssueEvent, LogEvent, MetricEvent,
     ReleaseEvent, SdkError, SdkInfo, SpanEvent, TelemetryContext, TelemetryTraceContext, Transport,
@@ -266,6 +268,11 @@ impl ClientBuilder {
 
     /// Build a bounded LogBrew client from the configured public settings.
     ///
+    /// The client reads `LOGBREW_SERVICE_NAME`, `LOGBREW_ENVIRONMENT`, and `LOGBREW_RELEASE` into
+    /// the service name, deployment environment, and release of every event. A field set with
+    /// [`ClientBuilder::context`] wins over its variable. Blank values, values over 256
+    /// characters, and values with control characters are ignored.
+    ///
     /// # Errors
     ///
     /// Returns an [`SdkError`] when a configured setting is invalid.
@@ -331,7 +338,11 @@ impl ClientBuilder {
         let runtime_context = self
             .capture_runtime_context
             .then(TelemetryContext::runtime_defaults);
-        let context = merge_captured_contexts([runtime_context, self.context])?;
+        let context = merge_captured_contexts([
+            runtime_context,
+            environment_variable_context(),
+            self.context,
+        ])?;
         #[cfg(feature = "persistence")]
         let state = build_client_state(
             max_queue_events,
@@ -428,6 +439,9 @@ impl ClientBuilder {
     }
 
     /// Attach privacy-bounded base context merged into every captured signal.
+    ///
+    /// Each field set here wins over the matching `LOGBREW_*` variable that
+    /// [`ClientBuilder::build`] reads.
     #[must_use]
     #[inline]
     pub fn context(mut self, context: TelemetryContext) -> Self {
