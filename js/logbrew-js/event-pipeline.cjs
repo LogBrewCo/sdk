@@ -8,7 +8,7 @@ const { utf8ByteLength } = require("./utf8.cjs");
 const { isCallable } = require("./validation.cjs");
 
 /**
- * @import { BatchTransport } from "./batch-sender.cjs"
+ * @import { BatchTransport, SendResult } from "./batch-sender.cjs"
  * @import { DropReason } from "./client-report.cjs"
  * @import { SdkEvent } from "./event-validation.cjs"
  * @import { Batch, EventQueueConfig, OverflowReason } from "./event-queue.cjs"
@@ -19,6 +19,8 @@ const { isCallable } = require("./validation.cjs");
  * @typedef {Readonly<{ eventFilter: () => unknown, onEventDropped: () => unknown, receiver: unknown }>} PipelineHooks
  * @typedef {Readonly<{ statusCode: number, attempts: number, batches: number }>} FlushResult
  * @typedef {"idle" | "empty" | "accepted" | "failed"} DeliveryOutcome
+ * @typedef {Readonly<{ response: SendResult }> | Readonly<{ error: unknown }>} SendOutcome
+ * @typedef {Readonly<{ batch: Batch, outcome: Promise<SendOutcome> }>} AheadDelivery
  * @typedef {EventQueueConfig & Readonly<{
  *   apiKey: () => string,
  *   clientReportStore: ClientReportStore | undefined,
@@ -59,6 +61,18 @@ const NO_OPERATIONS = 0;
 const STEP = 1;
 
 /**
+ * @param {Readonly<Promise<SendOutcome>>} outcome
+ * @returns {Promise<SendResult>}
+ */
+async function sendResult(outcome) {
+  const settledOutcome = await outcome;
+  if ("error" in settledOutcome) {
+    throw settledOutcome.error;
+  }
+  return settledOutcome.response;
+}
+
+/**
  * @param {Readonly<Promise<unknown>>} operation
  * @returns {Promise<boolean>}
  */
@@ -93,6 +107,9 @@ class EventPipeline {
   pendingOperations = NO_OPERATIONS;
 
   deliveryInFlight = false;
+
+  /** @type {AheadDelivery | undefined} */
+  ahead = undefined;
 
   stats = {
     acceptedBatchCount: NO_EVENTS,
@@ -177,7 +194,8 @@ class EventPipeline {
       queue.synchronize();
     }
     const overflow = queue.overflowReason(queue.events.length, queue.queuedEventBytes + eventBytes);
-    return { evicted: overflow !== undefined && fatal ? queue.evictForFatal(eventBytes) : [], overflow };
+    const aheadEvents = this.ahead?.batch.eventsCount ?? NO_EVENTS;
+    return { evicted: overflow !== undefined && fatal ? queue.evictForFatal(eventBytes, aheadEvents) : [], overflow };
   }
 
   /**
@@ -249,9 +267,55 @@ class EventPipeline {
    * @returns {Promise<FlushResult>}
    */
   async flushWithHealth(transport) {
+    return this.recordDelivery(async () => this.flushSnapshot(transport));
+  }
+
+  /**
+   * @param {BatchTransport} transport
+   * @returns {Promise<FlushResult> | undefined}
+   */
+  sendAhead(transport) {
+    const { queue } = this;
+    const offset = queue.unacknowledgedBatch?.eventsCount;
+    const removable = queue.eventStore === undefined || typeof queue.eventStore.remove === "function";
+    if (!this.deliveryInFlight || offset === undefined || this.ahead !== undefined || queue.events.length <= offset || !removable) {
+      return undefined;
+    }
+    const batch = Object.freeze(queue.nextBatch(Math.min(queue.events.length - offset, this.maxBatchEvents), undefined, offset));
+    const ahead = Object.freeze({ batch, outcome: this.deliverAhead(transport, batch) });
+    this.ahead = ahead;
+    return this.runSerialized(async () => this.recordDelivery(async () => {
+      const response = await sendResult(ahead.outcome);
+      return { attempts: response.attempts, batches: STEP, statusCode: response.statusCode };
+    }));
+  }
+
+  /**
+   * @param {BatchTransport} transport
+   * @param {Batch} batch
+   * @returns {Promise<SendOutcome>}
+   */
+  async deliverAhead(transport, batch) {
+    try {
+      const response = await this.sender.send(transport, batch.body);
+      this.queue.acknowledgeAhead(batch.eventsCount);
+      this.recordAccepted(batch.eventsCount);
+      return { response };
+    } catch (error) {
+      return { error };
+    } finally {
+      this.ahead = undefined;
+    }
+  }
+
+  /**
+   * @param {() => Promise<FlushResult>} deliver
+   * @returns {Promise<FlushResult>}
+   */
+  async recordDelivery(deliver) {
     this.deliveryInFlight = true;
     try {
-      const response = await this.flushSnapshot(transport);
+      const response = await deliver();
       this.stats.successfulFlushCount = incrementBounded(this.stats.successfulFlushCount);
       this.lastDeliveryOutcome = response.batches === NO_EVENTS ? "empty" : "accepted";
       return response;
@@ -277,15 +341,32 @@ class EventPipeline {
 
       batches: 0
     };
-    for (let remainingEvents = this.queue.events.length; remainingEvents > NO_EVENTS;) {
-      const batch = this.currentBatch(remainingEvents);
-      const response = await this.sender.send(transport, batch.body);
-      remainingEvents -= this.settleBatch(batch);
-      totals.attempts += response.attempts;
-      totals.batches += STEP;
-      totals.statusCode = response.statusCode;
+    for (let remainingEvents = this.queue.events.length; remainingEvents > NO_EVENTS && this.queue.events.length > NO_EVENTS;) {
+      const { eventsCount, response } = await this.deliverNext(transport, remainingEvents);
+      remainingEvents -= eventsCount;
+      if (response !== undefined) {
+        totals.attempts += response.attempts;
+        totals.batches += STEP;
+        totals.statusCode = response.statusCode;
+      }
     }
     return totals;
+  }
+
+  /**
+   * @param {BatchTransport} transport
+   * @param {number} remainingEvents
+   * @returns {Promise<Readonly<{ eventsCount: number, response: SendResult | undefined }>>}
+   */
+  async deliverNext(transport, remainingEvents) {
+    const { ahead } = this;
+    if (ahead !== undefined) {
+      await sendResult(ahead.outcome);
+      return { eventsCount: ahead.batch.eventsCount, response: undefined };
+    }
+    const batch = this.currentBatch(remainingEvents);
+    const response = await this.sender.send(transport, batch.body);
+    return { eventsCount: this.settleBatch(batch), response };
   }
 
   /**
@@ -312,13 +393,21 @@ class EventPipeline {
       this.ledger.acknowledgeReport();
     }
     this.queue.acknowledge(batch.eventsCount);
-    this.stats.acceptedEventCount = addBounded(this.stats.acceptedEventCount, batch.eventsCount);
+    this.recordAccepted(batch.eventsCount);
+    return batch.eventsCount;
+  }
+
+  /**
+   * @param {number} eventsCount
+   * @returns {void}
+   */
+  recordAccepted(eventsCount) {
+    this.stats.acceptedEventCount = addBounded(this.stats.acceptedEventCount, eventsCount);
     this.stats.lastAcceptedAtUnixMs = nextBoundedTimestamp(Math.max(
       this.stats.lastAcceptedAtUnixMs,
       this.sender.lastAttemptAtUnixMs
     ));
     this.stats.acceptedBatchCount = incrementBounded(this.stats.acceptedBatchCount);
-    return batch.eventsCount;
   }
 }
 

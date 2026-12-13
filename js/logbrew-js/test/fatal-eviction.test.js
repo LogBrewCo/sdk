@@ -3,6 +3,7 @@ import { RecordingTransport } from "@logbrew/sdk";
 import assert from "node:assert/strict";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { once } from "node:events";
+import { sendAhead } from "./batch-helpers.js";
 import test from "node:test";
 
 /**
@@ -108,9 +109,10 @@ function clientFullOfBigFatal() {
 }
 
 /**
+ * @param {number} heldStatus
  * @returns {GatedTransport}
  */
-function gatedTransport() {
+function gatedTransport(heldStatus) {
   /** @type {(readonly unknown[])[]} */
   const sent = [];
   const gate = new EventTarget();
@@ -128,7 +130,7 @@ function gatedTransport() {
       sent.push(fieldOfEach(field(payload, "events"), "id"));
       if (sent.length === FIRST_SEND) {
         await once(gate, "release");
-        return { attempts: 1, statusCode: UNAVAILABLE };
+        return { attempts: 1, statusCode: heldStatus };
       }
       return { attempts: 1, statusCode: ACCEPTED };
     },
@@ -138,11 +140,12 @@ function gatedTransport() {
 
 /**
  * @param {LogBrewClient} client
+ * @param {number} [heldStatus]
  * @returns {Promise<{ readonly flush: Promise<TransportResponse>, readonly transport: GatedTransport }>}
  */
-async function holdFirstBatch(client) {
+async function holdFirstBatch(client, heldStatus = UNAVAILABLE) {
   logEach(client, ["evt_log_001", "evt_log_002", "evt_log_003"]);
-  const transport = gatedTransport();
+  const transport = gatedTransport(heldStatus);
   const flush = client.flush(transport);
   await nextTurn();
   return { flush, transport };
@@ -275,6 +278,30 @@ await test("a fatal issue never evicts events in a batch that is being sent or r
     ["evt_fatal_002", "queue_overflow"]
   ]);
   await assertOnlyHeldBatchSent(client, transport.sent);
+});
+
+await test("a fatal issue never evicts events sent ahead, and a flush ends once the batch ahead of it was accepted", async () => {
+  const store = removableEventStore();
+  const { client, drops } = createClient({ eventStore: store, maxBatchEvents: TWO_SLOTS, maxQueueSize: THREE_SLOTS, maxRetries: 0 });
+  const { flush, transport } = await holdFirstBatch(client, ACCEPTED);
+  const ahead = sendAhead(client, transport);
+  assert.deepEqual(transport.sent, [["evt_log_001", "evt_log_002"], ["evt_log_003"]]);
+
+  client.issue("evt_fatal_001", TIMESTAMP, FATAL);
+  transport.release();
+  await Promise.all([flush, ahead]);
+
+  assert.deepEqual(drops.map(({ eventId, reason }) => [eventId, reason]), [["evt_fatal_001", "queue_overflow"]]);
+  assert.deepEqual([previewIds(client), storedIds(store.records)], [[], []]);
+});
+
+await test("a durable store without remove sends nothing ahead", async () => {
+  const { client } = createClient({ eventStore: memoryEventStore(), maxBatchEvents: TWO_SLOTS, maxRetries: 0 });
+  const { flush, transport } = await holdFirstBatch(client);
+  assert.equal(sendAhead(client, transport), undefined);
+  transport.release();
+  await assert.rejects(flush);
+  assert.deepEqual(transport.sent, [["evt_log_001", "evt_log_002"]]);
 });
 
 await test("eviction removes the durable record so a restart cannot resurrect it", () => {

@@ -33,6 +33,7 @@ const SPAN_DURATION_MS = 12.5;
 const RESOLVED = "resolved";
 const ACCEPTED = 202;
 const FIRST_SEND = 1;
+const SEND_AHEAD = Symbol.for("@logbrew/sdk.sendAhead");
 
 /**
  * @param {ClientOverrides} overrides
@@ -278,6 +279,22 @@ async function deliverUnchecked(client, operation, transport) {
   return response;
 }
 
+/**
+ * @param {LogBrewClient} client
+ * @param {unknown} transport
+ * @returns {unknown}
+ */
+function sendAhead(client, transport) {
+  /** @type {unknown} */
+  const method = Reflect.get(client, SEND_AHEAD);
+  if (typeof method !== "function") {
+    throw new TypeError("expected the send-ahead method");
+  }
+  /** @type {unknown} */
+  const result = Reflect.apply(method, client, [transport]);
+  return result;
+}
+
 export {
   EXPECTED_EVENT_COUNT,
   bodyEventIds,
@@ -290,6 +307,8 @@ export {
   firstPreviewEvent,
   heldTransport,
   invokeUnchecked,
+  pendingResponse,
   previewEventIds,
-  sampleClient
+  sampleClient,
+  sendAhead
 };

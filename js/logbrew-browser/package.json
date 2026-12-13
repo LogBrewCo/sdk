@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/browser",
-  "version": "0.1.31",
+  "version": "0.1.32",
   "description": "Browser error, page-view, action, network, and fetch transport helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
@@ -96,7 +96,7 @@
     "url": "git+https://github.com/LogBrewCo/sdk.git"
   },
   "peerDependencies": {
-    "@logbrew/sdk": "^0.1.56"
+    "@logbrew/sdk": "^0.1.58"
   },
   "scripts": {
     "test": "bun test"

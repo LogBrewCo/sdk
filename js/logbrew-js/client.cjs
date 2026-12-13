@@ -1,5 +1,5 @@
 const { AutomaticDelivery } = require("./automatic-delivery.cjs");
-const { clientConfig, publicSettings, validateTransport } = require("./client-options.cjs");
+const { clientConfig, publicSettings, requireTransport, validateTransport } = require("./client-options.cjs");
 const { deliveryHealthSnapshot, lifecycleOf } = require("./delivery-health.cjs");
 const { propertyOf } = require("./error-details.cjs");
 const { EVENT_ADMISSIONS, EventPipeline } = require("./event-pipeline.cjs");
@@ -27,6 +27,7 @@ const { isCallable, requireNonEmpty, requireTimestamp } = require("./validation.
 
 const NO_EVENTS = 0;
 const NO_OPERATIONS = 0;
+const SEND_AHEAD = Symbol.for("@logbrew/sdk.sendAhead");
 
 class LogBrewClient {
   /** @readonly */
@@ -97,7 +98,7 @@ class LogBrewClient {
       canDeliver: () => this.automaticDelivery && !this.closed && !this.closing && this.#pipeline.queue.events.length > NO_EVENTS,
       deliveryIntervalMs: config.deliveryIntervalMs,
       deliveryQueueThreshold: config.deliveryQueueThreshold,
-      flush: async () => this.#pipeline.flushWithHealth(this.#automaticTransport()),
+      flush: async () => this.#pipeline.flushWithHealth(requireTransport(this.transport)),
       isOpen: () => !this.closed && !this.closing,
       queueLength: () => this.#pipeline.queue.events.length,
       serialize: async (operation) => this.#pipeline.runSerialized(operation)
@@ -259,6 +260,14 @@ class LogBrewClient {
   }
 
   /**
+   * @param {BatchTransport} transport
+   * @returns {Promise<FlushResult> | undefined}
+   */
+  [SEND_AHEAD](transport) {
+    return this.#pipeline.sendAhead(transport);
+  }
+
+  /**
    * @param {unknown} [transport]
    * @returns {Promise<FlushResult>}
    */
@@ -350,23 +359,10 @@ class LogBrewClient {
    */
   #planFlush(transport) {
     this.#requireOpen();
-    const validated = validateTransport(transport ?? this.transport);
-    if (validated === undefined) {
-      throw new SdkError("validation_error", "flush and shutdown require transport");
-    }
+    const validated = requireTransport(validateTransport(transport ?? this.transport));
     const controls = this.automaticDelivery && validated === this.transport;
     this.#delivery.clearTimer();
     return { controls, transport: validated };
-  }
-
-  /**
-   * @returns {BatchTransport}
-   */
-  #automaticTransport() {
-    if (this.transport === undefined) {
-      throw new SdkError("validation_error", "flush and shutdown require transport");
-    }
-    return this.transport;
   }
 
   /**

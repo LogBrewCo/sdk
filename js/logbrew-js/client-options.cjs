@@ -97,6 +97,17 @@ function validateTransport(transport) {
 }
 
 /**
+ * @param {BatchTransport | undefined} transport
+ * @returns {BatchTransport}
+ */
+function requireTransport(transport) {
+  if (transport === undefined) {
+    throw new SdkError("validation_error", "flush and shutdown require transport");
+  }
+  return transport;
+}
+
+/**
  * @param {ClientOptions} options
  * @returns {Pick<ClientConfig, "apiKey" | "context" | "contextProvider" | "breadcrumbProvider" | "sdk">}
  */
@@ -288,5 +299,6 @@ module.exports = {
   EVENT_QUEUE_FACTORY,
   clientConfig,
   publicSettings,
+  requireTransport,
   validateTransport
 };

@@ -138,15 +138,16 @@ class EventQueue {
 
   /**
    * @param {number} eventBytes
+   * @param {number} aheadEvents
    * @returns {number[] | undefined}
    */
-  evictionIndexes(eventBytes) {
+  evictionIndexes(eventBytes, aheadEvents) {
     const indexes = [];
     const { events, serializedEventBytes } = this.contents;
     let count = events.length;
     let bytes = this.contents.queuedEventBytes + eventBytes;
     for (
-      let index = this.unacknowledgedBatch?.eventsCount ?? FIRST_INDEX;
+      let index = (this.unacknowledgedBatch?.eventsCount ?? FIRST_INDEX) + aheadEvents;
       index < events.length && this.overflowReason(count, bytes) !== undefined;
       index += SINGLE
     ) {
@@ -161,14 +162,15 @@ class EventQueue {
 
   /**
    * @param {number} eventBytes
+   * @param {number} aheadEvents
    * @returns {DeepReadonly<SdkEvent>[]}
    */
-  evictForFatal(eventBytes) {
+  evictForFatal(eventBytes, aheadEvents) {
     const { eventStore } = this;
     if (eventStore !== undefined && typeof eventStore.remove !== "function") {
       return [];
     }
-    const indexes = this.evictionIndexes(eventBytes);
+    const indexes = this.evictionIndexes(eventBytes, aheadEvents);
     if (indexes === undefined) {
       return [];
     }
@@ -222,6 +224,19 @@ class EventQueue {
    * @param {number} eventsCount
    * @returns {void}
    */
+  acknowledgeAhead(eventsCount) {
+    const offset = this.unacknowledgedBatch?.eventsCount ?? FIRST_INDEX;
+    const indexes = Array.from({ length: eventsCount }, (_unused, position) => offset + position);
+    if (this.eventStore !== undefined) {
+      requireSynchronousStoreResult("remove", this.eventStore.remove?.(indexes));
+    }
+    this.removeIndexes(indexes);
+  }
+
+  /**
+   * @param {number} eventsCount
+   * @returns {void}
+   */
   acknowledge(eventsCount) {
     if (this.eventStore !== undefined) {
       requireSynchronousStoreResult("acknowledge", this.eventStore.acknowledge(eventsCount));
@@ -265,18 +280,21 @@ class EventQueue {
   /**
    * @param {number} maxEvents
    * @param {ClientReport | undefined} report
+   * @param {number} [offset]
    * @returns {Batch}
    */
-  nextBatch(maxEvents, report) {
+  nextBatch(maxEvents, report, offset = FIRST_INDEX) {
     const reportSuffix = report === undefined ? undefined : `],"client_report":${JSON.stringify(report)}}`;
-    const reportedEvents = reportSuffix === undefined ? NO_EVENTS : this.batchEventCount(maxEvents, utf8ByteLength(reportSuffix));
-    const eventsCount = reportedEvents === NO_EVENTS ? this.batchEventCount(maxEvents, BATCH_SUFFIX_BYTES) : reportedEvents;
+    const reportedEvents = reportSuffix === undefined
+      ? NO_EVENTS
+      : this.batchEventCount(maxEvents, utf8ByteLength(reportSuffix), offset);
+    const eventsCount = reportedEvents === NO_EVENTS ? this.batchEventCount(maxEvents, BATCH_SUFFIX_BYTES, offset) : reportedEvents;
     if (eventsCount === NO_EVENTS) {
       throw new SdkError("transport_error", "queued event cannot fit the configured batch byte limit");
     }
     const suffix = reportedEvents === NO_EVENTS ? BATCH_SUFFIX : reportSuffix ?? BATCH_SUFFIX;
     return {
-      body: `${this.batchPrefix}${this.contents.serializedEvents.slice(FIRST_INDEX, eventsCount).join(",")}${suffix}`,
+      body: `${this.batchPrefix}${this.contents.serializedEvents.slice(offset, offset + eventsCount).join(",")}${suffix}`,
       carriesClientReport: reportedEvents > NO_EVENTS,
       eventsCount
     };
@@ -285,17 +303,18 @@ class EventQueue {
   /**
    * @param {number} maxEvents
    * @param {number} suffixBytes
+   * @param {number} offset
    * @returns {number}
    */
-  batchEventCount(maxEvents, suffixBytes) {
+  batchEventCount(maxEvents, suffixBytes, offset) {
     const { events, serializedEventBytes } = this.contents;
     let bodyBytes = this.limits.batchPrefixBytes + suffixBytes;
     const eventIds = new Set();
-    for (let index = FIRST_INDEX; index < maxEvents; index += SINGLE) {
-      const event = events[index];
-      bodyBytes += (index === FIRST_INDEX ? NO_BYTES : SEPARATOR_BYTES) + (serializedEventBytes[index] ?? NO_BYTES);
+    for (let count = NO_EVENTS; count < maxEvents; count += SINGLE) {
+      const event = events[offset + count];
+      bodyBytes += (count === NO_EVENTS ? NO_BYTES : SEPARATOR_BYTES) + (serializedEventBytes[offset + count] ?? NO_BYTES);
       if (event === undefined || eventIds.has(event.id) || bodyBytes > this.limits.maxBatchBytes) {
-        return index;
+        return count;
       }
       eventIds.add(event.id);
     }
