@@ -41,7 +41,7 @@ git -C "$repo" push -q origin main
 base="$(git -C "$repo" rev-parse HEAD)"
 
 run_guard() {
-  (cd "$repo" && PUBLIC_GUARD_TERMS="$terms" bash scripts/public-guard.sh "$@") >"$work/out" 2>&1
+  (cd "${run_dir:-$repo}" && PUBLIC_GUARD_TERMS="$terms" bash "$repo/scripts/public-guard.sh" "$@") >"$work/out" 2>&1
 }
 
 expect() {
@@ -53,7 +53,7 @@ expect() {
     sed 's/^/  | /' "$work/out"
     failures=$((failures + 1))
   elif [[ -n "$leak" ]] && grep -qF -- "$leak" "$work/out"; then
-    printf 'FAIL %s: output repeats the matched text\n' "$name"
+    printf 'FAIL %s: output shows text it must not show\n' "$name"
     failures=$((failures + 1))
   else
     printf 'ok   %s\n' "$name"
@@ -157,6 +157,7 @@ expect "existing history before base is not rescanned" 0 "clean" "" range "$old"
 printf 'feat: add %s\n' "$term" >"$work/title"
 printf 'body without content\n' >"$work/body"
 expect "pull request title" 1 "infrastructure: pr-title line 1" "$term" text pr-title="$work/title" pr-body="$work/body"
+run_dir="$work" expect "text scan outside a Git checkout shows no Git error" 0 "clean" "fatal" text pr-body="$work/body"
 expect "guard sources pass their own rules" 0 "clean" "" text \
   guard-script="$guard_source/public-guard.sh" guard-rules="$guard_source/public-guard.toml" \
   guard-test="$guard_source/test-public-guard.sh" guard-workflow="$guard_source/../.github/workflows/public-text-guard.yml"
