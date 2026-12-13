@@ -321,19 +321,28 @@ test("the navigation hook accepts a trace ID alone and never throws into the pag
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
-test("the navigation hook marks each route span as a page view of its route template", () => {
+test("the navigation hook marks each route span as a page view of its route template unless capturePageViews is false", () => {
   const result = runClientConsumer(`
     import assert from "node:assert/strict";
     import { createLogBrewNextBrowserClient, useLogBrewNextNavigation } from "@logbrew/next/client";
 
-    const client = createLogBrewNextBrowserClient({ clientKey: "LOGBREW_CLIENT_KEY", transport: null });
-    useLogBrewNextNavigation({ client, pathname: "/projects/p_42/settings", routePatterns: ["/projects/[projectId]/settings"] });
+    const navigation = { pathname: "/projects/p_42/settings", routePatterns: ["/projects/[projectId]/settings"] };
+    const routeSpan = (capturePageViews) => {
+      const client = createLogBrewNextBrowserClient({ clientKey: "LOGBREW_CLIENT_KEY", transport: null });
+      useLogBrewNextNavigation({ client, ...navigation, ...(capturePageViews === undefined ? {} : { capturePageViews }) });
+      return JSON.parse(client.previewJson()).events[0].attributes;
+    };
 
-    const [span] = JSON.parse(client.previewJson()).events.map(({ attributes }) => attributes);
+    const span = routeSpan(undefined);
     assert.equal(span.metadata.analyticsKind, "page_view");
     assert.equal(span.metadata.analyticsSchemaVersion, 1);
     assert.equal(span.metadata.analyticsSurface, "/projects/[projectId]/settings");
     assert.ok(!JSON.stringify(span).includes("p_42"));
+
+    const optedOut = routeSpan(false);
+    assert.equal(optedOut.name, "next.route /projects/[projectId]/settings");
+    assert.equal(optedOut.metadata.routeTemplate, "/projects/[projectId]/settings");
+    assert.deepEqual(Object.keys(optedOut.metadata).filter((key) => key.startsWith("analytics")), []);
   `, {}, effectReact);
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });

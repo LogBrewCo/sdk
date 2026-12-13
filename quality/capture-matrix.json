@@ -856,7 +856,7 @@
       },
       "method": "Next.js 16 App Router production build (next build, next start) with the documented instrumentation onRequestError hook with its user hook, wrapped Route Handlers with request metrics and the request user, and the documented register hook for server console warnings and errors; one route that succeeds, one that throws, and one server component that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-next",
-      "inputs": "0c2c72b94cd0779e10519d6167f952929e9495f30b467ccc2ab48830b61be965"
+      "inputs": "61b6060f59e42206335c4f5f7b4660d92c31ef859813d4c1fda6d51b72aff7e4"
     },
     "js/logbrew-node": {
       "share": 100.0,
