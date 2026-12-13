@@ -1,4 +1,6 @@
 use crate::SdkError;
+#[cfg(feature = "tower")]
+use crate::breadcrumb_scope;
 use alloc::collections::BTreeMap;
 use alloc::rc::Rc;
 use core::cell::RefCell;
@@ -1264,6 +1266,8 @@ pub fn activate_telemetry_context(
             context: validated,
         });
     });
+    #[cfg(feature = "tower")]
+    breadcrumb_scope::record_context(current_telemetry_context);
     Ok(TelemetryContextGuard {
         scope_id: Some(scope_id),
         not_send: PhantomData,
