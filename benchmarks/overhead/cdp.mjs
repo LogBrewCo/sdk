@@ -339,7 +339,7 @@ async function connect(url) {
  * @param {string} profile
  * @returns {() => void}
  */
-function attachCleanup(child, profile) {
+function registerTeardown(child, profile) {
   /** @returns {void} */
   function stopNow() {
     if (child.exitCode === null && child.signalCode === null && child.pid !== undefined) {
@@ -393,7 +393,7 @@ async function startChrome() {
   child.once("error", (error) => {
     exited.reject(error);
   });
-  const detachCleanup = attachCleanup(child, profile);
+  const removeTeardown = registerTeardown(child, profile);
   return {
     exited: exited.promise,
     stderr: child.stderr,
@@ -403,7 +403,7 @@ async function startChrome() {
         await exited.promise;
       }
       await rm(profile, PROFILE_REMOVAL);
-      detachCleanup();
+      removeTeardown();
     }
   };
 }
