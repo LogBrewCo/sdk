@@ -9,6 +9,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 import django
+from asgiref.typing import HTTPDisconnectEvent, HTTPRequestEvent, HTTPScope
 from django.core.handlers.asgi import ASGIHandler
 from django.http import HttpRequest, StreamingHttpResponse
 from django.test import override_settings
@@ -93,7 +94,7 @@ class DjangoASGICancellationTests(unittest.IsolatedAsyncioTestCase):
         received = False
         messages: list[Mapping[str, object]] = []
 
-        async def receive() -> dict[str, object]:
+        async def receive() -> HTTPRequestEvent | HTTPDisconnectEvent:
             nonlocal received
             if received:
                 await activity.disconnect.wait()
@@ -104,14 +105,15 @@ class DjangoASGICancellationTests(unittest.IsolatedAsyncioTestCase):
         async def send(message: Mapping[str, object]) -> None:
             messages.append(message)
 
+        scope: HTTPScope = {
+            "type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "http_version": "1.1",
+            "method": "GET", "scheme": "http", "path": "/stream/", "raw_path": b"/stream/",
+            "root_path": "", "query_string": b"", "headers": [],
+            "server": ("testserver", 80), "client": ("127.0.0.1", 12345), "state": {}, "extensions": None,
+        }
         outer = LogBrewTraceContext("4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7")
         with override_settings(ROOT_URLCONF=__name__), use_logbrew_trace(outer):
-            task = asyncio.create_task(ASGIHandler()({
-                "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
-                "method": "GET", "scheme": "http", "path": "/stream/", "raw_path": b"/stream/",
-                "root_path": "", "query_string": b"", "headers": [],
-                "server": ("testserver", 80), "client": ("127.0.0.1", 12345),
-            }, receive, send))
+            task = asyncio.create_task(ASGIHandler()(scope, receive, send))
             try:
                 await asyncio.wait_for(activity.waiting.wait(), 2)
                 if django.VERSION < (5, 0):
