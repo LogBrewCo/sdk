@@ -135,7 +135,7 @@ configure that fetch transport, or pass an explicit LogBrew `Transport`.
 Delivery failures call `onCaptureError`; they are never converted into a
 simulated successful response.
 
-Use `serverApiKey` directly for local server examples, or set `LOGBREW_SERVER_API_KEY` in your server environment and omit it. `apiKey` and `LOGBREW_API_KEY` are still accepted for compatibility with the lower-level JavaScript SDK. Automatic request, metric, and error capture records the full route template: the mount paths of the routers above the route, then the matched `req.route.path`. A route `/:orderId` in a router mounted at `/tenants/:tenantId/orders` is recorded as `/tenants/:tenantId/orders/:orderId`, also when the error reaches an app-level error handler. The mount part comes from the declared mount pattern, so mount parameters keep their `:name`; the concrete mount value, `originalUrl`, and the query are never copied. When the declared pattern is not available, such as under a RegExp mount or a mounted sub-app, the template falls back to the leaf `req.route.path`. Unmatched requests use the explicit `<unmatched>` label.
+Use `serverApiKey` directly for local server examples, or set `LOGBREW_SERVER_API_KEY` in your server environment and omit it. `apiKey` and `LOGBREW_API_KEY` are still accepted for compatibility with the lower-level JavaScript SDK. Automatic request, metric, and error capture records the full route template: the mount paths of the routers above the route, then the matched `req.route.path`. A route `/:orderId` in a router mounted at `/tenants/:tenantId/orders` is recorded as `/tenants/:tenantId/orders/:orderId`, also when the error reaches an app-level error handler. The mount part comes from the declared mount pattern, so mount parameters keep their `:name`; the concrete mount value, `originalUrl`, and the query are never copied. With `router` 2.3.0 or later, the router behind Express 5, `logbrewMiddleware()` and `logbrewErrorHandler()` read the mount patterns from the router's `express.router.request` tracing channel (Node.js 18.19 or later), so a route in a mounted sub-app also gets its full template. On Express 4 and older `router` releases, they read the mount patterns from the router stack, and a route in a mounted sub-app keeps only its own path. Under a RegExp mount, the template falls back to the leaf `req.route.path`. Unmatched requests use the explicit `<unmatched>` label.
 
 String routes retain their declared Express pattern, including optional
 parameters, groups, and quoted parameter names. The SDK does not parse that
@@ -237,6 +237,19 @@ app.use(logbrewMiddleware({
 ```
 
 The metric carries the stable description `Duration of one completed server request.` plus primitive, low-cardinality metadata: `framework`, `method`, `routeTemplate`, `statusCode`, and `statusCodeClass`. Query strings and hashes are omitted. Prefer Express route templates such as `/checkout/:id` over raw URLs, and avoid user IDs, request payloads, headers, or free-form text in custom metric metadata. Use `metricName`, `metricIdFactory`, or `requestMetricEvent` when your app needs a different naming, description, or metadata policy.
+
+## Handler Spans
+
+Set `captureHandlerSpans: true` to see where the time of a request goes. With `router` 2.3.0 or later, the middleware then sends 1 child span under the request span for each middleware, route handler, and error handler that runs after it:
+
+```js
+app.use(logbrewMiddleware({
+  serverApiKey: "LOGBREW_SERVER_API_KEY",
+  captureHandlerSpans: true
+}));
+```
+
+A span is named after its handler, such as `middleware authenticate`, `request handler /accounts/:accountId/orders/:orderId`, or `error handler renderError`. Its metadata holds `framework`, `handler`, `handlerType`, and, for a route handler, `routeTemplate`. A handler that throws, rejects, or calls `next(error)` gets status `error`; an error with a 4xx `status` keeps status `ok`. Each span lasts from the handler call until it returns or its promise settles. A request sends at most 32 handler spans, and a handler that is still running after the request telemetry is sent gets none. `captureRequests: false` turns handler spans off too. Express 4 and older `router` releases do not report handler calls, so they send only the request span.
 
 ## Error Middleware
 

@@ -1,5 +1,5 @@
 family = "js"
-method = "Express 5 app with the documented middleware, error handler, request user, and Pino capture; one request that succeeds and one that throws"
+method = "Express 5 app with the documented middleware (request metrics and handler spans on), error handler, request user, and Pino capture; one request that succeeds and one that throws"
 run = ["node", "probe.mjs"]
 inputs = ["js/logbrew-express", "js/logbrew-node", "js/logbrew-js"]
 
