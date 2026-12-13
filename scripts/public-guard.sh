@@ -337,9 +337,9 @@ github_text() {
     "$work/findings" | sort -u | paste -sd, - | sed 's/,/, /g')"
   if [[ "$subject" == comment ]]; then
     action="hid the comment"
-    gh api graphql -f id="$(jq -r .comment.node_id "$event")" \
+    [[ "$(gh api graphql -f id="$(jq -r .comment.node_id "$event")" \
       -f query="mutation(\$id: ID!) { minimizeComment(input: {subjectId: \$id, classifier: OFF_TOPIC}) { minimizedComment { isMinimized } } }" \
-      --jq .data.minimizeComment.minimizedComment.isMinimized | grep -qx true || action="could not hide the comment"
+      --jq .data.minimizeComment.minimizedComment.isMinimized)" == true ]] || action="could not hide the comment"
   else
     action="$(revert_text "$event" "$subject")" || action="could not change the text"
   fi
@@ -408,12 +408,13 @@ install_hooks() {
     [[ -f "$terms_file" ]] || fail "project term list file is missing"
     git config --local logbrew.publicGuardTermsFile "$(cd "$(dirname "$terms_file")" && pwd)/$(basename "$terms_file")"
   fi
-  git hook list commit-msg 2>/dev/null | grep -q 'logbrew-public-guard-message' ||
+  [[ "$(git hook list commit-msg 2>/dev/null)" == *logbrew-public-guard-message* ]] ||
     fail "this Git does not run configured hooks; use Git 2.54 or later"
   printf 'public-guard: commit-msg and pre-push hooks enabled\n'
 }
 
-cd "$(git rev-parse --show-toplevel)"
+# Text scans also run outside a Git checkout.
+if top="$(git rev-parse --show-toplevel 2>/dev/null)"; then cd "$top"; fi
 command="${1:-}"
 [[ $# -gt 0 ]] && shift
 case "$command" in
