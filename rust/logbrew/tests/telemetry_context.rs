@@ -187,12 +187,13 @@ fn client_reads_service_environment_and_release_variables_under_explicit_context
         .unwrap();
     let payload: Value = serde_json::from_str(&client.preview_json().unwrap()).unwrap();
     let resource = &payload["events"][0]["attributes"]["context"]["resource"];
-    let expected = match case.as_str() {
-        "valid" => serde_json::json!([
+    let expected = if case == "valid" {
+        serde_json::json!([
             {"name": "env-service"},
             {"environment": "staging", "release": "explicit@2.0.0"}
-        ]),
-        _ => serde_json::json!([null, {"release": "explicit@2.0.0"}]),
+        ])
+    } else {
+        serde_json::json!([null, {"release": "explicit@2.0.0"}])
     };
     assert_eq!(
         serde_json::json!([resource["service"], resource["deployment"]]),

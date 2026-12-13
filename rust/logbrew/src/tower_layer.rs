@@ -726,8 +726,10 @@ fn tower_request_issue(
     .map(|(key, value)| (key.to_owned(), value))
     .collect::<Metadata>();
 
-    let record = history.lock().ok();
-    let scoped = record.as_ref().and_then(|locked| locked.context().cloned());
+    let scoped = history
+        .lock()
+        .ok()
+        .and_then(|record| record.context().cloned());
     let context = tower_issue_context(input, events, scoped)?;
     let issue = bare_issue.with_metadata(metadata).with_context(context);
 
@@ -735,10 +737,10 @@ fn tower_request_issue(
         .with_type("http")
         .with_level("error")
         .with_data(breadcrumb_data);
-    let Some(mut locked) = record else {
-        return Ok(issue.with_breadcrumb(request));
-    };
-    Ok(locked.record_and_apply(request, issue))
+    Ok(match history.lock() {
+        Ok(mut record) => record.record_and_apply(request, issue),
+        Err(_poisoned) => issue.with_breadcrumb(request),
+    })
 }
 
 /// Merge the layer context, then the scoped context that code inside the request activated, such
