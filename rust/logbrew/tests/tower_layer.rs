@@ -434,13 +434,23 @@ async fn tracing_error_issues_carry_only_their_own_request_breadcrumbs() {
 
 #[cfg(feature = "tracing")]
 #[tokio::test]
-async fn axum_5xx_response_queues_one_correlated_issue_with_request_breadcrumbs() {
+async fn axum_5xx_response_queues_one_issue_with_the_request_breadcrumbs_and_user() {
     use axum::Router;
     use axum::extract::{MatchedPath, Path};
+    use axum::middleware::{self, Next};
     use axum::routing::get;
     use core::sync::atomic::{AtomicUsize, Ordering};
+    use logbrew::{TelemetrySubjectContext, with_telemetry_context_async};
     use tracing::subscriber::set_default;
     use tracing_subscriber::prelude::*;
+
+    async fn identify(request: Request<Body>, next: Next) -> Response<Body> {
+        let user = TelemetryContext::new().with_subject(TelemetrySubjectContext::user("user_123"));
+        with_telemetry_context_async(user, next.run(request))
+            .unwrap()
+            .await
+            .unwrap()
+    }
 
     async fn checkout(Path(cart): Path<String>) -> StatusCode {
         tracing::info!(target: "checkout", "cart opened");
@@ -478,6 +488,7 @@ async fn axum_5xx_response_queues_one_correlated_issue_with_request_breadcrumbs(
     .with_error_issues();
     let app = Router::new()
         .route("/checkout/{cart_id}", get(checkout))
+        .route_layer(middleware::from_fn(identify))
         .route_layer(layer);
     for cart in ["ok", "missing", "down"] {
         let request = Request::builder()
@@ -521,6 +532,11 @@ async fn axum_5xx_response_queues_one_correlated_issue_with_request_breadcrumbs(
     assert_eq!(metadata["spanId"], span["spanId"]);
     assert_eq!(issue["context"]["trace"]["traceId"], span["traceId"]);
     assert_eq!(issue["context"]["trace"]["spanId"], span["spanId"]);
+    assert_eq!(
+        issue["context"]["subject"],
+        serde_json::json!({"id": "user_123", "kind": "user"}),
+        "the issue keeps the user that the inner middleware scoped"
+    );
     assert_eq!(
         issue["breadcrumbs"],
         serde_json::json!([

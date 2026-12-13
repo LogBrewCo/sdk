@@ -1,4 +1,4 @@
-use crate::breadcrumb_scope::{self, RequestBreadcrumbs};
+use crate::breadcrumb_scope::{self, RequestHistory};
 use crate::http_fields::{duration_millis, normalize_method, sanitize_route_template};
 use crate::issue_diagnostics::{error_type_name, require_exception_type};
 use crate::request_source::with_request_source;
@@ -145,8 +145,10 @@ impl<R, I, T> TowerRequestTelemetryLayer<R, I, T> {
     /// mechanism, and handled state. A 5xx response, as an Axum handler returns, gives an issue
     /// titled with the method, route template, and status, with `tower.response` mechanism.
     /// Both carry exact request-span correlation, the completion timestamp, and the request's
-    /// breadcrumbs, ending with one `http.request` breadcrumb. They do not format the error or
-    /// capture request values.
+    /// breadcrumbs, ending with one `http.request` breadcrumb. They also carry the scoped context
+    /// that code inside the request activated, such as a user set with
+    /// [`with_telemetry_context_async`](crate::with_telemetry_context_async) in an inner
+    /// middleware. They do not format the error or capture request values.
     #[must_use]
     #[inline]
     pub const fn with_error_issues(mut self) -> Self {
@@ -404,18 +406,18 @@ where
         let request_context = request_events(&telemetry)
             .ok()
             .and_then(|events| events.span.context);
-        let breadcrumbs = RequestBreadcrumbs::default();
+        let history = RequestHistory::default();
         let guard = request_context
             .clone()
             .and_then(|context| activate_telemetry_context(context).ok());
-        let active_breadcrumbs = breadcrumb_scope::activate(&breadcrumbs);
+        let active_history = breadcrumb_scope::activate(&history);
         let mut future = Box::pin(self.inner.call(req));
-        drop(active_breadcrumbs);
+        drop(active_history);
         drop(guard);
 
         Box::pin(async move {
             let mut result = poll_fn(|cx| {
-                poll_with_context(future.as_mut(), request_context.as_ref(), &breadcrumbs, cx)
+                poll_with_context(future.as_mut(), request_context.as_ref(), &history, cx)
             })
             .await;
             telemetry.duration_ms = Some(duration_millis(started.elapsed()));
@@ -440,8 +442,7 @@ where
             };
             let issue = failure.filter(|_| capture_error_issues).map(|value| {
                 let finished = clock();
-                let issue =
-                    tower_request_issue(value, &finished, &telemetry, &events, &breadcrumbs);
+                let issue = tower_request_issue(value, &finished, &telemetry, &events, &history);
                 (issue, finished)
             });
             if let Ok(mut locked) = client.lock() {
@@ -631,7 +632,7 @@ fn request_source<ReqBody>(req: &Request<ReqBody>) -> BTreeMap<String, String> {
 fn poll_with_context<F>(
     future: Pin<&mut F>,
     context: Option<&TelemetryContext>,
-    breadcrumbs: &RequestBreadcrumbs,
+    history: &RequestHistory,
     cx: &mut Context<'_>,
 ) -> Poll<F::Output>
 where
@@ -640,9 +641,9 @@ where
     let guard = context
         .cloned()
         .and_then(|active| activate_telemetry_context(active).ok());
-    let active_breadcrumbs = breadcrumb_scope::activate(breadcrumbs);
+    let active_history = breadcrumb_scope::activate(history);
     let result = future.poll(cx);
-    drop(active_breadcrumbs);
+    drop(active_history);
     drop(guard);
     result
 }
@@ -652,7 +653,7 @@ fn tower_request_issue(
     timestamp: &str,
     input: &TowerRequestTelemetryInput,
     events: &HttpRequestTelemetryEvents,
-    breadcrumbs: &RequestBreadcrumbs,
+    history: &RequestHistory,
 ) -> Result<IssueEvent, SdkError> {
     let route_template =
         sanitize_route_template("tower request route_template", &input.route_template)?;
@@ -725,7 +726,28 @@ fn tower_request_issue(
     .map(|(key, value)| (key.to_owned(), value))
     .collect::<Metadata>();
 
-    let base_context = tower_base_context(None)?;
+    let record = history.lock().ok();
+    let scoped = record.as_ref().and_then(|locked| locked.context().cloned());
+    let context = tower_issue_context(input, events, scoped)?;
+    let issue = bare_issue.with_metadata(metadata).with_context(context);
+
+    let request = IssueBreadcrumb::new(timestamp, "http.request")
+        .with_type("http")
+        .with_level("error")
+        .with_data(breadcrumb_data);
+    let Some(mut locked) = record else {
+        return Ok(issue.with_breadcrumb(request));
+    };
+    Ok(locked.record_and_apply(request, issue))
+}
+
+/// Merge the layer context, then the scoped context that code inside the request activated, such
+/// as the user, then the request span's exact trace, so the issue keeps exact span correlation.
+fn tower_issue_context(
+    input: &TowerRequestTelemetryInput,
+    events: &HttpRequestTelemetryEvents,
+    scoped: Option<TelemetryContext>,
+) -> Result<TelemetryContext, SdkError> {
     let mut trace = TelemetryTraceContext::new(&events.trace_id)
         .with_span_id(&events.span_id)
         .with_sampled(events.sampled);
@@ -733,24 +755,12 @@ fn tower_request_issue(
         trace = trace.with_parent_span_id(parent_span_id);
     }
     let context = merge_captured_contexts([
-        Some(base_context),
-        Some(TelemetryContext::new().with_trace(trace)),
+        Some(tower_base_context(None)?),
         input.context.clone(),
-    ])?
-    .unwrap_or_else(TelemetryContext::new);
-    let issue = bare_issue.with_metadata(metadata).with_context(context);
-
-    let request = IssueBreadcrumb::new(timestamp, "http.request")
-        .with_type("http")
-        .with_level("error")
-        .with_data(breadcrumb_data);
-    Ok(match breadcrumbs.lock() {
-        Ok(mut history) => {
-            history.push(request);
-            history.apply_to(issue)
-        }
-        Err(_poisoned) => issue.with_breadcrumb(request),
-    })
+        scoped,
+        Some(TelemetryContext::new().with_trace(trace)),
+    ])?;
+    Ok(context.unwrap_or_else(TelemetryContext::new))
 }
 
 fn tower_http_client_span(
