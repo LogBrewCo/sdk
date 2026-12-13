@@ -845,7 +845,6 @@
         "logbrew-hono/index.d.ts",
         "logbrew-nestjs/index.d.ts",
         "logbrew-express/index.d.ts",
-        "logbrew-vue/index.d.cts",
         "logbrew-vue/component-properties.d.ts",
         "logbrew-node/index.d.ts"
       ],
@@ -855,6 +854,7 @@
     },
     {
       "files": [
+        "logbrew-vue/index.d.cts",
         "logbrew-vue/index.d.ts"
       ],
       "rules": {
