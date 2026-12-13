@@ -71,7 +71,7 @@ function gated(target: Fake): Gated {
 function openingAt(target: Fake, open: () => void, elapsed: number): Platform {
   return {
     ...target.platform,
-    sleep: async (milliseconds) => {
+    sleep: async (milliseconds): Promise<void> => {
       await target.platform.sleep(milliseconds);
       if (target.platform.now() - start >= elapsed) {
         open();

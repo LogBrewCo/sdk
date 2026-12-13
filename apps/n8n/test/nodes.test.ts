@@ -54,7 +54,7 @@ function context(setup: Setup): Fields {
     getCredentials: async () => credentials,
     getInputData: () => Array.from({ length: setup.items ?? oneItem }, () => ({ json: {} })),
     getMode: () => setup.mode ?? "trigger",
-    getNodeParameter: (name: string, ...rest: readonly unknown[]) => {
+    getNodeParameter: (name: string, ...rest: readonly unknown[]): unknown => {
       const [fallback] = rest.toReversed();
       let value: unknown = setup.parameters;
       for (const key of name.split(".")) {

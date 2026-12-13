@@ -28,7 +28,7 @@ const { createAutomaticBrowserEventId, createFetchTransport } = require("@logbre
  */
 
 const DEFAULT_SDK_NAME = "logbrew-angular";
-const DEFAULT_SDK_VERSION = "0.1.8";
+const DEFAULT_SDK_VERSION = "0.1.9";
 const DEFAULT_MAX_RETRIES = 2;
 
 /** @type {InjectionToken<LogBrewAngularContext>} */
@@ -379,7 +379,9 @@ function createProvidedContext(options, injector) {
 function resolveDelegateErrorHandler(options) {
   const { delegateErrorHandler } = options;
   if (typeof delegateErrorHandler === "function") {
-    return { handleError: delegateErrorHandler };
+    const delegate = new ErrorHandler();
+    delegate.handleError = delegateErrorHandler;
+    return delegate;
   }
   return delegateErrorHandler;
 }

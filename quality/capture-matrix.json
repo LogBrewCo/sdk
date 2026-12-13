@@ -516,7 +516,7 @@
       },
       "method": "Angular 22 standalone app bootstrapped with JIT and zoneless change detection under happy-dom, with provideLogBrew, which installs @logbrew/browser with its fetch transport, breadcrumbs, and request spans, its ErrorHandler, injectLogBrew, and console capture; one HttpClient call under tracePropagationTargets and a click handler that throws twice",
       "probe": "tools/capture-matrix/probes/js/logbrew-angular",
-      "inputs": "0515e0e6c1b809326b0f40ad44068d0d302f7f25442eb676cc089383dac155e9"
+      "inputs": "7d3dbb10ecff6b637fefc26ad1f9eb5dd12cdaae54274d20a12d52e1736da2e4"
     },
     "js/logbrew-astro": {
       "share": 100.0,
@@ -731,7 +731,7 @@
       },
       "method": "Hono 5 app with the documented middleware, correlated request logging, request metrics, and request user; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-hono",
-      "inputs": "b3ad51234510f138873797dbb287d46f9f4b48b79efcfc7203b976187a1359a6"
+      "inputs": "0df763d5125c957378e0d9dc25047b2549acc3432a1e40e0a353bd376fa70757"
     },
     "js/logbrew-js": {
       "share": 100.0,

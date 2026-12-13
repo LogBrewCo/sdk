@@ -68,15 +68,17 @@ async function releaseClient(client, transport) {
  * @param {LogBrewHonoOptions} options
  * @param {unknown} error
  * @param {LogBrewHonoRuntimeContext} runtime
- * @returns {Promise<void>}
+ * @returns {Promise<boolean>}
  */
 async function notifyFailure(options, error, runtime) {
-  if (typeof options.onCaptureError === "function") {
-    try {
-      await options.onCaptureError(error, runtime);
-    } catch (callbackError) {
-      void callbackError;
-    }
+  if (typeof options.onCaptureError !== "function") {
+    return false;
+  }
+  try {
+    await options.onCaptureError(error, runtime);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -102,7 +104,7 @@ function setHeaderIfMissing(headers, name, value) {
 /**
  * @param {HonoContext} context
  * @param {LogBrewHonoTraceHeaders} traceHeaders
- * @returns {void}
+ * @returns {boolean}
  */
 function applyTraceHeaders(context, traceHeaders) {
   const headers = readField(readField(context, "res"), "headers");
@@ -111,8 +113,9 @@ function applyTraceHeaders(context, traceHeaders) {
     if (traceHeaders.tracestate !== undefined) {
       setHeaderIfMissing(headers, "tracestate", traceHeaders.tracestate);
     }
-  } catch (headerError) {
-    void headerError;
+    return true;
+  } catch {
+    return false;
   }
 }
 

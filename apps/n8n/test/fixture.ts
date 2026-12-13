@@ -203,7 +203,7 @@ function startFixture(): Fixture {
   });
   return {
     requests,
-    stop: async () => {
+    stop: async (): Promise<void> => {
       await server.stop(true);
     },
     url: `http://127.0.0.1:${String(server.port)}`,

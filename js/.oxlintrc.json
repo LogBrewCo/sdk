@@ -67,6 +67,7 @@
     "jsdoc/require-param-description": "off",
     "jsdoc/require-property-description": "off",
     "jsdoc/require-returns-description": "off",
+    "jsdoc/require-template-description": "off",
     "node/no-top-level-await": "off",
     "oxc/no-async-await": "off",
     "oxc/no-optional-chaining": "off",
