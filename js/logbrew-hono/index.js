@@ -1,7 +1,7 @@
 /* @ts-self-types="./index.d.ts" */
-import { createOutgoingTraceHeaders, getHeader, getRouteTemplate, getStatusCode, isClientError, isObjectLike, normalizeTracestate, readErrorStatus, readField, stripAnsi } from "./internal.js";
-import { createErrorEvent, createLogBrewHonoClient, createRequestEvent, createRequestLogEvent, createRequestMetricEvent, createRequestTraceContext, readLogBrewContext } from "./events.js";
 import { captureLogBrewLog, createNodeFetchTransport, getActiveLogBrewTrace, runWithLogBrewTrace, setLogBrewUser } from "@logbrew/node";
+import { createErrorEvent, createLogBrewHonoClient, createRequestEvent, createRequestLogEvent, createRequestMetricEvent, createRequestTraceContext, readLogBrewContext } from "./events.js";
+import { createOutgoingTraceHeaders, getHeader, getRouteTemplate, getStatusCode, isClientError, isObjectLike, normalizeTracestate, readErrorStatus, readField, stripAnsi } from "./internal.js";
 
 /**
  * @import { ErrorHandler, MiddlewareHandler, Next } from "hono"
@@ -388,5 +388,7 @@ const api = {
   logbrewMiddleware
 };
 
-export { createErrorEvent, createLogBrewHonoClient, createLogBrewHonoLogger, createRequestEvent, createRequestMetricEvent, getActiveLogBrewTrace, logbrewHonoErrorHandler, logbrewHonoMiddleware, logbrewMiddleware };
+export { createErrorEvent, createLogBrewHonoClient, createRequestEvent, createRequestMetricEvent } from "./events.js";
+export { getActiveLogBrewTrace } from "@logbrew/node";
+export { createLogBrewHonoLogger, logbrewHonoErrorHandler, logbrewHonoMiddleware, logbrewMiddleware };
 export default api;

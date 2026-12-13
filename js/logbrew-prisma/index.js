@@ -1,6 +1,6 @@
 /* @ts-self-types="./index.d.ts" */
-import { SdkError } from "@logbrew/sdk";
 import { captureLogBrewLog, databaseOperationWithLogBrewSpan } from "@logbrew/node";
+import { SdkError } from "@logbrew/sdk";
 
 /**
  * @import { DatabaseOperationWithLogBrewSpanOptions } from "@logbrew/node"

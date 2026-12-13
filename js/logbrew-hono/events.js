@@ -1,5 +1,5 @@
-import { createTraceparentRequestSpan, getHeader, getRequestMethod, getRequestPath, getRouteTemplate, getStatusCode, readField, slugify, statusCodeClass } from "./internal.js";
 import { createLogBrewNodeClient, createLogBrewTraceContext, getActiveLogBrewTrace, setLogBrewRequestSource } from "@logbrew/node";
+import { createTraceparentRequestSpan, getHeader, getRequestMethod, getRequestPath, getRouteTemplate, getStatusCode, readField, slugify, statusCodeClass } from "./internal.js";
 import { createIssueAttributesFromError } from "@logbrew/sdk";
 
 /**

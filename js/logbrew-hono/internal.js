@@ -1,5 +1,5 @@
-import { matchedRoutes } from "hono/route";
 import { createTraceContextHeaders, createTracestate, parseTracestate } from "@logbrew/sdk";
+import { matchedRoutes } from "hono/route";
 
 /**
  * @import { LogBrewTraceContext } from "@logbrew/node"

@@ -619,6 +619,7 @@
         "logbrew-*/*.cjs",
         "logbrew-express/test/*.cjs",
         "logbrew-angular/test/*.cjs",
+        "logbrew-prisma/test/*.cjs",
         "logbrew-vue/test/*.cjs",
         "logbrew-js/examples/*.cjs"
       ],
@@ -755,6 +756,7 @@
     {
       "files": [
         "logbrew-astro/test/preload.js",
+        "logbrew-hono/test/hono.test.js",
         "logbrew-hono/test/preload.js",
         "logbrew-nuxt/test/*.js",
         "logbrew-js/examples/*",
