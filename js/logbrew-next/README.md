@@ -435,15 +435,15 @@ browser's own performance entries and adds no dependency. Pass
 
 ## Automated Browsers
 
-A client from `createLogBrewNextBrowserClient()` sends no route spans and no
-Web Vitals from an automated browser, so test runs, uptime checks, and crawlers
-do not count as page views or move your Web Vitals. A browser is automated when
-`navigator.webdriver` is `true`, as under Playwright, Puppeteer, Selenium, or
-another WebDriver client, or when its client hint brands name a headless
-browser or no browser. There, `captureNextNavigation()` returns `undefined`.
-Errors and logs from that browser still go out with the route template. The
-check reads only `navigator.webdriver` and the client hint brands. It never
-reads the user-agent string.
+A client from `createLogBrewNextBrowserClient()` sends no route spans and no Web
+Vitals from an automated browser, so automation scripts, uptime checks, and
+crawlers do not count as page views or move your Web Vitals. A browser is
+automated when `navigator.webdriver` is `true`, as under Playwright, Puppeteer,
+Selenium, or another WebDriver client, or when its client hint brands name a
+headless browser or no browser. There, `captureNextNavigation()` returns
+`undefined`. Errors and logs from that browser still go out with the route
+template. The check reads only `navigator.webdriver` and the client hint brands.
+It never reads the user-agent string.
 
 To keep route spans and Web Vitals from automated browsers, for example for
 synthetic monitoring, set `captureAutomatedBrowsers: true`:

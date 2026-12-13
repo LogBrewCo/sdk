@@ -49,7 +49,7 @@ Lifecycle delivery never uses `sendBeacon`, a custom transport, or a fetch trans
 
 ## Automated Browsers
 
-Test runs, uptime checks, and crawlers that open your pages in a browser do not count as visits and do not move your Web Vitals. A handle from `installLogBrewBrowser()` sends no page views and no Web Vitals from an automated browser. A browser is automated when `navigator.webdriver` is `true`, as under Playwright, Puppeteer, Selenium, or another WebDriver client, or when its client hint brands name a headless browser or no browser. Errors, logs, actions, and network spans from that browser still go out. The check reads only `navigator.webdriver` and the client hint brands. It never reads the user-agent string.
+Automation scripts, uptime checks, and crawlers that open your pages in a browser do not count as visits and do not move your Web Vitals. A handle from `installLogBrewBrowser()` sends no page views and no Web Vitals from an automated browser. A browser is automated when `navigator.webdriver` is `true`, as under Playwright, Puppeteer, Selenium, or another WebDriver client, or when its client hint brands name a headless browser or no browser. Errors, logs, actions, and network spans from that browser still go out. The check reads only `navigator.webdriver` and the client hint brands. It never reads the user-agent string.
 
 To keep page views and Web Vitals from automated browsers, for example for synthetic monitoring, set `captureAutomatedBrowsers: true`:
 
