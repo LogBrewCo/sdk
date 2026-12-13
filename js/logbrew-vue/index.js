@@ -1,3 +1,4 @@
+/* @ts-self-types="./index.d.ts" */
 import { LogBrewClient, SdkError, createIssueAttributesFromError } from "@logbrew/sdk";
 import { createAutomaticBrowserEventId, createFetchTransport } from "@logbrew/browser";
 import { createRandomTraceparent, createTracedFetch, shouldPropagateTraceparent as shouldPropagate } from "./trace-fetch.js";
@@ -27,7 +28,7 @@ import { inject } from "vue";
  */
 
 const DEFAULT_SDK_NAME = "logbrew-vue";
-const DEFAULT_SDK_VERSION = "0.1.6";
+const DEFAULT_SDK_VERSION = "0.1.7";
 const DEFAULT_MAX_RETRIES = 2;
 
 /** @type {InjectionKey<LogBrewVueContext>} */
