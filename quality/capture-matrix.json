@@ -731,7 +731,7 @@
       },
       "method": "Hono 5 app with the documented middleware, correlated request logging, request metrics, and request user; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-hono",
-      "inputs": "3ae0ab6a13fb783f10fc2a0a22540e159b1f477dd029d0c8c56de4943444b445"
+      "inputs": "c3a36f56352a9b8e67aa254b29cba9268b22cd716094663fea90f8e0e7011983"
     },
     "js/logbrew-js": {
       "share": 100.0,
@@ -1066,7 +1066,7 @@
       },
       "method": "Vue 3 app mounted under happy-dom with createLogBrewVuePlugin, which installs @logbrew/browser with its fetch transport, breadcrumbs, and request spans, plus $logbrew and console capture; one API call through window.fetch under tracePropagationTargets and a click handler that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-vue",
-      "inputs": "db23de81a4e5ef9141ffd6af295426db9786f1950d59df6fe8703f5eba26eff4"
+      "inputs": "126ed34c243c89db09589194749da4e4ffa877093b117369a544a23e98d0b1e0"
     },
     "kotlin/logbrew-kotlin": {
       "share": 100.0,

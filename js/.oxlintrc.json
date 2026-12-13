@@ -637,6 +637,8 @@
         "logbrew-*/index.d.cts",
         "logbrew-*/index.d.ts",
         "logbrew-*/index.js",
+        "logbrew-hono/npm.d.ts",
+        "logbrew-vue/npm.d.ts",
         "logbrew-js/vite-release-artifacts.d.cts",
         "logbrew-js/vite-release-artifacts.d.ts",
         "logbrew-js/vite-release-artifacts.js",
@@ -856,9 +858,10 @@
     },
     {
       "files": [
-        "logbrew-hono/index.d.ts",
+        "logbrew-hono/index.d.cts",
+        "logbrew-hono/npm.d.ts",
         "logbrew-vue/index.d.cts",
-        "logbrew-vue/index.d.ts"
+        "logbrew-vue/npm.d.ts"
       ],
       "rules": {
         "typescript/triple-slash-reference": ["error", { "path": "always" }]
@@ -941,7 +944,6 @@
         "logbrew-bullmq/index.d.cts",
         "logbrew-bullmq/index.d.ts",
         "logbrew-vue/index.cjs",
-        "logbrew-vue/index.d.cts",
         "logbrew-vue/index.d.ts",
         "logbrew-vue/index.js"
       ],

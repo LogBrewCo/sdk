@@ -14,7 +14,6 @@
  * @module
  */
 
-/// <reference path="./context-variables.d.ts" />
 import type { Context, ErrorHandler, MiddlewareHandler } from "hono";
 import type { IssueAttributes, LogAttributes, LogBrewClient, MetricAttributes, SpanAttributes, TelemetryContext, Transport, TransportResponse } from "@logbrew/sdk";
 import type { LogBrewLogInput, LogBrewTraceContext, LogBrewUserOptions, NodeFetchTransportConfig } from "@logbrew/node";

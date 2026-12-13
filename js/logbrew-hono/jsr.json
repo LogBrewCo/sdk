@@ -8,6 +8,6 @@
     "hono": "npm:hono@^5.0.0"
   },
   "publish": {
-    "exclude": ["examples", "test", "*.cjs", "*.d.cts", "bunfig.toml", "tsconfig.json"]
+    "exclude": ["context-variables.d.ts", "examples", "npm.d.ts", "test", "*.cjs", "*.d.cts", "bunfig.toml", "tsconfig.json"]
   }
 }
