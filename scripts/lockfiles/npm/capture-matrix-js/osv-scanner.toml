@@ -1,0 +1,29 @@
+# Reviewed exceptions for advisories in the capture matrix test dependencies.
+#
+# Each advisory below has 2 ranges per package: a 4.x range with a fix, and a
+# 3.x range that GitHub bounds at "< 4.0.0". The OSV record keeps that bound
+# only in database_specific.last_known_affected_version_range, which
+# osv-scanner does not read, so the 3.x range has no end and matches
+# nuxt 4.7.1 and @nuxt/nitro-server 4.7.1. Both are above each 4.x fix.
+# Remove an entry when its OSV record ends the 3.x range. If this lockfile
+# moves below a fixed version, remove the entry and update the dependency.
+
+[[IgnoredVulns]]
+id = "GHSA-96x6-fvhx-49hg"
+effectiveUntil = 2027-03-13T00:00:00Z
+reason = "nuxt 4.7.1 is not affected. The 4.x range ends at the 4.6.4 fix, and GitHub bounds the 3.x range at < 4.0.0."
+
+[[IgnoredVulns]]
+id = "GHSA-f3x9-2chm-73c8"
+effectiveUntil = 2027-03-13T00:00:00Z
+reason = "nuxt 4.7.1 and @nuxt/nitro-server 4.7.1 are not affected. The 4.x ranges end at the 4.6.4 fix, and GitHub bounds the 3.x ranges at < 4.0.0."
+
+[[IgnoredVulns]]
+id = "GHSA-hf59-9xwc-2g4p"
+effectiveUntil = 2027-03-13T00:00:00Z
+reason = "nuxt 4.7.1 and @nuxt/nitro-server 4.7.1 are not affected. The 4.x ranges end at the 4.6.4 fix, and GitHub bounds the 3.x ranges at < 4.0.0."
+
+[[IgnoredVulns]]
+id = "GHSA-vjh5-4x84-xrqp"
+effectiveUntil = 2027-03-13T00:00:00Z
+reason = "nuxt 4.7.1 and @nuxt/nitro-server 4.7.1 are not affected. The 4.x ranges end at the 4.6.2 fix, and GitHub bounds the 3.x ranges at < 4.0.0."
