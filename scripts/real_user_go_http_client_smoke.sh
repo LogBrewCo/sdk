@@ -327,7 +327,8 @@ func TestInstalledHTTPClientCorrelation(t *testing.T) {
 GO
 
 go test -race -run '^TestInstalledHTTPClientCorrelation$' -count=1
-go list -m all | grep -q '^github.com/LogBrewCo/sdk/go/logbrew v0.1.0$'
+modules="$(go list -m all)"
+grep -q '^github.com/LogBrewCo/sdk/go/logbrew v0.1.0$' <<<"$modules"
 go mod verify
 
 echo "go HTTP client installed-module smoke ok: version=v0.1.0 sha256=$module_digest targetRequests=4 intakeRequests=1 spans=3 processExit=true"
