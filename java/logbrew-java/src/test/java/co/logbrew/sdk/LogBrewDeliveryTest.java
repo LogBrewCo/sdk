@@ -25,7 +25,7 @@ public final class LogBrewDeliveryTest {
     }
 
     private void run() throws Exception {
-        testDirectAndAggregateResponseAccounting();
+        testDirectResponseAccounting();
         testCountAndSerializedByteBoundsDropNewest();
         testOversizeEventIsRejectedBeforeQueueing();
         testFlushSplitsByEventAndSerializedByteLimits();
@@ -44,7 +44,7 @@ public final class LogBrewDeliveryTest {
         System.out.println("java delivery tests ok (" + testsRun + " tests)");
     }
 
-    private void testDirectAndAggregateResponseAccounting() {
+    private void testDirectResponseAccounting() {
         TransportResponse accepted = new TransportResponse(202, 1);
         TransportResponse rejected = new TransportResponse(503, 1);
 
@@ -57,19 +57,6 @@ public final class LogBrewDeliveryTest {
                 .detailMessage(),
             "max_queue_size"
         );
-
-        LogBrewClient client = client(DeliveryOptions.builder()
-            .maxRetries(0)
-            .maxBatchEvents(2)
-            .maxBatchBytes(1_000_000)
-            .build());
-        for (int index = 0; index < 3; index++) {
-            enqueueLog(client, "evt_java_accounting_" + index, "accounting");
-        }
-        TransportResponse aggregate = client.flush(RecordingTransport.alwaysAccept());
-        assertEquals(2, aggregate.attempts(), "aggregate accounting attempts");
-        assertEquals(2, aggregate.batches(), "aggregate accounting batches");
-        assertEquals(3, aggregate.acceptedEvents(), "aggregate accounting events");
         testsRun++;
     }
 

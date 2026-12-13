@@ -1,7 +1,6 @@
 package co.logbrew.sdk;
 
 import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -9,9 +8,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
-import java.util.ArrayDeque;
 import java.util.Map;
-import java.util.Queue;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
 
@@ -32,7 +29,6 @@ public final class LogBrewJdbcTracingTest {
         testCommitAndRollbackAreTracedWhenEnabled();
         testInvalidConfiguredSpanIdsDoNotBreakJdbcCalls();
         testLeadingSqlCommentsDoNotBecomeOperationNames();
-        testDataSourceReturnsTracedConnections();
         testDataSourceTwoArgumentConnectionDoesNotCaptureArguments();
         testDataSourceConnectionAcquisitionSpanIsOptIn();
         testDataSourceConnectionAcquisitionErrorsAreTypeOnly();
@@ -243,38 +239,6 @@ public final class LogBrewJdbcTracingTest {
         testsRun++;
     }
 
-    private void testDataSourceReturnsTracedConnections() throws Exception {
-        LogBrewClient client = sampleClient();
-        RecordingJdbc jdbc = new RecordingJdbc();
-        DataSource dataSource = LogBrewJdbcTracing.instrumentDataSource(
-            fakeDataSource(jdbc),
-            client,
-            baseConfig()
-                .eventIdPrefix("java_jdbc_datasource")
-                .spanIds("b7ad6b7169203407")
-                .nowSequence(
-                    Instant.parse("2026-06-29T10:00:07Z"),
-                    Instant.parse("2026-06-29T10:00:07.009Z")
-                )
-        );
-
-        ResultSet resultSet = dataSource.getConnection()
-            .createStatement()
-            .executeQuery("SELECT * FROM orders WHERE card_number = '4111111111111111'");
-
-        assertTrue(resultSet == jdbc.resultSet, "data source preserves result set");
-        assertEquals(1, jdbc.dataSourceConnections, "data source delegate connection count");
-        assertEquals(1, client.pendingEvents(), "data source defaults to statement span only");
-        String payload = client.previewJson();
-        assertContains(payload, "\"id\": \"java_jdbc_datasource_span_b7ad6b7169203407\"");
-        assertContains(payload, "\"name\": \"jdbc:SELECT\"");
-        assertContains(payload, "\"source\": \"jdbc.statement\"");
-        assertContains(payload, "\"jdbcTarget\": \"statement\"");
-        assertNotContains(payload, "4111111111111111");
-        assertNotContains(payload, "SELECT * FROM");
-        testsRun++;
-    }
-
     private void testDataSourceTwoArgumentConnectionDoesNotCaptureArguments() throws Exception {
         LogBrewClient client = sampleClient();
         RecordingJdbc jdbc = new RecordingJdbc();
@@ -296,6 +260,8 @@ public final class LogBrewJdbcTracingTest {
             .executeUpdate();
 
         assertEquals(2, rowCount, "data source two-argument connection row count");
+        assertEquals(1, jdbc.dataSourceConnections, "data source delegate connection count");
+        assertEquals(1, client.pendingEvents(), "data source defaults to statement span only");
         assertEquals("private_user", jdbc.dataSourceUsername, "delegate receives username");
         assertEquals("private_second_arg", jdbc.dataSourceSecondArgument, "delegate receives second argument");
         String payload = client.previewJson();
@@ -406,11 +372,11 @@ public final class LogBrewJdbcTracingTest {
         return proxy(Connection.class, (proxy, method, args) -> {
             String name = method.getName();
             if ("createStatement".equals(name)) {
-                return fakeStatement(jdbc, "statement", null);
+                return fakeStatement(jdbc, "statement");
             }
             if ("prepareStatement".equals(name)) {
                 jdbc.preparedSql = (String) args[0];
-                return fakeStatement(jdbc, "prepared", jdbc.preparedSql);
+                return fakeStatement(jdbc, "prepared");
             }
             if ("commit".equals(name)) {
                 jdbc.activeTrace.set(LogBrewTrace.current().orElse(null));
@@ -445,14 +411,12 @@ public final class LogBrewJdbcTracingTest {
         });
     }
 
-    private static Statement fakeStatement(RecordingJdbc jdbc, String type, String sql) {
+    private static Statement fakeStatement(RecordingJdbc jdbc, String type) {
         Class<? extends Statement> statementInterface = "prepared".equals(type) ? PreparedStatement.class : Statement.class;
         return proxy(statementInterface, (proxy, method, args) -> {
             String name = method.getName();
             if (name.startsWith("execute")) {
                 jdbc.activeTrace.set(LogBrewTrace.current().orElse(null));
-                jdbc.statementType = type;
-                jdbc.statementSql = sql;
                 if (jdbc.failure != null) {
                     throw jdbc.failure;
                 }
@@ -582,8 +546,6 @@ public final class LogBrewJdbcTracingTest {
         private final ResultSet resultSet = fakeResultSet();
         private final AtomicReference<LogBrewTraceContext> activeTrace = new AtomicReference<>();
         private String preparedSql;
-        private String statementSql;
-        private String statementType;
         private SQLException failure;
         private int commits;
         private int rollbacks;

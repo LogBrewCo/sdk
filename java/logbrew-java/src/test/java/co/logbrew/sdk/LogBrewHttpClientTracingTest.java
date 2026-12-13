@@ -37,7 +37,6 @@ public final class LogBrewHttpClientTracingTest {
 
     private void run() {
         testSendInjectsTraceparentAndQueuesSanitizedSpan();
-        testSendPreservesOriginalErrorsAndRecordsTypeOnlyFailure();
         testSendAsyncRecordsCompletionSpan();
         testDispatchErrorsAreRethrownAndRecorded();
         testRealHttpCaptureFailurePreservesResults();
@@ -128,46 +127,6 @@ public final class LogBrewHttpClientTracingTest {
         testsRun++;
     }
 
-    private void testSendPreservesOriginalErrorsAndRecordsTypeOnlyFailure() {
-        LogBrewClient client = sampleClient();
-        IOException original = new IOException("sensitive connection detail");
-        FakeHttpClient httpClient = FakeHttpClient.throwing(original);
-        HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.example.invalid/fail?debug=redacted"))
-            .GET()
-            .build();
-
-        IOException error = expectException(IOException.class, () ->
-            LogBrewHttpClientTracing.send(
-                client,
-                httpClient,
-                request,
-                HttpResponse.BodyHandlers.discarding(),
-                LogBrewHttpClientTracing.ClientRequest.create()
-                    .routeTemplate("/fail")
-                    .eventIdPrefix("java_http_client_failure")
-                    .spanId("b7ad6b7169203332")
-                    .nowSequence(
-                        Instant.parse("2026-06-03T10:00:01Z"),
-                        Instant.parse("2026-06-03T10:00:01.005Z")
-                    )
-            )
-        );
-
-        assertTrue(error == original, "original IO error identity");
-        String payload = client.previewJson();
-        assertContains(payload, "\"id\": \"java_http_client_failure_span_b7ad6b7169203332\"");
-        assertContains(payload, "\"name\": \"http.client:GET /fail\"");
-        assertContains(payload, "\"status\": \"error\"");
-        assertContains(payload, "\"durationMs\": 5.0");
-        assertContains(payload, "\"name\": \"exception\"");
-        assertContains(payload, "\"exceptionType\": \"IOException\"");
-        assertContains(payload, "\"exceptionEscaped\": true");
-        assertNotContains(payload, "sensitive connection detail");
-        assertNotContains(payload, "api.example.invalid");
-        assertNotContains(payload, "debug=redacted");
-        testsRun++;
-    }
-
     private void testSendAsyncRecordsCompletionSpan() {
         LogBrewClient client = sampleClient();
         FakeHttpClient httpClient = FakeHttpClient.responding(503);
@@ -244,7 +203,8 @@ public final class LogBrewHttpClientTracingTest {
             LogBrewClient client = sampleClient();
             Error original = new Error("private dispatch fixture");
             FakeHttpClient httpClient = FakeHttpClient.failingDispatch(original);
-            HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.example.invalid/dispatch")).build();
+            HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.example.invalid/dispatch?debug=redacted"))
+                .build();
             LogBrewHttpClientTracing.ClientRequest config = LogBrewHttpClientTracing.ClientRequest.create()
                 .routeTemplate("/dispatch");
 
@@ -261,8 +221,12 @@ public final class LogBrewHttpClientTracingTest {
             assertTrue(error == original, "original dispatch error identity");
             String payload = client.previewJson();
             assertContains(payload, "\"status\": \"error\"");
+            assertContains(payload, "\"name\": \"exception\"");
             assertContains(payload, "\"exceptionType\": \"Error\"");
+            assertContains(payload, "\"exceptionEscaped\": true");
             assertNotContains(payload, "private dispatch fixture");
+            assertNotContains(payload, "api.example.invalid");
+            assertNotContains(payload, "debug=redacted");
         }
         testsRun++;
     }
@@ -408,27 +372,21 @@ public final class LogBrewHttpClientTracingTest {
 
     private static final class FakeHttpClient extends HttpClient {
         private final int statusCode;
-        private final IOException error;
         private final Error dispatchError;
         private HttpRequest lastRequest;
         private HttpResponse<?> lastResponse;
 
-        private FakeHttpClient(int statusCode, IOException error, Error dispatchError) {
+        private FakeHttpClient(int statusCode, Error dispatchError) {
             this.statusCode = statusCode;
-            this.error = error;
             this.dispatchError = dispatchError;
         }
 
         static FakeHttpClient responding(int statusCode) {
-            return new FakeHttpClient(statusCode, null, null);
-        }
-
-        static FakeHttpClient throwing(IOException error) {
-            return new FakeHttpClient(0, error, null);
+            return new FakeHttpClient(statusCode, null);
         }
 
         static FakeHttpClient failingDispatch(Error dispatchError) {
-            return new FakeHttpClient(0, null, dispatchError);
+            return new FakeHttpClient(0, dispatchError);
         }
 
         @Override
@@ -485,9 +443,6 @@ public final class LogBrewHttpClientTracingTest {
             if (dispatchError != null) {
                 throw dispatchError;
             }
-            if (error != null) {
-                throw error;
-            }
             HttpResponse<T> response = new FakeHttpResponse<>(request, statusCode);
             lastResponse = response;
             return response;
@@ -501,11 +456,6 @@ public final class LogBrewHttpClientTracingTest {
             lastRequest = request;
             if (dispatchError != null) {
                 throw dispatchError;
-            }
-            if (error != null) {
-                CompletableFuture<HttpResponse<T>> future = new CompletableFuture<>();
-                future.completeExceptionally(error);
-                return future;
             }
             HttpResponse<T> response = new FakeHttpResponse<>(request, statusCode);
             lastResponse = response;

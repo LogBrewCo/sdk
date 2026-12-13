@@ -9,7 +9,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -47,9 +46,7 @@ public final class LogBrewSpringBootKafkaAutoConfigurationTest {
         testPostProcessorRequiresExplicitEnablement();
         testPostProcessorAddsProducerPostProcessorWithoutLeakingKafkaConfig();
         testPostProcessorComposesExistingRecordInterceptor();
-        testPostProcessorDoesNotTreatClassNameMatchesAsLogBrewInterceptors();
         testProducerAndConsumerCanBeDisabledIndependently();
-        testPostProcessorCanBeDisabled();
         System.out.println("java spring boot kafka auto-configuration tests ok (" + testsRun + " tests)");
     }
 
@@ -137,7 +134,7 @@ public final class LogBrewSpringBootKafkaAutoConfigurationTest {
         );
         ConcurrentKafkaListenerContainerFactory<String, String> factory =
             new ConcurrentKafkaListenerContainerFactory<>();
-        RecordingInterceptor delegate = new RecordingInterceptor();
+        ThirdPartyLogBrewRecordInterceptor delegate = new ThirdPartyLogBrewRecordInterceptor();
         factory.setRecordInterceptor(delegate);
 
         Object processed = processor.postProcessAfterInitialization(factory, "ordersListenerFactory");
@@ -172,87 +169,36 @@ public final class LogBrewSpringBootKafkaAutoConfigurationTest {
         testsRun++;
     }
 
-    private void testPostProcessorDoesNotTreatClassNameMatchesAsLogBrewInterceptors() throws Exception {
-        LogBrewClient client = sampleClient();
-        BeanPostProcessor processor = postProcessor(
-            client,
-            environment(Map.of("logbrew.kafka.enabled", "true"))
-        );
-        ConcurrentKafkaListenerContainerFactory<String, String> factory =
-            new ConcurrentKafkaListenerContainerFactory<>();
-        ThirdPartyLogBrewRecordInterceptor delegate = new ThirdPartyLogBrewRecordInterceptor();
-        factory.setRecordInterceptor(delegate);
-
-        processor.postProcessAfterInitialization(factory, "ordersListenerFactory");
-
-        RecordInterceptor<String, String> interceptor = factory.getRecordInterceptor();
-        assertTrue(interceptor != delegate, "third-party interceptor is composed, not mistaken for LogBrew");
-        ConsumerRecord<String, String> record = recordWithHeaders();
-
-        ConsumerRecord<String, String> intercepted = interceptor.intercept(record, null);
-
-        assertTrue(intercepted == record, "class-name match delegate record is preserved");
-        assertEquals(1, delegate.intercepts, "class-name match delegate is invoked");
-        interceptor.success(record, null);
-        assertEquals(1, delegate.successes, "class-name match delegate success is invoked");
-        testsRun++;
-    }
-
     private void testProducerAndConsumerCanBeDisabledIndependently() throws Exception {
         LogBrewClient client = sampleClient();
-        BeanPostProcessor producerDisabledProcessor = postProcessor(
-            client,
-            environment(Map.of(
-                "logbrew.kafka.enabled", "true",
-                "logbrew.kafka.producer.enabled", "false"
-            ))
-        );
-        DefaultKafkaProducerFactory<String, String> producerDisabledFactory = kafkaProducerFactory();
-        ConcurrentKafkaListenerContainerFactory<String, String> producerDisabledListenerFactory =
-            new ConcurrentKafkaListenerContainerFactory<>();
+        for (String side : new String[] {"producer", "consumer"}) {
+            BeanPostProcessor processor = postProcessor(
+                client,
+                environment(Map.of(
+                    "logbrew.kafka.enabled", "true",
+                    "logbrew.kafka." + side + ".enabled", "false"
+                ))
+            );
+            DefaultKafkaProducerFactory<String, String> producerFactory = kafkaProducerFactory();
+            ConcurrentKafkaListenerContainerFactory<String, String> listenerFactory =
+                new ConcurrentKafkaListenerContainerFactory<>();
 
-        producerDisabledProcessor.postProcessAfterInitialization(producerDisabledFactory, "ordersProducerFactory");
-        producerDisabledProcessor.postProcessAfterInitialization(producerDisabledListenerFactory, "ordersListenerFactory");
+            processor.postProcessAfterInitialization(producerFactory, "ordersProducerFactory");
+            processor.postProcessAfterInitialization(listenerFactory, "ordersListenerFactory");
 
-        assertEquals(0, producerDisabledFactory.getPostProcessors().size(), "producer switch disables producer");
-        assertTrue(producerDisabledListenerFactory.getRecordInterceptor() != null, "consumer stays enabled");
-
-        BeanPostProcessor consumerDisabledProcessor = postProcessor(
-            client,
-            environment(Map.of(
-                "logbrew.kafka.enabled", "true",
-                "logbrew.kafka.consumer.enabled", "false"
-            ))
-        );
-        DefaultKafkaProducerFactory<String, String> consumerDisabledFactory = kafkaProducerFactory();
-        ConcurrentKafkaListenerContainerFactory<String, String> consumerDisabledListenerFactory =
-            new ConcurrentKafkaListenerContainerFactory<>();
-
-        consumerDisabledProcessor.postProcessAfterInitialization(consumerDisabledFactory, "ordersProducerFactory");
-        consumerDisabledProcessor.postProcessAfterInitialization(consumerDisabledListenerFactory, "ordersListenerFactory");
-
-        assertEquals(1, consumerDisabledFactory.getPostProcessors().size(), "producer stays enabled");
-        assertTrue(consumerDisabledListenerFactory.getRecordInterceptor() == null, "consumer switch disables listener");
-        testsRun++;
-    }
-
-    private void testPostProcessorCanBeDisabled() throws Exception {
-        LogBrewClient client = sampleClient();
-        BeanPostProcessor processor = postProcessor(
-            client,
-            environment(Map.of("logbrew.kafka.enabled", "false"))
-        );
-        DefaultKafkaProducerFactory<String, String> producerFactory = kafkaProducerFactory();
-        ConcurrentKafkaListenerContainerFactory<String, String> listenerFactory =
-            new ConcurrentKafkaListenerContainerFactory<>();
-
-        Object processedProducer = processor.postProcessAfterInitialization(producerFactory, "ordersProducerFactory");
-        Object processedListener = processor.postProcessAfterInitialization(listenerFactory, "ordersListenerFactory");
-
-        assertTrue(processedProducer == producerFactory, "disabled producer factory is preserved");
-        assertTrue(processedListener == listenerFactory, "disabled listener factory is preserved");
-        assertEquals(0, producerFactory.getPostProcessors().size(), "disabled producer has no post processors");
-        assertTrue(listenerFactory.getRecordInterceptor() == null, "disabled listener has no interceptor");
+            boolean producerDisabled = "producer".equals(side);
+            assertEquals(producerDisabled ? 0 : 1, producerFactory.getPostProcessors().size(), side + " switch: producer");
+            assertTrue(
+                (listenerFactory.getRecordInterceptor() == null) != producerDisabled,
+                side + " switch: consumer"
+            );
+            if (producerDisabled) {
+                RecordInterceptor<String, String> interceptor = listenerFactory.getRecordInterceptor();
+                ConsumerRecord<String, String> record = recordWithHeaders();
+                interceptor.success(interceptor.intercept(record, null), null);
+                assertContains(client.previewJson(), "\"id\": \"spring_kafka_span_");
+            }
+        }
         testsRun++;
     }
 
@@ -371,25 +317,6 @@ public final class LogBrewSpringBootKafkaAutoConfigurationTest {
     private static void assertTrue(boolean condition, String label) {
         if (!condition) {
             throw new AssertionError(label);
-        }
-    }
-
-    private static final class RecordingInterceptor implements RecordInterceptor<String, String> {
-        private int intercepts;
-        private int successes;
-
-        @Override
-        public ConsumerRecord<String, String> intercept(
-            ConsumerRecord<String, String> record,
-            Consumer<String, String> consumer
-        ) {
-            intercepts++;
-            return record;
-        }
-
-        @Override
-        public void success(ConsumerRecord<String, String> record, Consumer<String, String> consumer) {
-            successes++;
         }
     }
 

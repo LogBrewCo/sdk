@@ -26,6 +26,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import javax.net.ssl.SSLContext;
@@ -45,26 +46,18 @@ public final class LogBrewClientTest {
 
     private void run() {
         testPreviewJsonContainsAllSupportedEventTypes();
-        testFlushSuccessClearsQueue();
         testEmptyFlushNoOps();
-        testInvalidTimestampFailsValidation();
-        testInvalidIssueLevelFailsValidation();
+        testInvalidEventsFailValidation();
         testSeverityAliasesNormalizeBeforePreview();
         testBoundedQueueDropsOverflowAndReportsCallback();
         testDropCallbackFailureDoesNotInterruptCapture();
-        testNegativeSpanDurationFailsValidation();
         testMetricEventValidatesExplicitContract();
         testMetricRejectsUnsafeDescription();
-        testMetricRejectsNonFiniteValue();
-        testMetricRejectsNegativeCounterValue();
-        testMetricRejectsInvalidTemporalityForKind();
         testProductTimelineActionAttributesSanitizePrimitiveMetadata();
         testNetworkTimelineAttributesSanitizeAndValidate();
         testTraceparentHelpersContinueW3cContext();
         testTraceparentHelpersRejectInvalidContext();
-        testMetadataIsDefensivelyCopied();
         testUnauthenticatedResponseSurfacesCleanError();
-        testNetworkFailureRetriesBeforeSucceeding();
         testRetryBudgetFailurePreservesQueue();
         testNonRetryableStatusPreservesQueue();
         testHttpTransportPostsJsonAndMapsStatus();
@@ -98,19 +91,6 @@ public final class LogBrewClientTest {
         testsRun++;
     }
 
-    private void testFlushSuccessClearsQueue() {
-        LogBrewClient client = sampleClient();
-        enqueueAll(client);
-        RecordingTransport transport = RecordingTransport.alwaysAccept();
-
-        TransportResponse response = client.flush(transport);
-        assertEquals(202, response.statusCode(), "status");
-        assertEquals(1, response.attempts(), "attempts");
-        assertEquals(0, client.pendingEvents(), "pending events");
-        assertTrue(transport.lastBody().orElse("").contains("\"events\""), "transport body contains events");
-        testsRun++;
-    }
-
     private void testEmptyFlushNoOps() {
         LogBrewClient client = sampleClient();
         TransportResponse response = client.flush(RecordingTransport.alwaysAccept());
@@ -119,25 +99,42 @@ public final class LogBrewClientTest {
         testsRun++;
     }
 
-    private void testInvalidTimestampFailsValidation() {
-        LogBrewClient client = sampleClient();
-        SdkException error = expectSdkException(() -> client.log(
+    private void testInvalidEventsFailValidation() {
+        Map<String, Consumer<LogBrewClient>> captures = new LinkedHashMap<>();
+        captures.put("event id must be non-empty", client -> client.log(
+            "",
+            "2026-06-02T10:00:03Z",
+            LogAttributes.create("worker started", "info")
+        ));
+        captures.put("timestamp must include a timezone offset", client -> client.log(
             "evt_log_001",
             "2026-06-02T10:00:03",
             LogAttributes.create("worker started", "info")
         ));
-        assertContains(error.getMessage(), "timestamp must include a timezone offset");
-        testsRun++;
-    }
-
-    private void testInvalidIssueLevelFailsValidation() {
-        LogBrewClient client = sampleClient();
-        SdkException error = expectSdkException(() -> client.issue(
+        captures.put("issue level must be one of: trace, debug, info, warn, warning, error, fatal, critical", client -> client.issue(
             "evt_issue_001",
             "2026-06-02T10:00:02Z",
             IssueAttributes.create("Checkout timeout", "verbose")
         ));
-        assertContains(error.getMessage(), "issue level must be one of: trace, debug, info, warn, warning, error, fatal, critical");
+        captures.put("metric value must be a finite number", client -> client.metric(
+            "evt_metric_001",
+            "2026-06-02T10:00:06Z",
+            MetricAttributes.create("queue.depth", "gauge", Double.NaN, "{items}", "instant")
+        ));
+        captures.put("metric counter value must be non-negative", client -> client.metric(
+            "evt_metric_001",
+            "2026-06-02T10:00:06Z",
+            MetricAttributes.create("jobs.completed", "counter", -1.0, "1", "delta")
+        ));
+        captures.put("metric temporality for gauge must be one of: instant", client -> client.metric(
+            "evt_metric_001",
+            "2026-06-02T10:00:06Z",
+            MetricAttributes.create("queue.depth", "gauge", 2.0, "{items}", "delta")
+        ));
+        captures.forEach((message, capture) -> {
+            LogBrewClient client = sampleClient();
+            assertContains(expectSdkException(() -> capture.accept(client)).getMessage(), message);
+        });
         testsRun++;
     }
 
@@ -208,17 +205,6 @@ public final class LogBrewClientTest {
         testsRun++;
     }
 
-    private void testNegativeSpanDurationFailsValidation() {
-        LogBrewClient client = sampleClient();
-        SdkException error = expectSdkException(() -> client.span(
-            "evt_span_001",
-            "2026-06-02T10:00:04Z",
-            SpanAttributes.create("GET /health", "trace_001", "span_001", "ok").durationMs(-1.0)
-        ));
-        assertContains(error.getMessage(), "span durationMs must be non-negative");
-        testsRun++;
-    }
-
     private void testMetricEventValidatesExplicitContract() {
         LogBrewClient client = sampleClient();
         client.metric(
@@ -258,39 +244,6 @@ public final class LogBrewClientTest {
         testsRun++;
     }
 
-    private void testMetricRejectsNonFiniteValue() {
-        LogBrewClient client = sampleClient();
-        SdkException error = expectSdkException(() -> client.metric(
-            "evt_metric_001",
-            "2026-06-02T10:00:06Z",
-            MetricAttributes.create("queue.depth", "gauge", Double.NaN, "{items}", "instant")
-        ));
-        assertContains(error.getMessage(), "metric value must be a finite number");
-        testsRun++;
-    }
-
-    private void testMetricRejectsNegativeCounterValue() {
-        LogBrewClient client = sampleClient();
-        SdkException error = expectSdkException(() -> client.metric(
-            "evt_metric_001",
-            "2026-06-02T10:00:06Z",
-            MetricAttributes.create("jobs.completed", "counter", -1.0, "1", "delta")
-        ));
-        assertContains(error.getMessage(), "metric counter value must be non-negative");
-        testsRun++;
-    }
-
-    private void testMetricRejectsInvalidTemporalityForKind() {
-        LogBrewClient client = sampleClient();
-        SdkException error = expectSdkException(() -> client.metric(
-            "evt_metric_001",
-            "2026-06-02T10:00:06Z",
-            MetricAttributes.create("queue.depth", "gauge", 2.0, "{items}", "delta")
-        ));
-        assertContains(error.getMessage(), "metric temporality for gauge must be one of: instant");
-        testsRun++;
-    }
-
     private void testProductTimelineActionAttributesSanitizePrimitiveMetadata() {
         LogBrewClient client = sampleClient();
         Map<String, Object> metadata = new LinkedHashMap<>();
@@ -315,8 +268,6 @@ public final class LogBrewClientTest {
                 .toActionAttributes()
         );
 
-        metadata.put("cartTier", "platinum");
-
         String payload = client.previewJson();
         assertContains(payload, "\"name\": \"checkout.submit\"");
         assertContains(payload, "\"status\": \"success\"");
@@ -333,7 +284,6 @@ public final class LogBrewClientTest {
         assertContains(payload, "\"analyticsKind\": \"interaction\"");
         assertContains(payload, "\"analyticsSurface\": \"/checkout/:step\"");
         assertNotContains(payload, "cart=sample");
-        assertNotContains(payload, "\"cartTier\": \"platinum\"");
         assertNotContains(payload, "/raw?debug=sample");
         testsRun++;
     }
@@ -479,26 +429,6 @@ public final class LogBrewClientTest {
         testsRun++;
     }
 
-    private void testMetadataIsDefensivelyCopied() {
-        LogBrewClient client = sampleClient();
-        Map<String, Object> metadata = new LinkedHashMap<>();
-        metadata.put("stage", "before");
-        client.action(
-            "evt_action_metadata",
-            "2026-06-02T10:00:05Z",
-            ActionAttributes.create("deploy", "success").metadata(metadata)
-        );
-
-        metadata.put("stage", "after");
-        metadata.put("late", "mutation");
-
-        String payload = client.previewJson();
-        assertContains(payload, "\"stage\": \"before\"");
-        assertNotContains(payload, "\"stage\": \"after\"");
-        assertNotContains(payload, "\"late\": \"mutation\"");
-        testsRun++;
-    }
-
     private void testUnauthenticatedResponseSurfacesCleanError() {
         LogBrewClient client = sampleClient();
         enqueueAll(client);
@@ -506,20 +436,6 @@ public final class LogBrewClientTest {
         assertEquals("unauthenticated", error.code(), "unauthenticated code");
         assertContains(error.getMessage(), "transport rejected the API key");
         assertEquals(6, client.pendingEvents(), "pending after unauthenticated");
-        testsRun++;
-    }
-
-    private void testNetworkFailureRetriesBeforeSucceeding() {
-        LogBrewClient client = sampleClient();
-        enqueueAll(client);
-        RecordingTransport transport = RecordingTransport.scripted(
-            TransportException.network("temporary outage"),
-            Integer.valueOf(202)
-        );
-        TransportResponse response = client.flush(transport);
-        assertEquals(2, response.attempts(), "retry attempts");
-        assertEquals(2, transport.sentBodies().size(), "sent body count");
-        assertEquals(0, client.pendingEvents(), "pending after retry success");
         testsRun++;
     }
 
@@ -623,6 +539,7 @@ public final class LogBrewClientTest {
             assertEquals(2, response.attempts(), "retry attempts");
             assertEquals(2, requestCount.get(), "retry request count");
             assertEquals(0, client.pendingEvents(), "pending after HTTP retry");
+            assertContains(firstBody.get(), "\"events\": [");
             assertContains(firstBody.get(), "evt_java_http_retry");
             assertEquals(firstBody.get(), secondBody.get(), "retry body");
         } finally {

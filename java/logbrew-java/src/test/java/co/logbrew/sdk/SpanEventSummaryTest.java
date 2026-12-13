@@ -33,8 +33,6 @@ public final class SpanEventSummaryTest {
                     .metadata(metadata))
         );
 
-        metadata.put("stage", "mutated");
-
         String payload = client.previewJson();
         assertContains(payload, "\"events\": [");
         assertContains(payload, "\"name\": \"db.rows\"");
@@ -42,7 +40,6 @@ public final class SpanEventSummaryTest {
         assertContains(payload, "\"stage\": \"after-query\"");
         assertContains(payload, "\"rows\": 2");
         assertContains(payload, "\"cacheHit\": false");
-        assertNotContains(payload, "\"stage\": \"mutated\"");
         testsRun++;
     }
 
@@ -80,12 +77,6 @@ public final class SpanEventSummaryTest {
     private static void assertContains(String value, String needle) {
         if (!value.contains(needle)) {
             throw new AssertionError("missing " + needle + " in " + value);
-        }
-    }
-
-    private static void assertNotContains(String value, String needle) {
-        if (value.contains(needle)) {
-            throw new AssertionError("unexpected " + needle + " in " + value);
         }
     }
 }

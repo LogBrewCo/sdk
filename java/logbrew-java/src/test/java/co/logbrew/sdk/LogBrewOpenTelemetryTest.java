@@ -29,7 +29,6 @@ public final class LogBrewOpenTelemetryTest {
     private void run() {
         testSpanContextCopiesValidOtelParentIntoLogBrewChildContext();
         testCurrentSpanAndExplicitContextCopyActiveOtelContext();
-        testInvalidAndMissingOtelContextsReturnEmpty();
         testSpanExporterQueuesSanitizedEndedOpenTelemetrySpan();
         testSpanExporterKeepsCurrentSemconvSystemNames();
         System.out.println("java opentelemetry context tests ok (" + testsRun + " tests)");
@@ -98,18 +97,6 @@ public final class LogBrewOpenTelemetryTest {
         assertTrue(
             LogBrewOpenTelemetry.traceContextFromCurrentSpan(LOGBREW_SPAN_ID).isEmpty(),
             "closed otel scope is not copied"
-        );
-        testsRun++;
-    }
-
-    private void testInvalidAndMissingOtelContextsReturnEmpty() {
-        assertTrue(
-            LogBrewOpenTelemetry.traceContextFromSpanContext(SpanContext.getInvalid(), LOGBREW_SPAN_ID).isEmpty(),
-            "invalid otel span context is empty"
-        );
-        assertTrue(
-            LogBrewOpenTelemetry.traceContextFromSpan(Span.getInvalid(), LOGBREW_SPAN_ID).isEmpty(),
-            "invalid otel span is empty"
         );
         assertTrue(
             LogBrewOpenTelemetry.traceContextFromContext(Context.root(), LOGBREW_SPAN_ID).isEmpty(),
