@@ -324,7 +324,7 @@ import {
 const client = createLogBrewNextBrowserClient({
   clientKey: "LOGBREW_CLIENT_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.28"
+  sdkVersion: "0.1.29"
 });
 
 const routePatterns = [
@@ -430,7 +430,30 @@ first hidden: `browser.web_vital.lcp`, `browser.web_vital.inp`,
 `needs-improvement`, or `poor`) and the route template the page loaded on, from
 `useLogBrewNextNavigation`, never the concrete path. The SDK reads the
 browser's own performance entries and adds no dependency. Pass
-`webVitals: false` to turn them off.
+`webVitals: false` to turn them off. An
+[automated browser](#automated-browsers) sends none by default.
+
+## Automated Browsers
+
+A client from `createLogBrewNextBrowserClient()` sends no route spans and no
+Web Vitals from an automated browser, so test runs, uptime checks, and crawlers
+do not count as page views or move your Web Vitals. A browser is automated when
+`navigator.webdriver` is `true`, as under Playwright, Puppeteer, Selenium, or
+another WebDriver client, or when its client hint brands name a headless
+browser or no browser. There, `captureNextNavigation()` returns `undefined`.
+Errors and logs from that browser still go out with the route template. The
+check reads only `navigator.webdriver` and the client hint brands. It never
+reads the user-agent string.
+
+To keep route spans and Web Vitals from automated browsers, for example for
+synthetic monitoring, set `captureAutomatedBrowsers: true`:
+
+```js
+const client = createLogBrewNextBrowserClient({
+  clientKey: "LOGBREW_CLIENT_KEY",
+  captureAutomatedBrowsers: true
+});
+```
 
 ## Server Client Helper
 
@@ -440,7 +463,7 @@ import { createLogBrewNextClient } from "@logbrew/next";
 const client = createLogBrewNextClient({
   serverApiKey: "LOGBREW_SERVER_API_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.28"
+  sdkVersion: "0.1.29"
 });
 ```
 

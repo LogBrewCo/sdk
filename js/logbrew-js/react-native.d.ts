@@ -21,6 +21,7 @@ import type {
   createTracestate,
   installBrowserBreadcrumbs,
   installLogBrewConsoleCapture,
+  isAutomatedBrowser,
   logAttributesFromConsoleArgs,
   logAttributesFromPinoRecord,
   logbrewLevelFromConsoleMethod,
@@ -53,6 +54,7 @@ declare const sdk: {
   createTracestate: typeof createTracestate;
   installBrowserBreadcrumbs: typeof installBrowserBreadcrumbs;
   installLogBrewConsoleCapture: typeof installLogBrewConsoleCapture;
+  isAutomatedBrowser: typeof isAutomatedBrowser;
   LogBrewClient: typeof LogBrewClient;
   logAttributesFromConsoleArgs: typeof logAttributesFromConsoleArgs;
   logAttributesFromPinoRecord: typeof logAttributesFromPinoRecord;
@@ -155,6 +157,7 @@ export {
   createTracestate,
   installBrowserBreadcrumbs,
   installLogBrewConsoleCapture,
+  isAutomatedBrowser,
   LogBrewClient,
   logAttributesFromConsoleArgs,
   logAttributesFromPinoRecord,

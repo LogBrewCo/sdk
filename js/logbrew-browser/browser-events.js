@@ -17,6 +17,9 @@ import { readField } from "./values.js";
 const PATH_BASE_URL = "https://logbrew.example";
 const DURATION_DIGITS = 3;
 const ZERO = 0;
+// Contexts that installLogBrewBrowser made in an automated browser: they send no page views or Web Vitals.
+/** @type {WeakSet<LogBrewBrowserContext>} */
+const automatedBrowserContexts = new WeakSet();
 
 /**
  * @param {unknown} value
@@ -289,6 +292,7 @@ function optionsWithTraceContext(options, traceContext) {
 
 export {
   assertBrowserContext,
+  automatedBrowserContexts,
   browserMetadata,
   browserPath,
   compactMetadata,

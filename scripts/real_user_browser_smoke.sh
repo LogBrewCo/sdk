@@ -211,6 +211,8 @@ Object.defineProperty(browserWindow.navigator, "userAgentData", {
     platform: "macOS"
   }
 });
+// happy-dom reports an automated browser; a visitor's browser does not.
+Object.defineProperty(browserWindow.Navigator.prototype, "webdriver", { configurable: true, get: () => false });
 
 let tick = 0;
 const transport = RecordingTransport.alwaysAccept();

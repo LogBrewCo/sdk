@@ -20,6 +20,7 @@ export const {
   createLogBrewWinstonTransport,
   installBrowserBreadcrumbs,
   installLogBrewConsoleCapture,
+  isAutomatedBrowser,
   LogBrewClient,
   logbrewTraceContextFromCurrentOpenTelemetrySpan,
   logbrewTraceContextFromOpenTelemetrySpan,
