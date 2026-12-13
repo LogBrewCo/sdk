@@ -4,15 +4,44 @@
 
 extern crate alloc;
 use alloc::sync::Arc;
+use core::error::Error;
+use core::fmt;
 use logbrew::{
     LogBrewClient, LogBrewTracingLayer, TelemetryContext, TelemetryNamedVersion, TelemetryResource,
     TelemetryTraceContext,
 };
 use serde_json::Value;
+use std::backtrace::Backtrace;
 use std::sync::Mutex;
 use tracing::Span;
 use tracing::subscriber::with_default;
 use tracing_subscriber::prelude::*;
+
+#[derive(Debug)]
+struct PaymentDeclined;
+
+impl fmt::Display for PaymentDeclined {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("private provider response")
+    }
+}
+
+impl Error for PaymentDeclined {}
+
+#[derive(Debug)]
+struct CheckoutFailed(PaymentDeclined);
+
+impl fmt::Display for CheckoutFailed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("private checkout text")
+    }
+}
+
+impl Error for CheckoutFailed {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        Some(&self.0)
+    }
+}
 
 fn sample_client() -> LogBrewClient {
     LogBrewClient::builder("logbrew-rust", "0.1.0")
@@ -310,6 +339,91 @@ fn tracing_layer_can_queue_privacy_bounded_spans() {
     assert_not_contains(
         &Value::Array(events),
         &["coupon=sample", "bearer sample", "debug-value"],
+    );
+}
+
+#[test]
+fn tracing_error_issue_turns_a_recorded_error_and_backtrace_into_an_exception_with_frames() {
+    let client = Arc::new(Mutex::new(sample_client()));
+    let layer = LogBrewTracingLayer::new(Arc::clone(&client), || "2026-06-02T10:00:00Z".to_owned())
+        .with_error_issues()
+        .with_allowed_fields(["error", "backtrace"]);
+    let error = CheckoutFailed(PaymentDeclined);
+    let (backtrace, capture_line) = (Backtrace::force_capture(), line!());
+
+    with_default(tracing_subscriber::registry().with(layer), || {
+        tracing::error!(
+            target: "checkout",
+            error = &error as &dyn Error,
+            backtrace = %backtrace,
+            "checkout failed"
+        );
+        tracing::error!(target: "checkout", backtrace = %Backtrace::disabled(), "checkout stalled");
+    });
+
+    let events = queued_events(&client);
+    assert_event_types(&events, &["log", "issue", "log", "issue"]);
+    let issue = &events[1]["attributes"];
+    assert_eq!(issue["exception"]["type"], "dyn core::error::Error");
+    assert_eq!(issue["exception"]["mechanism"]["type"], "tracing.event");
+    let chain = issue["exceptionChain"]["entries"].as_array().unwrap();
+    assert_eq!(
+        chain
+            .iter()
+            .map(|entry| (
+                entry["relationship"].as_str(),
+                entry["messageState"].as_str()
+            ))
+            .collect::<Vec<_>>(),
+        [
+            (Some("reported"), Some("redacted")),
+            (Some("cause"), Some("redacted"))
+        ]
+    );
+    assert_eq!(chain[0]["stackFrames"], issue["stackFrames"]);
+    let frames = issue["stackFrames"].as_array().unwrap();
+    assert!(frames.len() > 1 && frames.len() <= 32);
+    assert!(
+        !frames[0]["function"]
+            .as_str()
+            .unwrap()
+            .starts_with("std::backtrace")
+    );
+    assert!(frames.iter().all(|frame| {
+        let filename = frame["filename"].as_str().unwrap();
+        !filename.contains('/') && !filename.contains('\\')
+    }));
+    assert!(frames.iter().any(|frame| {
+        frame["function"].as_str().unwrap().ends_with(
+            "tracing_error_issue_turns_a_recorded_error_and_backtrace_into_an_exception_with_frames",
+        ) && frame["filename"] == "tracing_layer.rs"
+            && frame["line"] == capture_line
+    }));
+    assert_absent(
+        &issue["metadata"],
+        &["/issueMissingEvidence", "/error", "/backtrace"],
+    );
+    assert_eq!(
+        issue["metadata"]["issueRedactedEvidence"],
+        "unallowlistedEventFields,exception.message"
+    );
+
+    let fallback = &events[3]["attributes"];
+    assert_eq!(fallback["stackFrames"].as_array().unwrap().len(), 1);
+    assert_eq!(fallback["stackFrames"][0]["filename"], "tracing_layer.rs");
+    assert_eq!(
+        fallback["metadata"]["issueMissingEvidence"],
+        "exception,additionalStackFrames"
+    );
+    assert_absent(fallback, &["/exception", "/exceptionChain"]);
+    assert_not_contains(
+        &Value::Array(events),
+        &[
+            "private provider response",
+            "private checkout text",
+            "/rustc/",
+            &env!("CARGO_MANIFEST_DIR").to_ascii_lowercase(),
+        ],
     );
 }
 

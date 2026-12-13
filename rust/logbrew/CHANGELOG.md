@@ -2,6 +2,13 @@
 
 User-visible changes to the `logbrew` Rust crate.
 
+## 0.2.5
+
+- Queue an issue for each 5xx response in `TowerRequestTelemetryLayer::with_error_issues`, so an Axum handler that returns a 5xx status creates an issue. The issue title names the method, route template, and status, such as `GET /checkout/{cart_id} returned 503`.
+- Attach the request's earlier `tracing` breadcrumbs to Tower request issues, and give these issues the completion timestamp.
+- Turn an `&dyn Error` field on an error-level `tracing` event into the issue's exception and `source()` chain in `LogBrewTracingLayer::with_error_issues`. A `backtrace = %Backtrace::capture()` field becomes up to 32 stack frames. Error and backtrace text are not sent.
+- Read `LOGBREW_SERVICE_NAME`, `LOGBREW_ENVIRONMENT`, and `LOGBREW_RELEASE` into the service name, deployment environment, and release. A field set with `ClientBuilder::context` wins over its variable.
+
 ## 0.2.4
 
 - Add the opt-in `persistence` feature with `DiskQueueConfig` and `ClientBuilder::disk_queue`. Queued events stay in owner-only files on disk, survive crashes and process restarts, and send in order when delivery recovers.
