@@ -158,6 +158,11 @@ declare function createLogBrewNestClient(config?: CreateLogBrewNestClientConfig)
 declare function createLogBrewNestLogger(options?: LogBrewNestLoggerOptions): LogBrewNestLogger;
 declare class LogBrewInterceptor implements NestInterceptor {
   public constructor(options?: LogBrewNestOptions);
+  /**
+   * Express middleware for `app.use()`. It starts the request trace before Nest runs guards, so
+   * `setLogBrewUser()` and logger calls in a guard reach every event of the request.
+   */
+  public readonly middleware: (request: Request, response: Response, next: () => void) => void;
   public intercept(context: ExecutionContext, next: CallHandler): Observable<unknown>;
 }
 declare function getActiveLogBrewTrace(): LogBrewTraceContext | undefined;
