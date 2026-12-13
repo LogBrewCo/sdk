@@ -1,13 +1,11 @@
 package co.logbrew.sdk;
 
 import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -146,10 +144,6 @@ public final class LogBrewSpringBootJdbcAutoConfigurationTest {
             if ("createStatement".equals(name)) {
                 return fakeStatement(jdbc);
             }
-            if ("commit".equals(name)) {
-                jdbc.commits++;
-                return null;
-            }
             return defaultValue(method.getReturnType());
         });
     }
@@ -157,7 +151,6 @@ public final class LogBrewSpringBootJdbcAutoConfigurationTest {
     private static Statement fakeStatement(RecordingJdbc jdbc) {
         return proxy(Statement.class, (proxy, method, args) -> {
             if (method.getName().startsWith("execute")) {
-                jdbc.statementCalls++;
                 return jdbc.resultSet;
             }
             return defaultValue(method.getReturnType());
@@ -249,8 +242,6 @@ public final class LogBrewSpringBootJdbcAutoConfigurationTest {
     private static final class RecordingJdbc {
         private final ResultSet resultSet = fakeResultSet();
         private int connectionCalls;
-        private int statementCalls;
-        private int commits;
         private String username;
         private String passphrase;
     }

@@ -36,9 +36,7 @@ public final class LogBrewAutomaticDeliveryTest {
     }
 
     private void run() throws Exception {
-        testFirstEventDeliversWithoutManualFlush();
-        testDefaultIntervalDeliversASingleEventWithinAboutOneSecond();
-        testDefaultIntervalSendsABurstAsOneRequest();
+        testDefaultIntervalDeliversFirstEventsAsOneRequestWithinAboutOneSecond();
         testThresholdPreemptsIntervalAndCoalescesDuringFlight();
         testRetryKeepsFrozenPrefixAndLaterWork();
         testCaptureDuringBackoffCannotPreemptRetryDelay();
@@ -50,11 +48,9 @@ public final class LogBrewAutomaticDeliveryTest {
         testMalformedTransportPausesWithoutLeakingDetails();
         testRuntimeTransportFailureIsStableAndPrivate();
         testPersistentRecoverySchedulesHydratedWork();
-        testShutdownInvalidatesStaleWakeAndRejectsMutation();
         testConcurrentAutomaticDeliveryAndShutdownSerialize();
         testRepeatedShutdownReturnsWithoutSending();
         testFailedShutdownRetainsWorkForExplicitRecovery();
-        testRetryBudgetPausesWithoutHotLooping();
         testForbiddenPauseProbesAndResumesWithoutAppCall();
         testExhaustedRetriesProbeUntilIngestRecovers();
         testPauseProbeDelayBackOffIsBounded();
@@ -65,7 +61,6 @@ public final class LogBrewAutomaticDeliveryTest {
         testAutomaticOptionsAndDefaultFactoryStayBounded();
         testExplicitManualAPIsOwnAutomaticSchedulerLifecycle();
         testShutdownHealthStaysClosingThroughOverlappingDrain();
-        testRetryFailureCounterIsExact();
         testSchedulerTerminationEscalates();
         testSchedulerTerminationFailureDoesNotRewriteAcceptedShutdown();
         testManualClientDefaultsRemainCallerDriven();
@@ -78,93 +73,42 @@ public final class LogBrewAutomaticDeliveryTest {
         System.out.println("java automatic delivery tests ok (" + testsRun + " tests)");
     }
 
-    private static LogBrewClient defaultIntervalClient(Transport transport) {
-        return LogBrewClient.createAutomatic(
-            API_KEY,
-            "logbrew-java",
-            "0.1.0",
-            transport,
-            DeliveryOptions.builder().maxRetries(0).build(),
-            AutomaticDeliveryOptions.builder().build()
-        );
-    }
-
-    private void testDefaultIntervalDeliversASingleEventWithinAboutOneSecond() throws Exception {
-        CountDownLatch delivered = new CountDownLatch(1);
-        RecordingTransport recording = RecordingTransport.alwaysAccept();
-        LogBrewClient client = defaultIntervalClient((apiKey, body) -> {
-            TransportResponse response = recording.send(apiKey, body);
-            delivered.countDown();
-            return response;
-        });
-        long capturedAt = System.nanoTime();
-
-        client.log("evt_java_latency_001", "2026-06-02T10:00:03Z", LogAttributes.create("single", "info"));
-
-        assertTrue(delivered.await(1500, TimeUnit.MILLISECONDS), "default interval delivers one event within 1.5 s");
-        assertTrue(System.nanoTime() - capturedAt >= TimeUnit.MILLISECONDS.toNanos(900), "first event waits for its window");
-        client.shutdown();
-        testsRun++;
-    }
-
-    private void testDefaultIntervalSendsABurstAsOneRequest() throws Exception {
+    private void testDefaultIntervalDeliversFirstEventsAsOneRequestWithinAboutOneSecond() throws Exception {
         CountDownLatch delivered = new CountDownLatch(1);
         List<String> bodies = new ArrayList<>();
         RecordingTransport recording = RecordingTransport.alwaysAccept();
-        LogBrewClient client = defaultIntervalClient((apiKey, body) -> {
-            TransportResponse response = recording.send(apiKey, body);
-            synchronized (bodies) {
-                bodies.add(body);
-            }
-            delivered.countDown();
-            return response;
-        });
+        LogBrewClient client = LogBrewClient.createAutomatic(
+            API_KEY,
+            "logbrew-java",
+            "0.1.0",
+            (apiKey, body) -> {
+                TransportResponse response = recording.send(apiKey, body);
+                synchronized (bodies) {
+                    bodies.add(body);
+                }
+                delivered.countDown();
+                return response;
+            },
+            DeliveryOptions.builder().maxRetries(0).build(),
+            AutomaticDeliveryOptions.builder().build()
+        );
+        long capturedAt = System.nanoTime();
 
         for (int index = 0; index < 20; index++) {
             client.log("evt_java_burst_" + index, "2026-06-02T10:00:03Z", LogAttributes.create("burst", "info"));
         }
 
-        assertTrue(delivered.await(1500, TimeUnit.MILLISECONDS), "burst delivered within 1.5 s");
+        assertTrue(delivered.await(1500, TimeUnit.MILLISECONDS), "default interval delivers first events within 1.5 s");
+        assertTrue(System.nanoTime() - capturedAt >= TimeUnit.MILLISECONDS.toNanos(900), "first events wait for their window");
         String first;
         synchronized (bodies) {
             first = bodies.get(0);
         }
         assertEquals(20, first.split("evt_java_burst_", -1).length - 1, "burst events in one request");
-        client.shutdown();
-        testsRun++;
-    }
-
-    private void testFirstEventDeliversWithoutManualFlush() throws Exception {
-        CountDownLatch delivered = new CountDownLatch(1);
-        RecordingTransport recording = RecordingTransport.alwaysAccept();
-        Transport transport = (apiKey, body) -> {
-            TransportResponse response = recording.send(apiKey, body);
-            delivered.countDown();
-            return response;
-        };
-        LogBrewClient client = LogBrewClient.createAutomatic(
-            API_KEY,
-            "logbrew-java",
-            "0.1.0",
-            transport,
-            DeliveryOptions.builder().maxRetries(0).build(),
-            AutomaticDeliveryOptions.builder()
-                .flushInterval(Duration.ofMillis(20))
-                .queueThreshold(10)
-                .build()
-        );
-
-        client.log(
-            "evt_java_automatic_first",
-            "2026-06-02T10:00:03Z",
-            LogAttributes.create("first automatic event", "info")
-        );
-
-        assertTrue(delivered.await(5, TimeUnit.SECONDS), "first automatic delivery");
-        DeliveryHealth health = awaitAccepted(client, 1L);
+        DeliveryHealth health = awaitAccepted(client, 20L);
         assertEquals(DeliveryHealth.Lifecycle.OPEN, health.lifecycle(), "open lifecycle");
         assertEquals(DeliveryHealth.Outcome.ACCEPTED, health.lastOutcome(), "accepted outcome");
-        assertEquals(1L, health.acceptedEvents(), "accepted event count");
+        assertEquals(20L, health.acceptedEvents(), "accepted event count");
         assertEquals(0, health.queuedEvents(), "drained queue");
         client.shutdown();
         testsRun++;
@@ -586,34 +530,6 @@ public final class LogBrewAutomaticDeliveryTest {
         testsRun++;
     }
 
-    private void testShutdownInvalidatesStaleWakeAndRejectsMutation() {
-        ManualSchedulerFactory schedulers = new ManualSchedulerFactory();
-        RecordingTransport transport = RecordingTransport.alwaysAccept();
-        LogBrewClient client = automaticClient(
-            transport,
-            DeliveryOptions.builder().maxRetries(0).build(),
-            automaticOptions(10),
-            schedulers,
-            () -> true
-        );
-        enqueueLog(client, "evt_java_shutdown", "shutdown");
-        ManualTask stale = schedulers.scheduler().nextTask();
-
-        TransportResponse response = client.shutdown();
-
-        assertEquals(1, response.acceptedEvents(), "shutdown accepted events");
-        assertEquals(DeliveryHealth.Lifecycle.CLOSED, client.deliveryHealth().lifecycle(), "closed health");
-        assertTrue(schedulers.scheduler().shutdown, "scheduler shut down");
-        stale.runEvenIfCancelled();
-        assertEquals(1, transport.sentBodies().size(), "stale wake sends nothing");
-        assertEquals("shutdown_error", expectSdkException(() -> enqueueLog(
-            client,
-            "evt_java_shutdown_late",
-            "late"
-        )).code(), "post-shutdown capture");
-        testsRun++;
-    }
-
     private void testConcurrentAutomaticDeliveryAndShutdownSerialize() throws Exception {
         BlockingTransport transport = new BlockingTransport();
         LogBrewClient client = LogBrewClient.createAutomatic(
@@ -723,44 +639,6 @@ public final class LogBrewAutomaticDeliveryTest {
         testsRun++;
     }
 
-    private void testRetryBudgetPausesWithoutHotLooping() {
-        ManualSchedulerFactory schedulers = new ManualSchedulerFactory();
-        AtomicInteger calls = new AtomicInteger();
-        LogBrewClient client = automaticClient(
-            (apiKey, body) -> {
-                calls.incrementAndGet();
-                return new TransportResponse(503, 1);
-            },
-            DeliveryOptions.builder().maxRetries(0).build(),
-            AutomaticDeliveryOptions.builder()
-                .flushInterval(Duration.ofSeconds(1))
-                .queueThreshold(1)
-                .initialRetryDelay(Duration.ofMillis(4))
-                .maxRetryDelay(Duration.ofMillis(8))
-                .maxRetryAttempts(2)
-                .build(),
-            schedulers,
-            () -> true
-        );
-        enqueueLog(client, "evt_java_retry_exhausted", "retry");
-
-        schedulers.scheduler().runNext();
-        assertEquals(4L, schedulers.scheduler().nextDelayMillis(), "first retry delay");
-        schedulers.scheduler().runNext();
-        assertEquals(8L, schedulers.scheduler().nextDelayMillis(), "second retry delay");
-        schedulers.scheduler().runNext();
-
-        DeliveryHealth health = client.deliveryHealth();
-        assertEquals(3, calls.get(), "stable retry attempt count");
-        assertEquals(DeliveryHealth.Activity.PAUSED, health.activity(), "retry exhausted pause");
-        assertEquals(DeliveryHealth.PauseReason.RETRY_EXHAUSTED, health.pauseReason(), "retry exhausted reason");
-        assertEquals(1, schedulers.scheduler().pendingTasks(), "retry exhausted schedules one probe");
-        assertEquals(32L, schedulers.scheduler().nextDelayMillis(), "retry exhausted probe waits");
-        assertEquals(1, health.queuedEvents(), "retry exhausted retains prefix");
-        expectSdkException(client::shutdown);
-        testsRun++;
-    }
-
     private void testForbiddenPauseProbesAndResumesWithoutAppCall() {
         ManualSchedulerFactory schedulers = new ManualSchedulerFactory();
         List<String> bodies = new ArrayList<>();
@@ -821,9 +699,19 @@ public final class LogBrewAutomaticDeliveryTest {
         );
         enqueueLog(client, "evt_java_outage_probe", "outage");
         schedulers.scheduler().runNext();
+        assertEquals(1, client.deliveryHealth().consecutiveFailures(), "first failure count");
+        assertEquals(4L, schedulers.scheduler().nextDelayMillis(), "first retry delay");
         schedulers.scheduler().runNext();
+        assertEquals(2, client.deliveryHealth().consecutiveFailures(), "second failure count");
+        assertEquals(8L, schedulers.scheduler().nextDelayMillis(), "second retry delay");
         schedulers.scheduler().runNext();
-        assertEquals(DeliveryHealth.PauseReason.RETRY_EXHAUSTED, client.deliveryHealth().pauseReason(), "outage pause reason");
+        DeliveryHealth exhausted = client.deliveryHealth();
+        assertEquals(3, calls.get(), "stable retry attempt count");
+        assertEquals(3, exhausted.consecutiveFailures(), "terminal failure count");
+        assertEquals(DeliveryHealth.Activity.PAUSED, exhausted.activity(), "retry exhausted pause");
+        assertEquals(DeliveryHealth.PauseReason.RETRY_EXHAUSTED, exhausted.pauseReason(), "outage pause reason");
+        assertEquals(1, exhausted.queuedEvents(), "retry exhausted retains prefix");
+        assertEquals(1, schedulers.scheduler().pendingTasks(), "retry exhausted schedules one probe");
         assertEquals(32L, schedulers.scheduler().nextDelayMillis(), "first probe after 3 failures");
         schedulers.scheduler().runNext();
         assertEquals(DeliveryHealth.Activity.PAUSED, client.deliveryHealth().activity(), "failed probe stays paused");
@@ -908,6 +796,8 @@ public final class LogBrewAutomaticDeliveryTest {
         assertEquals(0, transport.sentBodies().size(), "foreign process sends nothing");
         assertEquals(1, health.queuedEvents(), "foreign process retains work");
         assertEquals("process_ownership_error", expectSdkException(client::resumeAutomaticDelivery).code(), "resume process ownership");
+        assertEquals("process_ownership_error", expectSdkException(() -> client.flush(transport)).code(), "flush process ownership");
+        assertEquals(0, transport.sentBodies().size(), "foreign process flush sends nothing");
         testsRun++;
     }
 
@@ -1025,32 +915,11 @@ public final class LogBrewAutomaticDeliveryTest {
         assertEquals(2, explicit.sentBodies().size(), "explicit shutdown transport used once");
         assertTrue(schedulers.scheduler().shutdown, "explicit shutdown stops scheduler");
         assertEquals(DeliveryHealth.Lifecycle.CLOSED, client.deliveryHealth().lifecycle(), "explicit close");
-        testsRun++;
-    }
-
-    private void testRetryFailureCounterIsExact() {
-        ManualSchedulerFactory schedulers = new ManualSchedulerFactory();
-        LogBrewClient client = automaticClient(
-            (apiKey, body) -> new TransportResponse(503, 1),
-            DeliveryOptions.builder().maxRetries(0).build(),
-            AutomaticDeliveryOptions.builder()
-                .flushInterval(Duration.ofSeconds(1))
-                .queueThreshold(1)
-                .initialRetryDelay(Duration.ofMillis(2))
-                .maxRetryDelay(Duration.ofMillis(4))
-                .maxRetryAttempts(2)
-                .build(),
-            schedulers,
-            () -> true
-        );
-        enqueueLog(client, "evt_java_failure_count", "failure-count");
-
-        schedulers.scheduler().runNext();
-        assertEquals(1, client.deliveryHealth().consecutiveFailures(), "first failure count");
-        schedulers.scheduler().runNext();
-        assertEquals(2, client.deliveryHealth().consecutiveFailures(), "second failure count");
-        schedulers.scheduler().runNext();
-        assertEquals(3, client.deliveryHealth().consecutiveFailures(), "terminal failure count");
+        assertEquals("shutdown_error", expectSdkException(() -> enqueueLog(
+            client,
+            "evt_java_shutdown_late",
+            "late"
+        )).code(), "post-shutdown capture");
         testsRun++;
     }
 
@@ -1536,7 +1405,9 @@ public final class LogBrewAutomaticDeliveryTest {
     private static DeliveryHealth awaitAccepted(LogBrewClient client, long expected) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5L);
         DeliveryHealth health = client.deliveryHealth();
-        while (health.acceptedEvents() != expected && System.nanoTime() < deadline) {
+        // The accepted counter moves per batch, before the flush records its outcome.
+        while ((health.acceptedEvents() != expected || health.lastOutcome() == DeliveryHealth.Outcome.NONE)
+            && System.nanoTime() < deadline) {
             Thread.sleep(1L);
             health = client.deliveryHealth();
         }

@@ -10,14 +10,12 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFileAttributeView;
-import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.net.URI;
 import java.util.Map;
@@ -33,10 +31,8 @@ public final class EncryptedEventStoreTest {
     }
 
     private void run() throws Exception {
-        testRecordPostRenameFailureRemainsAmbiguousAfterReopen();
-        testHighWaterPostRenameFailureRemainsAmbiguousAfterReopen();
+        testPostRenameFailuresRemainAmbiguousAfterReopen();
         testEvictingAdmissionIsOneDurableTransaction();
-        testCheckpointPostRenameFailureRemainsAmbiguousAfterReopen();
         testAtomicOwnerOnlyCreationAndShortWrites();
         testNonPosixProviderFailsClosed();
         testNoProgressWriteFailsClosed();
@@ -48,44 +44,59 @@ public final class EncryptedEventStoreTest {
         testSymlinkReplacementForRecordCheckpointAndIntentFailsClosed();
         testRecordTamperAndReplacementBeforeAcknowledgement();
         testCommittedTargetReplacementIsDetectedBeforeFinalize();
-        testMissingFirstAndInteriorRecordsFailClosed();
-        testMissingSoleAndTrailingRecordsFailClosed();
+        testMissingRecordsFailClosed();
         testAcknowledgedDeletionLeftoversRemainRecoverable();
         testAcknowledgedDeletionRetriesWithoutDuplicateRecovery();
         testInterruptedPurgeRequiresExplicitRetry();
         System.out.println("encrypted event-store tests ok (" + testsRun + " tests)");
     }
 
-    private void testRecordPostRenameFailureRemainsAmbiguousAfterReopen() throws Exception {
-        Path directory = createRealTempDirectory("logbrew-java-record-crash");
-        byte[] key = key(11);
-        try {
-            try (EncryptedEventStore store = failingStore(
-                directory,
-                key,
-                EncryptedEventStore.FailurePoint.AFTER_RECORD_RENAME
-            )) {
-                store.attach();
-                store.recover(10, 4096L, false);
-                assertEquals(
-                    "persistence_ambiguous",
-                    expectSdkException(() -> store.admit("evt_record", "{\"id\":\"evt_record\"}", 10, 4096L)).code(),
-                    "record crash result"
-                );
-            }
+    private void testPostRenameFailuresRemainAmbiguousAfterReopen() throws Exception {
+        for (EncryptedEventStore.FailurePoint point : new EncryptedEventStore.FailurePoint[] {
+            EncryptedEventStore.FailurePoint.AFTER_RECORD_RENAME,
+            EncryptedEventStore.FailurePoint.AFTER_HIGH_WATER_RENAME,
+            EncryptedEventStore.FailurePoint.AFTER_CHECKPOINT_RENAME
+        }) {
+            boolean checkpoint = point == EncryptedEventStore.FailurePoint.AFTER_CHECKPOINT_RENAME;
+            Path directory = createRealTempDirectory("logbrew-java-post-rename-crash");
+            byte[] key = key(11);
+            try {
+                try (EncryptedEventStore store = failingStore(directory, key, point)) {
+                    store.attach();
+                    store.recover(10, 4096L, false);
+                    EncryptedEventStore.Record record = checkpoint
+                        ? store.admit("evt_crash", "{\"id\":\"evt_crash\"}", 10, 4096L)
+                        : null;
+                    assertEquals(
+                        "persistence_ambiguous",
+                        expectSdkException(() -> {
+                            if (checkpoint) {
+                                store.acknowledge(Collections.singletonList(record));
+                            } else {
+                                store.admit("evt_crash", "{\"id\":\"evt_crash\"}", 10, 4096L);
+                            }
+                        }).code(),
+                        point + " crash result"
+                    );
+                }
 
-            try (EncryptedEventStore store = EncryptedEventStore.open(directory, key)) {
-                store.attach();
-                assertEquals(
-                    "persistence_ambiguous",
-                    expectSdkException(() -> store.recover(10, 4096L, false)).code(),
-                    "record crash survives reopen"
-                );
-                assertEquals(1, store.recover(10, 4096L, true).records().size(), "record finalize");
+                try (EncryptedEventStore store = EncryptedEventStore.open(directory, key)) {
+                    store.attach();
+                    assertEquals(
+                        "persistence_ambiguous",
+                        expectSdkException(() -> store.recover(10, 4096L, false)).code(),
+                        point + " crash survives reopen"
+                    );
+                    EncryptedEventStore.Snapshot snapshot = store.recover(10, 4096L, true);
+                    assertEquals(checkpoint ? 0 : 1, snapshot.records().size(), point + " finalize");
+                    if (!checkpoint) {
+                        assertEquals("evt_crash", snapshot.records().get(0).eventId(), point + " finalized event");
+                    }
+                }
+            } finally {
+                Arrays.fill(key, (byte) 0);
+                deleteTree(directory);
             }
-        } finally {
-            Arrays.fill(key, (byte) 0);
-            deleteTree(directory);
         }
         testsRun++;
     }
@@ -134,83 +145,6 @@ public final class EncryptedEventStoreTest {
                 Arrays.fill(key, (byte) 0);
                 deleteTree(directory);
             }
-        }
-        testsRun++;
-    }
-
-    private void testCheckpointPostRenameFailureRemainsAmbiguousAfterReopen() throws Exception {
-        Path directory = createRealTempDirectory("logbrew-java-checkpoint-crash");
-        byte[] key = key(19);
-        try {
-            EncryptedEventStore.Record record;
-            try (EncryptedEventStore store = failingStore(
-                directory,
-                key,
-                EncryptedEventStore.FailurePoint.AFTER_CHECKPOINT_RENAME
-            )) {
-                store.attach();
-                store.recover(10, 4096L, false);
-                record = store.admit("evt_checkpoint", "{\"id\":\"evt_checkpoint\"}", 10, 4096L);
-                assertEquals(
-                    "persistence_ambiguous",
-                    expectSdkException(() -> store.acknowledge(Collections.singletonList(record))).code(),
-                    "checkpoint crash result"
-                );
-            }
-
-            try (EncryptedEventStore store = EncryptedEventStore.open(directory, key)) {
-                store.attach();
-                assertEquals(
-                    "persistence_ambiguous",
-                    expectSdkException(() -> store.recover(10, 4096L, false)).code(),
-                    "checkpoint crash survives reopen"
-                );
-                assertEquals(0, store.recover(10, 4096L, true).records().size(), "checkpoint finalize");
-            }
-        } finally {
-            Arrays.fill(key, (byte) 0);
-            deleteTree(directory);
-        }
-        testsRun++;
-    }
-
-    private void testHighWaterPostRenameFailureRemainsAmbiguousAfterReopen() throws Exception {
-        Path directory = createRealTempDirectory("logbrew-java-high-water-crash");
-        byte[] key = key(17);
-        try {
-            try (EncryptedEventStore store = failingStore(
-                directory,
-                key,
-                EncryptedEventStore.FailurePoint.AFTER_HIGH_WATER_RENAME
-            )) {
-                store.attach();
-                store.recover(10, 4096L, false);
-                assertEquals(
-                    "persistence_ambiguous",
-                    expectSdkException(() -> store.admit(
-                        "evt_high_water",
-                        "{\"id\":\"evt_high_water\"}",
-                        10,
-                        4096L
-                    )).code(),
-                    "high-water crash result"
-                );
-            }
-
-            try (EncryptedEventStore store = EncryptedEventStore.open(directory, key)) {
-                store.attach();
-                assertEquals(
-                    "persistence_ambiguous",
-                    expectSdkException(() -> store.recover(10, 4096L, false)).code(),
-                    "high-water crash survives reopen"
-                );
-                EncryptedEventStore.Snapshot snapshot = store.recover(10, 4096L, true);
-                assertEquals(1, snapshot.records().size(), "high-water finalize");
-                assertEquals("evt_high_water", snapshot.records().get(0).eventId(), "finalized event");
-            }
-        } finally {
-            Arrays.fill(key, (byte) 0);
-            deleteTree(directory);
         }
         testsRun++;
     }
@@ -618,106 +552,32 @@ public final class EncryptedEventStoreTest {
         testsRun++;
     }
 
-    private void testMissingFirstAndInteriorRecordsFailClosed() throws Exception {
-        Path firstDirectory = createRealTempDirectory("logbrew-java-missing-first");
-        byte[] firstKey = key(79);
-        try {
-            try (EncryptedEventStore store = EncryptedEventStore.open(firstDirectory, firstKey)) {
-                store.attach();
-                store.recover(10, 4096L, false);
-                store.admit("evt_missing_1", "{\"id\":\"evt_missing_1\"}", 10, 4096L);
-                store.admit("evt_missing_2", "{\"id\":\"evt_missing_2\"}", 10, 4096L);
-            }
-            Files.delete(recordPaths(firstDirectory).get(0));
-            try (EncryptedEventStore store = EncryptedEventStore.open(firstDirectory, firstKey)) {
-                store.attach();
-                assertEquals(
-                    "persistence_integrity_error",
-                    expectSdkException(() -> store.recover(10, 4096L, false)).code(),
-                    "missing first record"
-                );
-            }
-        } finally {
-            Arrays.fill(firstKey, (byte) 0);
-            deleteTree(firstDirectory);
-        }
-
-        Path interiorDirectory = createRealTempDirectory("logbrew-java-missing-interior");
-        byte[] interiorKey = key(83);
-        try {
-            try (EncryptedEventStore store = EncryptedEventStore.open(interiorDirectory, interiorKey)) {
-                store.attach();
-                store.recover(10, 4096L, false);
-                for (int index = 1; index <= 3; index++) {
-                    store.admit(
-                        "evt_interior_" + index,
-                        "{\"id\":\"evt_interior_" + index + "\"}",
-                        10,
-                        4096L
+    private void testMissingRecordsFailClosed() throws Exception {
+        // {admitted records, deleted record index}: the first, an interior, the sole, and the trailing record.
+        for (int[] missing : new int[][] {{2, 0}, {3, 1}, {1, 0}, {2, 1}}) {
+            Path directory = createRealTempDirectory("logbrew-java-missing-record");
+            byte[] key = key(79);
+            try {
+                try (EncryptedEventStore store = EncryptedEventStore.open(directory, key)) {
+                    store.attach();
+                    store.recover(10, 4096L, false);
+                    for (int index = 1; index <= missing[0]; index++) {
+                        store.admit("evt_missing_" + index, "{\"id\":\"evt_missing_" + index + "\"}", 10, 4096L);
+                    }
+                }
+                Files.delete(recordPaths(directory).get(missing[1]));
+                try (EncryptedEventStore store = EncryptedEventStore.open(directory, key)) {
+                    store.attach();
+                    assertEquals(
+                        "persistence_integrity_error",
+                        expectSdkException(() -> store.recover(10, 4096L, false)).code(),
+                        "missing record " + missing[1] + " of " + missing[0]
                     );
                 }
+            } finally {
+                Arrays.fill(key, (byte) 0);
+                deleteTree(directory);
             }
-            Files.delete(recordPaths(interiorDirectory).get(1));
-            try (EncryptedEventStore store = EncryptedEventStore.open(interiorDirectory, interiorKey)) {
-                store.attach();
-                assertEquals(
-                    "persistence_integrity_error",
-                    expectSdkException(() -> store.recover(10, 4096L, false)).code(),
-                    "missing interior record"
-                );
-            }
-        } finally {
-            Arrays.fill(interiorKey, (byte) 0);
-            deleteTree(interiorDirectory);
-        }
-        testsRun++;
-    }
-
-    private void testMissingSoleAndTrailingRecordsFailClosed() throws Exception {
-        Path soleDirectory = createRealTempDirectory("logbrew-java-missing-sole");
-        byte[] soleKey = key(87);
-        try {
-            try (EncryptedEventStore store = EncryptedEventStore.open(soleDirectory, soleKey)) {
-                store.attach();
-                store.recover(10, 4096L, false);
-                store.admit("evt_sole", "{\"id\":\"evt_sole\"}", 10, 4096L);
-            }
-            Files.delete(recordPaths(soleDirectory).get(0));
-            try (EncryptedEventStore store = EncryptedEventStore.open(soleDirectory, soleKey)) {
-                store.attach();
-                assertEquals(
-                    "persistence_integrity_error",
-                    expectSdkException(() -> store.recover(10, 4096L, false)).code(),
-                    "missing sole record"
-                );
-            }
-        } finally {
-            Arrays.fill(soleKey, (byte) 0);
-            deleteTree(soleDirectory);
-        }
-
-        Path trailingDirectory = createRealTempDirectory("logbrew-java-missing-trailing");
-        byte[] trailingKey = key(88);
-        try {
-            try (EncryptedEventStore store = EncryptedEventStore.open(trailingDirectory, trailingKey)) {
-                store.attach();
-                store.recover(10, 4096L, false);
-                store.admit("evt_trailing_1", "{\"id\":\"evt_trailing_1\"}", 10, 4096L);
-                store.admit("evt_trailing_2", "{\"id\":\"evt_trailing_2\"}", 10, 4096L);
-            }
-            java.util.List<Path> records = recordPaths(trailingDirectory);
-            Files.delete(records.get(records.size() - 1));
-            try (EncryptedEventStore store = EncryptedEventStore.open(trailingDirectory, trailingKey)) {
-                store.attach();
-                assertEquals(
-                    "persistence_integrity_error",
-                    expectSdkException(() -> store.recover(10, 4096L, false)).code(),
-                    "missing trailing record"
-                );
-            }
-        } finally {
-            Arrays.fill(trailingKey, (byte) 0);
-            deleteTree(trailingDirectory);
         }
 
         Path metadataDirectory = createRealTempDirectory("logbrew-java-missing-admitted-metadata");

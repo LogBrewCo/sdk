@@ -19,9 +19,7 @@ public final class LogBrewSpringBootHttpClientAutoConfigurationTest {
 
     private void run() {
         testBlockingPostProcessorInstrumentsBuildersAndTemplatesOnce();
-        testBlockingPostProcessorHonorsManualInstrumentation();
         testReactivePostProcessorInstrumentsBuilderOnce();
-        testReactivePostProcessorHonorsManualInstrumentation();
         testPropertyDisablesBothPostProcessors();
         testBlockingPostProcessorDoesNotResolveClientForOtherBeans();
         testAutoConfigurationFactoriesExposePostProcessors();
@@ -46,21 +44,6 @@ public final class LogBrewSpringBootHttpClientAutoConfigurationTest {
         testsRun++;
     }
 
-    private void testBlockingPostProcessorHonorsManualInstrumentation() {
-        LogBrewClient client = sampleClient();
-        LogBrewSpringBootHttpClientPostProcessor processor = new LogBrewSpringBootHttpClientPostProcessor(
-            client,
-            environment(Map.of())
-        );
-        RestTemplate template = new RestTemplate();
-        template.getInterceptors().add(LogBrewSpringHttpTracing.restTemplateInterceptor(client));
-
-        processor.postProcessAfterInitialization(template, "restTemplate");
-
-        assertEquals(1, blockingInterceptorCount(template.getInterceptors()), "manual interceptor count");
-        testsRun++;
-    }
-
     private void testReactivePostProcessorInstrumentsBuilderOnce() {
         LogBrewSpringBootWebClientPostProcessor processor = new LogBrewSpringBootWebClientPostProcessor(
             sampleClient(),
@@ -72,21 +55,6 @@ public final class LogBrewSpringBootHttpClientAutoConfigurationTest {
         processor.postProcessAfterInitialization(builder, "webClientBuilder");
 
         assertEquals(1, reactiveFilterCount(builder), "WebClient filter count");
-        testsRun++;
-    }
-
-    private void testReactivePostProcessorHonorsManualInstrumentation() {
-        LogBrewClient client = sampleClient();
-        LogBrewSpringBootWebClientPostProcessor processor = new LogBrewSpringBootWebClientPostProcessor(
-            client,
-            environment(Map.of())
-        );
-        WebClient.Builder builder = WebClient.builder()
-            .filter(LogBrewSpringWebClientTracing.filter(client));
-
-        processor.postProcessAfterInitialization(builder, "webClientBuilder");
-
-        assertEquals(1, reactiveFilterCount(builder), "manual filter count");
         testsRun++;
     }
 

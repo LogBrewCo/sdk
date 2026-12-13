@@ -24,7 +24,7 @@ public final class LogBrewOperationTracingTest {
         testQueueOperationRecordsTimeInQueueMetadata();
         testQueueOperationTreatsNegativeTimeInQueueAsNonFatal();
         testQueueOperationTreatsMalformedPropagationAsNonFatal();
-        testOperationTracingHelpersPreserveOriginalErrors();
+        testCacheOperationPreservesOriginalErrors();
         testOperationTracingCaptureFailureDoesNotReplaceOperationResult();
         System.out.println("java operation tracing tests ok (" + testsRun + " tests)");
     }
@@ -136,8 +136,13 @@ public final class LogBrewOperationTracingTest {
                 },
                 LogBrewOperationTracing.QueueOperation.create()
                     .system("kafka")
+                    .operationKind("publish")
+                    .queueName("billing-events")
+                    .taskName("invoice.created")
+                    .messageCount(1)
                     .eventIdPrefix("java_queue_events")
                     .spanId("b7ad6b7169203336")
+                    .metadata(Map.of("messageBody", "private body", "brokerUrl", "kafka://private"))
                     .spanEvent(SpanEventSummary.create("queue.enqueued")
                         .metadata(Map.of(
                             "messageBody", "private body",
@@ -162,8 +167,14 @@ public final class LogBrewOperationTracingTest {
         assertContains(payload, "\"name\": \"exception\"");
         assertContains(payload, "\"exceptionType\": \"IllegalStateException\"");
         assertContains(payload, "\"exceptionEscaped\": true");
+        assertContains(payload, "\"source\": \"queue.operation\"");
+        assertContains(payload, "\"queueSystem\": \"kafka\"");
+        assertContains(payload, "\"queueName\": \"billing-events\"");
+        assertContains(payload, "\"taskName\": \"invoice.created\"");
+        assertContains(payload, "\"errorType\": \"IllegalStateException\"");
         assertNotContains(payload, "SELECT private");
         assertNotContains(payload, "private body");
+        assertNotContains(payload, "kafka://private");
         assertNotContains(payload, "message body contained");
         testsRun++;
     }
@@ -415,7 +426,7 @@ public final class LogBrewOperationTracingTest {
         testsRun++;
     }
 
-    private void testOperationTracingHelpersPreserveOriginalErrors() {
+    private void testCacheOperationPreservesOriginalErrors() {
         LogBrewClient client = sampleClient();
         IllegalStateException original = new IllegalStateException("broker payload contained private order");
 
@@ -442,42 +453,13 @@ public final class LogBrewOperationTracingTest {
         );
         assertTrue(cacheError == original, "cache original error identity");
 
-        IllegalStateException queueError = expectException(IllegalStateException.class, () ->
-            LogBrewOperationTracing.queueOperation(
-                client,
-                "publish invoice",
-                () -> {
-                    throw original;
-                },
-                LogBrewOperationTracing.QueueOperation.create()
-                    .system("kafka")
-                    .operationKind("publish")
-                    .queueName("billing-events")
-                    .taskName("invoice.created")
-                    .messageCount(1)
-                    .eventIdPrefix("java_queue_test")
-                    .spanId("b7ad6b7169203333")
-                    .metadata(Map.of("messageBody", "private body", "brokerUrl", "kafka://private", "component", "billing"))
-                    .nowSequence(
-                        Instant.parse("2026-06-02T10:00:01Z"),
-                        Instant.parse("2026-06-02T10:00:01.020Z")
-                    )
-            )
-        );
-        assertTrue(queueError == original, "queue original error identity");
-
         String payload = client.previewJson();
         assertContains(payload, "\"source\": \"cache.operation\"");
         assertContains(payload, "\"cacheSystem\": \"redis\"");
         assertContains(payload, "\"cacheHit\": false");
-        assertContains(payload, "\"source\": \"queue.operation\"");
-        assertContains(payload, "\"queueSystem\": \"kafka\"");
-        assertContains(payload, "\"queueName\": \"billing-events\"");
         assertContains(payload, "\"errorType\": \"IllegalStateException\"");
         assertNotContains(payload, "cart:private");
         assertNotContains(payload, "sensitive");
-        assertNotContains(payload, "private body");
-        assertNotContains(payload, "kafka://private");
         assertNotContains(payload, "broker payload");
         testsRun++;
     }

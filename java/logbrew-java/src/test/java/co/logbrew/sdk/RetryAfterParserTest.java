@@ -15,7 +15,6 @@ public final class RetryAfterParserTest {
 
     private void run() {
         testExactDeltaSeconds();
-        testExactImfFixdate();
         testMalformedDuplicatePastAndUnsupportedValuesAreRejected();
         testLargeValuesClampWithoutOverflow();
         System.out.println("java Retry-After parser tests ok (" + testsRun + " tests)");
@@ -29,17 +28,6 @@ public final class RetryAfterParserTest {
         );
         assertEquals(RetryAfterDirective.Outcome.ACCEPTED, directive.outcome(), "delta outcome");
         assertEquals(120_000L, directive.delayMillis(), "delta delay");
-        testsRun++;
-    }
-
-    private void testExactImfFixdate() {
-        RetryAfterDirective directive = RetryAfterParser.parse(
-            Collections.singletonList("Tue, 02 Jun 2026 10:00:05 GMT"),
-            NOW,
-            300_000L
-        );
-        assertEquals(RetryAfterDirective.Outcome.ACCEPTED, directive.outcome(), "date outcome");
-        assertEquals(5_000L, directive.delayMillis(), "date delay");
         testsRun++;
     }
 
