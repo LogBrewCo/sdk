@@ -1,0 +1,13 @@
+{
+  "name": "@logbrew/hono",
+  "license": "MIT",
+  "exports": "./index.js",
+  "imports": {
+    "@logbrew/node": "npm:@logbrew/node@^0.1.39",
+    "@logbrew/sdk": "npm:@logbrew/sdk@^0.1.52",
+    "hono": "npm:hono@^5.0.0"
+  },
+  "publish": {
+    "exclude": ["examples", "test", "*.cjs", "*.d.cts", "bunfig.toml", "tsconfig.json"]
+  }
+}

@@ -731,7 +731,7 @@
       },
       "method": "Hono 5 app with the documented middleware, correlated request logging, request metrics, and request user; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-hono",
-      "inputs": "0df763d5125c957378e0d9dc25047b2549acc3432a1e40e0a353bd376fa70757"
+      "inputs": "9e7966d4ac343fd64b50d81ea241d745cc118e30ad50b54034c10e9858796400"
     },
     "js/logbrew-js": {
       "share": 100.0,
@@ -950,7 +950,7 @@
       },
       "method": "Prisma 7 client on a local SQLite file through the better-sqlite3 driver adapter, instrumented with instrumentLogBrewPrismaClient inside an active Node trace with a request user and Prisma's info, warn, and error log events; two queries that succeed and one unique-constraint failure",
       "probe": "tools/capture-matrix/probes/js/logbrew-prisma",
-      "inputs": "da70eef0fe8f7ff5f8395ff06caa1390ba0848a9c6dc9ef733dc21e452d96f05"
+      "inputs": "01e6e059e907a6da3d6d69ea2b50f2667fbd88befae4850f71c90f99fda3380b"
     },
     "js/logbrew-react": {
       "share": 100.0,

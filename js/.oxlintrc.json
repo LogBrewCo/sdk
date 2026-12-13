@@ -842,7 +842,7 @@
     {
       "files": [
         "logbrew-fastify/index.d.ts",
-        "logbrew-hono/index.d.ts",
+        "logbrew-hono/context-variables.d.ts",
         "logbrew-nestjs/index.d.ts",
         "logbrew-express/index.d.ts",
         "logbrew-vue/component-properties.d.ts",
@@ -854,6 +854,7 @@
     },
     {
       "files": [
+        "logbrew-hono/index.d.ts",
         "logbrew-vue/index.d.cts",
         "logbrew-vue/index.d.ts"
       ],

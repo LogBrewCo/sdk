@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/hono",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Hono v5 middleware helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
@@ -17,8 +17,11 @@
     "index.js",
     "index.d.ts",
     "index.d.cts",
+    "context-variables.d.ts",
     "events.cjs",
+    "events.js",
     "internal.cjs",
+    "internal.js",
     "README.md",
     "examples"
   ],
