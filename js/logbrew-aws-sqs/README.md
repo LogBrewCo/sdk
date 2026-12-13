@@ -3,10 +3,6 @@
 Amazon SQS tracing helpers for Node apps that use `@aws-sdk/client-sqs`, with
 explicit SNS and EventBridge producer helpers for queues fed by those services.
 
-This package is source-only until its first npm release. The npm and pnpm
-commands below require the package to be available on npm; use a local checkout
-when evaluating it before release.
-
 ```sh
 npm install @logbrew/sdk @logbrew/node @logbrew/aws-sqs @aws-sdk/client-sqs
 pnpm add @logbrew/sdk @logbrew/node @logbrew/aws-sqs @aws-sdk/client-sqs
@@ -24,7 +20,7 @@ Use a project-scoped server ingest key, for example `LOGBREW_SERVER_API_KEY`.
 Do not use dashboard login or session values as SDK ingest configuration.
 
 ```js
-import { LogBrewClient } from "@logbrew/sdk";
+import { createLogBrewNodeClient } from "@logbrew/node";
 import { EventBridgeClient, PutEventsCommand } from "@aws-sdk/client-eventbridge";
 import { PublishBatchCommand, PublishCommand, SNSClient } from "@aws-sdk/client-sns";
 import { SQSClient, SendMessageCommand, SendMessageBatchCommand, ReceiveMessageCommand } from "@aws-sdk/client-sqs";
@@ -40,8 +36,8 @@ import {
   withLogBrewSqsMessageProcessor
 } from "@logbrew/aws-sqs";
 
-const logbrew = LogBrewClient.create({
-  apiKey: process.env.LOGBREW_SERVER_API_KEY,
+const logbrew = createLogBrewNodeClient({
+  serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
   context: {
     resource: {
       deployment: {
@@ -197,13 +193,19 @@ messages that carry valid trace context. With explicit opt-in, receive and
 processor helpers can also continue W3C trace context from SNS notification
 envelopes and EventBridge `detail.traceparent` values delivered through SQS.
 
+A failed AWS call or a failed message processor sends one issue with the error
+type, stack frames, breadcrumbs, and the user that the processor set with
+`setLogBrewUser()`. The issue is on the span's trace. A failed processor is
+marked unhandled. Each operation also sends one `messaging.process.duration` or
+`messaging.client.operation.duration` histogram in milliseconds.
+
 ## What It Does Not Capture
 
 This package does not globally monkey-patch AWS SDK modules, create SQS clients,
 SNS clients, or EventBridge clients, own delete/visibility/ack behavior, capture
 raw `QueueUrl`, ARNs, account IDs, regions, hosts, receipt handles, message IDs,
 EventBridge event IDs, arbitrary message attributes, payloads, baggage,
-tracestate, or error messages/stacks. It only parses message bodies when you opt
+tracestate, or error messages. It only parses message bodies when you opt
 in to SNS/EventBridge trace extraction, and that path keeps payload bytes out of
 telemetry. The optional client instrumentation is explicit, one-client-only, and
 reversible.
