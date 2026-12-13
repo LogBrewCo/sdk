@@ -348,16 +348,12 @@ fn tracing_error_issue_turns_a_recorded_error_and_backtrace_into_an_exception_wi
     let layer = LogBrewTracingLayer::new(Arc::clone(&client), || "2026-06-02T10:00:00Z".to_owned())
         .with_error_issues()
         .with_allowed_fields(["error", "backtrace"]);
-    let error = CheckoutFailed(PaymentDeclined);
+    let checkout_failed = CheckoutFailed(PaymentDeclined);
+    let error: &(dyn Error + 'static) = &checkout_failed;
     let (backtrace, capture_line) = (Backtrace::force_capture(), line!());
 
     with_default(tracing_subscriber::registry().with(layer), || {
-        tracing::error!(
-            target: "checkout",
-            error = &error as &dyn Error,
-            backtrace = %backtrace,
-            "checkout failed"
-        );
+        tracing::error!(target: "checkout", error, backtrace = %backtrace, "checkout failed");
         tracing::error!(target: "checkout", backtrace = %Backtrace::disabled(), "checkout stalled");
     });
 
@@ -382,7 +378,7 @@ fn tracing_error_issue_turns_a_recorded_error_and_backtrace_into_an_exception_wi
     );
     assert_eq!(chain[0]["stackFrames"], issue["stackFrames"]);
     let frames = issue["stackFrames"].as_array().unwrap();
-    assert!(frames.len() > 1 && frames.len() <= 32);
+    assert!((2..=32).contains(&frames.len()));
     assert!(
         !frames[0]["function"]
             .as_str()

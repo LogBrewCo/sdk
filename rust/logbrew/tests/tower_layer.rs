@@ -432,19 +432,19 @@ async fn tracing_error_issues_carry_only_their_own_request_breadcrumbs() {
     assert!(issues[2].get("breadcrumbs").is_none());
 }
 
+/// An Axum router whose telemetry layer, with error issues on, wraps a middleware that scopes a
+/// user. The middleware and the handler each log 1 breadcrumb, and the handler answers with the
+/// status in its path. The layer clock returns 10:00:00, then 10:00:01, one second per call.
 #[cfg(feature = "tracing")]
-#[tokio::test]
-async fn axum_5xx_response_queues_one_issue_with_the_request_breadcrumbs_and_user() {
-    use axum::Router;
+fn checkout_router(client: &Arc<Mutex<LogBrewClient>>) -> axum::Router {
     use axum::extract::{MatchedPath, Path};
     use axum::middleware::{self, Next};
     use axum::routing::get;
     use core::sync::atomic::{AtomicUsize, Ordering};
     use logbrew::{TelemetrySubjectContext, with_telemetry_context_async};
-    use tracing::subscriber::set_default;
-    use tracing_subscriber::prelude::*;
 
     async fn identify(request: Request<Body>, next: Next) -> Response<Body> {
+        tracing::info!(target: "auth", "user identified");
         let user = TelemetryContext::new().with_subject(TelemetrySubjectContext::user("user_123"));
         with_telemetry_context_async(user, next.run(request))
             .unwrap()
@@ -452,25 +452,14 @@ async fn axum_5xx_response_queues_one_issue_with_the_request_breadcrumbs_and_use
             .unwrap()
     }
 
-    async fn checkout(Path(cart): Path<String>) -> StatusCode {
-        tracing::info!(target: "checkout", "cart opened");
+    async fn checkout(Path(status): Path<u16>) -> StatusCode {
         tracing::warn!(target: "checkout::payment", "payment retried");
-        match cart.as_str() {
-            "missing" => StatusCode::NOT_FOUND,
-            "down" => StatusCode::SERVICE_UNAVAILABLE,
-            _ => StatusCode::OK,
-        }
+        StatusCode::from_u16(status).unwrap()
     }
 
-    let client = Arc::new(Mutex::new(sample_client()));
-    let _subscriber = set_default(tracing_subscriber::registry().with(
-        logbrew::LogBrewTracingLayer::new(Arc::clone(&client), || {
-            "2026-06-02T10:00:01Z".to_owned()
-        }),
-    ));
     let ticks = Arc::new(AtomicUsize::new(0));
     let layer = TowerRequestTelemetryLayer::new(
-        Arc::clone(&client),
+        Arc::clone(client),
         |request: &Request<Body>| {
             request
                 .extensions()
@@ -486,13 +475,28 @@ async fn axum_5xx_response_queues_one_issue_with_the_request_breadcrumbs_and_use
         },
     )
     .with_error_issues();
-    let app = Router::new()
+    axum::Router::new()
         .route("/checkout/{cart_id}", get(checkout))
         .route_layer(middleware::from_fn(identify))
-        .route_layer(layer);
-    for cart in ["ok", "missing", "down"] {
+        .route_layer(layer)
+}
+
+#[cfg(feature = "tracing")]
+#[tokio::test]
+async fn axum_5xx_response_queues_one_issue_with_the_request_breadcrumbs_and_user() {
+    use tracing::subscriber::set_default;
+    use tracing_subscriber::prelude::*;
+
+    let client = Arc::new(Mutex::new(sample_client()));
+    let _subscriber = set_default(tracing_subscriber::registry().with(
+        logbrew::LogBrewTracingLayer::new(Arc::clone(&client), || {
+            "2026-06-02T10:00:01Z".to_owned()
+        }),
+    ));
+    let app = checkout_router(&client);
+    for status in [200_u16, 404, 503] {
         let request = Request::builder()
-            .uri(format!("/checkout/{cart}?coupon=private-value"))
+            .uri(format!("/checkout/{status}?coupon=private-value"))
             .body(Body::empty())
             .unwrap();
         drop(app.clone().oneshot(request).await.unwrap());
@@ -542,10 +546,10 @@ async fn axum_5xx_response_queues_one_issue_with_the_request_breadcrumbs_and_use
         serde_json::json!([
             {
                 "timestamp": "2026-06-02T10:00:01Z",
-                "category": "checkout",
+                "category": "auth",
                 "type": "log",
                 "level": "info",
-                "message": "cart opened",
+                "message": "user identified",
             },
             {
                 "timestamp": "2026-06-02T10:00:01Z",
@@ -559,11 +563,11 @@ async fn axum_5xx_response_queues_one_issue_with_the_request_breadcrumbs_and_use
                 "category": "http.request",
                 "type": "http",
                 "level": "error",
-                "data": {"routeTemplate": "/checkout/{cart_id}", "method": "GET", "statusCode": 503},
+                "data": {"routeTemplate": "/checkout/{cart_id}", "method": "GET", "statusCode": 503_i32},
             },
         ])
     );
-    assert_omits(&payload, &["private-value", "/checkout/down"]);
+    assert_omits(&payload, &["private-value", "/checkout/503"]);
 }
 
 #[tokio::test]
