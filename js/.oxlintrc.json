@@ -618,6 +618,7 @@
       "files": [
         "logbrew-*/*.cjs",
         "logbrew-express/test/*.cjs",
+        "logbrew-fastify/test/*.cjs",
         "logbrew-angular/test/*.cjs",
         "logbrew-vue/test/*.cjs",
         "logbrew-js/examples/*.cjs"
@@ -632,6 +633,8 @@
     {
       "files": [
         "logbrew-astro/examples/astro.config.mjs",
+        "logbrew-express/npm.d.ts",
+        "logbrew-fastify/npm.d.ts",
         "logbrew-*/index.cjs",
         "logbrew-*/index.d.cts",
         "logbrew-*/index.d.ts",
@@ -841,10 +844,10 @@
     },
     {
       "files": [
-        "logbrew-fastify/index.d.ts",
+        "logbrew-fastify/request-context.d.ts",
         "logbrew-hono/index.d.ts",
         "logbrew-nestjs/index.d.ts",
-        "logbrew-express/index.d.ts",
+        "logbrew-express/request-context.d.ts",
         "logbrew-vue/component-properties.d.ts",
         "logbrew-node/index.d.ts"
       ],
@@ -920,6 +923,7 @@
         "logbrew-nestjs/logger.cjs",
         "logbrew-express/index.cjs",
         "logbrew-express/index.d.ts",
+        "logbrew-express/index.js",
         "logbrew-express/examples/real-user-smoke.mjs",
         "logbrew-express/test/support.js"
       ],
@@ -930,6 +934,17 @@
             "max": 4
           }
         ]
+      }
+    },
+    {
+      "files": [
+        "logbrew-express/index.d.cts",
+        "logbrew-express/npm.d.ts",
+        "logbrew-fastify/index.d.cts",
+        "logbrew-fastify/npm.d.ts"
+      ],
+      "rules": {
+        "typescript/triple-slash-reference": ["error", { "path": "always" }]
       }
     },
     {

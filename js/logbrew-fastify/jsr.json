@@ -1,0 +1,14 @@
+{
+  "name": "@logbrew/fastify",
+  "license": "MIT",
+  "exports": "./index.js",
+  "imports": {
+    "@logbrew/node": "npm:@logbrew/node@^0.1.39",
+    "@logbrew/sdk": "npm:@logbrew/sdk@^0.1.16",
+    "fastify": "npm:fastify@^5.0.0",
+    "fastify-plugin": "npm:fastify-plugin@^6.0.1"
+  },
+  "publish": {
+    "exclude": ["examples", "npm.d.ts", "request-context.d.ts", "test", "*.cjs", "*.d.cts", "tsconfig.json"]
+  }
+}

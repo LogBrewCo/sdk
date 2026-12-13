@@ -1,3 +1,20 @@
+/**
+ * Trace Express requests, capture errors, and record request metrics with LogBrew.
+ *
+ * @example
+ * ```js
+ * import express from "express";
+ * import { logbrewErrorHandler, logbrewMiddleware } from "@logbrew/express";
+ *
+ * const app = express();
+ * app.use(logbrewMiddleware({ serverApiKey: process.env.LOGBREW_SERVER_API_KEY }));
+ * app.get("/", (_req, res) => res.send("ok"));
+ * app.use(logbrewErrorHandler());
+ * ```
+ *
+ * @module
+ */
+
 import type { ErrorRequestHandler, NextFunction, Request, RequestHandler, Response } from "express";
 import type {
   IssueAttributes,
@@ -167,14 +184,6 @@ declare function createRequestMetricEvent<
     readonly metricName?: string | undefined;
   }
 ): LogBrewRequestMetricEvent;
-
-declare global {
-  namespace Express {
-    interface Request {
-      logbrew?: LogBrewExpressContext;
-    }
-  }
-}
 
 declare const defaultExport: {
   createErrorEvent: typeof createErrorEvent;
