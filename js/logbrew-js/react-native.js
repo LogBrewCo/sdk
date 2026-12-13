@@ -19,6 +19,7 @@ export const {
   createLogBrewPinoDestination,
   createLogBrewSession,
   installLogBrewConsoleCapture,
+  isAutomatedBrowser,
   LogBrewClient,
   logbrewTraceContextFromCurrentOpenTelemetrySpan,
   logbrewTraceContextFromOpenTelemetrySpan,

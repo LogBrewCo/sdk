@@ -9,11 +9,13 @@ const {
   TransportError,
   createIssueAttributesFromError,
   createLogBrewSession,
-  installBrowserBreadcrumbs
+  installBrowserBreadcrumbs,
+  isAutomatedBrowser
 } = require("@logbrew/sdk");
 const { transportResponse } = require("./rate-limit-response.cjs");
 const { createAnonymousSubject } = require("./anonymous-subject.cjs");
 const { createBeaconTransport } = require("./beacon-transport.cjs");
+const { automatedBrowserContexts } = require("./browser-events.cjs");
 const { addBrowserRuntimeContext } = require("./runtime-context.cjs");
 const {
   captureBrowserFetchSpan,
@@ -64,7 +66,7 @@ const DEFAULT_SDK_NAME = "logbrew-browser";
 const CLIENT_REPORT_STORE = Symbol.for("@logbrew/sdk.clientReportStore");
 const CONTEXT_PROVIDER = Symbol.for("@logbrew/sdk.contextProvider");
 const CONTEXT_SCHEMA_VERSION = 1;
-const DEFAULT_SDK_VERSION = "0.1.32";
+const DEFAULT_SDK_VERSION = "0.1.33";
 const DEFAULT_ENDPOINT = "https://api.logbrew.co/v1/events";
 const DEFAULT_MAX_KEEPALIVE_BODY_BYTES = 64 * 1024;
 const MAX_PRODUCT_ANALYTICS_SURFACE_LENGTH = 256;
@@ -216,6 +218,9 @@ function installLogBrewBrowser(options = {}) {
     lifecycleDelivery.destroy();
   }, traceContext);
   context.anonymousSubject = anonymousSubject?.controls;
+  if (options.captureAutomatedBrowsers !== true && isAutomatedBrowser(options.browserNavigator ?? browserWindow.navigator)) {
+    automatedBrowserContexts.add(context);
+  }
 
   const listeners = {
     error: (event) => {
@@ -362,6 +367,9 @@ function createLogBrewBrowserContext(
 }
 
 async function capturePageView(context, options = {}) {
+  if (automatedBrowserContexts.has(context)) {
+    return undefined;
+  }
   const eventOptions = eventOptionsWithContext(context, options);
   const event = typeof options.pageViewEvent === "function"
     ? options.pageViewEvent(eventCallbackContext(context))

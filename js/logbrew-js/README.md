@@ -199,6 +199,8 @@ Client context is copied at creation and merged into every event. Event context 
 
 In a browser, `addBrowserAttributionContext(context, window)` returns the context with the visit source added as tags: `utm_source`, `utm_medium`, `utm_campaign`, and `googsrc` from the landing URL and `referrer_domain` from an outside referring site, kept for the tab session. `@logbrew/browser` and `@logbrew/react` call it for you.
 
+`isAutomatedBrowser(navigator)` returns `true` for an automated browser: `navigator.webdriver` is `true`, or the client hint brands name a headless browser or no browser. It never reads the user-agent string. `@logbrew/browser` and `@logbrew/next` use it to leave page views and Web Vitals from automation scripts, uptime checks, and crawlers out of your analytics.
+
 For span events, the span's required top-level `traceId`, `spanId`, and optional `parentSpanId` remain the canonical span identity. Shared `context.trace` is intended to correlate issues, logs, actions, metrics, releases, and environments that do not already carry a required span identity.
 
 `subject.id` and `session.id` are app-owned correlation identifiers, not profile fields. Use opaque identifiers and never put names, email addresses, IP addresses, authentication values, free-form user input, or other personal data in context or tags. The SDK does not discover a user, device, location, session, or product interaction automatically. Capture only the fields your application has deliberately approved, rotate anonymous identifiers according to your privacy policy, and keep tags low-cardinality.

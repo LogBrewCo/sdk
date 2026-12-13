@@ -12,6 +12,8 @@ const api = http.createServer((request, response) => {
 await new Promise((resolve) => api.listen(0, "127.0.0.1", resolve));
 const origin = `http://127.0.0.1:${api.address().port}`;
 const browserWindow = new Window({ url: `${origin}/checkout?utm_source=newsletter&utm_medium=email&utm_campaign=spring` });
+// happy-dom reports an automated browser; a visitor's browser does not.
+Object.defineProperty(browserWindow.Navigator.prototype, "webdriver", { configurable: true, get: () => false });
 browserWindow.document.body.innerHTML = "<app-root></app-root>";
 const globals = ["window", "document", "navigator", "Element", "HTMLElement", "Node", "Text", "Comment", "Event", "MouseEvent", "KeyboardEvent", "XMLHttpRequest"];
 for (const name of globals) {

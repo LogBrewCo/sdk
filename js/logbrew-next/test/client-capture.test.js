@@ -443,6 +443,46 @@ test("webVitals: false observes no performance entries and sends no metrics", ()
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
+test("an automated browser sends errors but no page views or Web Vitals unless captureAutomatedBrowsers is true", () => {
+  const result = runClientConsumer(`
+    import assert from "node:assert/strict";
+    import {
+      createLogBrewNextBrowserClient,
+      installLogBrewNextClientErrorCapture,
+      useLogBrewNextNavigation
+    } from "@logbrew/next/client";
+    ${webVitalsPage}
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {
+        userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36",
+        webdriver: true
+      }
+    });
+    const capturedNames = (options) => {
+      document.visibilityState = "visible";
+      observers.clear();
+      const client = createLogBrewNextBrowserClient({ clientKey: "LOGBREW_CLIENT_KEY", transport: null, ...options });
+      const capture = installLogBrewNextClientErrorCapture({ client, browserWindow, breadcrumbs: false });
+      useLogBrewNextNavigation({ client, pathname: "/docs/intro", routePatterns: ["/docs/[slug]"] });
+      observers.get("largest-contentful-paint")?.callback({ getEntries: () => [{ startTime: 2710.2 }] });
+      listeners.window.get("error")({ error: new TypeError("button handler failed") });
+      hide();
+      capture.uninstall();
+      return JSON.parse(client.previewJson()).events.map(({ attributes, type }) => \`\${type} \${attributes.name ?? attributes.metadata.routeTemplate}\`);
+    };
+    assert.deepEqual(capturedNames(), ["issue /docs/[slug]"]);
+    assert.deepEqual(capturedNames({ captureAutomatedBrowsers: true }), [
+      "span next.route /docs/[slug]",
+      "issue /docs/[slug]",
+      "metric browser.web_vital.ttfb",
+      "metric browser.web_vital.cls",
+      "metric browser.web_vital.lcp"
+    ]);
+  `, {}, effectReact);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
 test("Next.js browser issues carry low-entropy browser brand, platform, and device family from navigator.userAgentData", () => {
   const result = runClientConsumer(`
     import assert from "node:assert/strict";

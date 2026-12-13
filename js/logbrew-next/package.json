@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/next",
-  "version": "0.1.28",
+  "version": "0.1.29",
   "description": "Next.js App Router helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
@@ -105,7 +105,7 @@
   },
   "peerDependencies": {
     "@logbrew/node": "^0.1.39",
-    "@logbrew/sdk": "^0.1.32",
+    "@logbrew/sdk": "^0.1.59",
     "next": ">=15",
     "react": ">=18",
     "react-dom": ">=18"

@@ -31,7 +31,7 @@ logbrew.client.log("evt_log_001", new Date().toISOString(), {
 });
 ```
 
-`installLogBrewBrowser()` attaches `error` and `unhandledrejection` listeners with `addEventListener()`, captures an initial page-view span, creates one W3C trace context for the browser session, and returns a handle with `client`, `traceContext`, `flush()`, `shutdown()`, `previewJson()`, and `uninstall()`. The page-view span carries the versioned `page_view` analytics classification, the semantic `browser.navigation` operation, and a path-only surface; this classifies the span already being captured and does not add a second event. Page views plus explicit browser actions and network milestones also add privacy-bounded breadcrumbs to later issues. Its built-in fetch transport delivers on `pagehide` and hidden visibility with authenticated, bounded `keepalive` requests. A signal during a delivery sends only the queued events that no request carries yet, at once and in their own request, so Web Vitals reported on `visibilitychange` after `pagehide` still leave before the page closes. No batch leaves twice, a signal with no new events sends nothing, and `uninstall()` removes both listeners idempotently.
+`installLogBrewBrowser()` attaches `error` and `unhandledrejection` listeners with `addEventListener()`, captures an initial page-view span (not in an [automated browser](#automated-browsers)), creates one W3C trace context for the browser session, and returns a handle with `client`, `traceContext`, `flush()`, `shutdown()`, `previewJson()`, and `uninstall()`. The page-view span carries the versioned `page_view` analytics classification, the semantic `browser.navigation` operation, and a path-only surface; this classifies the span already being captured and does not add a second event. Page views plus explicit browser actions and network milestones also add privacy-bounded breadcrumbs to later issues. Its built-in fetch transport delivers on `pagehide` and hidden visibility with authenticated, bounded `keepalive` requests. A signal during a delivery sends only the queued events that no request carries yet, at once and in their own request, so Web Vitals reported on `visibilitychange` after `pagehide` still leave before the page closes. No batch leaves twice, a signal with no new events sends nothing, and `uninstall()` removes both listeners idempotently.
 
 Automatic event IDs keep a readable signal prefix and use a fresh random suffix for each capture, so repeated visits and otherwise identical browser work remain distinct. The readable part repeats only the event name. When you set a path template, the ID holds the template and not the page path, and error and rejection IDs hold no error message. A captured event keeps that ID across delivery retries, and an explicit `idFactory` remains authoritative.
 
@@ -46,6 +46,21 @@ By default, browser metadata keeps the current path without query string or hash
 Set `flushOnOnline: false`, `flushOnPageHide: false`, or `flushOnVisibilityHidden: false` if your app wants to own lifecycle or connectivity delivery itself.
 
 Lifecycle delivery never uses `sendBeacon`, a custom transport, or a fetch transport configured with `keepalive: false`. Unsupported or oversized work remains in the existing queue; it is not silently dropped. Each exit request is sent once, without the immediate `maxRetries` retries, because the browser can still deliver a keepalive request after its fetch fails. If it fails, the batch stays queued and the next flush sends it. Browsers limit the bodies of all pending `keepalive` requests of a page to 64 KiB together, so an exit request that does not fit fails at once and its events stay queued. After importing `createFetchTransport`, an app can deliver work that exceeds a deliberately lowered keepalive limit with `logbrew.client.flush(createFetchTransport({ keepalive: false }))`. Authentication, usage-limit, and nonretryable responses pause additional lifecycle sends until a later flush succeeds, from a capture, the `online` event, or an explicit `flush()`. A short rate limit (a `429` with `Retry-After` or `code: "rate_limited"`) does not. The client key stays in the `Authorization` header and is never added to the endpoint, query string, request body, persistence metadata, or delivery health.
+
+## Automated Browsers
+
+Automation scripts, uptime checks, and crawlers that open your pages in a browser do not count as visits and do not move your Web Vitals. A handle from `installLogBrewBrowser()` sends no page views and no Web Vitals from an automated browser. A browser is automated when `navigator.webdriver` is `true`, as under Playwright, Puppeteer, Selenium, or another WebDriver client, or when its client hint brands name a headless browser or no browser. Errors, logs, actions, and network spans from that browser still go out. The check reads only `navigator.webdriver` and the client hint brands. It never reads the user-agent string.
+
+To keep page views and Web Vitals from automated browsers, for example for synthetic monitoring, set `captureAutomatedBrowsers: true`:
+
+```js
+const logbrew = installLogBrewBrowser({
+  clientKey: "LOGBREW_BROWSER_KEY",
+  captureAutomatedBrowsers: true
+});
+```
+
+`isAutomatedBrowser(navigator)` from `@logbrew/sdk` runs the same check, so your app can use it for its own analytics.
 
 ## Campaign Attribution
 

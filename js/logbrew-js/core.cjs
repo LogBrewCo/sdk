@@ -1,4 +1,5 @@
 const { addBrowserAttributionContext } = require("./attribution.cjs");
+const { isAutomatedBrowser } = require("./automated-browser.cjs");
 const { installBrowserBreadcrumbs } = require("./browser-breadcrumbs.cjs");
 const { createLogBrewSession } = require("./session.cjs");
 const { LogBrewClient } = require("./client.cjs");
@@ -41,6 +42,7 @@ module.exports = {
   PRODUCT_ANALYTICS_KINDS,
   addBrowserAttributionContext,
   installBrowserBreadcrumbs,
+  isAutomatedBrowser,
 
   PRODUCT_ANALYTICS_SCHEMA_VERSION,
   createBaggage,

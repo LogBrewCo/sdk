@@ -2,6 +2,7 @@
 
 const {
   assertBrowserContext,
+  automatedBrowserContexts,
   browserMetadata,
   browserPath,
   compactMetadata,
@@ -254,6 +255,9 @@ function createBrowserWebVitalEvent(metric, browserWindow = defaultWindow(), {
  */
 async function captureBrowserWebVital(metric, context, options = {}) {
   assertBrowserContext(context, "captureBrowserWebVital");
+  if (automatedBrowserContexts.has(context)) {
+    return undefined;
+  }
   const eventOptions = optionsWithTraceContext(options, resolveTraceContext(context, options));
   const event = createBrowserWebVitalEvent(metric, context.browserWindow, eventOptions);
 

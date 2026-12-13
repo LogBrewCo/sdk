@@ -50,6 +50,8 @@ const browser = new Browser({
   settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true, fetch: { disableSameOriginPolicy: true } }
 });
 const page = browser.newPage();
+// happy-dom reports an automated browser; a visitor's browser does not.
+Object.defineProperty(page.mainFrame.window.Navigator.prototype, "webdriver", { configurable: true, get: () => false });
 await page.goto(`${base}/?${campaign}`);
 await page.waitUntilComplete();
 await new Promise((resolve) => setTimeout(resolve, 1500));

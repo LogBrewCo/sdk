@@ -32,7 +32,7 @@ function createLogBrewNextClient({
   serverApiKey,
   context,
   sdkName = "logbrew-next",
-  sdkVersion = "0.1.28",
+  sdkVersion = "0.1.29",
   maxRetries = 2
 } = {}) {
   return createLogBrewNodeClient({

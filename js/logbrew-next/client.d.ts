@@ -19,7 +19,13 @@ export type CreateLogBrewNextBrowserClientConfig = {
       readonly platform?: string;
     };
     readonly userAgent?: string;
+    readonly webdriver?: boolean;
   };
+  /**
+   * Send page views and Web Vitals from an automated browser too: one that WebDriver, Playwright, or
+   * Puppeteer drives, or a headless browser. Defaults to false. Errors and logs go out either way.
+   */
+  captureAutomatedBrowsers?: boolean;
   /** Add low-entropy browser brand, version, platform, and device-family context. Defaults to true. */
   captureRuntimeContext?: boolean;
   clientKey?: string;

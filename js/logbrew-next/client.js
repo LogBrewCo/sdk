@@ -6,6 +6,7 @@ import {
   SdkError,
   createIssueAttributesFromError,
   installBrowserBreadcrumbs,
+  isAutomatedBrowser,
   parseTraceparent
 } from "@logbrew/sdk";
 
@@ -17,6 +18,8 @@ const clientEndpoints = new WeakMap();
 const clientNavigators = new WeakMap();
 const clientRuntimeDisabled = new WeakSet();
 const clientCallerResourceKeys = new WeakMap();
+// Clients made in an automated browser: they send no page views or Web Vitals.
+const automatedBrowserClients = new WeakSet();
 // The first route template each client's navigation hook saw: the route the page loaded on.
 const landingRouteTemplates = new WeakMap();
 // The route template of each client's latest page view: the route a later browser error happened on.
@@ -33,6 +36,7 @@ const WEB_VITALS = {
 export function createLogBrewNextBrowserClient({
   apiKey,
   browserNavigator,
+  captureAutomatedBrowsers = false,
   captureRuntimeContext = true,
   clientKey,
   context,
@@ -40,7 +44,7 @@ export function createLogBrewNextBrowserClient({
   endpoint = DEFAULT_ENDPOINT,
   eventFilter,
   sdkName = "logbrew-next-client",
-  sdkVersion = "0.1.28",
+  sdkVersion = "0.1.29",
   maxQueueSize,
   maxRetries = 2,
   onEventDropped,
@@ -72,6 +76,9 @@ export function createLogBrewNextBrowserClient({
     ...(transport === null ? {} : { transport: transport ?? createNextBrowserTransport(endpoint) })
   });
   clientEndpoints.set(client, endpoint);
+  if (captureAutomatedBrowsers !== true && isAutomatedBrowser(browserNavigator ?? defaultNavigator())) {
+    automatedBrowserClients.add(client);
+  }
   if (!captureRuntimeContext) {
     clientRuntimeDisabled.add(client);
   }
@@ -117,6 +124,7 @@ export function captureNextClientError(
 // Console, fetch, XHR, and route-change breadcrumbs ride along with each issue; breadcrumbs: false turns them off.
 // Each issue carries the route template of the latest page view, or the one routeTemplate(pathname) returns.
 // Web Vitals go out as metrics when the page is first hidden; webVitals: false turns them off.
+// A client made in an automated browser sends no Web Vitals unless it sets captureAutomatedBrowsers: true.
 export function installLogBrewNextClientErrorCapture({
   breadcrumbs = true,
   browserWindow = globalThis.window,
@@ -160,7 +168,9 @@ export function installLogBrewNextClientErrorCapture({
   const uninstallBreadcrumbs = breadcrumbs === false
     ? () => undefined
     : installBrowserBreadcrumbs(browserWindow, client, { ignoredUrls: [clientEndpoints.get(client) ?? DEFAULT_ENDPOINT] });
-  const uninstallWebVitals = webVitals === false ? () => undefined : installWebVitals(browserWindow, client);
+  const uninstallWebVitals = webVitals === false || automatedBrowserClients.has(client)
+    ? () => undefined
+    : installWebVitals(browserWindow, client);
   return {
     uninstall() {
       uninstallBreadcrumbs();
@@ -537,11 +547,15 @@ export function captureNextNavigation(client, input = {}) {
   if (!event) {
     return undefined;
   }
-  client.span(event.id, event.timestamp, event.attributes);
   currentRouteTemplates.set(client, event.attributes.metadata.routeTemplate);
   if (!landingRouteTemplates.has(client)) {
     landingRouteTemplates.set(client, event.attributes.metadata.routeTemplate);
   }
+  // Errors in an automated browser still name the route, but its page views stay out of analytics.
+  if (automatedBrowserClients.has(client)) {
+    return undefined;
+  }
+  client.span(event.id, event.timestamp, event.attributes);
   return event;
 }
 
