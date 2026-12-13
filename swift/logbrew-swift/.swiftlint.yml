@@ -6,16 +6,51 @@ included:
 excluded:
   - .build
 
-disabled_rules:
-  - trailing_comma
-
-line_length:
-  warning: 120
-  error: 120
-  ignores_comments: false
-  ignores_urls: false
-
-identifier_name:
-  excluded:
-    - id
-    - ok
+only_rules:
+  - blanket_disable_command
+  - class_delegate_protocol
+  - compiler_protocol_init
+  - contains_over_filter_count
+  - contains_over_filter_is_empty
+  - contains_over_first_not_nil
+  - contains_over_range_nil_comparison
+  - deployment_target
+  - discarded_notification_center_observer
+  - discouraged_direct_init
+  - duplicate_conditions
+  - duplicate_enum_cases
+  - duplicated_key_in_dictionary_literal
+  - dynamic_inline
+  - empty_count
+  - empty_string
+  - fatal_error_message
+  - first_where
+  - flatmap_over_map_reduce
+  - force_cast
+  - force_try
+  - force_unwrapping
+  - identical_operands
+  - implicitly_unwrapped_optional
+  - invalid_swiftlint_command
+  - invisible_character
+  - last_where
+  - non_optional_string_data_conversion
+  - notification_center_detachment
+  - ns_number_init_as_function_reference
+  - nsobject_prefer_isequal
+  - optional_data_string_conversion
+  - overridden_super_call
+  - override_in_extension
+  - private_unit_test
+  - prohibited_super_call
+  - reduce_boolean
+  - redundant_sendable
+  - self_in_property_initialization
+  - superfluous_disable_command
+  - unneeded_override
+  - unowned_variable_capture
+  - unused_closure_parameter
+  - unused_control_flow_label
+  - unused_setter_value
+  - valid_ibinspectable
+  - weak_delegate

@@ -7,7 +7,7 @@ import json
 import sys
 import threading
 import unittest
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -47,7 +47,7 @@ class FakeMcp:
 
 
 @contextmanager
-def fake_mcp() -> Iterator[tuple[FakeMcp, str]]:
+def fake_mcp() -> Generator[tuple[FakeMcp, str], None, None]:
     fake = FakeMcp()
 
     class Handler(BaseHTTPRequestHandler):
@@ -62,8 +62,8 @@ def fake_mcp() -> Iterator[tuple[FakeMcp, str]]:
             self.end_headers()
             self.wfile.write(body)
 
-        def log_message(self, *_: object) -> None:
-            return
+        def log_message(self, format: str, *args: object) -> None:
+            del format, args
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True)

@@ -74,7 +74,8 @@ func TestMiddlewareCapturesRouteTraceAndOptInMetricWithoutSensitiveRequestData(t
 		c.Status(http.StatusNoContent)
 	})
 
-	request := httptest.NewRequest(
+	request := httptest.NewRequestWithContext(
+		context.Background(),
 		http.MethodPost,
 		"https://private.example.test/articles/private-article?token=private-query-value",
 		strings.NewReader("private request body"),
@@ -164,7 +165,7 @@ func TestMiddlewareSpanStartsWhenTheRequestStartsAndContainsItsChildSpan(t *test
 		c.Status(http.StatusNoContent)
 	})
 
-	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/articles/opening-hours", nil))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/articles/opening-hours", nil))
 
 	events, payload := previewEvents(t, client)
 	if len(events) != 2 || events[0].Attributes["name"] != "database:articles.find" || events[1].Attributes["name"] != "GET /articles/:slug" {
@@ -202,7 +203,7 @@ func TestMiddlewareUsesStableUnmatchedRouteAndFallsBackFromUnsafeTraceparents(t 
 			}
 			router := gin.New()
 			router.Use(middleware)
-			request := httptest.NewRequest(http.MethodGet, "/profiles/private-user?token=private", nil)
+			request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/profiles/private-user?token=private", nil)
 			for _, value := range testCase.headers {
 				request.Header.Add("traceparent", value)
 			}
@@ -262,7 +263,7 @@ func TestMiddlewareContinuesAnActiveLogBrewTraceWhenNoHeaderIsPresent(t *testing
 		}
 		c.Status(http.StatusNoContent)
 	})
-	request := httptest.NewRequest(http.MethodGet, "/nested", nil)
+	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/nested", nil)
 	request = request.WithContext(logbrew.ContextWithLogBrewTrace(request.Context(), parent))
 	router.ServeHTTP(httptest.NewRecorder(), request)
 	events, payload := previewEvents(t, client)
@@ -297,7 +298,7 @@ func TestMiddlewareCapturesGenericPanicIssueAndPreservesGinRecovery(t *testing.T
 		logger.WarnContext(c.Request.Context(), "payment step failing")
 		panic("private panic value")
 	})
-	request := httptest.NewRequest(http.MethodGet, "/panic/private-id?utm_source=newsletter&utm_medium=email&utm_campaign=spring&coupon=private", nil)
+	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/panic/private-id?utm_source=newsletter&utm_medium=email&utm_campaign=spring&coupon=private", nil)
 	request.Header.Set("Authorization", "Bearer private")
 	request.Header.Set("Referer", "https://Forum.example.org/thread/42")
 	response := httptest.NewRecorder()
@@ -422,7 +423,7 @@ func TestMiddlewarePreservesCommittedStatusWhenAHandlerLaterPanics(t *testing.T)
 		panic("private panic after response")
 	})
 	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/accepted", nil))
+	router.ServeHTTP(response, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/accepted", nil))
 	if response.Code != http.StatusAccepted {
 		t.Fatalf("middleware changed committed response: %d", response.Code)
 	}
@@ -462,7 +463,7 @@ func TestMiddlewareServerErrorIssuesAreOptIn(t *testing.T) {
 			router := gin.New()
 			router.Use(middleware)
 			router.GET("/upstream", func(c *gin.Context) { c.Status(http.StatusBadGateway) })
-			router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/upstream", nil))
+			router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/upstream", nil))
 			events, payload := previewEvents(t, client)
 			if len(events) != testCase.wantEvents {
 				t.Fatalf("unexpected event count: got %d want %d\n%s", len(events), testCase.wantEvents, payload)
@@ -517,12 +518,12 @@ func TestMiddlewareFilterAndCaptureFailuresDoNotChangeResponses(t *testing.T) {
 	router.GET("/ready", func(c *gin.Context) { c.Status(http.StatusAccepted) })
 
 	health := httptest.NewRecorder()
-	router.ServeHTTP(health, httptest.NewRequest(http.MethodGet, "/health", nil))
+	router.ServeHTTP(health, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/health", nil))
 	if health.Code != http.StatusNoContent || len(reported) != 0 {
 		t.Fatalf("filtered response changed: status=%d reported=%d", health.Code, len(reported))
 	}
 	ready := httptest.NewRecorder()
-	router.ServeHTTP(ready, httptest.NewRequest(http.MethodGet, "/ready", nil))
+	router.ServeHTTP(ready, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/ready", nil))
 	if ready.Code != http.StatusAccepted || len(reported) != 1 {
 		t.Fatalf("capture failure changed response: status=%d reported=%d", ready.Code, len(reported))
 	}
@@ -546,7 +547,7 @@ func TestMiddlewareInitializationFailureDoesNotChangeResponse(t *testing.T) {
 	router.Use(middleware)
 	router.GET("/ready", func(c *gin.Context) { c.Status(http.StatusAccepted) })
 	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/ready", nil))
+	router.ServeHTTP(response, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/ready", nil))
 	if response.Code != http.StatusAccepted {
 		t.Fatalf("initialization failure changed response: %d", response.Code)
 	}
@@ -578,7 +579,7 @@ func TestMiddlewareIsSafeForConcurrentRequests(t *testing.T) {
 		go func() {
 			defer wait.Done()
 			response := httptest.NewRecorder()
-			router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/work/private-id", nil))
+			router.ServeHTTP(response, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/work/private-id", nil))
 			if response.Code != http.StatusNoContent {
 				errors <- response.Result().Status
 			}

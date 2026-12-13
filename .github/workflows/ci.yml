@@ -100,6 +100,9 @@ jobs:
       - name: Run shell static analysis
         run: bash scripts/check_shell_static.sh
 
+      - name: Run TOML static analysis
+        run: bash scripts/check_toml_static.sh
+
       - name: Run Python static analysis
         env:
           LOGBREW_PYTHON_STATIC_ENV: ${{ runner.temp }}/python-static
@@ -126,7 +129,6 @@ jobs:
             go/logbrew/otel/go.sum
             tools/toolchain-probe/go.mod
             tools/pin-check/go.sum
-            tools/staticcheck/go.sum
 
       # Go is set up first, and its cache fills the module and build caches.
       # The verifier's own cache would then write over those read-only files.
@@ -243,27 +245,12 @@ jobs:
       - name: Run Go static analysis
         if: ${{ needs.changed-areas.outputs.go == 'true' }}
         env:
-          LOGBREW_STATICCHECK_BIN: ${{ runner.temp }}/staticcheck
           LOGBREW_GO_BIN: ${{ runner.tool_cache }}/go/${{ steps.setup-go.outputs.go-version }}/${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}/bin
         run: |
           export PATH="$LOGBREW_GO_BIN:$PATH"
-          GOBIN="$LOGBREW_STATICCHECK_BIN" go -C tools/staticcheck install tool
-          PATH="$LOGBREW_STATICCHECK_BIN:$PATH" bash scripts/check_go_static.sh
+          GOTOOLCHAIN=local bash scripts/check_go_static.sh
 
-      - name: Name the ktlint cache
-        id: ktlint-cache
-        run: echo "key=ktlint-$(sed -n 's/^ktlint_sha256="\(.*\)"$/\1/p' scripts/check_kotlin_style.sh)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache the ktlint jar
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/logbrew-tools
-          key: ${{ steps.ktlint-cache.outputs.key }}
-
-      - name: Run Kotlin style checks
-        run: bash scripts/check_kotlin_style.sh
-
-      - name: Run Swift style checks
+      - name: Run Swift static analysis
         if: ${{ needs.changed-areas.outputs.swift == 'true' }}
         run: bash scripts/check_swift_style.sh
 

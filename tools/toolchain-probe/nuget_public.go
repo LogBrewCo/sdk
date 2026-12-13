@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/binary"
@@ -104,7 +105,7 @@ func resolvePublicNuGet(versions map[string]string, commit, dependencyRange, sou
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(temporary)
+	defer func() { _ = os.RemoveAll(temporary) }()
 	records := []map[string]string{}
 	for _, id := range publicPackageIDs {
 		record, err := publicPackage(transport, temporary, id, versions[id], commit, contracts[id])
@@ -154,7 +155,7 @@ func fetchBounded(transport http.RoundTripper, url string, limit int64, timeout 
 	if err != nil {
 		return nil, errPublicNuGet
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	encoding := response.Header.Values("Content-Encoding")
 	switch {
 	case response.StatusCode != http.StatusOK:
@@ -183,7 +184,7 @@ func fetchBounded(transport http.RoundTripper, url string, limit int64, timeout 
 func getPublic(transport http.RoundTripper, url string, timeout time.Duration, encoding string) (*http.Response, error) {
 	client := &http.Client{Transport: transport, Timeout: timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return errPublicNuGet }}
-	request, err := http.NewRequest(http.MethodGet, url, nil)
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}

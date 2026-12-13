@@ -137,7 +137,7 @@ struct DurableDeliveryRecoveryTests {
                     failures.append(error)
                 }
             }
-            #expect(failures.count == 0)
+            #expect(failures.isEmpty)
             #expect(client.pendingEvents() == 64)
         }
 

@@ -372,8 +372,8 @@ class Collector:
                 self.end_headers()
                 self.wfile.write(b'{"ok":true}')
 
-            def log_message(self, *_: object) -> None:
-                return
+            def log_message(self, format: str, *args: object) -> None:
+                del format, args
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)

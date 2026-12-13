@@ -1,0 +1,15 @@
+[rules]
+blanket-ignore-comment = "error"
+deprecated = "error"
+division-by-zero = "error"
+missing-type-argument = "error"
+possibly-missing-submodule = "error"
+redundant-cast = "error"
+
+[[overrides]]
+# llama-index-core 0.14.26 places @deprecated on the first Workflow.run overload
+# matching user_msg=..., even though its message recommends agent.run(user_msg=...).
+include = ["python/llama_index_observability_logbrew/tests/test_handler.py"]
+
+[overrides.rules]
+deprecated = "ignore"
