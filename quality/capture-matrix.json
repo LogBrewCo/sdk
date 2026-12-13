@@ -665,11 +665,11 @@
         "issue": 1,
         "log": 2,
         "metric": 2,
-        "span": 2
+        "span": 8
       },
-      "method": "Express 5 app with the documented middleware, error handler, request user, and Pino capture; one request that succeeds and one that throws",
+      "method": "Express 5 app with the documented middleware (request metrics and handler spans on), error handler, request user, and Pino capture; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-express",
-      "inputs": "68098746bb96e367eded490a489aa82412ed4a88809f2364418831d09ab777e4"
+      "inputs": "5744ec39b62d943782d640b51b8e2362e14cf9378c07c7f38f6b46536960581a"
     },
     "js/logbrew-fastify": {
       "share": 100.0,

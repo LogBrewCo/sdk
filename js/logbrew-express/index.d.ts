@@ -105,6 +105,8 @@ type LogBrewExpressSharedOptions = CreateLogBrewExpressClientConfig & NodeFetchT
 type LogBrewExpressOptions = LogBrewExpressSharedOptions & {
   /** ID of each request span, from the request and the response. */
   idFactory?: (req: Request, res: Response) => string;
+  /** Send 1 child span for each middleware, route handler, and error handler. Needs `router` 2.3.0 or later. Defaults to false. */
+  captureHandlerSpans?: boolean;
 };
 
 type LogBrewExpressErrorHandlerOptions = LogBrewExpressSharedOptions & {

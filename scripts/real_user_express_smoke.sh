@@ -885,4 +885,18 @@ mkdir -p "$app_dir/express-tests"
 cp "$repo_root"/js/logbrew-express/test/*.js "$repo_root"/js/logbrew-express/test/*.cjs "$app_dir/express-tests/"
 node --test "$app_dir"/express-tests/*.test.js >/dev/null
 
-echo "express real-user smoke passed with express@$express_version @types/express@$types_express_version"
+# Express 4 has no router tracing channel: route templates come from the router stack, and the
+# channel tests do not apply.
+express4_version="4.22.3"
+express4_dir="$tmp_dir/express4-smoke-app"
+mkdir -p "$express4_dir/express-tests"
+cd "$express4_dir"
+npm init -y >/dev/null
+npm pkg set type=module >/dev/null
+npm_ci_locked "floor/express-$express4_version" >/dev/null
+npm_add_logbrew "$core_tgz" "$node_tgz" "$express_tgz" >/dev/null
+cp "$repo_root"/js/logbrew-express/test/*.js "$repo_root"/js/logbrew-express/test/*.cjs "$express4_dir/express-tests/"
+rm "$express4_dir/express-tests/router-tracing.test.js"
+node --test "$express4_dir"/express-tests/*.test.js >/dev/null
+
+echo "express real-user smoke passed with express@$express_version and express@$express4_version, @types/express@$types_express_version"

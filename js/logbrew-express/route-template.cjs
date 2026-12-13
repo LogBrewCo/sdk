@@ -1,5 +1,7 @@
 "use strict";
 
+const { tracedRouteTemplate } = require("./router-tracing.cjs");
+
 const UNMATCHED_ROUTE = "<unmatched>";
 const ABSOLUTE_FORM_PREFIX = /^[a-z][\d+.a-z-]*:\/\/[^/?#]*/iu;
 const QUERY_OR_FRAGMENT = /[?#].*$/su;
@@ -241,6 +243,10 @@ function mountPathOf(req, route) {
  */
 function getRouteTemplate(req) {
   const route = member(req, "route");
+  const traced = tracedRouteTemplate(req, route);
+  if (traced !== undefined) {
+    return traced;
+  }
   const routePath = member(route, "path");
   if (typeof routePath !== "string") {
     return UNMATCHED_ROUTE;
