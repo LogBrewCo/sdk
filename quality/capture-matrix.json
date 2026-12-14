@@ -1156,7 +1156,7 @@
       },
       "method": "Objective-C program compiled with the SDK sources the way Install From Source shows, with client resource context, setVisitSourceFromURL with the campaign link that opened the app, an LBWTelemetry scope for session and user, a continued W3C trace, a breadcrumb, a log, an explicit metric, and NSURLSession requests through startURLSessionSpanForRequest and captureURLSessionSpanWithID: one succeeds against a local backend and one fails to connect, and its NSError becomes an issue through LBWIssueDiagnostics; the source package has no crash engine (LogBrewCrash ships with the Swift package), so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/objc/logbrew-objc",
-      "inputs": "8484fe0f57a5faa0e7a4627d3f3cddb0f14a5145ae6b550063f895783c81fba7"
+      "inputs": "dd83ac8606ec51c48d8f25ef857d83f29da3b036bf712d1976c0b93622b5e259"
     },
     "php/logbrew-php": {
       "share": 100.0,
