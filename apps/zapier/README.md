@@ -2,6 +2,8 @@
 
 Connect [LogBrew](https://logbrew.co) error tracking and logs to your Zaps. Start a Zap when LogBrew finds a new issue or an alert fires, send logs from any Zap, and resolve issues when a fix ships. You can start on the LogBrew free plan.
 
+- Documentation: [SDK ingestion guide](https://docs.logbrew.co/guides/sdk-ingestion)
+
 ## Triggers and actions
 
 | Type | Name | What it does |

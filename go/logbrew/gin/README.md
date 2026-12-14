@@ -2,6 +2,10 @@
 
 Gin request telemetry for the public LogBrew Go SDK.
 
+- Documentation: [Gin guide](https://docs.logbrew.co/guides/gin), [Go guide](https://docs.logbrew.co/guides/go)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [pkg.go.dev](https://pkg.go.dev/github.com/LogBrewCo/sdk/go/logbrew/gin)
+
 This optional module stays thin over the core SDK. It adds Gin middleware and
 request-context ergonomics while the application keeps ownership of client
 configuration, delivery, retry, flush, shutdown, and Gin recovery.

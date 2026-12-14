@@ -1,6 +1,9 @@
 # LogBrew for VS Code
 
-See the newest errors of your project next to your code. [LogBrew](https://logbrew.co) groups the errors, logs, and traces your apps send into issues you can act on, and you can start on the free plan with no card.
+See the newest errors of your project next to your code. [LogBrew](https://logbrew.co) groups the errors, logs, and traces your apps send into issues you can act on, and you can start on the generous free tier, no card needed.
+
+- Documentation: [VS Code guide](https://docs.logbrew.co/guides/vscode)
+- Marketplace: [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=logbrew.logbrew)
 
 The extension works in VS Code, Cursor, Windsurf, VSCodium, and other editors that install extensions from the VS Code Marketplace or Open VSX.
 

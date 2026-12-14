@@ -2,6 +2,10 @@
 
 Optional Kotlin/JVM integration for apps that already use OkHttp and want one interceptor to create privacy-bounded outbound request spans.
 
+- Documentation: [Kotlin guide](https://docs.logbrew.co/guides/kotlin)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [Maven Central (co.logbrew:logbrew-kotlin-okhttp)](https://central.sonatype.com/artifact/co.logbrew/logbrew-kotlin-okhttp)
+
 Core Kotlin users do not need this package. Install it only where the app already owns an `OkHttpClient`.
 
 ## Install

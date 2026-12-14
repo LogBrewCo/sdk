@@ -2,6 +2,10 @@
 
 Host-managed LogBrew delivery, application logging, and privacy-bounded request telemetry for ASP.NET Core.
 
+- Documentation: [ASP.NET Core guide](https://docs.logbrew.co/guides/aspnetcore)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [NuGet (LogBrew.AspNetCore)](https://www.nuget.org/packages/LogBrew.AspNetCore)
+
 ## Install
 
 ```bash

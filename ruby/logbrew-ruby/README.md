@@ -6,6 +6,10 @@
 
 Public Ruby SDK for building, validating, previewing, and flushing LogBrew event batches, with automatic Rails request, database, cache, view, error, ActiveJob, and outbound `Net::HTTP` capture; trace-correlated Rails application logs by explicit opt-in; standard-library delivery; opt-in standard-library `Logger` support; and manual Rack helpers.
 
+- Documentation: [Ruby guide](https://docs.logbrew.co/guides/ruby), [Rails guide](https://docs.logbrew.co/guides/rails)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [RubyGems (logbrew-sdk)](https://rubygems.org/gems/logbrew-sdk)
+
 The core package depends only on the `logger` gem, which Ruby 4.0 no longer
 loads by default. Its automatic integration activates only inside an
 application that has already loaded Rails.
@@ -24,7 +28,7 @@ needed:
 
 ```ruby
 # Gemfile
-gem "logbrew-sdk", "~> 0.1.18"
+gem "logbrew-sdk", "~> 0.1.21"
 ```
 
 ```bash

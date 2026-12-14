@@ -2,6 +2,10 @@
 
 Opt-in Entity Framework Core command tracing for LogBrew .NET apps.
 
+- Documentation: [ASP.NET Core guide](https://docs.logbrew.co/guides/aspnetcore)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [NuGet (LogBrew.EntityFrameworkCore)](https://www.nuget.org/packages/LogBrew.EntityFrameworkCore)
+
 ```bash
 dotnet add package LogBrew.EntityFrameworkCore
 ```

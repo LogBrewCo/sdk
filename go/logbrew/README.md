@@ -6,6 +6,10 @@
 
 Public Go SDK for creating LogBrew event batches, validating them locally, and flushing them through a transport.
 
+- Documentation: [Go guide](https://docs.logbrew.co/guides/go)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [pkg.go.dev](https://pkg.go.dev/github.com/LogBrewCo/sdk/go/logbrew)
+
 ## Install
 
 The module requires Go 1.26.0 or newer. LogBrew Go modules support the Go

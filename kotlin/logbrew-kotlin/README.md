@@ -6,6 +6,10 @@
 
 Public Kotlin/JVM SDK for building, validating, previewing, and flushing LogBrew event batches.
 
+- Documentation: [Kotlin guide](https://docs.logbrew.co/guides/kotlin), [Android guide](https://docs.logbrew.co/guides/android)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [Maven Central (co.logbrew:logbrew-kotlin)](https://central.sonatype.com/artifact/co.logbrew/logbrew-kotlin)
+
 The package is dependency-light, uses the Kotlin standard library only, and keeps Android helpers separate from the core JVM event builders.
 
 ## Install
