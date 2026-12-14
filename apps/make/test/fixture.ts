@@ -11,6 +11,8 @@ const issueBase = "22222222-2222-4222-8222-2222222222";
 const minute = 60_000;
 const day = 86_400_000;
 const occurrences = 3;
+const unresolvedCount = 500;
+const step = 1;
 const httpStatus = { notFound: 404, ok: 200, unauthorized: 401 } as const;
 
 function ago(ms: number): string {
@@ -49,6 +51,23 @@ const firstPage = {
 
 const lastPage = { issues: [issue("03", "TypeError in checkout", ago(minute))], next_cursor: null };
 
+const backlog: readonly Readonly<{ id: string; title: string }>[] = Array.from({ length: unresolvedCount }, (_entry, index) => ({
+  id: `unresolved-${String(index)}`,
+  title: `Unresolved issue ${String(index)}`,
+}));
+
+function issuesPage(search: string): unknown {
+  const query = new URLSearchParams(search);
+  if (query.get("status") !== "unresolved") {
+    return query.has("cursor_id") ? lastPage : firstPage;
+  }
+  const from = backlog.findIndex((entry) => entry.id === query.get("cursor_id")) + step;
+  const issues = backlog.slice(from, from + Number(query.get("limit")));
+  const last = issues.at(-step);
+  const more = last !== undefined && from + issues.length < backlog.length;
+  return { issues, next_cursor: more ? { id: last.id, time: cursorTime } : null };
+}
+
 function rule(id: string, name: string, lastFiredAt: string | null): Readonly<Record<string, unknown>> {
   return { environment: null, id, kind: "event_count", last_fired_at: lastFiredAt, name, project_id: projectId, service: null };
 }
@@ -83,7 +102,7 @@ function route(request: Recorded): Response {
     return refuse(httpStatus.unauthorized, "Invalid or expired token", "send Authorization: Bearer <token>");
   }
   if (key === "GET /api/telemetry/issues") {
-    return Response.json(request.query.includes("cursor_id=") ? lastPage : firstPage, { status: httpStatus.ok });
+    return Response.json(issuesPage(request.query), { status: httpStatus.ok });
   }
   const body = routes.get(key);
   return body === undefined
