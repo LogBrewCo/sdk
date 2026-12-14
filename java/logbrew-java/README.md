@@ -6,6 +6,10 @@
 
 Public Java SDK for building, validating, previewing, and flushing LogBrew event batches.
 
+- Documentation: [Java guide](https://docs.logbrew.co/guides/java)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [Maven Central (co.logbrew:logbrew-sdk)](https://central.sonatype.com/artifact/co.logbrew/logbrew-sdk)
+
 The core client, typed issue diagnostics, `HttpTransport`, request trace helpers, JDBC helpers, JMS-style message helpers, and `java.util.logging` handler use only the JDK at runtime. Optional Logback, OpenTelemetry, Jakarta Servlet, Spring Boot/MVC, Spring HTTP clients, Spring Cache, Spring Kafka, and JDBC auto-configuration helpers integrate with app-owned dependencies when those libraries are already present.
 
 ## Install
@@ -16,7 +20,7 @@ Install from Maven Central:
 <dependency>
   <groupId>co.logbrew</groupId>
   <artifactId>logbrew-sdk</artifactId>
-  <version>0.1.15</version>
+  <version>0.1.16</version>
 </dependency>
 ```
 

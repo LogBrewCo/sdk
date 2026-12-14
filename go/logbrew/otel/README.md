@@ -2,6 +2,10 @@
 
 Optional OpenTelemetry bridge for the LogBrew Go SDK.
 
+- Documentation: [OpenTelemetry guide](https://docs.logbrew.co/guides/opentelemetry), [Go guide](https://docs.logbrew.co/guides/go)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [pkg.go.dev](https://pkg.go.dev/github.com/LogBrewCo/sdk/go/logbrew/otel)
+
 Use this module only when your app already has OpenTelemetry Go installed and you want ended OTel spans, recorded errors, metrics, or active OTel contexts to correlate with LogBrew events.
 
 ## Install

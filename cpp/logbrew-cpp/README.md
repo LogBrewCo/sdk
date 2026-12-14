@@ -6,6 +6,10 @@
 
 Public C++17 SDK for building, validating, previewing, and sending LogBrew event batches from native applications.
 
+- Documentation: [C and C++ guide](https://docs.logbrew.co/guides/c-cpp)
+- Website: [logbrew.co](https://logbrew.co)
+- Releases: [GitHub Releases](https://github.com/LogBrewCo/sdk/releases)
+
 ## Install With CMake
 
 The core SDK is dependency-free and exports the `LogBrew::LogBrew` target.

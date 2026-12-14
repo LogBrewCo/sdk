@@ -2,6 +2,10 @@
 
 Flask integration for capturing LogBrew request spans and exceptions with the public Python SDK.
 
+- Documentation: [Flask guide](https://docs.logbrew.co/guides/flask)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [PyPI (logbrew-flask)](https://pypi.org/project/logbrew-flask/)
+
 ```bash
 python3 -m pip install logbrew-sdk logbrew-flask
 ```

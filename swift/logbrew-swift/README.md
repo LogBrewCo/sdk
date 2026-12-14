@@ -6,12 +6,16 @@
 
 Public Swift SDK for sending logs, errors, spans, actions, releases, environments, and explicit metrics from your Swift or Apple-platform app to the hosted LogBrew observability service.
 
+- Documentation: [Swift guide](https://docs.logbrew.co/guides/swift), [Apple crashes and hangs guide](https://docs.logbrew.co/guides/apple-crashes-and-hangs)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [Swift Package Index](https://swiftpackageindex.com/LogBrewCo/sdk)
+
 For Apple app setup flows, choose the Swift path first. Use this SDK for iOS, macOS, tvOS, and watchOS Swift apps through SwiftPM. Objective-C and mixed Swift/Objective-C apps that cannot consume the Swift package can use the advanced source/header variant in [`objc/logbrew-objc`](../../objc/logbrew-objc).
 
 ## Install
 
 ```swift
-.package(url: "https://github.com/LogBrewCo/sdk.git", from: "0.1.15")
+.package(url: "https://github.com/LogBrewCo/sdk.git", from: "0.1.27")
 ```
 
 Use the `LogBrew` product from the repository root SwiftPM package. Add the separate `LogBrewCrash` product only when your Apple app explicitly opts into native fatal-crash capture. Local contributors can also open the Swift package directly from `swift/logbrew-swift`.

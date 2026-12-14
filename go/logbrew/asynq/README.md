@@ -6,6 +6,10 @@ failures or panics. It never
 copies task payloads, headers, or error messages into telemetry. It requires
 Go 1.26.0 or newer.
 
+- Documentation: [Go guide](https://docs.logbrew.co/guides/go)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [pkg.go.dev](https://pkg.go.dev/github.com/LogBrewCo/sdk/go/logbrew/asynq)
+
 ```bash
 go get github.com/LogBrewCo/sdk/go/logbrew/asynq@latest
 ```

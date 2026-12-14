@@ -7,6 +7,10 @@ histogram in milliseconds. Logs written through LogBrew's
 exception creates a typed unhandled issue on the same root. The issue carries
 the job's log and span breadcrumbs.
 
+- Documentation: [ASP.NET Core guide](https://docs.logbrew.co/guides/aspnetcore)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [NuGet (LogBrew.Hangfire)](https://www.nuget.org/packages/LogBrew.Hangfire)
+
 ```bash
 dotnet add package LogBrew.Hangfire
 ```
