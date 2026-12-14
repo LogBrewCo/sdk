@@ -670,8 +670,8 @@ func (check *metadataCheck) goModules() {
 		"go/logbrew/go.mod: unexpected module path")
 	check.require(regexp.MustCompile(goVersion).MatchString(content), "go/logbrew/go.mod: expected go 1.26.0")
 	for _, module := range []struct{ name, parentVersion, framework, minVersion string }{
-		{"otel", "v0.2.5", "go.opentelemetry.io/otel/sdk", "1.48.0"},
-		{"gin", "v0.2.5", "github.com/gin-gonic/gin", "1.12.0"},
+		{"otel", "v0.2.6", "go.opentelemetry.io/otel/sdk", "1.48.0"},
+		{"gin", "v0.2.6", "github.com/gin-gonic/gin", "1.12.0"},
 		{"asynq", "v0.2.4", "github.com/hibiken/asynq", "0.26.0"},
 	} {
 		location := "go/logbrew/" + module.name

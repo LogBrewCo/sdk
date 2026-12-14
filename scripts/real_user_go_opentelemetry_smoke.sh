@@ -60,7 +60,7 @@ def write_module(module_path: str, module_root: Path, version: str, *, exclude_n
 write_module(
     "github.com/LogBrewCo/sdk/go/logbrew",
     repo_root / "go/logbrew",
-    "v0.2.5",
+    "v0.2.6",
     exclude_nested=True,
 )
 write_module(
@@ -70,7 +70,7 @@ write_module(
 )
 PY
 
-parent_zip="$proxy_dir/github.com/!log!brew!co/sdk/go/logbrew/@v/v0.2.5.zip"
+parent_zip="$proxy_dir/github.com/!log!brew!co/sdk/go/logbrew/@v/v0.2.6.zip"
 otel_zip="$proxy_dir/github.com/!log!brew!co/sdk/go/logbrew/otel/@v/v0.1.0.zip"
 test -f "$parent_zip"
 test -f "$otel_zip"
@@ -84,9 +84,9 @@ otel_zip = Path(sys.argv[2])
 with zipfile.ZipFile(parent_zip) as archive:
     names = set(archive.namelist())
     for nested in ("asynq", "gin", "otel"):
-        if f"github.com/LogBrewCo/sdk/go/logbrew@v0.2.5/{nested}/go.mod" in names:
+        if f"github.com/LogBrewCo/sdk/go/logbrew@v0.2.6/{nested}/go.mod" in names:
             raise SystemExit(f"root Go module zip should not include nested {nested} module")
-    readme = archive.read("github.com/LogBrewCo/sdk/go/logbrew@v0.2.5/README.md").decode("utf-8")
+    readme = archive.read("github.com/LogBrewCo/sdk/go/logbrew@v0.2.6/README.md").decode("utf-8")
     if "github.com/LogBrewCo/sdk/go/logbrew/otel" not in readme:
         raise SystemExit("root README missing OTel bridge guidance")
 with zipfile.ZipFile(otel_zip) as archive:
@@ -111,7 +111,7 @@ go mod edit -go=1.26.0
 go get github.com/LogBrewCo/sdk/go/logbrew/otel@v0.1.0 >/dev/null
 grep -q 'github.com/LogBrewCo/sdk/go/logbrew/otel v0.1.0' go.mod
 go list -m all > "$tmp_dir/go-otel-modules-before-remove.txt"
-grep -q '^github.com/LogBrewCo/sdk/go/logbrew v0.2.5$' "$tmp_dir/go-otel-modules-before-remove.txt"
+grep -q '^github.com/LogBrewCo/sdk/go/logbrew v0.2.6$' "$tmp_dir/go-otel-modules-before-remove.txt"
 grep -q '^github.com/LogBrewCo/sdk/go/logbrew/otel v0.1.0$' "$tmp_dir/go-otel-modules-before-remove.txt"
 expected_otel_version="$(awk '$1 == "go.opentelemetry.io/otel" { print $2; exit }' "$repo_root/go/logbrew/otel/go.mod")"
 expected_otel_sdk_version="$(awk '$1 == "go.opentelemetry.io/otel/sdk" { print $2; exit }' "$repo_root/go/logbrew/otel/go.mod")"
