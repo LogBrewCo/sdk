@@ -60,11 +60,9 @@ func stopPersistentClientWithoutFlush(t *testing.T, client *Client) {
 func stopPersistentAutomaticLoop(t *testing.T, client *Client) {
 	t.Helper()
 	client.mu.Lock()
-	started := client.stopAutomaticLocked()
+	client.stopAutomaticLocked()
 	client.mu.Unlock()
-	if started {
-		<-client.automatic.done
-	}
+	<-client.automatic.done
 }
 
 func TestPersistentAutomaticClientRecoversEncryptedEventsOldestFirst(t *testing.T) {
