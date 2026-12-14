@@ -26,21 +26,21 @@ static void LBWDurableEngineSetError(NSError *_Nullable *_Nullable error, NSErro
   }
   [self.storageLock lock];
   [self.stateLock lock];
-  if (self.closed || self.state == LBWDeliveryStateClosed || self.state == LBWDeliveryStateShuttingDown) {
+  if (self.lifecycle.isShuttingDownOrClosed) {
     [self.stateLock unlock];
     [self.storageLock unlock];
     LBWDurableEngineSetError(
         error, LBWDurableEngineError(LBWErrorKindShutdown, @"shutdown_error", @"client is already shut down"));
     return NO;
   }
-  if (self.durableStore != nil) {
+  if (self.durableStorage.phase == LBWDurableStoragePhaseEnabled) {
     [self.stateLock unlock];
     [self.storageLock unlock];
     LBWDurableEngineSetError(error, LBWDurableEngineError(
         LBWErrorKindConfig, @"configuration_error", @"durable delivery is already enabled"));
     return NO;
   }
-  if (self.automaticTransport != nil || self.inFlight) {
+  if (self.lifecycle.session != nil || self.batchState.isInFlight) {
     [self.stateLock unlock];
     [self.storageLock unlock];
     LBWDurableEngineSetError(error, LBWDurableEngineError(
@@ -59,9 +59,7 @@ static void LBWDurableEngineSetError(NSError *_Nullable *_Nullable error, NSErro
   NSArray<NSDictionary<NSString *, id> *> *ownedEvents = nil;
   NSArray<NSNumber *> *ownedBytes = nil;
   NSArray<NSString *> *ownedNames = nil;
-  NSString *ownedFrozenBody = nil;
-  NSArray<NSString *> *ownedFrozenNames = @[];
-  NSUInteger ownedFrozenBytes = 0U;
+  LBWFrozenPrefix *ownedFrozenPrefix = nil;
   if (store != nil && recovery.events.count == 0U) {
     ownedNames = [store appendExistingEvents:memoryEvents eventBytes:memoryBytes error:&storeError];
     if (ownedNames != nil) {
@@ -76,28 +74,31 @@ static void LBWDurableEngineSetError(NSError *_Nullable *_Nullable error, NSErro
     ownedEvents = recovery.events;
     ownedBytes = recovery.eventBytes;
     ownedNames = recovery.eventRecordNames;
-    ownedFrozenBody = recovery.frozenBody;
-    ownedFrozenNames = recovery.frozenRecordNames;
-    ownedFrozenBytes = recovery.frozenBytes;
-    if (ownedFrozenBody != nil) {
-      NSData *encoded = [self encodeEvents:[ownedEvents subarrayWithRange:NSMakeRange(0U, ownedFrozenNames.count)]
+    LBWDurableFrozenPrefix *recoveredPrefix = recovery.frozenPrefix;
+    if (recoveredPrefix != nil) {
+      NSData *encoded = [self encodeEvents:[ownedEvents subarrayWithRange:NSMakeRange(0U, recoveredPrefix.recordNames.count)]
                                      error:&storeError];
       NSString *encodedBody = encoded == nil ? nil : [[NSString alloc] initWithData:encoded
                                                                            encoding:NSUTF8StringEncoding];
-      if (encodedBody == nil || ![encodedBody isEqualToString:ownedFrozenBody]) {
+      if (encodedBody == nil || ![encodedBody isEqualToString:recoveredPrefix.body]) {
         storeError = [NSError errorWithDomain:LBWDurableStoreErrorDomain
                                          code:LBWDurableStoreErrorCorrupt
                                      userInfo:nil];
+      } else {
+        ownedFrozenPrefix = [[LBWFrozenPrefix alloc] initWithBody:recoveredPrefix.body
+                                                       eventCount:recoveredPrefix.recordNames.count
+                                                     encodedBytes:recoveredPrefix.encodedBytes
+                                                      recordNames:recoveredPrefix.recordNames];
       }
     }
   }
   if (store == nil || ownedEvents == nil || ownedBytes == nil || ownedNames == nil || storeError != nil) {
+    [store close];
     [self.stateLock lock];
-    self.durableParent = options.directoryURL;
+    self.durableStorage = [LBWDurableStorageState failedWithParentURL:options.directoryURL];
     if ([storeError.domain isEqualToString:LBWDurableStoreErrorDomain] &&
         storeError.code == LBWDurableStoreErrorCorrupt) {
-      self.state = LBWDeliveryStatePaused;
-      self.pauseReason = LBWDeliveryPauseReasonStorage;
+      self.lifecycle = [LBWDeliveryLifecycle pausedStorageWithSession:self.lifecycle.session];
       self.lastOutcome = LBWDeliveryOutcomeTerminalFailure;
       self.consecutiveFailures += 1U;
     }
@@ -115,15 +116,11 @@ static void LBWDurableEngineSetError(NSError *_Nullable *_Nullable error, NSErro
   for (NSNumber *value in ownedBytes) {
     self.queuedBytes += value.unsignedIntegerValue;
   }
-  self.frozenBody = ownedFrozenBody;
-  self.frozenCount = ownedFrozenNames.count;
-  self.frozenBytes = ownedFrozenBytes;
-  self.frozenRecordNames = ownedFrozenNames;
-  self.durableStore = store;
-  self.durableParent = options.directoryURL;
-  if (self.state == LBWDeliveryStatePaused && self.pauseReason == LBWDeliveryPauseReasonStorage) {
-    self.state = LBWDeliveryStateManual;
-    self.pauseReason = LBWDeliveryPauseReasonNone;
+  self.batchState = ownedFrozenPrefix != nil ? [LBWDeliveryBatchState frozenPendingWithPrefix:ownedFrozenPrefix]
+                                             : [LBWDeliveryBatchState idle];
+  self.durableStorage = [LBWDurableStorageState enabledWithStore:store parentURL:options.directoryURL];
+  if (self.lifecycle.isStoragePaused) {
+    self.lifecycle = [LBWDeliveryLifecycle manual];
   }
   [self.stateLock unlock];
   [self.storageLock unlock];
@@ -133,22 +130,23 @@ static void LBWDurableEngineSetError(NSError *_Nullable *_Nullable error, NSErro
 - (BOOL)purgeDurableDeliveryWithError:(NSError **)error {
   [self.storageLock lock];
   [self.stateLock lock];
-  if (self.automaticTransport != nil || self.inFlight || self.state == LBWDeliveryStateShuttingDown ||
-      self.state == LBWDeliveryStateClosed) {
+  if (self.lifecycle.session != nil || self.batchState.isInFlight || self.lifecycle.isShuttingDownOrClosed) {
     [self.stateLock unlock];
     [self.storageLock unlock];
     LBWDurableEngineSetError(error, LBWDurableEngineError(
         LBWErrorKindConfig, @"configuration_error", @"stop active delivery before purging durable data"));
     return NO;
   }
-  NSURL *parent = self.durableParent;
+  NSURL *parent = self.durableStorage.parentURL;
   if (parent == nil) {
     [self.stateLock unlock];
     [self.storageLock unlock];
     return YES;
   }
-  self.durableStore = nil;
+  LBWDurableDeliveryStore *storeToClose = self.durableStorage.store;
+  self.durableStorage = [LBWDurableStorageState failedWithParentURL:parent];
   [self.stateLock unlock];
+  [storeToClose close];
 
   NSError *storeError = nil;
   if (![LBWDurableDeliveryStore purgeParentURL:parent error:&storeError]) {
@@ -162,14 +160,9 @@ static void LBWDurableEngineSetError(NSError *_Nullable *_Nullable error, NSErro
   [self.eventBytes removeAllObjects];
   [self.eventRecordNames removeAllObjects];
   self.queuedBytes = 0U;
-  self.frozenBody = nil;
-  self.frozenCount = 0U;
-  self.frozenBytes = 0U;
-  self.frozenRecordNames = @[];
-  self.durableParent = nil;
-  self.state = LBWDeliveryStateManual;
-  self.pauseReason = LBWDeliveryPauseReasonNone;
-  self.inFlight = NO;
+  self.batchState = [LBWDeliveryBatchState idle];
+  self.durableStorage = [LBWDurableStorageState disabled];
+  self.lifecycle = [LBWDeliveryLifecycle manual];
   [self.stateLock unlock];
   [self.storageLock unlock];
   return YES;
@@ -177,12 +170,10 @@ static void LBWDurableEngineSetError(NSError *_Nullable *_Nullable error, NSErro
 
 - (void)recordStorageFailure {
   [self.stateLock lock];
-  self.inFlight = NO;
-  self.state = LBWDeliveryStatePaused;
-  self.pauseReason = LBWDeliveryPauseReasonStorage;
+  self.batchState = [self.batchState batchStateMarkingNotInFlight];
+  self.lifecycle = [LBWDeliveryLifecycle pausedStorageWithSession:self.lifecycle.session];
   self.lastOutcome = LBWDeliveryOutcomeTerminalFailure;
   self.consecutiveFailures += 1U;
-  self.nextWakeUptime = 0;
   [self.stateLock unlock];
 }
 
