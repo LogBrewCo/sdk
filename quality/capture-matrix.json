@@ -455,7 +455,7 @@
       },
       "method": "Spring Boot 4 web app (embedded Tomcat) with Spring Security signing in the user from an X-Forwarded-User header, the auto-registered LogBrewServletFilter with logbrew.servlet.user-from-principal=true and LogBrewSpringExceptionResolver, the LogBrewLogbackAppender on an SLF4J logger, an auto-instrumented RestTemplate, an automatic HttpTransport client with the documented service and deployment context, and a W3C traceparent; one request that succeeds and one whose RestTemplate payment call gets a 503 and throws",
       "probe": "tools/capture-matrix/probes/java/logbrew-java",
-      "inputs": "fcc35fa01ae33e8bdde8e6a52319880273577a972e5d6681bce8c63a7ddd7270"
+      "inputs": "a784b6198b10cd7b222f9b599c90f4373f0987d634c24f0d5e0af0cc25bc9e69"
     },
     "js/logbrew-amqplib": {
       "share": 100.0,
