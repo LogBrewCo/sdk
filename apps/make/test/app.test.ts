@@ -1,8 +1,8 @@
+import { Glob, file } from "bun";
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { apiToken, cursorTime, ingestKey, issueBase, projectId, startFixture } from "./fixture";
 import { connect, epoch, loadApp, poll, readJson, rpc, run } from "./runner";
 import { fieldsOf, listOf, property } from "./iml";
-import { Glob } from "bun";
 import { schemaErrors } from "./schemas";
 
 const fixture = startFixture();
@@ -12,6 +12,10 @@ const hour = 3_600_000;
 const twoDays = 172_800_000;
 const watch = { limit: 10, projectId };
 const paymentUrl = `https://logbrew.co/dashboard/issues/${issueBase}01`;
+const start = 0;
+const dropdownIssues = Array.from({ length: 300 }, (_entry, index) => index);
+const png = { colorTypeAt: 25, heightAt: 20, rgba: 6, signature: 0x89_50_4E_47_0D_0A_1A_0An, widthAt: 16 } as const;
+const makeLogo = { maxBytes: 500_000, maxSide: 2048, minSide: 512 } as const;
 
 function ago(ms: number): string {
   return new Date(Date.now() - ms).toISOString();
@@ -62,18 +66,22 @@ test("the connection reads GET /api/projects with the API token and names itself
   expect(message).toBe("[401] Invalid or expired token. send Authorization: Bearer <token>");
 });
 
-test("the project and issue dropdowns list active projects and unresolved issues", async () => {
+test("the project dropdown lists active projects, and the issue dropdown pages through the first 300 unresolved issues", async () => {
   const call = { connection, parameters: {} };
   expect(await rpc(app, "listProjects", call)).toEqual([
     { label: "Checkout", value: projectId },
     { label: "Search", value: "project-search" },
   ]);
-  expect(await rpc(app, "listIssues", call)).toEqual([
-    { label: "PaymentError: card authorization timed out", value: `${issueBase}01` },
-    { label: "Old TimeoutError seen again", value: `${issueBase}02` },
+  const issues = await rpc(app, "listIssues", call);
+  expect(issues.map((option) => property(option, "value"))).toEqual(dropdownIssues.map((index) => `unresolved-${String(index)}`));
+  expect(issues.at(start)).toEqual({ label: "Unresolved issue 0", value: "unresolved-0" });
+  const [, ...pages] = fixture.requests.map((request) => Object.fromEntries(new URLSearchParams(request.query)));
+  const filter = { limit: "100", pagination: "cursor", response_version: "7", status: "unresolved" };
+  expect(pages).toEqual([
+    filter,
+    { ...filter, cursor_id: "unresolved-99", cursor_time: cursorTime },
+    { ...filter, cursor_id: "unresolved-199", cursor_time: cursorTime },
   ]);
-  const [, issuesRequest] = fixture.requests;
-  expect(issuesRequest?.query).toBe("?status=unresolved&limit=100&pagination=cursor&response_version=7");
 });
 
 test("watch new issues pages through the project and returns issues first seen since the last run, oldest first", async () => {
@@ -92,7 +100,7 @@ test("watch new issues pages through the project and returns issues first seen s
   expect(starts).toMatchObject([{ label: "PaymentError: card authorization timed out" }, {}, { label: "TypeError in checkout" }]);
 });
 
-test("watch new alerts returns 1 bundle per firing and skips rules that never fired", async () => {
+test("watch new alerts returns 1 bundle per firing, oldest first up to the limit, and skips rules that never fired", async () => {
   const alerts = await poll(app, "watchNewAlerts", { connection, parameters: watch, since: ago(twoDays) });
   expect(alerts).toMatchObject([
     { name: "Error spike", rule_id: "rule-spike", service: "checkout-api" },
@@ -101,8 +109,22 @@ test("watch new alerts returns 1 bundle per firing and skips rules that never fi
   const [, latest] = alerts;
   expect(property(latest, "id")).toBe(`rule-new-issue@${String(property(latest, "fired_at"))}`);
   expect(fixture.requests.map((request) => request.path)).toEqual([`/api/projects/${projectId}/alert-rules`]);
+  const limited = await poll(app, "watchNewAlerts", { connection, parameters: { ...watch, limit: 1 }, since: ago(twoDays) });
+  expect(limited).toMatchObject([{ rule_id: "rule-spike" }]);
   const starts = await epoch(app, "watchNewAlerts", { connection, parameters: watch });
   expect(starts).toMatchObject([{ label: "New production issue" }, { label: "Error spike" }]);
+});
+
+test("the Make app logo is a transparent square PNG of 512 to 2048 px and at most 500 kB", async () => {
+  const logo = file(new URL("../assets/icon.png", import.meta.url));
+  const header = new DataView(await logo.arrayBuffer());
+  const width = header.getUint32(png.widthAt);
+  expect(header.getBigUint64(start)).toBe(png.signature);
+  expect(header.getUint32(png.heightAt)).toBe(width);
+  expect(width).toBeGreaterThanOrEqual(makeLogo.minSide);
+  expect(width).toBeLessThanOrEqual(makeLogo.maxSide);
+  expect(header.getUint8(png.colorTypeAt)).toBe(png.rgba);
+  expect(logo.size).toBeLessThanOrEqual(makeLogo.maxBytes);
 });
 
 test("send a log posts 1 log line with the ingest key, or with the API token when the connection has none", async () => {
