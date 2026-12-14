@@ -147,7 +147,7 @@ static void LBWTestDurableStorageLifecycleTransitions(void) {
   LBWAssert([fileManager setAttributes:@{NSFilePosixPermissions : @0700}
                           ofItemAtPath:owned.path
                                  error:&error],
-            @"durable lifecycle permission restore failed");
+            @"durable lifecycle mode reset failed");
   LBWAssert([client purgeDurableDeliveryWithError:&error], @"durable storage pause purge failed");
   LBWDeliveryHealth *afterPurge = client.deliveryHealth;
   LBWAssert(afterPurge.state == LBWDeliveryStateManual &&
