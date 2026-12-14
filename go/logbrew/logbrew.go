@@ -350,9 +350,7 @@ type Client struct {
 	automatic       *automaticDelivery
 	persistent      *persistentStore
 	health          deliveryHealthState
-	shuttingDown    bool
-	shutdownFailed  bool
-	closed          bool
+	state           deliveryState
 	// reportSavedAt and reportClock throttle drop count saves; a nil clock uses time.Now.
 	reportSavedAt time.Time
 	reportClock   func() time.Time
@@ -414,9 +412,9 @@ func newClient(config Config, delivery *AutomaticDeliveryConfig) (*Client, error
 	if err != nil {
 		return nil, err
 	}
-	state := DeliveryStateManual
+	state := stateManual
 	if automatic != nil {
-		state = DeliveryStateRunning
+		state = stateRunning
 	}
 	return &Client{
 		apiKey: config.APIKey,
@@ -431,8 +429,8 @@ func newClient(config Config, delivery *AutomaticDeliveryConfig) (*Client, error
 		events:         make([]Event, 0),
 		onEventDropped: config.OnEventDropped,
 		automatic:      automatic,
+		state:          state,
 		health: deliveryHealthState{
-			state:          state,
 			lastOutcome:    DeliveryOutcomeNone,
 			backoffSource:  DeliveryBackoffSourceNone,
 			backoffOutcome: DeliveryBackoffOutcomeNone,
@@ -674,7 +672,7 @@ func (c *Client) pushEvent(eventType, id, timestamp string, attributes map[strin
 		attributes["context"] = telemetryContextMap(context)
 	}
 	c.mu.Lock()
-	if c.closed || c.shuttingDown {
+	if !c.state.acceptsEvents() {
 		c.mu.Unlock()
 		return &SdkError{Code: "shutdown_error", Message: "client is already shut down"}
 	}

@@ -36,6 +36,86 @@ const (
 	DeliveryOutcomeShutdownFailed      = "shutdown_failed"
 )
 
+// deliveryState is the client's one lifecycle and delivery state. Each paused
+// state carries its reason, so a pause without a reason, or a pause after
+// shutdown starts, cannot be represented.
+type deliveryState uint8
+
+const (
+	stateManual deliveryState = iota
+	stateRunning
+	statePausedAuthentication
+	statePausedQuota
+	statePausedNonRetryable
+	statePausedPersistence
+	stateShuttingDown
+	stateShutdownFailed
+	stateShutdown
+)
+
+func (s deliveryState) name() string {
+	switch s {
+	case stateManual:
+		return DeliveryStateManual
+	case stateRunning:
+		return DeliveryStateRunning
+	case stateShuttingDown:
+		return DeliveryStateShuttingDown
+	case stateShutdownFailed:
+		return DeliveryStateShutdownFailed
+	case stateShutdown:
+		return DeliveryStateShutdown
+	default:
+		return DeliveryStatePaused
+	}
+}
+
+// pauseOutcome is the fixed outcome for a paused state, or "" for any other.
+func (s deliveryState) pauseOutcome() string {
+	switch s {
+	case statePausedAuthentication:
+		return DeliveryOutcomeAuthenticationPause
+	case statePausedQuota:
+		return DeliveryOutcomeQuotaPause
+	case statePausedNonRetryable:
+		return DeliveryOutcomeNonRetryablePause
+	case statePausedPersistence:
+		return DeliveryOutcomePersistencePause
+	default:
+		return ""
+	}
+}
+
+func (s deliveryState) paused() bool {
+	return s.pauseOutcome() != ""
+}
+
+// probes reports whether a paused state resends on a probe timer. A
+// persistence pause waits for ResumeDelivery, because sending could lose or
+// repeat durable data.
+func (s deliveryState) probes() bool {
+	return s.paused() && s != statePausedPersistence
+}
+
+func (s deliveryState) acceptsEvents() bool {
+	return s == stateManual || s == stateRunning || s.paused()
+}
+
+// acceptsFlush also lets a failed shutdown flush again or retry.
+func (s deliveryState) acceptsFlush() bool {
+	return s.acceptsEvents() || s == stateShutdownFailed
+}
+
+// workerPhase is the automatic delivery goroutine's lifecycle. Stopping an
+// idle worker closes done, so done always closes once the worker stops.
+type workerPhase uint8
+
+const (
+	workerIdle workerPhase = iota
+	workerRunning
+	workerStopped
+)
+
 // AutomaticDeliveryConfig configures client-owned delivery through one
 // transport. NewClient remains fully manual; NewAutomaticClient opts in.
 type AutomaticDeliveryConfig struct {
@@ -79,13 +159,11 @@ type automaticDelivery struct {
 	stop           chan struct{}
 	done           chan struct{}
 	jitter         func(time.Duration) time.Duration
-	started        bool
-	stopped        bool
+	worker         workerPhase
 	generation     uint64
 }
 
 type deliveryHealthState struct {
-	state                 string
 	inFlight              bool
 	wakePending           bool
 	lastOutcome           string
@@ -106,7 +184,7 @@ type flushResult struct {
 	attempts    int
 	retryable   bool
 	rateLimited bool
-	pause       string
+	pause       deliveryState
 	retryAfter  retryAfterDirective
 	generation  uint64
 	stale       bool
@@ -163,7 +241,7 @@ func (c *Client) DeliveryHealth() DeliveryHealth {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return DeliveryHealth{
-		State:                 c.health.state,
+		State:                 c.state.name(),
 		PendingEvents:         len(c.events),
 		DroppedEvents:         c.droppedEvents,
 		InFlight:              c.health.inFlight,
@@ -191,7 +269,7 @@ func (c *Client) ResumeDelivery() error {
 	if c.automatic == nil {
 		return &SdkError{Code: "configuration_error", Message: "automatic delivery is not configured"}
 	}
-	if c.closed || c.shuttingDown {
+	if !c.state.acceptsEvents() {
 		return &SdkError{Code: "shutdown_error", Message: "client is already shut down"}
 	}
 	if c.persistent != nil {
@@ -200,7 +278,7 @@ func (c *Client) ResumeDelivery() error {
 		}
 	}
 	c.automatic.generation++
-	c.health.state = DeliveryStateRunning
+	c.state = stateRunning
 	c.health.lastOutcome = DeliveryOutcomeNone
 	c.health.backoffSource = DeliveryBackoffSourceNone
 	c.health.backoffOutcome = DeliveryBackoffOutcomeNone
@@ -217,7 +295,7 @@ func (c *Client) ResumeDelivery() error {
 // automatic transport when configured.
 func (c *Client) Flush(transport Transport) (*TransportResponse, error) {
 	c.mu.Lock()
-	if c.closed || c.shuttingDown && !c.shutdownFailed {
+	if !c.state.acceptsFlush() {
 		c.mu.Unlock()
 		return nil, &SdkError{Code: "shutdown_error", Message: "client is already shut down"}
 	}
@@ -232,7 +310,7 @@ func (c *Client) Flush(transport Transport) (*TransportResponse, error) {
 // automatic transport when configured.
 func (c *Client) Shutdown(transport Transport) (*TransportResponse, error) {
 	c.mu.Lock()
-	if c.closed || c.shuttingDown && !c.shutdownFailed {
+	if !c.state.acceptsFlush() {
 		c.mu.Unlock()
 		return nil, &SdkError{Code: "shutdown_error", Message: "client is already shut down"}
 	}
@@ -240,14 +318,12 @@ func (c *Client) Shutdown(transport Transport) (*TransportResponse, error) {
 	if c.automatic != nil {
 		c.automatic.generation++
 	}
-	c.shuttingDown = true
-	c.shutdownFailed = false
-	c.health.state = DeliveryStateShuttingDown
+	c.state = stateShuttingDown
 	transport = c.resolveTransportLocked(transport)
-	started := c.stopAutomaticLocked()
+	c.stopAutomaticLocked()
 	c.mu.Unlock()
 
-	if started {
+	if wasAutomatic {
 		<-c.automatic.done
 	}
 	response, _, err := c.flushSnapshot(transport)
@@ -262,25 +338,20 @@ func (c *Client) finishShutdown(err error, wasAutomatic bool) error {
 	if err == nil {
 		if c.persistent != nil {
 			if closeErr := c.persistent.close(); closeErr != nil {
-				c.shutdownFailed = true
-				c.health.state = DeliveryStateShutdownFailed
+				c.state = stateShutdownFailed
 				c.health.lastOutcome = DeliveryOutcomeShutdownFailed
 				return closeErr
 			}
 		}
-		c.closed = true
-		c.shuttingDown = false
-		c.health.state = DeliveryStateShutdown
+		c.state = stateShutdown
 		return nil
 	}
 	if wasAutomatic {
-		c.shutdownFailed = true
-		c.health.state = DeliveryStateShutdownFailed
+		c.state = stateShutdownFailed
 		c.health.lastOutcome = DeliveryOutcomeShutdownFailed
 		return err
 	}
-	c.shuttingDown = false
-	c.health.state = DeliveryStateManual
+	c.state = stateManual
 	return err
 }
 
@@ -292,15 +363,15 @@ func (c *Client) resolveTransportLocked(transport Transport) Transport {
 }
 
 func (c *Client) startAutomaticLocked() {
-	if c.automatic == nil || c.automatic.started || c.automatic.stopped {
+	if c.automatic == nil || c.automatic.worker != workerIdle {
 		return
 	}
-	c.automatic.started = true
+	c.automatic.worker = workerRunning
 	go c.deliveryLoop()
 }
 
 func (c *Client) signalAutomaticLocked() {
-	if c.automatic == nil || c.automatic.stopped || c.health.state != DeliveryStateRunning || c.health.wakePending {
+	if c.automatic == nil || c.state != stateRunning || c.health.wakePending {
 		return
 	}
 	c.health.wakePending = true
@@ -310,21 +381,32 @@ func (c *Client) signalAutomaticLocked() {
 	}
 }
 
-func (c *Client) stopAutomaticLocked() bool {
-	if c.automatic == nil || c.automatic.stopped {
-		return c.automatic != nil && c.automatic.started
+func (c *Client) stopAutomaticLocked() {
+	if c.automatic == nil || c.automatic.worker == workerStopped {
+		return
 	}
-	c.automatic.stopped = true
+	if c.automatic.worker == workerIdle {
+		close(c.automatic.done)
+	}
+	c.automatic.worker = workerStopped
 	c.health.wakePending = false
 	close(c.automatic.stop)
-	return c.automatic.started
+}
+
+// pauseLocked records why delivery paused and enters that paused state from
+// running or another pause. Shutdown states keep their own state.
+func (c *Client) pauseLocked(pause deliveryState) {
+	c.health.lastOutcome = pause.pauseOutcome()
+	c.health.wakePending = false
+	if c.state == stateRunning || c.state.paused() {
+		c.state = pause
+	}
 }
 
 func (c *Client) deliveryLoop() {
 	defer close(c.automatic.done)
 	timer := time.NewTimer(c.automatic.flushInterval)
 	defer timer.Stop()
-	retrying := false
 	retryStreak := uint64(0)
 	pauseProbes := 0
 	c.mu.Lock()
@@ -333,9 +415,8 @@ func (c *Client) deliveryLoop() {
 
 	for {
 		c.mu.Lock()
-		paused := c.health.state == DeliveryStatePaused
-		// A persistence pause waits for ResumeDelivery, because sending could lose or repeat durable data.
-		probing := paused && c.health.lastOutcome != DeliveryOutcomePersistencePause
+		paused := c.state.paused()
+		probing := c.state.probes()
 		c.mu.Unlock()
 		if paused {
 			stopTimer(timer)
@@ -351,7 +432,6 @@ func (c *Client) deliveryLoop() {
 				c.health.wakePending = false
 				generation = c.automatic.generation
 				c.mu.Unlock()
-				retrying = false
 				retryStreak = 0
 				pauseProbes = 0
 				probing = false
@@ -366,13 +446,12 @@ func (c *Client) deliveryLoop() {
 				currentGeneration := c.automatic.generation
 				if currentGeneration != generation {
 					generation = currentGeneration
-					retrying = false
 					retryStreak = 0
 					c.health.wakePending = false
 					c.mu.Unlock()
 					break
 				}
-				if retrying {
+				if retryStreak > 0 {
 					c.health.wakePending = true
 					c.mu.Unlock()
 					continue
@@ -383,7 +462,6 @@ func (c *Client) deliveryLoop() {
 				c.mu.Lock()
 				if c.automatic.generation != generation {
 					generation = c.automatic.generation
-					retrying = false
 					retryStreak = 0
 					c.mu.Unlock()
 					continue
@@ -394,8 +472,9 @@ func (c *Client) deliveryLoop() {
 		}
 
 		c.mu.Lock()
-		stopped := c.automatic.stopped
-		paused = c.health.state == DeliveryStatePaused
+		stopped := c.automatic.worker == workerStopped
+		paused = c.state.paused()
+		probing = probing && c.state.probes()
 		c.mu.Unlock()
 		if stopped {
 			return
@@ -405,16 +484,15 @@ func (c *Client) deliveryLoop() {
 		}
 		_, result, err := c.flushSnapshot(c.automatic.transport)
 		if result.stale {
-			retrying = false
 			retryStreak = 0
 			resetTimer(timer, c.automatic.flushInterval)
 			continue
 		}
 		c.mu.Lock()
-		paused = c.health.state == DeliveryStatePaused
-		if paused && probing && err == nil {
+		paused = c.state.paused()
+		if paused && probing && c.state.probes() && err == nil {
 			paused = false
-			c.health.state = DeliveryStateRunning
+			c.state = stateRunning
 			if len(c.events) >= c.automatic.flushThreshold {
 				c.signalAutomaticLocked()
 			}
@@ -424,9 +502,8 @@ func (c *Client) deliveryLoop() {
 			continue
 		}
 		pauseProbes = 0
-		retrying = result.retryable
 		delay := c.automatic.flushInterval
-		if retrying {
+		if result.retryable {
 			retryStreak++
 			var scheduled bool
 			delay, scheduled = c.scheduleRetryDelay(result, retryStreak)
@@ -469,7 +546,7 @@ func (c *Client) scheduleRetryDelay(result flushResult, retryStreak uint64) (tim
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.automatic == nil || c.automatic.stopped || c.health.state != DeliveryStateRunning || c.automatic.generation != result.generation {
+	if c.automatic == nil || c.state != stateRunning || c.automatic.generation != result.generation {
 		return 0, false
 	}
 	c.health.retrySchedules = incrementCounter(c.health.retrySchedules)
@@ -599,13 +676,11 @@ func (c *Client) flushSnapshot(transport Transport) (*TransportResponse, flushRe
 	} else {
 		c.health.failedFlushes++
 		// A failed probe keeps the pause reason in lastOutcome.
-		if !result.stale && c.health.state != DeliveryStatePaused {
+		if !result.stale && !c.state.paused() {
 			c.health.lastOutcome = DeliveryOutcomeRetryableFailure
 		}
-		if !result.stale && result.pause != "" && c.automatic != nil {
-			c.health.state = DeliveryStatePaused
-			c.health.lastOutcome = result.pause
-			c.health.wakePending = false
+		if !result.stale && result.pause.paused() && c.automatic != nil {
+			c.pauseLocked(result.pause)
 			select {
 			case <-c.automatic.wake:
 			default:
@@ -651,11 +726,9 @@ func (c *Client) persistenceFailedLocked(result *flushResult, err error) {
 		}
 		return
 	}
-	c.health.state = DeliveryStatePaused
-	c.health.lastOutcome = DeliveryOutcomePersistencePause
-	c.health.wakePending = false
+	c.pauseLocked(statePausedPersistence)
 	result.retryable = false
-	result.pause = DeliveryOutcomePersistencePause
+	result.pause = statePausedPersistence
 }
 
 func (c *Client) sendBody(transport Transport, body []byte) (*TransportResponse, flushResult, error) {
@@ -668,7 +741,7 @@ func (c *Client) sendBody(transport Transport, body []byte) (*TransportResponse,
 		if sendErr != nil {
 			var transportErr *TransportError
 			if !AsTransportError(sendErr, &transportErr) {
-				result.pause = DeliveryOutcomeNonRetryablePause
+				result.pause = statePausedNonRetryable
 				return nil, result, sendErr
 			}
 			result.retryable = transportErr.Retryable
@@ -676,12 +749,12 @@ func (c *Client) sendBody(transport Transport, body []byte) (*TransportResponse,
 				continue
 			}
 			if !transportErr.Retryable {
-				result.pause = DeliveryOutcomeNonRetryablePause
+				result.pause = statePausedNonRetryable
 			}
 			return nil, result, &SdkError{Code: transportErr.Code, Message: transportErr.Message}
 		}
 		if response == nil {
-			result.pause = DeliveryOutcomeNonRetryablePause
+			result.pause = statePausedNonRetryable
 			return nil, result, &SdkError{Code: "transport_error", Message: "transport returned no response"}
 		}
 		statusCode := response.StatusCode
@@ -689,7 +762,7 @@ func (c *Client) sendBody(transport Transport, body []byte) (*TransportResponse,
 		case statusCode >= 200 && statusCode < 300:
 			return &TransportResponse{StatusCode: statusCode, Attempts: attempts}, result, nil
 		case statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden:
-			result.pause = DeliveryOutcomeAuthenticationPause
+			result.pause = statePausedAuthentication
 			return nil, result, &SdkError{Code: "unauthenticated", Message: "transport rejected the API key"}
 		case statusCode == http.StatusTooManyRequests && directive.code != rateLimitCodeExhausted &&
 			(directive.valid || directive.code == rateLimitCodeLimited):
@@ -698,7 +771,7 @@ func (c *Client) sendBody(transport Transport, body []byte) (*TransportResponse,
 			result.retryAfter = directive
 			return nil, result, &SdkError{Code: "quota_exceeded", Message: "transport rate limited delivery"}
 		case statusCode == http.StatusPaymentRequired || statusCode == http.StatusTooManyRequests:
-			result.pause = DeliveryOutcomeQuotaPause
+			result.pause = statePausedQuota
 			return nil, result, &SdkError{Code: "quota_exceeded", Message: "transport paused delivery for quota"}
 		case statusCode == http.StatusRequestTimeout || statusCode >= 500:
 			result.retryable = true
@@ -711,7 +784,7 @@ func (c *Client) sendBody(transport Transport, body []byte) (*TransportResponse,
 			}
 			return nil, result, &SdkError{Code: "transport_error", Message: fmt.Sprintf("unexpected transport status %d", statusCode)}
 		default:
-			result.pause = DeliveryOutcomeNonRetryablePause
+			result.pause = statePausedNonRetryable
 			return nil, result, &SdkError{Code: "transport_error", Message: fmt.Sprintf("unexpected transport status %d", statusCode)}
 		}
 	}
