@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdlib>
+#include <functional>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -694,7 +695,8 @@ void retry_recovery_and_retry_budget_are_observable() {
 void non_retryable_status_and_shutdown_are_stable() {
   auto client = new_client();
   queue_fixture_events(client);
-  logbrew::RecordingTransport status_transport({logbrew::RecordingTransport::Step::status_code_step(422)});
+  logbrew::RecordingTransport status_transport({logbrew::RecordingTransport::Step::status_code_step(422),
+                                                logbrew::RecordingTransport::Step::status_code_step(422)});
   try {
     static_cast<void>(client.flush(status_transport));
     EXPECT_TRUE(false);
@@ -702,16 +704,35 @@ void non_retryable_status_and_shutdown_are_stable() {
     EXPECT_TRUE(error.code() == "transport_error");
   }
 
-  auto shutdown_client = new_client();
-  queue_fixture_events(shutdown_client);
-  logbrew::RecordingTransport accept_transport;
-  static_cast<void>(shutdown_client.shutdown(accept_transport));
   try {
-    shutdown_client.action("evt_after_shutdown", "2026-06-02T10:00:05Z", logbrew::ActionAttributes{"deploy", "success"});
+    static_cast<void>(client.shutdown(status_transport));
     EXPECT_TRUE(false);
   } catch (const logbrew::SdkException &error) {
-    EXPECT_TRUE(error.code() == "shutdown_error");
+    EXPECT_TRUE(error.code() == "transport_error");
   }
+  client.action("evt_after_failed_shutdown", "2026-06-02T10:00:05Z", logbrew::ActionAttributes{"deploy", "success"});
+
+  logbrew::RecordingTransport accept_transport;
+  static_cast<void>(client.shutdown(accept_transport));
+  EXPECT_TRUE(accept_transport.sent_bodies().size() == 1U);
+  EXPECT_TRUE(accept_transport.sent_bodies().front().find("evt_after_failed_shutdown") != std::string::npos);
+  const std::vector<std::function<void()>> closed_calls{
+      [&client] {
+        client.action("evt_after_shutdown", "2026-06-02T10:00:05Z", logbrew::ActionAttributes{"deploy", "success"});
+      },
+      [&client] { client.add_breadcrumb(logbrew::IssueBreadcrumb{}); },
+      [&client, &accept_transport] { static_cast<void>(client.flush(accept_transport)); },
+      [&client, &accept_transport] { static_cast<void>(client.shutdown(accept_transport)); },
+  };
+  for (const auto &call : closed_calls) {
+    try {
+      call();
+      EXPECT_TRUE(false);
+    } catch (const logbrew::SdkException &error) {
+      EXPECT_TRUE(error.code() == "shutdown_error");
+    }
+  }
+  EXPECT_TRUE(accept_transport.sent_bodies().size() == 1U);
 }
 
 #ifdef LOGBREW_CPP_TEST_HTTP_TRANSPORT
