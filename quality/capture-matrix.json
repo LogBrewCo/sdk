@@ -1096,7 +1096,7 @@
       },
       "method": "LogBrewAndroid client with the documented service, deployment, and subject context, setVisitSource with the campaign link that opened the app, a W3C trace and session restored by LogBrewCoroutines on Dispatchers.IO, HttpURLConnection request spans against a local API, Android log capture, a breadcrumb, a metric, and an issue from captureThrowable for the failed call; the core has no framework hooks, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin",
-      "inputs": "e857804aaec49acda0c73f5512fd744147acbaf7b5de413f231c6e85f8c5dac1"
+      "inputs": "2e2a5748085bd961b0a534ecd911063aa37e066d208729a4a81e76b107cb14b8"
     },
     "kotlin/logbrew-kotlin-okhttp": {
       "share": 100.0,
@@ -1127,7 +1127,7 @@
       },
       "method": "OkHttp 4 client with LogBrewOkHttpInterceptor, phase timings, and LogBrewOkHttpCallFactory under a W3C trace and session, on a LogBrewAndroid client with the documented service, deployment, and subject context; one call that succeeds against a local API and one that fails to connect, so the interceptor sends a span, a breadcrumb, and a duration metric for each call and an issue for the failed one; Android log capture from the core for each",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin-okhttp",
-      "inputs": "ac26ec3cc41528e8037cceb1cba5d75149890206f1cfee6d53b844f011dc3006"
+      "inputs": "e0ee00cc4afe5964c7d1094e309a706e3d0991a2950d9e54ee44adfd2fab39ba"
     },
     "objc/logbrew-objc": {
       "share": 100.0,
@@ -1440,7 +1440,7 @@
       },
       "method": "Rails 8.1 app with the gem's automatic Railtie (LOGBREW_SERVER_API_KEY, LOGBREW_ENDPOINT, LOGBREW_CAPTURE_RAILS_LOGS, LOGBREW_CAPTURE_REQUEST_METRICS), an ActionController before_action that calls LogBrew.set_user, and Rails.logger calls; one request that succeeds and one that raises, through the full Rails middleware stack with Rack::MockRequest",
       "probe": "tools/capture-matrix/probes/ruby/logbrew-ruby",
-      "inputs": "1dfe23f4d1c4d68baf5aa672d8c56a43ac10b0d5f3ff45b03272dd7a8942975f"
+      "inputs": "bf95ccdc36dda8eabf9eda8b72f3b5ff6b34778d1ba9e05b10c1e1d0c3a8b5e0"
     },
     "rust/logbrew": {
       "share": 100.0,
