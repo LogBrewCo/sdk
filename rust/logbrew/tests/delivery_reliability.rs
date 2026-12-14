@@ -372,7 +372,7 @@ fn terminal_responses_keep_work_and_expose_only_fixed_health_categories() {
 }
 
 #[test]
-fn failed_shutdown_reopens_and_successful_shutdown_closes_after_snapshot_ack() {
+fn shutdown_rejects_work_in_flight_reopens_on_failure_and_closes_for_good() {
     let mut client = LogBrewClient::builder("rust", "0.1.1")
         .api_key("key")
         .max_retries(0)
@@ -385,13 +385,54 @@ fn failed_shutdown_reopens_and_successful_shutdown_closes_after_snapshot_ack() {
     assert!(!client.delivery_health().closed);
     queue_log(&mut client, "evt_after_failure", "second").unwrap();
 
-    let mut accepted = RecordingTransport::always_accept();
-    let response = client.shutdown(&mut accepted).unwrap();
-    assert_eq!(response.status_code, 202);
-    assert_eq!(response.accepted_events, 2);
-    assert!(client.delivery_health().closed);
-    let closed_error = queue_log(&mut client, "evt_after_close", "closed").unwrap_err();
-    assert_eq!(closed_error.code, "shutdown_error");
+    let mut shutting_down = client.clone();
+    let (observed_sender, observed_receiver) = sync_channel(1);
+    let (release_sender, release_receiver) = sync_channel(1);
+    let handle = thread::spawn(move || {
+        let mut transport = BlockingTransport {
+            observed: observed_sender,
+            release: release_receiver,
+        };
+        shutting_down.shutdown(&mut transport)
+    });
+    let first_batch = observed_receiver.recv().unwrap();
+    assert_eq!(body_event_ids(&first_batch), ["evt_first"]);
+    let in_flight = client.delivery_health();
+    assert!(in_flight.delivery_in_flight && !in_flight.closed);
+    let mut unused = RecordingTransport::always_accept();
+    assert_eq!(
+        [
+            queue_log(&mut client, "evt_during_shutdown", "late")
+                .unwrap_err()
+                .code,
+            client.flush(&mut unused).unwrap_err().code,
+        ],
+        ["shutdown_error", "shutdown_error"]
+    );
+
+    release_sender.send(()).unwrap();
+    let second_batch = observed_receiver.recv().unwrap();
+    assert_eq!(body_event_ids(&second_batch), ["evt_after_failure"]);
+    release_sender.send(()).unwrap();
+    let response = handle.join().unwrap().unwrap();
+    assert_eq!((response.status_code, response.accepted_events), (202, 2));
+    let closed = client.delivery_health();
+    assert!(closed.closed && !closed.delivery_in_flight);
+    assert_eq!(closed.last_outcome, DeliveryOutcome::Closed);
+    assert_eq!(
+        [
+            queue_log(&mut client, "evt_after_close", "closed")
+                .unwrap_err()
+                .code,
+            client.flush(&mut unused).unwrap_err().code,
+            client.shutdown(&mut unused).unwrap_err().code,
+        ],
+        ["shutdown_error", "shutdown_error", "shutdown_error"]
+    );
+    assert!(
+        unused.sent_bodies().is_empty(),
+        "closed client must not send"
+    );
 }
 
 #[test]
