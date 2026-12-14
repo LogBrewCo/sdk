@@ -36,8 +36,7 @@ module LogBrew
       @path = path.dup.freeze
       @owner_process_id = current_process_id
       @mutex = Mutex.new
-      @closed = false
-      @failed = false
+      @state = :open
       @directory_sync_pending = false
       @records = []
       @acknowledged_sequence = 0
@@ -89,10 +88,10 @@ module LogBrew
         @next_sequence += 1
         record
       rescue SdkError => error
-        @failed = true unless error.code == "persistence_commit_error"
+        @state = :failed if @state == :open && error.code != "persistence_commit_error"
         raise
       rescue StandardError
-        @failed = true
+        @state = :failed if @state == :open
         raise SdkError.new("persistent_queue_error", "persistent queue could not store an event")
       end
     end
@@ -126,9 +125,9 @@ module LogBrew
     def close
       assert_process_ownership
       @mutex.synchronize do
-        return if @closed
+        return if @state == :closed
 
-        @closed = true
+        @state = :closed
         close_resources
       end
       nil
@@ -368,9 +367,12 @@ module LogBrew
     end
 
     def ensure_usable
-      raise SdkError.new("persistent_queue_error", "persistent queue is closed") if @closed
-      raise SdkError.new("persistent_queue_error", "persistent queue requires recovery") if @failed
+      case @state
+      when :closed then raise SdkError.new("persistent_queue_error", "persistent queue is closed")
+      when :failed then raise SdkError.new("persistent_queue_error", "persistent queue requires recovery")
+      end
     end
+
 
     def assert_process_ownership
       return if current_process_id == @owner_process_id
