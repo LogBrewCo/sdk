@@ -23,13 +23,73 @@ module LogBrew
 
   class AutomaticDelivery
     COUNTER_MAX = (2**63) - 1
-    STATES = %w[idle running retrying paused stopped closing closed].freeze
     OUTCOMES = %w[none empty accepted retryable_failure terminal_failure stopped].freeze
     PAUSE_REASONS = %w[authentication quota validation nonretryable].freeze
     RATE_LIMIT_MIN_WAIT = 1.0
     RATE_LIMIT_MAX_WAIT = 3600.0
     PAUSE_PROBE_MAX_WAIT = 300.0
     STORAGE_ERROR_CODES = %w[persistent_queue_error persistence_commit_error].freeze
+
+    # One immutable delivery state. Each constructor takes only the fields its phase can hold: a
+    # pause always has a reason, a retry timer exists only while retrying or paused, and a stop
+    # request is the phase itself.
+    class State
+      STOP_PHASES = %w[stopped closing closed].freeze
+
+      attr_reader :phase, :pause_reason, :retry_delay, :retry_deadline
+
+      def self.idle
+        new("idle", nil, nil, nil)
+      end
+
+      # An explicit flush that starts during a pause shows the pause reason until it settles.
+      def self.running(resume_reason)
+        new("running", resume_reason, nil, nil)
+      end
+
+      # Without a timer, the retry attempt is in flight.
+      def self.retrying(retry_delay = nil, retry_deadline = nil)
+        new("retrying", nil, retry_delay, retry_deadline)
+      end
+
+      # Without a timer, the probe is in flight or the pause waits for explicit recovery.
+      def self.paused(reason, retry_delay = nil, retry_deadline = nil)
+        raise ArgumentError, "a paused delivery needs a pause reason" if reason.nil?
+
+        new("paused", reason, retry_delay, retry_deadline)
+      end
+
+      def self.stopped(reason)
+        new("stopped", reason, nil, nil)
+      end
+
+      def self.closing(reason)
+        new("closing", reason, nil, nil)
+      end
+
+      def self.closed
+        new("closed", nil, nil, nil)
+      end
+
+      def initialize(phase, pause_reason, retry_delay, retry_deadline)
+        unless pause_reason.nil? || PAUSE_REASONS.include?(pause_reason)
+          raise ArgumentError, "unknown pause reason"
+        end
+        raise ArgumentError, "a retry delay needs its deadline" unless retry_delay.nil? == retry_deadline.nil?
+
+        @phase = phase
+        @pause_reason = pause_reason
+        @retry_delay = retry_delay
+        @retry_deadline = retry_deadline
+        freeze
+      end
+      private_class_method :new
+
+      def stop_requested?
+        STOP_PHASES.include?(@phase)
+      end
+    end
+    private_constant :State
 
     attr_reader :transport
 
@@ -96,17 +156,13 @@ module LogBrew
       @mutex = Mutex.new
       @condition = ConditionVariable.new
       @worker = nil
-      @stop_requested = false
       @generation = 0
-      @state = "idle"
+      @state = State.idle
       @last_outcome = "none"
-      @pause_reason = nil
       @in_flight = false
       @consecutive_failures = 0
       @successful_flushes = 0
       @failed_flushes = 0
-      @retry_delay = nil
-      @retry_deadline = nil
       @next_interval_deadline = nil
       @wake_requested = false
       @observed_queue_count = live_queue_metrics.fetch(:queued_events)
@@ -126,10 +182,10 @@ module LogBrew
       assert_process_ownership!
       @mutex.synchronize do
         update_queue_count(live_queue_metrics)
-        return if @stop_requested || @state == "paused" || @state == "closed"
+        return if @state.stop_requested? || @state.phase == "paused"
 
         return unless ensure_worker
-        return if @state == "retrying"
+        return if @state.phase == "retrying"
 
         @next_interval_deadline ||= monotonic_time + @flush_interval
         @wake_requested = true if @observed_queue_count >= @flush_threshold
@@ -144,10 +200,8 @@ module LogBrew
         if @observed_queue_count.zero?
           @wake_requested = false
           @next_interval_deadline = nil
-          unless @state == "paused"
-            @retry_deadline = nil
-            @retry_delay = nil
-          end
+          # Nothing is left to retry, so later captures schedule a send again.
+          @state = State.idle if @state.phase == "retrying"
         end
         @condition.signal
       end
@@ -157,11 +211,9 @@ module LogBrew
       assert_process_ownership!
       @mutex.synchronize do
         @generation += 1
-        @retry_deadline = nil
-        @retry_delay = nil
-        previous = [@state, @pause_reason, @generation]
-        unless @state == "stopped" || @state == "closed"
-          @state = "running"
+        previous = [@state, @generation]
+        unless @state.stop_requested?
+          @state = State.running(@state.pause_reason)
           @in_flight = true
         end
         previous
@@ -172,16 +224,14 @@ module LogBrew
       @mutex.synchronize do
         @in_flight = false
         update_queue_count(live_queue_metrics)
-        return unless previous.fetch(2) == @generation
+        previous_state, generation = previous
+        return unless generation == @generation
+        return if previous_state.stop_requested?
 
-        if previous.fetch(0) == "stopped"
-          @state = "stopped"
-        else
-          record_success(response)
-          return if @observed_queue_count.positive? && !ensure_worker
+        record_success(response)
+        return if @observed_queue_count.positive? && !ensure_worker
 
-          schedule_pending_work
-        end
+        schedule_pending_work
       end
     end
 
@@ -189,18 +239,16 @@ module LogBrew
       @mutex.synchronize do
         @in_flight = false
         update_queue_count(live_queue_metrics)
-        return unless previous.fetch(2) == @generation
+        previous_state, generation = previous
+        return unless generation == @generation
 
         @failed_flushes = increment(@failed_flushes)
         @last_outcome = retryable_failure?(error) ? "retryable_failure" : "terminal_failure"
-        if previous.fetch(0) == "paused"
-          @state = "paused"
-          @pause_reason = previous.fetch(1)
+        if previous_state.phase == "paused"
           @wake_requested = false
           @next_interval_deadline = nil
-          schedule_pause_probe(error)
-        elsif previous.fetch(0) == "stopped"
-          @state = "stopped"
+          pause(previous_state.pause_reason, error)
+        elsif previous_state.stop_requested?
           @wake_requested = false
         else
           record_failure(error)
@@ -214,7 +262,7 @@ module LogBrew
         @in_flight = false
         update_queue_count(live_queue_metrics)
         return unless generation == @generation
-        return if @stop_requested || %w[closing closed stopped].include?(@state)
+        return if @state.stop_requested?
 
         record_success(response)
         schedule_pending_work
@@ -226,7 +274,7 @@ module LogBrew
         @in_flight = false
         update_queue_count(live_queue_metrics)
         return unless generation == @generation
-        return if @stop_requested || %w[closing closed stopped].include?(@state)
+        return if @state.stop_requested?
 
         @failed_flushes = increment(@failed_flushes)
         @last_outcome = retryable_failure?(error) ? "retryable_failure" : "terminal_failure"
@@ -237,16 +285,13 @@ module LogBrew
     def prepare_shutdown
       assert_process_ownership!
       worker = @mutex.synchronize do
-        if @state == "closing" || @state == "closed"
+        if @state.phase == "closing" || @state.phase == "closed"
           raise SdkError.new("shutdown_error", "automatic delivery is already shutting down")
         end
 
         @generation += 1
-        @state = "closing"
-        @stop_requested = true
+        @state = State.closing(@state.pause_reason)
         @wake_requested = false
-        @retry_deadline = nil
-        @retry_delay = nil
         @condition.broadcast
         @worker
       end
@@ -259,7 +304,7 @@ module LogBrew
         queue_metrics = live_queue_metrics
         update_queue_count(queue_metrics)
         record_success(response)
-        @state = "closed"
+        @state = State.closed
         @worker = nil
       end
     end
@@ -268,24 +313,17 @@ module LogBrew
       @mutex.synchronize do
         queue_metrics = live_queue_metrics
         update_queue_count(queue_metrics)
-        @stop_requested = false
         @failed_flushes = increment(@failed_flushes)
         @consecutive_failures = increment(@consecutive_failures)
         @worker = nil
         if retryable_failure?(error)
-          @state = "retrying"
+          @state = retry_after(failure_retry_delay(error))
           @last_outcome = "retryable_failure"
-          @pause_reason = nil
-          @retry_delay = failure_retry_delay(error)
-          @retry_deadline = monotonic_time + @retry_delay
           ensure_worker if @observed_queue_count.positive?
           @condition.signal
         else
-          @state = "paused"
+          @state = State.paused(pause_reason(error))
           @last_outcome = "terminal_failure"
-          @pause_reason = pause_reason(error)
-          @retry_delay = nil
-          @retry_deadline = nil
         end
       end
     end
@@ -293,15 +331,12 @@ module LogBrew
     def stop
       assert_process_ownership!
       worker = @mutex.synchronize do
-        return if @state == "stopped" || @state == "closed"
+        return if @state.phase == "stopped" || @state.phase == "closed"
 
         @generation += 1
-        @state = "stopped"
+        @state = State.stopped(@state.pause_reason)
         @last_outcome = "stopped"
-        @stop_requested = true
         @wake_requested = false
-        @retry_deadline = nil
-        @retry_delay = nil
         @condition.broadcast
         @worker
       end
@@ -318,17 +353,17 @@ module LogBrew
       @mutex.synchronize do
         queue_metrics = live_queue_metrics
         DeliveryHealth.new(
-          state: @state,
+          state: @state.phase,
           queued_events: queue_metrics.fetch(:queued_events),
           queued_bytes: queue_metrics.fetch(:queued_bytes),
           dropped_events: queue_metrics.fetch(:dropped_events),
           in_flight: @in_flight,
           last_outcome: @last_outcome,
           consecutive_failures: @consecutive_failures,
-          pause_reason: @pause_reason,
+          pause_reason: @state.pause_reason,
           successful_flushes: @successful_flushes,
           failed_flushes: @failed_flushes,
-          retry_delay_ms: @retry_delay.nil? ? 0 : bounded_milliseconds(@retry_delay)
+          retry_delay_ms: @state.retry_delay.nil? ? 0 : bounded_milliseconds(@state.retry_delay)
         )
       end
     end
@@ -345,7 +380,7 @@ module LogBrew
     end
 
     def ensure_worker
-      return false if @stop_requested || @state == "paused" || @state == "closed"
+      return false if @state.stop_requested? || @state.phase == "paused"
       return true if @worker&.alive?
 
       @worker = Thread.new { run }
@@ -354,10 +389,8 @@ module LogBrew
       true
     rescue ThreadError
       @worker = nil
-      @state = "stopped"
+      @state = State.stopped("nonretryable")
       @last_outcome = "terminal_failure"
-      @pause_reason = "nonretryable"
-      @stop_requested = true
       false
     end
 
@@ -371,32 +404,36 @@ module LogBrew
     rescue StandardError
       @mutex.synchronize do
         @in_flight = false
-        @state = "stopped" unless @state == "closed"
+        @state = State.stopped("nonretryable") unless @state.phase == "closed"
         @last_outcome = "terminal_failure"
-        @pause_reason = "nonretryable"
-        @stop_requested = true
       end
     end
 
     def wait_for_wake
       @mutex.synchronize do
         loop do
-          return nil if @stop_requested
+          return nil if @state.stop_requested?
 
           now = monotonic_time
-          retry_ready = !@retry_deadline.nil? && now >= @retry_deadline
+          retry_deadline = @state.retry_deadline
+          retry_ready = !retry_deadline.nil? && now >= retry_deadline
           interval_ready = !@next_interval_deadline.nil? && now >= @next_interval_deadline
-          if retry_ready || (@state != "paused" && (@wake_requested || interval_ready))
+          paused = @state.phase == "paused"
+          if retry_ready || (!paused && (@wake_requested || interval_ready))
             @wake_requested = false
-            @retry_deadline = nil
-            @retry_delay = nil if retry_ready
             @next_interval_deadline = nil
-            @state = retry_ready ? "retrying" : "running" unless @state == "paused"
+            @state = if paused
+                       State.paused(@state.pause_reason)
+                     elsif retry_ready
+                       State.retrying
+                     else
+                       State.running(@state.pause_reason)
+                     end
             @in_flight = true
             return @generation
           end
 
-          deadline = [@retry_deadline, @next_interval_deadline].compact.min
+          deadline = [retry_deadline, @next_interval_deadline].compact.min
           timeout = deadline.nil? ? nil : [deadline - now, 0].max
           @condition.wait(@mutex, timeout)
         end
@@ -405,12 +442,9 @@ module LogBrew
 
     def record_success(response)
       @consecutive_failures = 0
-      @pause_reason = nil
-      @retry_delay = nil
-      @retry_deadline = nil
       @last_outcome = response.batches.zero? ? "empty" : "accepted"
       @successful_flushes = increment(@successful_flushes) if response.batches.positive?
-      @state = "idle"
+      @state = State.idle
     end
 
     def record_failure(error)
@@ -418,26 +452,29 @@ module LogBrew
       @wake_requested = false
       @next_interval_deadline = nil
       if retryable_failure?(error)
-        @pause_reason = nil
-        @retry_delay = failure_retry_delay(error)
-        @retry_deadline = monotonic_time + @retry_delay
-        @state = "retrying"
+        @state = retry_after(failure_retry_delay(error))
         @condition.signal
       else
-        @pause_reason = pause_reason(error)
-        @state = "paused"
-        schedule_pause_probe(error)
+        pause(pause_reason(error), error)
       end
+    end
+
+    def retry_after(delay)
+      State.retrying(delay, monotonic_time + delay)
     end
 
     # A paused delivery resends its batch on its own; a storage failure waits for explicit recovery,
     # because another send could lose or repeat persisted events.
-    def schedule_pause_probe(error)
-      storage = error.is_a?(SdkError) && STORAGE_ERROR_CODES.include?(error.code)
-      @retry_delay = storage ? nil : self.class.pause_probe_delay(@retry_max_delay, @consecutive_failures)
-      @retry_deadline = @retry_delay.nil? ? nil : monotonic_time + @retry_delay
+    def pause(reason, error)
+      if error.is_a?(SdkError) && STORAGE_ERROR_CODES.include?(error.code)
+        @state = State.paused(reason)
+      else
+        delay = self.class.pause_probe_delay(@retry_max_delay, @consecutive_failures)
+        @state = State.paused(reason, delay, monotonic_time + delay)
+      end
       @condition.signal
     end
+
 
     def schedule_pending_work
       if @observed_queue_count.zero?
