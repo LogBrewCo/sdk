@@ -14,13 +14,17 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Flow;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -37,6 +41,9 @@ public final class LogBrewHttpClientStreamingTest {
         try {
             testGenericSubscriberKeepsApplicationSignals();
             testTerminalSignalsPrecedeDownstreamRelease();
+            testConcurrentCancelAndTransportTerminalWaitsForCapture();
+            testCancelRacingWithTerminalSignalsKeepsConsistentOutcome();
+            testInputStreamCloseBeforeSubscribeRecordsDeferredCancellation();
             for (boolean async : new boolean[] {false, true}) {
                 for (String outcome : List.of("exhaustion", "failure", "close", "cancel")) {
                     exerciseStream(async, outcome);
@@ -116,10 +123,25 @@ public final class LogBrewHttpClientStreamingTest {
                     });
                 } else {
                     AtomicReference<InputStream> originalBody = new AtomicReference<>();
+                    CountDownLatch subscribed = new CountDownLatch(1);
                     HttpResponse.BodyHandler<InputStream> handler = info -> {
                         HttpResponse.BodySubscriber<InputStream> subscriber = HttpResponse.BodySubscribers.ofInputStream();
                         subscriber.getBody().thenAccept(originalBody::set);
-                        return subscriber;
+                        if (!"close".equals(outcome)) {
+                            return subscriber;
+                        }
+                        return new HttpResponse.BodySubscriber<InputStream>() {
+                            @Override public java.util.concurrent.CompletionStage<InputStream> getBody() {
+                                return subscriber.getBody();
+                            }
+                            @Override public void onSubscribe(Flow.Subscription subscription) {
+                                subscriber.onSubscribe(subscription);
+                                subscribed.countDown();
+                            }
+                            @Override public void onNext(List<ByteBuffer> items) { subscriber.onNext(items); }
+                            @Override public void onError(Throwable error) { subscriber.onError(error); }
+                            @Override public void onComplete() { subscriber.onComplete(); }
+                        };
                     };
                     HttpResponse<InputStream> response;
                     if (async) {
@@ -141,10 +163,11 @@ public final class LogBrewHttpClientStreamingTest {
                     }
                     clock.set(clock.get().plusSeconds(1));
                     if ("close".equals(outcome)) {
+                        require(subscribed.await(2, TimeUnit.SECONDS), "stream subscription established before close");
                         stream.close();
                     } else {
                         InputStream body = stream;
-                        java.util.concurrent.Future<byte[]> contents = reader.submit(body::readAllBytes);
+                        Future<byte[]> contents = reader.submit(body::readAllBytes);
                         release.countDown();
                         try {
                             byte[] bytes = contents.get(2, TimeUnit.SECONDS);
@@ -275,6 +298,173 @@ public final class LogBrewHttpClientStreamingTest {
             require(captured.get() == 1, "terminal transport capture remains single");
             require(capturedError.get() == (failed ? original : null), "terminal transport outcome");
         }
+    }
+
+    private static void testConcurrentCancelAndTransportTerminalWaitsForCapture() throws Exception {
+        CountDownLatch enteredFinish = new CountDownLatch(1);
+        CountDownLatch allowFinish = new CountDownLatch(1);
+        AtomicInteger completedCaptures = new AtomicInteger();
+        AtomicReference<Throwable> capturedError = new AtomicReference<>();
+        AtomicBoolean capturedCancelled = new AtomicBoolean();
+        LogBrewHttpBodyTracing tracing = new LogBrewHttpBodyTracing((response, status, error, cancelled) -> {
+            enteredFinish.countDown();
+            try {
+                require(allowFinish.await(2, TimeUnit.SECONDS), "finish latch released");
+            } catch (InterruptedException errorInterrupted) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(errorInterrupted);
+            }
+            capturedError.set(error);
+            capturedCancelled.set(cancelled);
+            completedCaptures.incrementAndGet();
+        });
+        AtomicReference<Flow.Subscription> downstreamSubscription = new AtomicReference<>();
+        HttpResponse.BodySubscriber<Object> observed =
+            tracing.observe(ignored -> recordingSubscriber(downstreamSubscription)).apply(responseInfo());
+        tracing.responseComplete(null, null);
+        ExecutorService transport = Executors.newSingleThreadExecutor();
+        ExecutorService caller = Executors.newSingleThreadExecutor();
+        try {
+            observed.onSubscribe(new Flow.Subscription() {
+                @Override public void request(long count) { }
+                @Override public void cancel() {
+                    transport.submit(() -> observed.onError(new IOException("cancelled")));
+                    try {
+                        require(enteredFinish.await(2, TimeUnit.SECONDS), "transport thread claimed capture");
+                    } catch (InterruptedException errorInterrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new AssertionError(errorInterrupted);
+                    }
+                }
+            });
+            Future<Integer> cancelObservedCount = caller.submit(() -> {
+                downstreamSubscription.get().cancel();
+                return completedCaptures.get();
+            });
+            try {
+                cancelObservedCount.get(100, TimeUnit.MILLISECONDS);
+                throw new AssertionError("cancel returned before in-flight capture finished");
+            } catch (TimeoutException expected) {
+                require(completedCaptures.get() == 0, "capture still in flight while cancel waits");
+            } finally {
+                allowFinish.countDown();
+            }
+            require(cancelObservedCount.get(2, TimeUnit.SECONDS) == 1,
+                "cancel observes finished capture before returning");
+            require(capturedCancelled.get() && capturedError.get() instanceof CancellationException,
+                "concurrent cancel records cancellation outcome");
+        } finally {
+            allowFinish.countDown();
+            transport.shutdownNow();
+            caller.shutdownNow();
+            require(transport.awaitTermination(2, TimeUnit.SECONDS), "transport executor terminated");
+            require(caller.awaitTermination(2, TimeUnit.SECONDS), "caller executor terminated");
+        }
+
+        AtomicInteger reentrantCaptures = new AtomicInteger();
+        AtomicReference<Flow.Subscription> reentrantSubscription = new AtomicReference<>();
+        LogBrewHttpBodyTracing reentrantTracing = new LogBrewHttpBodyTracing((response, status, error, cancelled) -> {
+            reentrantCaptures.incrementAndGet();
+            reentrantSubscription.get().cancel();
+        });
+        HttpResponse.BodySubscriber<Object> reentrantObserved =
+            reentrantTracing.observe(ignored -> recordingSubscriber(reentrantSubscription)).apply(responseInfo());
+        reentrantTracing.responseComplete(null, null);
+        reentrantObserved.onSubscribe(new Flow.Subscription() {
+            @Override public void request(long count) { }
+            @Override public void cancel() { }
+        });
+        reentrantObserved.onComplete();
+        require(reentrantCaptures.get() == 1, "same-thread reentrant cancel does not deadlock or duplicate");
+    }
+
+    private static void testCancelRacingWithTerminalSignalsKeepsConsistentOutcome() {
+        AtomicInteger raceCaptures = new AtomicInteger();
+        AtomicReference<Throwable> raceError = new AtomicReference<>();
+        AtomicBoolean raceCancelled = new AtomicBoolean();
+        LogBrewHttpBodyTracing raceTracing = new LogBrewHttpBodyTracing((response, status, error, cancelled) -> {
+            raceError.set(error);
+            raceCancelled.set(cancelled);
+            raceCaptures.incrementAndGet();
+        });
+        AtomicReference<Flow.Subscription> raceSubscription = new AtomicReference<>();
+        HttpResponse.BodySubscriber<Object> raceObserved =
+            raceTracing.observe(ignored -> recordingSubscriber(raceSubscription)).apply(responseInfo());
+        raceTracing.responseComplete(null, null);
+        raceObserved.onSubscribe(new Flow.Subscription() {
+            @Override public void request(long count) { }
+            @Override public void cancel() { raceObserved.onComplete(); }
+        });
+        raceSubscription.get().cancel();
+        require(raceCaptures.get() == 1, "racing cancel and complete capture once");
+        require(raceCancelled.get() && raceError.get() instanceof CancellationException,
+            "cancelled span always records CancellationException");
+
+        IOException original = new IOException("transport reset");
+        AtomicInteger errorCaptures = new AtomicInteger();
+        AtomicReference<Throwable> preservedError = new AtomicReference<>();
+        AtomicBoolean preservedCancelled = new AtomicBoolean();
+        LogBrewHttpBodyTracing errorTracing = new LogBrewHttpBodyTracing((response, status, error, cancelled) -> {
+            preservedError.set(error);
+            preservedCancelled.set(cancelled);
+            errorCaptures.incrementAndGet();
+        });
+        AtomicReference<Flow.Subscription> errorSubscription = new AtomicReference<>();
+        HttpResponse.BodySubscriber<Object> errorObserved =
+            errorTracing.observe(ignored -> recordingSubscriber(errorSubscription)).apply(responseInfo());
+        errorObserved.onSubscribe(new Flow.Subscription() {
+            @Override public void request(long count) { }
+            @Override public void cancel() { }
+        });
+        errorObserved.onError(original);
+        errorSubscription.get().cancel();
+        errorTracing.responseComplete(null, null);
+        require(errorCaptures.get() == 1, "cancel after body error captures once");
+        require(preservedError.get() == original && !preservedCancelled.get(),
+            "cancel after body error keeps original failure");
+    }
+
+    private static HttpResponse.BodySubscriber<Object> recordingSubscriber(
+        AtomicReference<Flow.Subscription> subscriptionRef
+    ) {
+        return new HttpResponse.BodySubscriber<Object>() {
+            @Override public java.util.concurrent.CompletionStage<Object> getBody() {
+                return CompletableFuture.completedFuture(new Object());
+            }
+            @Override public void onSubscribe(Flow.Subscription subscription) {
+                subscriptionRef.set(subscription);
+            }
+            @Override public void onNext(List<ByteBuffer> buffers) { }
+            @Override public void onError(Throwable error) { }
+            @Override public void onComplete() { }
+        };
+    }
+
+    private static void testInputStreamCloseBeforeSubscribeRecordsDeferredCancellation() throws Exception {
+        AtomicInteger captures = new AtomicInteger();
+        AtomicReference<Throwable> capturedError = new AtomicReference<>();
+        AtomicBoolean capturedCancelled = new AtomicBoolean();
+        AtomicInteger upstreamCancels = new AtomicInteger();
+        LogBrewHttpBodyTracing tracing = new LogBrewHttpBodyTracing((response, status, error, cancelled) -> {
+            capturedError.set(error);
+            capturedCancelled.set(cancelled);
+            captures.incrementAndGet();
+        });
+        HttpResponse.BodySubscriber<InputStream> observed = tracing
+            .observe(ignored -> HttpResponse.BodySubscribers.ofInputStream())
+            .apply(responseInfo());
+        tracing.responseComplete(null, null);
+        InputStream stream = observed.getBody().toCompletableFuture().get(2, TimeUnit.SECONDS);
+        stream.close();
+        require(captures.get() == 0, "close before onSubscribe defers cancellation until subscription arrives");
+        observed.onSubscribe(new Flow.Subscription() {
+            @Override public void request(long count) { }
+            @Override public void cancel() { upstreamCancels.incrementAndGet(); }
+        });
+        require(upstreamCancels.get() == 1, "deferred close cancels upstream subscription on subscribe");
+        require(captures.get() == 1, "deferred close captures single final span");
+        require(capturedCancelled.get() && capturedError.get() instanceof CancellationException,
+            "deferred close records CancellationException");
     }
 
     private static HttpResponse.ResponseInfo responseInfo() {
