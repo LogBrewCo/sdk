@@ -12,14 +12,25 @@ typedef NS_ERROR_ENUM(LBWDurableStoreErrorDomain, LBWDurableStoreErrorCode) {
   LBWDurableStoreErrorOwned = 5
 };
 
+@interface LBWDurableFrozenPrefix : NSObject
+
+@property(nonatomic, copy, readonly) NSString *body;
+@property(nonatomic, copy, readonly) NSArray<NSString *> *recordNames;
+@property(nonatomic, readonly) NSUInteger encodedBytes;
+
+- (instancetype)initWithBody:(NSString *)body
+                 recordNames:(NSArray<NSString *> *)recordNames
+                encodedBytes:(NSUInteger)encodedBytes NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
+@end
+
 @interface LBWDurableRecovery : NSObject
 
 @property(nonatomic, copy, readonly) NSArray<NSDictionary<NSString *, id> *> *events;
 @property(nonatomic, copy, readonly) NSArray<NSNumber *> *eventBytes;
 @property(nonatomic, copy, readonly) NSArray<NSString *> *eventRecordNames;
-@property(nonatomic, copy, readonly, nullable) NSString *frozenBody;
-@property(nonatomic, copy, readonly) NSArray<NSString *> *frozenRecordNames;
-@property(nonatomic, readonly) NSUInteger frozenBytes;
+@property(nonatomic, strong, readonly, nullable) LBWDurableFrozenPrefix *frozenPrefix;
 
 - (instancetype)init NS_UNAVAILABLE;
 
@@ -33,6 +44,7 @@ typedef NS_ERROR_ENUM(LBWDurableStoreErrorDomain, LBWDurableStoreErrorCode) {
 - (instancetype)init NS_UNAVAILABLE;
 
 - (LBWDurableRecovery *)recovery;
+- (void)close;
 - (nullable NSString *)appendEvent:(NSDictionary<NSString *, id> *)event
                       encodedBytes:(NSUInteger)encodedBytes
                              error:(NSError *_Nullable *_Nullable)error;

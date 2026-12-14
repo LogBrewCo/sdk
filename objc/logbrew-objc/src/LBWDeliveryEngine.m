@@ -11,6 +11,324 @@ static const NSTimeInterval LBWMaxRateLimitDelay = 60.0 * 60.0;
 static const NSTimeInterval LBWMaxPauseProbeDelay = 5.0 * 60.0;
 static void *LBWDeliverySchedulerKey = &LBWDeliverySchedulerKey;
 
+@implementation LBWAutomaticSession
+
+- (instancetype)initWithTransport:(id<LBWTransport>)transport
+                          options:(LBWAutomaticDeliveryOptions *)options
+                   schedulerQueue:(dispatch_queue_t)schedulerQueue
+                   schedulerTimer:(dispatch_source_t)schedulerTimer
+                       generation:(NSUInteger)generation {
+  NSParameterAssert(transport != nil && options != nil && schedulerQueue != nil && schedulerTimer != nil);
+  self = [super init];
+  if (self != nil) {
+    _transport = transport;
+    _options = options;
+    _schedulerQueue = schedulerQueue;
+    _schedulerTimer = schedulerTimer;
+    _generation = generation;
+  }
+  return self;
+}
+
+@end
+
+@implementation LBWDeliveryLifecycle
+
+- (instancetype)initWithPhase:(LBWDeliveryLifecyclePhase)phase
+                  pauseReason:(LBWDeliveryPauseReason)pauseReason
+                      session:(nullable LBWAutomaticSession *)session
+                   wakeUptime:(NSTimeInterval)wakeUptime
+                 retryAttempt:(NSUInteger)retryAttempt {
+  self = [super init];
+  if (self != nil) {
+    _phase = phase;
+    _pauseReason = pauseReason;
+    _session = session;
+    _wakeUptime = wakeUptime;
+    _retryAttempt = retryAttempt;
+  }
+  return self;
+}
+
++ (instancetype)manual {
+  return [[self alloc] initWithPhase:LBWDeliveryLifecyclePhaseManual
+                         pauseReason:LBWDeliveryPauseReasonNone
+                             session:nil
+                          wakeUptime:0.0
+                        retryAttempt:0U];
+}
+
++ (instancetype)runningWithSession:(LBWAutomaticSession *)session wakeUptime:(NSTimeInterval)wakeUptime {
+  NSParameterAssert(session != nil);
+  return [[self alloc] initWithPhase:LBWDeliveryLifecyclePhaseRunning
+                         pauseReason:LBWDeliveryPauseReasonNone
+                             session:session
+                          wakeUptime:wakeUptime > 0.0 ? wakeUptime : 0.0
+                        retryAttempt:0U];
+}
+
++ (instancetype)retryingWithSession:(LBWAutomaticSession *)session
+                       retryAttempt:(NSUInteger)retryAttempt
+                         wakeUptime:(NSTimeInterval)wakeUptime {
+  NSParameterAssert(session != nil && wakeUptime > 0.0);
+  return [[self alloc] initWithPhase:LBWDeliveryLifecyclePhaseRetrying
+                         pauseReason:LBWDeliveryPauseReasonNone
+                             session:session
+                          wakeUptime:wakeUptime
+                        retryAttempt:retryAttempt];
+}
+
++ (instancetype)pausedDeliveryWithSession:(LBWAutomaticSession *)session
+                                   reason:(LBWDeliveryPauseReason)reason
+                               wakeUptime:(NSTimeInterval)wakeUptime {
+  NSParameterAssert(session != nil && reason != LBWDeliveryPauseReasonNone &&
+                    reason != LBWDeliveryPauseReasonStorage);
+  return [[self alloc] initWithPhase:LBWDeliveryLifecyclePhasePausedDelivery
+                         pauseReason:reason
+                             session:session
+                          wakeUptime:wakeUptime > 0.0 ? wakeUptime : 0.0
+                        retryAttempt:0U];
+}
+
++ (instancetype)pausedStorageWithSession:(nullable LBWAutomaticSession *)session {
+  return [[self alloc] initWithPhase:LBWDeliveryLifecyclePhasePausedStorage
+                         pauseReason:LBWDeliveryPauseReasonStorage
+                             session:session
+                          wakeUptime:0.0
+                        retryAttempt:0U];
+}
+
++ (instancetype)shuttingDown {
+  return [[self alloc] initWithPhase:LBWDeliveryLifecyclePhaseShuttingDown
+                         pauseReason:LBWDeliveryPauseReasonNone
+                             session:nil
+                          wakeUptime:0.0
+                        retryAttempt:0U];
+}
+
++ (instancetype)closed {
+  return [[self alloc] initWithPhase:LBWDeliveryLifecyclePhaseClosed
+                         pauseReason:LBWDeliveryPauseReasonNone
+                             session:nil
+                          wakeUptime:0.0
+                        retryAttempt:0U];
+}
+
+- (LBWDeliveryState)publicState {
+  switch (self.phase) {
+    case LBWDeliveryLifecyclePhaseManual: return LBWDeliveryStateManual;
+    case LBWDeliveryLifecyclePhaseRunning: return LBWDeliveryStateRunning;
+    case LBWDeliveryLifecyclePhaseRetrying: return LBWDeliveryStateRetrying;
+    case LBWDeliveryLifecyclePhasePausedDelivery:
+    case LBWDeliveryLifecyclePhasePausedStorage: return LBWDeliveryStatePaused;
+    case LBWDeliveryLifecyclePhaseShuttingDown: return LBWDeliveryStateShuttingDown;
+    case LBWDeliveryLifecyclePhaseClosed: return LBWDeliveryStateClosed;
+  }
+}
+
+- (BOOL)isShuttingDownOrClosed {
+  switch (self.phase) {
+    case LBWDeliveryLifecyclePhaseShuttingDown:
+    case LBWDeliveryLifecyclePhaseClosed:
+      return YES;
+    case LBWDeliveryLifecyclePhaseManual:
+    case LBWDeliveryLifecyclePhaseRunning:
+    case LBWDeliveryLifecyclePhaseRetrying:
+    case LBWDeliveryLifecyclePhasePausedDelivery:
+    case LBWDeliveryLifecyclePhasePausedStorage:
+      return NO;
+  }
+}
+
+- (BOOL)isStoragePaused {
+  return self.phase == LBWDeliveryLifecyclePhasePausedStorage;
+}
+
+- (BOOL)sendsAutomatically {
+  switch (self.phase) {
+    case LBWDeliveryLifecyclePhaseRunning:
+    case LBWDeliveryLifecyclePhaseRetrying:
+    case LBWDeliveryLifecyclePhasePausedDelivery:
+      return YES;
+    case LBWDeliveryLifecyclePhaseManual:
+    case LBWDeliveryLifecyclePhasePausedStorage:
+    case LBWDeliveryLifecyclePhaseShuttingDown:
+    case LBWDeliveryLifecyclePhaseClosed:
+      return NO;
+  }
+}
+
+- (NSTimeInterval)nextRetryDelayAtUptime:(NSTimeInterval)uptime {
+  switch (self.phase) {
+    case LBWDeliveryLifecyclePhaseRetrying:
+    case LBWDeliveryLifecyclePhasePausedDelivery:
+      return self.wakeUptime > 0.0 ? fmax(0.0, self.wakeUptime - uptime) : 0.0;
+    case LBWDeliveryLifecyclePhaseManual:
+    case LBWDeliveryLifecyclePhaseRunning:
+    case LBWDeliveryLifecyclePhasePausedStorage:
+    case LBWDeliveryLifecyclePhaseShuttingDown:
+    case LBWDeliveryLifecyclePhaseClosed:
+      return 0.0;
+  }
+}
+
+- (instancetype)lifecycleClearingWake {
+  switch (self.phase) {
+    case LBWDeliveryLifecyclePhaseRunning:
+    case LBWDeliveryLifecyclePhaseRetrying:
+    case LBWDeliveryLifecyclePhasePausedDelivery:
+      return [[LBWDeliveryLifecycle alloc] initWithPhase:self.phase
+                                             pauseReason:self.pauseReason
+                                                 session:self.session
+                                              wakeUptime:0.0
+                                            retryAttempt:self.retryAttempt];
+    case LBWDeliveryLifecyclePhaseManual:
+    case LBWDeliveryLifecyclePhasePausedStorage:
+    case LBWDeliveryLifecyclePhaseShuttingDown:
+    case LBWDeliveryLifecyclePhaseClosed:
+      return self;
+  }
+}
+
+- (instancetype)lifecycleWithWakeUptime:(NSTimeInterval)wakeUptime {
+  LBWAutomaticSession *session = self.session;
+  switch (self.phase) {
+    case LBWDeliveryLifecyclePhaseRunning:
+      return session != nil ? [LBWDeliveryLifecycle runningWithSession:session wakeUptime:wakeUptime] : self;
+    case LBWDeliveryLifecyclePhaseRetrying:
+      return session != nil ? [LBWDeliveryLifecycle retryingWithSession:session
+                                                           retryAttempt:self.retryAttempt
+                                                             wakeUptime:wakeUptime] : self;
+    case LBWDeliveryLifecyclePhasePausedDelivery:
+      return session != nil ? [LBWDeliveryLifecycle pausedDeliveryWithSession:session
+                                                                       reason:self.pauseReason
+                                                                   wakeUptime:wakeUptime] : self;
+    case LBWDeliveryLifecyclePhaseManual:
+    case LBWDeliveryLifecyclePhasePausedStorage:
+    case LBWDeliveryLifecyclePhaseShuttingDown:
+    case LBWDeliveryLifecyclePhaseClosed:
+      return self;
+  }
+}
+
+- (instancetype)lifecycleStoppingAutomaticDelivery {
+  switch (self.phase) {
+    case LBWDeliveryLifecyclePhaseRunning:
+    case LBWDeliveryLifecyclePhaseRetrying:
+    case LBWDeliveryLifecyclePhasePausedDelivery:
+      return [LBWDeliveryLifecycle manual];
+    case LBWDeliveryLifecyclePhasePausedStorage:
+      return [LBWDeliveryLifecycle pausedStorageWithSession:nil];
+    case LBWDeliveryLifecyclePhaseManual:
+    case LBWDeliveryLifecyclePhaseShuttingDown:
+    case LBWDeliveryLifecyclePhaseClosed:
+      return self;
+  }
+}
+
+@end
+
+@implementation LBWFrozenPrefix
+
+- (instancetype)initWithBody:(NSString *)body
+                  eventCount:(NSUInteger)eventCount
+                encodedBytes:(NSUInteger)encodedBytes
+                 recordNames:(NSArray<NSString *> *)recordNames {
+  NSParameterAssert(body != nil && eventCount > 0U && recordNames != nil);
+  self = [super init];
+  if (self != nil) {
+    _body = [body copy];
+    _eventCount = eventCount;
+    _encodedBytes = encodedBytes;
+    _recordNames = [recordNames copy];
+  }
+  return self;
+}
+
+@end
+
+@implementation LBWDeliveryBatchState
+
+- (instancetype)initWithPhase:(LBWDeliveryBatchPhase)phase prefix:(nullable LBWFrozenPrefix *)prefix {
+  self = [super init];
+  if (self != nil) {
+    _phase = phase;
+    _prefix = prefix;
+  }
+  return self;
+}
+
++ (instancetype)idle {
+  return [[self alloc] initWithPhase:LBWDeliveryBatchPhaseIdle prefix:nil];
+}
+
++ (instancetype)frozenPendingWithPrefix:(LBWFrozenPrefix *)prefix {
+  NSParameterAssert(prefix != nil);
+  return [[self alloc] initWithPhase:LBWDeliveryBatchPhaseFrozenPending prefix:prefix];
+}
+
++ (instancetype)inFlightWithPrefix:(LBWFrozenPrefix *)prefix {
+  NSParameterAssert(prefix != nil);
+  return [[self alloc] initWithPhase:LBWDeliveryBatchPhaseInFlight prefix:prefix];
+}
+
+- (BOOL)isInFlight {
+  return self.phase == LBWDeliveryBatchPhaseInFlight;
+}
+
+- (BOOL)hasFrozenPrefix {
+  return self.phase != LBWDeliveryBatchPhaseIdle;
+}
+
+- (instancetype)batchStateMarkingInFlight {
+  LBWFrozenPrefix *prefix = self.prefix;
+  NSAssert(prefix != nil, @"cannot mark an idle batch in flight");
+  return [LBWDeliveryBatchState inFlightWithPrefix:prefix];
+}
+
+- (instancetype)batchStateMarkingNotInFlight {
+  LBWFrozenPrefix *prefix = self.prefix;
+  switch (self.phase) {
+    case LBWDeliveryBatchPhaseIdle:
+      return self;
+    case LBWDeliveryBatchPhaseFrozenPending:
+    case LBWDeliveryBatchPhaseInFlight:
+      return prefix != nil ? [LBWDeliveryBatchState frozenPendingWithPrefix:prefix] : [LBWDeliveryBatchState idle];
+  }
+}
+
+@end
+
+@implementation LBWDurableStorageState
+
+- (instancetype)initWithPhase:(LBWDurableStoragePhase)phase
+                        store:(nullable LBWDurableDeliveryStore *)store
+                    parentURL:(nullable NSURL *)parentURL {
+  self = [super init];
+  if (self != nil) {
+    _phase = phase;
+    _store = store;
+    _parentURL = [parentURL copy];
+  }
+  return self;
+}
+
++ (instancetype)disabled {
+  return [[self alloc] initWithPhase:LBWDurableStoragePhaseDisabled store:nil parentURL:nil];
+}
+
++ (instancetype)enabledWithStore:(LBWDurableDeliveryStore *)store parentURL:(NSURL *)parentURL {
+  NSParameterAssert(store != nil && parentURL != nil);
+  return [[self alloc] initWithPhase:LBWDurableStoragePhaseEnabled store:store parentURL:parentURL];
+}
+
++ (instancetype)failedWithParentURL:(NSURL *)parentURL {
+  NSParameterAssert(parentURL != nil);
+  return [[self alloc] initWithPhase:LBWDurableStoragePhaseFailed store:nil parentURL:parentURL];
+}
+
+@end
+
 @interface LBWDeliveryHealth ()
 
 @property(nonatomic) LBWDeliveryState state;
@@ -157,10 +475,10 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
     _events = [NSMutableArray array];
     _eventBytes = [NSMutableArray array];
     _eventRecordNames = [NSMutableArray array];
-    _frozenRecordNames = @[];
-    _state = LBWDeliveryStateManual;
+    _lifecycle = [LBWDeliveryLifecycle manual];
+    _batchState = [LBWDeliveryBatchState idle];
+    _durableStorage = [LBWDurableStorageState disabled];
     _lastOutcome = LBWDeliveryOutcomeNone;
-    _pauseReason = LBWDeliveryPauseReasonNone;
   }
   return self;
 }
@@ -193,14 +511,14 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
   BOOL shouldSchedule = NO;
   [self.storageLock lock];
   [self.stateLock lock];
-  if (self.closed || self.state == LBWDeliveryStateShuttingDown || self.state == LBWDeliveryStateClosed) {
+  if (self.lifecycle.isShuttingDownOrClosed) {
     LBWDeliverySetError(
         error, LBWDeliveryError(LBWErrorKindShutdown, @"shutdown_error", @"client is already shut down", NO));
     [self.stateLock unlock];
     [self.storageLock unlock];
     return NO;
   }
-  if (self.state == LBWDeliveryStatePaused && self.pauseReason == LBWDeliveryPauseReasonStorage) {
+  if (self.lifecycle.isStoragePaused) {
     LBWDeliverySetError(error, [self storageErrorForStoreError:
         [NSError errorWithDomain:LBWDurableStoreErrorDomain code:LBWDurableStoreErrorCorrupt userInfo:nil]]);
     [self.stateLock unlock];
@@ -225,7 +543,7 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
     [self.storageLock unlock];
     return NO;
   }
-  LBWDurableDeliveryStore *store = self.durableStore;
+  LBWDurableDeliveryStore *store = self.durableStorage.store;
   [self.stateLock unlock];
   NSString *recordName = nil;
   if (store != nil) {
@@ -255,19 +573,17 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 - (LBWDeliveryHealth *)health {
   [self.stateLock lock];
   LBWDeliveryHealth *health = [[LBWDeliveryHealth alloc] initPrivate];
-  health.state = self.state;
+  health.state = self.lifecycle.publicState;
   health.queuedEvents = [self.events count];
   health.queuedBytes = self.queuedBytes;
-  health.inFlight = self.inFlight;
+  health.inFlight = self.batchState.isInFlight;
   health.acceptedEvents = self.acceptedEvents;
   health.droppedEvents = self.droppedEvents;
   health.deliveryAttempts = self.deliveryAttempts;
   health.consecutiveFailures = self.consecutiveFailures;
   health.lastOutcome = self.lastOutcome;
-  health.pauseReason = self.pauseReason;
-  if ((self.state == LBWDeliveryStateRetrying || self.state == LBWDeliveryStatePaused) && self.nextWakeUptime > 0) {
-    health.nextRetryDelay = fmax(0, self.nextWakeUptime - LBWDeliveryUptime());
-  }
+  health.pauseReason = self.lifecycle.pauseReason;
+  health.nextRetryDelay = [self.lifecycle nextRetryDelayAtUptime:LBWDeliveryUptime()];
   [self.stateLock unlock];
   return health;
 }
@@ -294,42 +610,45 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 
   [self.storageLock lock];
   [self.stateLock lock];
-  if (self.closed || self.state == LBWDeliveryStateClosed || self.state == LBWDeliveryStateShuttingDown) {
-    [self.stateLock unlock];
-    [self.storageLock unlock];
-    dispatch_resume(timer);
-    dispatch_source_cancel(timer);
-    LBWDeliverySetError(
-        error, LBWDeliveryError(LBWErrorKindShutdown, @"shutdown_error", @"client is already shut down", NO));
-    return NO;
-  }
-  if (self.state == LBWDeliveryStatePaused && self.pauseReason == LBWDeliveryPauseReasonStorage) {
-    [self.stateLock unlock];
-    [self.storageLock unlock];
-    dispatch_resume(timer);
-    dispatch_source_cancel(timer);
-    LBWDeliverySetError(error, [self storageErrorForStoreError:
-        [NSError errorWithDomain:LBWDurableStoreErrorDomain code:LBWDurableStoreErrorCorrupt userInfo:nil]]);
-    return NO;
-  }
-  if (self.automaticTransport != nil) {
-    [self.stateLock unlock];
-    [self.storageLock unlock];
-    dispatch_resume(timer);
-    dispatch_source_cancel(timer);
-    LBWDeliverySetError(error, LBWDeliveryError(
-        LBWErrorKindConfig, @"configuration_error", @"automatic delivery is already running", NO));
-    return NO;
+  switch (self.lifecycle.phase) {
+    case LBWDeliveryLifecyclePhaseShuttingDown:
+    case LBWDeliveryLifecyclePhaseClosed:
+      [self.stateLock unlock];
+      [self.storageLock unlock];
+      dispatch_resume(timer);
+      dispatch_source_cancel(timer);
+      LBWDeliverySetError(
+          error, LBWDeliveryError(LBWErrorKindShutdown, @"shutdown_error", @"client is already shut down", NO));
+      return NO;
+    case LBWDeliveryLifecyclePhasePausedStorage:
+      [self.stateLock unlock];
+      [self.storageLock unlock];
+      dispatch_resume(timer);
+      dispatch_source_cancel(timer);
+      LBWDeliverySetError(error, [self storageErrorForStoreError:
+          [NSError errorWithDomain:LBWDurableStoreErrorDomain code:LBWDurableStoreErrorCorrupt userInfo:nil]]);
+      return NO;
+    case LBWDeliveryLifecyclePhaseRunning:
+    case LBWDeliveryLifecyclePhaseRetrying:
+    case LBWDeliveryLifecyclePhasePausedDelivery:
+      [self.stateLock unlock];
+      [self.storageLock unlock];
+      dispatch_resume(timer);
+      dispatch_source_cancel(timer);
+      LBWDeliverySetError(error, LBWDeliveryError(
+          LBWErrorKindConfig, @"configuration_error", @"automatic delivery is already running", NO));
+      return NO;
+    case LBWDeliveryLifecyclePhaseManual:
+      break;
   }
   self.generation += 1U;
   NSUInteger generation = self.generation;
-  self.automaticTransport = transport;
-  self.automaticOptions = ownedOptions;
-  self.schedulerQueue = scheduler;
-  self.schedulerTimer = timer;
-  self.state = LBWDeliveryStateRunning;
-  self.pauseReason = LBWDeliveryPauseReasonNone;
-  self.retryAttempt = 0U;
+  LBWAutomaticSession *session = [[LBWAutomaticSession alloc] initWithTransport:transport
+                                                                        options:ownedOptions
+                                                                 schedulerQueue:scheduler
+                                                                 schedulerTimer:timer
+                                                                     generation:generation];
+  self.lifecycle = [LBWDeliveryLifecycle runningWithSession:session wakeUptime:0.0];
   BOOL shouldSchedule = [self scheduleLiveQueueLocked];
   [self.stateLock unlock];
   [self.storageLock unlock];
@@ -347,27 +666,31 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 
 - (BOOL)recoverAutomaticDeliveryWithError:(NSError **)error {
   [self.stateLock lock];
-  if (self.automaticTransport == nil || self.automaticOptions == nil) {
+  LBWAutomaticSession *session = self.lifecycle.session;
+  if (session == nil) {
     [self.stateLock unlock];
     LBWDeliverySetError(error, LBWDeliveryError(
         LBWErrorKindConfig, @"configuration_error", @"automatic delivery is not running", NO));
     return NO;
   }
-  if (self.state != LBWDeliveryStatePaused) {
-    [self.stateLock unlock];
-    return YES;
+  switch (self.lifecycle.phase) {
+    case LBWDeliveryLifecyclePhasePausedStorage:
+      [self.stateLock unlock];
+      LBWDeliverySetError(error, [self storageErrorForStoreError:
+          [NSError errorWithDomain:LBWDurableStoreErrorDomain code:LBWDurableStoreErrorCorrupt userInfo:nil]]);
+      return NO;
+    case LBWDeliveryLifecyclePhasePausedDelivery:
+      self.lifecycle = [LBWDeliveryLifecycle runningWithSession:session wakeUptime:0.0];
+      self.consecutiveFailures = 0U;
+      break;
+    case LBWDeliveryLifecyclePhaseRunning:
+    case LBWDeliveryLifecyclePhaseRetrying:
+    case LBWDeliveryLifecyclePhaseManual:
+    case LBWDeliveryLifecyclePhaseShuttingDown:
+    case LBWDeliveryLifecyclePhaseClosed:
+      [self.stateLock unlock];
+      return YES;
   }
-  if (self.pauseReason == LBWDeliveryPauseReasonStorage) {
-    [self.stateLock unlock];
-    LBWDeliverySetError(error, [self storageErrorForStoreError:
-        [NSError errorWithDomain:LBWDurableStoreErrorDomain code:LBWDurableStoreErrorCorrupt userInfo:nil]]);
-    return NO;
-  }
-  self.state = LBWDeliveryStateRunning;
-  self.pauseReason = LBWDeliveryPauseReasonNone;
-  self.retryAttempt = 0U;
-  self.consecutiveFailures = 0U;
-  self.nextWakeUptime = 0;
   BOOL shouldSchedule = [self scheduleLiveQueueLocked];
   [self.stateLock unlock];
   if (shouldSchedule) {
@@ -377,28 +700,16 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 }
 
 - (void)stopAutomaticDelivery {
-  dispatch_source_t timer;
+  LBWAutomaticSession *stoppedSession = nil;
   [self.storageLock lock];
   [self.stateLock lock];
   self.generation += 1U;
-  timer = self.schedulerTimer;
-  self.schedulerTimer = nil;
-  self.schedulerQueue = nil;
-  self.automaticTransport = nil;
-  self.automaticOptions = nil;
-  self.nextWakeUptime = 0;
-  self.retryAttempt = 0U;
-  BOOL storagePaused = self.state == LBWDeliveryStatePaused && self.pauseReason == LBWDeliveryPauseReasonStorage;
-  if (!storagePaused) {
-    self.pauseReason = LBWDeliveryPauseReasonNone;
-  }
-  if (!self.closed && self.state != LBWDeliveryStateShuttingDown && !storagePaused) {
-    self.state = LBWDeliveryStateManual;
-  }
+  stoppedSession = self.lifecycle.session;
+  self.lifecycle = [self.lifecycle lifecycleStoppingAutomaticDelivery];
   [self.stateLock unlock];
   [self.storageLock unlock];
-  if (timer != nil) {
-    dispatch_source_cancel(timer);
+  if (stoppedSession != nil) {
+    dispatch_source_cancel(stoppedSession.schedulerTimer);
   }
   if ((__bridge id)dispatch_get_specific(LBWDeliverySchedulerKey) != self) {
     [self.flushLock lock];
@@ -408,25 +719,42 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 
 - (LBWTransportResponse *)flushWithTransport:(id<LBWTransport>)transport error:(NSError **)error {
   [self.stateLock lock];
-  if (self.closed || self.state == LBWDeliveryStateClosed || self.state == LBWDeliveryStateShuttingDown) {
+  if (self.lifecycle.isShuttingDownOrClosed) {
     [self.stateLock unlock];
     LBWDeliverySetError(
         error, LBWDeliveryError(LBWErrorKindShutdown, @"shutdown_error", @"client is already shut down", NO));
     return nil;
   }
-  if (self.state == LBWDeliveryStatePaused && self.pauseReason == LBWDeliveryPauseReasonStorage) {
+  if (self.lifecycle.isStoragePaused) {
     [self.stateLock unlock];
     LBWDeliverySetError(error, [self storageErrorForStoreError:
         [NSError errorWithDomain:LBWDurableStoreErrorDomain code:LBWDurableStoreErrorCorrupt userInfo:nil]]);
     return nil;
   }
-  if (self.state == LBWDeliveryStateRetrying) {
-    self.state = LBWDeliveryStateRunning;
+  if (self.lifecycle.phase == LBWDeliveryLifecyclePhaseRetrying && self.lifecycle.session != nil) {
+    self.lifecycle = [LBWDeliveryLifecycle runningWithSession:self.lifecycle.session wakeUptime:0.0];
+  } else {
+    self.lifecycle = [self.lifecycle lifecycleClearingWake];
   }
-  self.nextWakeUptime = 0;
   [self.stateLock unlock];
 
   [self.flushLock lock];
+  [self.stateLock lock];
+  BOOL shutDown = self.lifecycle.isShuttingDownOrClosed;
+  BOOL storagePaused = self.lifecycle.isStoragePaused;
+  [self.stateLock unlock];
+  if (shutDown) {
+    [self.flushLock unlock];
+    LBWDeliverySetError(
+        error, LBWDeliveryError(LBWErrorKindShutdown, @"shutdown_error", @"client is already shut down", NO));
+    return nil;
+  }
+  if (storagePaused) {
+    [self.flushLock unlock];
+    LBWDeliverySetError(error, [self storageErrorForStoreError:
+        [NSError errorWithDomain:LBWDurableStoreErrorDomain code:LBWDurableStoreErrorCorrupt userInfo:nil]]);
+    return nil;
+  }
   LBWTransportResponse *response = [self flushAllWithTransport:transport error:error];
   [self.flushLock unlock];
   [self rescheduleAfterManualFlush];
@@ -435,7 +763,7 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 
 - (LBWTransportResponse *)flushOwnedTransportWithError:(NSError **)error {
   [self.stateLock lock];
-  id<LBWTransport> transport = self.automaticTransport;
+  id<LBWTransport> transport = self.lifecycle.session.transport;
   [self.stateLock unlock];
   if (transport == nil) {
     LBWDeliverySetError(error, LBWDeliveryError(
@@ -446,48 +774,50 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 }
 
 - (LBWTransportResponse *)shutdownWithTransport:(id<LBWTransport>)transport error:(NSError **)error {
-  dispatch_source_t timer;
+  LBWAutomaticSession *stoppedSession = nil;
   [self.storageLock lock];
   [self.stateLock lock];
-  if (self.closed || self.state == LBWDeliveryStateClosed || self.state == LBWDeliveryStateShuttingDown) {
+  if (self.lifecycle.isShuttingDownOrClosed) {
     [self.stateLock unlock];
     [self.storageLock unlock];
     LBWDeliverySetError(
         error, LBWDeliveryError(LBWErrorKindShutdown, @"shutdown_error", @"client is already shut down", NO));
     return nil;
   }
-  if (self.state == LBWDeliveryStatePaused && self.pauseReason == LBWDeliveryPauseReasonStorage) {
+  if (self.lifecycle.isStoragePaused) {
     [self.stateLock unlock];
     [self.storageLock unlock];
     LBWDeliverySetError(error, [self storageErrorForStoreError:
         [NSError errorWithDomain:LBWDurableStoreErrorDomain code:LBWDurableStoreErrorCorrupt userInfo:nil]]);
     return nil;
   }
-  self.closed = YES;
-  self.state = LBWDeliveryStateShuttingDown;
   self.generation += 1U;
-  self.nextWakeUptime = 0;
-  timer = self.schedulerTimer;
-  self.schedulerTimer = nil;
-  self.schedulerQueue = nil;
-  self.automaticTransport = nil;
-  self.automaticOptions = nil;
+  stoppedSession = self.lifecycle.session;
+  self.lifecycle = [LBWDeliveryLifecycle shuttingDown];
   [self.stateLock unlock];
   [self.storageLock unlock];
-  if (timer != nil) {
-    dispatch_source_cancel(timer);
+  if (stoppedSession != nil) {
+    dispatch_source_cancel(stoppedSession.schedulerTimer);
   }
 
   [self.flushLock lock];
+  [self.stateLock lock];
+  BOOL storagePaused = self.lifecycle.isStoragePaused;
+  [self.stateLock unlock];
+  if (storagePaused) {
+    [self.flushLock unlock];
+    LBWDeliverySetError(error, [self storageErrorForStoreError:
+        [NSError errorWithDomain:LBWDurableStoreErrorDomain code:LBWDurableStoreErrorCorrupt userInfo:nil]]);
+    return nil;
+  }
   LBWTransportResponse *response = [self flushAllWithTransport:transport error:error];
   [self.stateLock lock];
-  self.inFlight = NO;
+  self.batchState = [self.batchState batchStateMarkingNotInFlight];
   if (response == nil) {
-    self.closed = NO;
-    self.state = self.pauseReason == LBWDeliveryPauseReasonStorage ? LBWDeliveryStatePaused
-                                                                  : LBWDeliveryStateManual;
+    self.lifecycle = self.lifecycle.isStoragePaused ? [LBWDeliveryLifecycle pausedStorageWithSession:nil]
+                                                    : [LBWDeliveryLifecycle manual];
   } else {
-    self.state = LBWDeliveryStateClosed;
+    self.lifecycle = [LBWDeliveryLifecycle closed];
   }
   [self.stateLock unlock];
   [self.flushLock unlock];
@@ -496,7 +826,7 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 
 - (LBWTransportResponse *)shutdownOwnedTransportWithError:(NSError **)error {
   [self.stateLock lock];
-  id<LBWTransport> transport = self.automaticTransport;
+  id<LBWTransport> transport = self.lifecycle.session.transport;
   [self.stateLock unlock];
   if (transport == nil) {
     LBWDeliverySetError(error, LBWDeliveryError(
@@ -512,11 +842,12 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
   }
   NSUInteger totalAttempts = 0U;
   NSInteger finalStatus = 204;
-  while ([self freezePrefixWithError:error]) {
+  LBWFrozenPrefix *prefix = nil;
+  while ((prefix = [self freezePrefixWithError:error]) != nil) {
     BOOL accepted = NO;
     for (NSUInteger attempt = 1U; attempt <= self.maxRetries + 1U; attempt += 1U) {
       NSError *transportError = nil;
-      LBWTransportResponse *response = [transport sendWithAPIKey:self.apiKey body:self.frozenBody error:&transportError];
+      LBWTransportResponse *response = [transport sendWithAPIKey:self.apiKey body:prefix.body error:&transportError];
       NSUInteger attempts = response == nil || response.attempts == 0U ? 1U : response.attempts;
       totalAttempts += attempts;
       [self recordDeliveryAttempts:attempts];
@@ -528,7 +859,7 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
         LBWDeliveryPauseReason reason = retryable ? LBWDeliveryPauseReasonRetryExhausted
                                                   : LBWDeliveryPauseReasonNonRetryable;
         [self recordManualFailure:retryable ? LBWDeliveryOutcomeRetryableFailure : LBWDeliveryOutcomeTerminalFailure
-                         reason:reason];
+                           reason:reason];
         LBWDeliverySetError(
             error,
             transportError != nil ? transportError :
@@ -555,7 +886,7 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
       }
       LBWDeliveryPauseReason reason = retryable ? LBWDeliveryPauseReasonRetryExhausted : [self pauseReasonForStatus:response.statusCode];
       [self recordManualFailure:retryable ? LBWDeliveryOutcomeRetryableFailure : LBWDeliveryOutcomeTerminalFailure
-                       reason:reason];
+                         reason:reason];
       LBWDeliverySetError(error, [self errorForPauseReason:reason]);
       return nil;
     }
@@ -571,14 +902,15 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 
 - (void)timerFiredForGeneration:(NSUInteger)generation {
   [self.stateLock lock];
-  if (generation != self.generation) {
+  LBWAutomaticSession *session = self.lifecycle.session;
+  if (session == nil || session.generation != generation || generation != self.generation) {
     [self.stateLock unlock];
     return;
   }
-  BOOL due = self.nextWakeUptime > 0 && LBWDeliveryUptime() + 0.0005 >= self.nextWakeUptime;
-  BOOL active = self.automaticTransport != nil && [self sendsAutomaticallyLocked];
+  BOOL due = self.lifecycle.wakeUptime > 0.0 && LBWDeliveryUptime() + 0.0005 >= self.lifecycle.wakeUptime;
+  BOOL active = self.lifecycle.sendsAutomatically;
   if (due) {
-    self.nextWakeUptime = 0;
+    self.lifecycle = [self.lifecycle lifecycleClearingWake];
   }
   [self.stateLock unlock];
   if (due && active) {
@@ -589,8 +921,9 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 - (void)runAutomaticDeliveryForGeneration:(NSUInteger)generation {
   [self.flushLock lock];
   [self.stateLock lock];
-  id<LBWTransport> transport = self.automaticTransport;
-  BOOL active = generation == self.generation && transport != nil && [self sendsAutomaticallyLocked];
+  LBWAutomaticSession *session = self.lifecycle.session;
+  BOOL active = session != nil && session.generation == generation && generation == self.generation &&
+      self.lifecycle.sendsAutomatically;
   [self.stateLock unlock];
   if (!active) {
     [self.flushLock unlock];
@@ -598,60 +931,57 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
   }
 
   NSError *freezeError = nil;
-  if (![self freezePrefixWithError:&freezeError]) {
+  LBWFrozenPrefix *prefix = [self freezePrefixWithError:&freezeError];
+  if (prefix == nil) {
     [self.stateLock lock];
-    if (freezeError == nil && generation == self.generation && self.state == LBWDeliveryStatePaused &&
-        self.pauseReason != LBWDeliveryPauseReasonStorage) {
-      self.state = LBWDeliveryStateRunning;
-      self.pauseReason = LBWDeliveryPauseReasonNone;
+    if (freezeError == nil && generation == self.generation &&
+        self.lifecycle.phase == LBWDeliveryLifecyclePhasePausedDelivery && self.lifecycle.session != nil) {
+      self.lifecycle = [LBWDeliveryLifecycle runningWithSession:self.lifecycle.session wakeUptime:0.0];
     }
     [self.stateLock unlock];
     [self.flushLock unlock];
     return;
   }
   NSError *transportError = nil;
-  LBWTransportResponse *response = [transport sendWithAPIKey:self.apiKey body:self.frozenBody error:&transportError];
+  LBWTransportResponse *response = [session.transport sendWithAPIKey:self.apiKey body:prefix.body error:&transportError];
 
   if (response != nil && response.statusCode >= 200 && response.statusCode < 300) {
     [self.storageLock lock];
     [self.stateLock lock];
-    if (generation != self.generation && self.state != LBWDeliveryStateShuttingDown) {
-      self.inFlight = NO;
+    if (generation != self.generation && self.lifecycle.phase != LBWDeliveryLifecyclePhaseShuttingDown) {
+      self.batchState = [self.batchState batchStateMarkingNotInFlight];
       [self.stateLock unlock];
       [self.storageLock unlock];
       [self.flushLock unlock];
       return;
     }
-    LBWDurableDeliveryStore *store = self.durableStore;
-    NSString *body = self.frozenBody;
-    NSArray<NSString *> *recordNames = self.frozenRecordNames;
+    LBWDurableDeliveryStore *store = self.durableStorage.store;
+    LBWFrozenPrefix *activePrefix = self.batchState.prefix;
     [self.stateLock unlock];
 
     NSError *storeError = nil;
     BOOL durableAccepted = store == nil ||
-        (body != nil && [store acknowledgeBody:body eventRecordNames:recordNames error:&storeError]);
+        (activePrefix != nil && [store acknowledgeBody:activePrefix.body
+                                      eventRecordNames:activePrefix.recordNames
+                                                 error:&storeError]);
     [self.stateLock lock];
-    self.inFlight = NO;
     self.deliveryAttempts += 1U;
     BOOL shouldSchedule = NO;
     if (durableAccepted) {
-      NSUInteger acceptedCount = self.frozenCount;
+      NSUInteger acceptedCount = self.batchState.prefix.eventCount;
       [self acknowledgeFrozenPrefixLocked];
       self.acceptedEvents += acceptedCount;
       self.consecutiveFailures = 0U;
-      self.retryAttempt = 0U;
       self.lastOutcome = LBWDeliveryOutcomeAccepted;
-      if (self.state != LBWDeliveryStateShuttingDown) {
-        self.state = LBWDeliveryStateRunning;
-        self.pauseReason = LBWDeliveryPauseReasonNone;
+      if (self.lifecycle.phase != LBWDeliveryLifecyclePhaseShuttingDown && self.lifecycle.session != nil) {
+        self.lifecycle = [LBWDeliveryLifecycle runningWithSession:self.lifecycle.session wakeUptime:0.0];
         shouldSchedule = [self scheduleLiveQueueLocked];
       }
     } else {
-      self.state = LBWDeliveryStatePaused;
-      self.pauseReason = LBWDeliveryPauseReasonStorage;
+      self.batchState = [self.batchState batchStateMarkingNotInFlight];
+      self.lifecycle = [LBWDeliveryLifecycle pausedStorageWithSession:self.lifecycle.session];
       self.lastOutcome = LBWDeliveryOutcomeTerminalFailure;
       self.consecutiveFailures += 1U;
-      self.nextWakeUptime = 0;
     }
     [self.stateLock unlock];
     [self.storageLock unlock];
@@ -664,13 +994,13 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 
   BOOL shouldSchedule = NO;
   [self.stateLock lock];
-  if (generation != self.generation && self.state != LBWDeliveryStateShuttingDown) {
-    self.inFlight = NO;
+  if (generation != self.generation && self.lifecycle.phase != LBWDeliveryLifecyclePhaseShuttingDown) {
+    self.batchState = [self.batchState batchStateMarkingNotInFlight];
     [self.stateLock unlock];
     [self.flushLock unlock];
     return;
   }
-  self.inFlight = NO;
+  self.batchState = [self.batchState batchStateMarkingNotInFlight];
   self.deliveryAttempts += 1U;
   BOOL retryable = response == nil ? [transportError.userInfo[LBWErrorRetryableKey] boolValue] :
       (response.statusCode == 408 || response.statusCode >= 500);
@@ -685,15 +1015,24 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
   }
   self.consecutiveFailures += 1U;
   self.lastOutcome = retryable ? LBWDeliveryOutcomeRetryableFailure : LBWDeliveryOutcomeTerminalFailure;
-  if (self.state != LBWDeliveryStateShuttingDown && retryable && self.retryAttempt < self.maxRetries) {
-    self.retryAttempt += 1U;
-    self.state = LBWDeliveryStateRetrying;
-    shouldSchedule = [self scheduleRetryLocked];
-  } else if (self.state != LBWDeliveryStateShuttingDown) {
-    self.state = LBWDeliveryStatePaused;
-    self.pauseReason = retryable ? LBWDeliveryPauseReasonRetryExhausted :
-        (response == nil ? LBWDeliveryPauseReasonNonRetryable : [self pauseReasonForStatus:response.statusCode]);
-    shouldSchedule = [self schedulePauseProbeLocked];
+  LBWAutomaticSession *activeSession = self.lifecycle.session;
+  if (self.lifecycle.phase != LBWDeliveryLifecyclePhaseShuttingDown && activeSession != nil) {
+    if (retryable && self.lifecycle.retryAttempt < self.maxRetries) {
+      NSUInteger nextAttempt = self.lifecycle.retryAttempt + 1U;
+      NSTimeInterval delay = [self retryBackoffForAttempt:nextAttempt options:activeSession.options];
+      self.lifecycle = [LBWDeliveryLifecycle retryingWithSession:activeSession
+                                                    retryAttempt:nextAttempt
+                                                      wakeUptime:LBWDeliveryUptime() + delay];
+      shouldSchedule = YES;
+    } else {
+      LBWDeliveryPauseReason reason = retryable ? LBWDeliveryPauseReasonRetryExhausted :
+          (response == nil ? LBWDeliveryPauseReasonNonRetryable : [self pauseReasonForStatus:response.statusCode]);
+      NSTimeInterval delay = [self pauseProbeDelayForOptions:activeSession.options];
+      self.lifecycle = [LBWDeliveryLifecycle pausedDeliveryWithSession:activeSession
+                                                                reason:reason
+                                                            wakeUptime:LBWDeliveryUptime() + delay];
+      shouldSchedule = YES;
+    }
   }
   [self.stateLock unlock];
   [self.flushLock unlock];
@@ -702,24 +1041,25 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
   }
 }
 
-- (BOOL)freezePrefixWithError:(NSError **)error {
+- (nullable LBWFrozenPrefix *)freezePrefixWithError:(NSError **)error {
   [self.storageLock lock];
   [self.stateLock lock];
-  if (self.frozenBody != nil) {
-    self.inFlight = YES;
+  if (self.batchState.hasFrozenPrefix) {
+    self.batchState = [self.batchState batchStateMarkingInFlight];
+    LBWFrozenPrefix *existing = self.batchState.prefix;
     [self.stateLock unlock];
     [self.storageLock unlock];
-    return YES;
+    return existing;
   }
   if ([self.events count] == 0U) {
     [self.stateLock unlock];
     [self.storageLock unlock];
-    return NO;
+    return nil;
   }
   NSArray<NSDictionary<NSString *, id> *> *queueSnapshot = [self.events copy];
   NSArray<NSNumber *> *byteSnapshot = [self.eventBytes copy];
   NSArray<id> *recordNameSnapshot = [self.eventRecordNames copy];
-  LBWDurableDeliveryStore *store = self.durableStore;
+  LBWDurableDeliveryStore *store = self.durableStorage.store;
   [self.stateLock unlock];
 
   NSMutableArray<NSDictionary<NSString *, id> *> *selected = [NSMutableArray array];
@@ -731,7 +1071,7 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
     NSData *candidate = [self encodeEvents:selected error:error];
     if (candidate == nil) {
       [self.storageLock unlock];
-      return NO;
+      return nil;
     }
     if ([candidate length] > LBWMaxRequestBytes) {
       [selected removeLastObject];
@@ -743,7 +1083,7 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
     [self.storageLock unlock];
     LBWDeliverySetError(error, LBWDeliveryError(
         LBWErrorKindValidation, @"event_too_large", @"event exceeds the delivery request byte limit", NO));
-    return NO;
+    return nil;
   }
   NSUInteger bytes = 0U;
   NSMutableArray<NSString *> *recordNames = [NSMutableArray array];
@@ -756,9 +1096,9 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
         [self.storageLock unlock];
         LBWDeliverySetError(error, [self storageErrorForStoreError:
             [NSError errorWithDomain:LBWDurableStoreErrorDomain
-                                 code:LBWDurableStoreErrorCorrupt
-                             userInfo:nil]]);
-        return NO;
+                                code:LBWDurableStoreErrorCorrupt
+                            userInfo:nil]]);
+        return nil;
       }
       [recordNames addObject:name];
     }
@@ -768,7 +1108,7 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
     [self.storageLock unlock];
     LBWDeliverySetError(error, LBWDeliveryError(
         LBWErrorKindValidation, @"encoding_error", @"event batch was not valid UTF-8", NO));
-    return NO;
+    return nil;
   }
   if (store != nil) {
     NSError *storeError = nil;
@@ -776,30 +1116,29 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
       [self recordStorageFailure];
       [self.storageLock unlock];
       LBWDeliverySetError(error, [self storageErrorForStoreError:storeError]);
-      return NO;
+      return nil;
     }
   }
+  LBWFrozenPrefix *prefix = [[LBWFrozenPrefix alloc] initWithBody:body
+                                                       eventCount:[selected count]
+                                                     encodedBytes:bytes
+                                                      recordNames:recordNames];
   [self.stateLock lock];
-  self.frozenBody = body;
-  self.frozenCount = [selected count];
-  self.frozenBytes = bytes;
-  self.frozenRecordNames = recordNames;
-  self.inFlight = YES;
+  self.batchState = [LBWDeliveryBatchState inFlightWithPrefix:prefix];
   [self.stateLock unlock];
   [self.storageLock unlock];
-  return YES;
+  return prefix;
 }
 
 - (BOOL)acknowledgeFrozenPrefixWithError:(NSError **)error {
   [self.storageLock lock];
   [self.stateLock lock];
-  NSString *body = self.frozenBody;
-  NSArray<NSString *> *recordNames = self.frozenRecordNames;
-  LBWDurableDeliveryStore *store = self.durableStore;
+  LBWFrozenPrefix *prefix = self.batchState.prefix;
+  LBWDurableDeliveryStore *store = self.durableStorage.store;
   [self.stateLock unlock];
   if (store != nil) {
     NSError *storeError = nil;
-    if (body == nil || ![store acknowledgeBody:body eventRecordNames:recordNames error:&storeError]) {
+    if (prefix == nil || ![store acknowledgeBody:prefix.body eventRecordNames:prefix.recordNames error:&storeError]) {
       [self recordStorageFailure];
       [self.storageLock unlock];
       LBWDeliverySetError(error, [self storageErrorForStoreError:storeError]);
@@ -807,7 +1146,7 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
     }
   }
   [self.stateLock lock];
-  NSUInteger count = self.frozenCount;
+  NSUInteger count = self.batchState.prefix.eventCount;
   [self acknowledgeFrozenPrefixLocked];
   self.acceptedEvents += count;
   self.consecutiveFailures = 0U;
@@ -818,66 +1157,72 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 }
 
 - (void)acknowledgeFrozenPrefixLocked {
-  if (self.frozenBody == nil || [self.events count] < self.frozenCount) {
+  LBWFrozenPrefix *prefix = self.batchState.prefix;
+  if (prefix == nil || [self.events count] < prefix.eventCount) {
     return;
   }
-  [self.events removeObjectsInRange:NSMakeRange(0U, self.frozenCount)];
-  [self.eventBytes removeObjectsInRange:NSMakeRange(0U, self.frozenCount)];
-  [self.eventRecordNames removeObjectsInRange:NSMakeRange(0U, self.frozenCount)];
-  self.queuedBytes -= self.frozenBytes;
-  self.frozenBody = nil;
-  self.frozenCount = 0U;
-  self.frozenBytes = 0U;
-  self.frozenRecordNames = @[];
-  self.inFlight = NO;
-  self.retryAttempt = 0U;
+  NSRange range = NSMakeRange(0U, prefix.eventCount);
+  [self.events removeObjectsInRange:range];
+  [self.eventBytes removeObjectsInRange:range];
+  [self.eventRecordNames removeObjectsInRange:range];
+  self.queuedBytes -= prefix.encodedBytes;
+  self.batchState = [LBWDeliveryBatchState idle];
 }
 
-// Running and retrying deliveries send on their schedule; a paused one sends only its probe.
-- (BOOL)sendsAutomaticallyLocked {
-  return self.state == LBWDeliveryStateRunning || self.state == LBWDeliveryStateRetrying ||
-      (self.state == LBWDeliveryStatePaused && self.pauseReason != LBWDeliveryPauseReasonStorage);
+- (NSTimeInterval)pauseProbeDelayForOptions:(LBWAutomaticDeliveryOptions *)options {
+  double jitter = (double)arc4random_uniform(10001U) / 10000.0;
+  return LBWPauseProbeDelay(options.maxRetryDelay, self.consecutiveFailures, jitter);
 }
 
 // A storage pause waits for explicit recovery, because sending could lose or repeat durable data.
 - (BOOL)schedulePauseProbeLocked {
-  if (self.automaticOptions == nil || self.state != LBWDeliveryStatePaused ||
-      self.pauseReason == LBWDeliveryPauseReasonStorage) {
+  if (self.lifecycle.phase != LBWDeliveryLifecyclePhasePausedDelivery) {
     return NO;
   }
-  self.nextWakeUptime = 0;
-  double jitter = (double)arc4random_uniform(10001U) / 10000.0;
-  return [self setWakeLocked:LBWPauseProbeDelay(self.automaticOptions.maxRetryDelay, self.consecutiveFailures, jitter)];
+  if (self.lifecycle.wakeUptime > 0.0) {
+    return YES;
+  }
+  LBWAutomaticSession *session = self.lifecycle.session;
+  if (session == nil) {
+    return NO;
+  }
+  NSTimeInterval delay = [self pauseProbeDelayForOptions:session.options];
+  self.lifecycle = [self.lifecycle lifecycleWithWakeUptime:LBWDeliveryUptime() + delay];
+  return YES;
 }
 
 - (BOOL)scheduleCaptureLocked {
-  if (self.automaticTransport == nil ||
-      (self.state != LBWDeliveryStateRunning && self.state != LBWDeliveryStateRetrying) ||
-      self.inFlight || self.frozenBody != nil) {
+  if (self.lifecycle.phase != LBWDeliveryLifecyclePhaseRunning || self.batchState.hasFrozenPrefix) {
     return NO;
   }
   return [self scheduleLiveQueueLocked];
 }
 
 - (BOOL)scheduleLiveQueueLocked {
-  if (self.automaticOptions == nil || [self.events count] == 0U ||
-      (self.state != LBWDeliveryStateRunning && self.state != LBWDeliveryStateRetrying)) {
-    self.nextWakeUptime = 0;
+  if (self.lifecycle.phase != LBWDeliveryLifecyclePhaseRunning) {
     return NO;
   }
-  NSTimeInterval delay = [self.events count] >= self.automaticOptions.threshold ? 0 : self.automaticOptions.interval;
-  return [self setWakeLocked:delay];
+  if ([self.events count] == 0U) {
+    self.lifecycle = [self.lifecycle lifecycleClearingWake];
+    return NO;
+  }
+  LBWAutomaticSession *session = self.lifecycle.session;
+  if (session == nil) {
+    return NO;
+  }
+  NSTimeInterval delay = [self.events count] >= session.options.threshold ? 0.0 : session.options.interval;
+  NSTimeInterval deadline = LBWDeliveryUptime() + delay;
+  if (self.lifecycle.wakeUptime > 0.0 && self.lifecycle.wakeUptime <= deadline) {
+    return NO;
+  }
+  self.lifecycle = [self.lifecycle lifecycleWithWakeUptime:deadline];
+  return YES;
 }
 
-- (BOOL)scheduleRetryLocked {
-  return [self setWakeLocked:[self retryBackoffForAttempt:self.retryAttempt]];
-}
-
-- (NSTimeInterval)retryBackoffForAttempt:(NSUInteger)attempt {
+- (NSTimeInterval)retryBackoffForAttempt:(NSUInteger)attempt options:(LBWAutomaticDeliveryOptions *)options {
   double multiplier = pow(2.0, (double)(attempt > 0U ? attempt - 1U : 0U));
-  NSTimeInterval candidate = self.automaticOptions.retryBaseDelay * multiplier;
-  NSTimeInterval ceiling = candidate < self.automaticOptions.maxRetryDelay ? candidate
-                                                                           : self.automaticOptions.maxRetryDelay;
+  NSTimeInterval candidate = options.retryBaseDelay * multiplier;
+  NSTimeInterval ceiling = candidate < options.maxRetryDelay ? candidate : options.maxRetryDelay;
   double fraction = 0.5 + ((double)arc4random_uniform(10001U) / 20000.0);
   return ceiling * fraction;
 }
@@ -886,21 +1231,23 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 - (BOOL)applyRateLimitLocked:(nullable NSNumber *)retryAfter {
   self.consecutiveFailures += 1U;
   self.lastOutcome = LBWDeliveryOutcomeRetryableFailure;
-  if (self.automaticTransport == nil || self.automaticOptions == nil ||
-      self.state == LBWDeliveryStateShuttingDown || self.state == LBWDeliveryStateClosed) {
+  LBWAutomaticSession *session = self.lifecycle.session;
+  if (session == nil || self.lifecycle.isShuttingDownOrClosed || self.lifecycle.isStoragePaused) {
     return NO;
   }
-  self.state = LBWDeliveryStateRetrying;
-  self.pauseReason = LBWDeliveryPauseReasonNone;
-  self.nextWakeUptime = 0;
   NSTimeInterval wait = retryAfter != nil ? [retryAfter doubleValue]
-                                          : [self retryBackoffForAttempt:self.consecutiveFailures];
-  return [self setWakeLocked:LBWRateLimitDelay(wait, (double)arc4random_uniform(10001U) / 10000.0)];
+                                          : [self retryBackoffForAttempt:self.consecutiveFailures
+                                                                 options:session.options];
+  NSTimeInterval delay = LBWRateLimitDelay(wait, (double)arc4random_uniform(10001U) / 10000.0);
+  self.lifecycle = [LBWDeliveryLifecycle retryingWithSession:session
+                                                retryAttempt:0U
+                                                  wakeUptime:LBWDeliveryUptime() + delay];
+  return YES;
 }
 
 - (void)recordManualRateLimit:(nullable NSNumber *)retryAfter {
   [self.stateLock lock];
-  self.inFlight = NO;
+  self.batchState = [self.batchState batchStateMarkingNotInFlight];
   BOOL shouldSchedule = [self applyRateLimitLocked:retryAfter];
   [self.stateLock unlock];
   if (shouldSchedule) {
@@ -908,22 +1255,14 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
   }
 }
 
-- (BOOL)setWakeLocked:(NSTimeInterval)delay {
-  NSTimeInterval deadline = LBWDeliveryUptime() + delay;
-  if (self.nextWakeUptime > 0 && self.nextWakeUptime <= deadline) {
-    return NO;
-  }
-  self.nextWakeUptime = deadline;
-  return YES;
-}
-
 - (void)updateTimer {
   [self.stateLock lock];
-  dispatch_source_t timer = self.schedulerTimer;
-  NSTimeInterval untilWake = self.nextWakeUptime - LBWDeliveryUptime();
-  NSTimeInterval remaining = untilWake > 0 ? untilWake : 0;
+  dispatch_source_t timer = self.lifecycle.session.schedulerTimer;
+  NSTimeInterval wakeUptime = self.lifecycle.wakeUptime;
   [self.stateLock unlock];
-  if (timer != nil) {
+  if (timer != nil && wakeUptime > 0.0) {
+    NSTimeInterval untilWake = wakeUptime - LBWDeliveryUptime();
+    NSTimeInterval remaining = untilWake > 0.0 ? untilWake : 0.0;
     double requestedNanoseconds = remaining * (double)NSEC_PER_SEC;
     double boundedNanoseconds = requestedNanoseconds < (double)INT64_MAX ? requestedNanoseconds : (double)INT64_MAX;
     uint64_t nanoseconds = (uint64_t)boundedNanoseconds;
@@ -935,14 +1274,21 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 - (void)rescheduleAfterManualFlush {
   [self.stateLock lock];
   BOOL shouldSchedule = NO;
-  if (self.state == LBWDeliveryStateRetrying && self.nextWakeUptime > 0) {
-    shouldSchedule = YES;
-  } else if (self.state == LBWDeliveryStatePaused && !self.closed) {
-    shouldSchedule = [self schedulePauseProbeLocked];
-  } else if (self.automaticTransport != nil && self.state != LBWDeliveryStatePaused && !self.closed) {
-    self.state = LBWDeliveryStateRunning;
-    self.retryAttempt = 0U;
-    shouldSchedule = [self scheduleLiveQueueLocked];
+  switch (self.lifecycle.phase) {
+    case LBWDeliveryLifecyclePhaseRetrying:
+      shouldSchedule = self.lifecycle.wakeUptime > 0.0;
+      break;
+    case LBWDeliveryLifecyclePhasePausedDelivery:
+      shouldSchedule = [self schedulePauseProbeLocked];
+      break;
+    case LBWDeliveryLifecyclePhaseRunning:
+      shouldSchedule = [self scheduleLiveQueueLocked];
+      break;
+    case LBWDeliveryLifecyclePhaseManual:
+    case LBWDeliveryLifecyclePhasePausedStorage:
+    case LBWDeliveryLifecyclePhaseShuttingDown:
+    case LBWDeliveryLifecyclePhaseClosed:
+      break;
   }
   [self.stateLock unlock];
   if (shouldSchedule) {
@@ -952,14 +1298,15 @@ NSTimeInterval LBWPauseProbeDelay(NSTimeInterval maxRetryDelay, NSUInteger failu
 
 - (void)recordManualFailure:(LBWDeliveryOutcome)outcome reason:(LBWDeliveryPauseReason)reason {
   [self.stateLock lock];
-  self.inFlight = NO;
+  self.batchState = [self.batchState batchStateMarkingNotInFlight];
   self.consecutiveFailures += 1U;
   self.lastOutcome = outcome;
-  if (self.automaticTransport != nil && self.state != LBWDeliveryStateShuttingDown &&
-      self.state != LBWDeliveryStateClosed) {
-    self.state = LBWDeliveryStatePaused;
-    self.pauseReason = reason;
-    self.nextWakeUptime = 0;
+  LBWAutomaticSession *session = self.lifecycle.session;
+  if (session != nil && !self.lifecycle.isShuttingDownOrClosed && !self.lifecycle.isStoragePaused) {
+    NSTimeInterval delay = [self pauseProbeDelayForOptions:session.options];
+    self.lifecycle = [LBWDeliveryLifecycle pausedDeliveryWithSession:session
+                                                              reason:reason
+                                                          wakeUptime:LBWDeliveryUptime() + delay];
   }
   [self.stateLock unlock];
 }
