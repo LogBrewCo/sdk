@@ -115,18 +115,23 @@ function refuse(response: Fields, scope: Fields): void {
   }
 }
 
+function pagingLimit(response: Fields, scope: Fields): number {
+  const limit = evaluate(response["limit"], scope);
+  return response["trigger"] === undefined && typeof limit === "number" ? limit : noLimit;
+}
+
 async function execute(app: App, request: Fields, scope: Fields): Promise<readonly Bundle[]> {
   const replyScope = await send(app, request, scope);
   const response = fieldsOf(request["response"]);
   refuse(response, replyScope);
   const bundles = bundlesOf(response, replyScope);
-  const pagination = fieldsOf(request["pagination"]);
-  if (!truthy(evaluate(pagination["condition"], replyScope))) {
+  const limit = pagingLimit(response, scope);
+  if (bundles.length >= limit || !truthy(evaluate(property(request["pagination"], "condition"), replyScope))) {
     return bundles;
   }
-  const cursor = fieldsOf(evaluate(pagination["qs"], replyScope));
-  const rest = await execute(app, { ...request, qs: { ...fieldsOf(request["qs"]), ...cursor } }, scope);
-  return [...bundles, ...rest];
+  const cursor = fieldsOf(evaluate(property(request["pagination"], "qs"), replyScope));
+  const next = { ...request, qs: { ...fieldsOf(request["qs"]), ...cursor }, response: { ...response, limit: limit - bundles.length } };
+  return [...bundles, ...(await execute(app, next, scope))];
 }
 
 function scopeOf(call: Call): Fields {
