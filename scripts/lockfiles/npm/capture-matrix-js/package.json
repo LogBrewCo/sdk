@@ -13,7 +13,7 @@
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
     "amqplib": "2.4.3",
-    "bullmq": "6.7.12",
+    "bullmq": "6.7.13",
     "express": "5.3.0",
     "fastify": "5.12.9",
     "fastify-plugin": "6.0.1",
