@@ -773,6 +773,14 @@ static async Task AspNetCoreAutomaticIntegrationOwnsDeliveryLoggingRequestsHealt
         Require(
             stoppedHealth.Delivery?.Lifecycle == DeliveryLifecycleState.Closed,
             "host stop must close automatic delivery");
+
+        var sentBeforeRestart = transport.SentBodies.Count;
+        await runtime.StartAsync(CancellationToken.None).ConfigureAwait(false);
+        await runtime.StopAsync(CancellationToken.None).ConfigureAwait(false);
+        var restartedHealth = runtime.Health();
+        Require(restartedHealth.State == "stopped", "a stopped integration must not start again");
+        Require(restartedHealth.LastLifecycleErrorCode == null, "a repeated stop must not shut down again");
+        Require(transport.SentBodies.Count == sentBeforeRestart, "a stopped integration must not send again");
     }
     finally
     {
