@@ -1187,7 +1187,7 @@
       },
       "method": "Plain PHP request handling under the PHP built-in server: per request, LogBrewHttpRequestTelemetry from the incoming traceparent with setRequestSource from the query string, Referer, and Host, the documented client context for service, environment, and release, LogBrewTelemetry with the request user, LogBrewPsrLogger, an issue from IssueDiagnostics::fromThrowable for the thrown error, finishSpanAndMetric, and shutdown through HttpTransport; one request that succeeds and one that throws; the package's framework bridges are Symfony and Laravel, and plain PHP has no framework that catches errors, so the documented helpers are the capture path",
       "probe": "tools/capture-matrix/probes/php/logbrew-php",
-      "inputs": "2e902b1476b3c9a9ddd56ea3f53f995b9ed40585230a57ea7b01ce6405b9030a"
+      "inputs": "5cc935c2f80b384e4bf72f314219d7c2c75493656d809b88ca82e1b122973c19"
     },
     "python/langchain_logbrew": {
       "share": 100.0,
@@ -1440,7 +1440,7 @@
       },
       "method": "Rails 8.1 app with the gem's automatic Railtie (LOGBREW_SERVER_API_KEY, LOGBREW_ENDPOINT, LOGBREW_CAPTURE_RAILS_LOGS, LOGBREW_CAPTURE_REQUEST_METRICS), an ActionController before_action that calls LogBrew.set_user, and Rails.logger calls; one request that succeeds and one that raises, through the full Rails middleware stack with Rack::MockRequest",
       "probe": "tools/capture-matrix/probes/ruby/logbrew-ruby",
-      "inputs": "c030e55ae3e8925910090c0d0d6134c3ac2fff230fd46708d12875314e1d2f07"
+      "inputs": "c433f960627764161903ad473d5ff5c7eaf17ffd7d3b2ad094e6cd1308ddb4cb"
     },
     "rust/logbrew": {
       "share": 100.0,
