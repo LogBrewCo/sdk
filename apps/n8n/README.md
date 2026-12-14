@@ -2,11 +2,14 @@
 
 Connect [LogBrew](https://logbrew.co) error tracking and logs to your n8n workflows. Start a workflow when LogBrew finds a new issue or an alert fires, send logs from any workflow, and resolve issues when a fix ships. You can start on the LogBrew free plan.
 
+- Documentation: [n8n guide](https://docs.logbrew.co/guides/n8n)
+- Package: [npm (n8n-nodes-logbrew)](https://www.npmjs.com/package/n8n-nodes-logbrew)
+
 ## Installation
 
 You need a self-hosted n8n and the owner or admin role. n8n Cloud does not offer this community node.
 
-In n8n, open **Settings**, then **Community Nodes**, choose **Install**, and enter `n8n-nodes-logbrew`. The n8n docs explain [community node installation](https://docs.n8n.io/integrations/community-nodes/installation/).
+In n8n, open **Settings**, then **Community Nodes**, choose **Install**, and enter `n8n-nodes-logbrew`. The n8n docs explain [community node installation](https://docs.n8n.io/integrations/community-nodes/installation-and-management).
 
 ## Nodes
 

@@ -6,6 +6,10 @@
 
 Public Objective-C SDK for Apple and mixed Swift/Objective-C apps. It ships as a small Foundation-based source/header package with no third-party runtime dependencies.
 
+- Documentation: [Objective-C guide](https://docs.logbrew.co/guides/objc), [Apple crashes and hangs guide](https://docs.logbrew.co/guides/apple-crashes-and-hangs)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [Swift Package Index](https://swiftpackageindex.com/LogBrewCo/sdk)
+
 Start new Apple setup flows with the Swift/SwiftPM SDK in [`swift/logbrew-swift`](../../swift/logbrew-swift) when your app can use SwiftPM. Use this Objective-C package for Objective-C-only targets, mixed legacy apps, or apps that vendor SDK source. Add it through SwiftPM or copy the source.
 
 Objective-C and mixed targets that use SwiftPM can add the separate `LogBrewCrash` product for explicit native fatal-crash capture and next-launch replay. It exports `LBWNativeCrashConfiguration`, `LBWNativeCrashCapture`, and `LBWNativeCrashRecord` through `@import LogBrewCrash;`. The source/header-only Objective-C SDK does not silently add a crash engine. See the Swift SDK's [Native Fatal Crashes](../../swift/logbrew-swift#native-fatal-crashes) section for ownership, privacy, retention, acknowledgement, and symbolication limits.

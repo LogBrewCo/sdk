@@ -6,6 +6,10 @@
 
 Public C99 SDK for building, validating, previewing, and flushing LogBrew event batches from native applications.
 
+- Documentation: [C and C++ guide](https://docs.logbrew.co/guides/c-cpp), [Read your events back](https://docs.logbrew.co/guides/verify-setup)
+- Website: [logbrew.co](https://logbrew.co)
+- Releases: [GitHub Releases](https://github.com/LogBrewCo/sdk/releases)
+
 The SDK ships as source plus header. Add `include/logbrew.h` and the core files under `src/` to your application build:
 
 ```bash

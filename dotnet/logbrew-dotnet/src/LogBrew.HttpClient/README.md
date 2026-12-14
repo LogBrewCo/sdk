@@ -2,6 +2,10 @@
 
 Optional `IHttpClientFactory` correlation for explicitly selected named and typed clients.
 
+- Documentation: [ASP.NET Core guide](https://docs.logbrew.co/guides/aspnetcore)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [NuGet (LogBrew.HttpClient)](https://www.nuget.org/packages/LogBrew.HttpClient)
+
 ## Install
 
 ```bash

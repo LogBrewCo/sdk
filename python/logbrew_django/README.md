@@ -6,6 +6,10 @@
 
 Django integration for capturing LogBrew request spans and exceptions with the public Python SDK.
 
+- Documentation: [Django guide](https://docs.logbrew.co/guides/django)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [PyPI (logbrew-django)](https://pypi.org/project/logbrew-django/)
+
 ## Install
 
 ```bash

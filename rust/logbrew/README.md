@@ -6,6 +6,10 @@
 
 Public Rust SDK for creating LogBrew event batches, typed issue diagnostics, local validation, and explicit transport delivery.
 
+- Documentation: [Rust guide](https://docs.logbrew.co/guides/rust), [API docs on docs.rs](https://docs.rs/logbrew)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [crates.io (logbrew)](https://crates.io/crates/logbrew)
+
 ## Install
 
 ```bash

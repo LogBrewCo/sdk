@@ -6,6 +6,10 @@
 
 Public .NET SDK for building, validating, previewing, and flushing LogBrew event batches, with `System.Net.Http` delivery, W3C trace correlation, and opt-in `Microsoft.Extensions.Logging` provider support.
 
+- Documentation: [ASP.NET Core guide](https://docs.logbrew.co/guides/aspnetcore), [SDK ingestion guide](https://docs.logbrew.co/guides/sdk-ingestion)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [NuGet (LogBrew)](https://www.nuget.org/packages/LogBrew)
+
 The library targets `netstandard2.0` and .NET 8, uses `System.Net.Http` for built-in HTTP delivery, and depends on `Microsoft.Extensions.Logging` for the standard .NET logging provider surface. Existing manual and memory-only APIs remain available on both targets; encrypted restart delivery is available only to .NET 8 applications.
 
 ## Install

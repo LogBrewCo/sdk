@@ -2,6 +2,10 @@
 
 `LogBrew.OpenTelemetry` is an optional .NET integration for apps that already own an OpenTelemetry `TracerProvider`.
 
+- Documentation: [OpenTelemetry guide](https://docs.logbrew.co/guides/opentelemetry), [ASP.NET Core guide](https://docs.logbrew.co/guides/aspnetcore)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [NuGet (LogBrew.OpenTelemetry)](https://www.nuget.org/packages/LogBrew.OpenTelemetry)
+
 ```bash
 dotnet add package LogBrew
 dotnet add package LogBrew.OpenTelemetry

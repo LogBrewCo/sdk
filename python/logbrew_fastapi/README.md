@@ -6,6 +6,10 @@
 
 FastAPI integration for capturing LogBrew request spans and exceptions with the public Python SDK.
 
+- Documentation: [FastAPI guide](https://docs.logbrew.co/guides/fastapi)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [PyPI (logbrew-fastapi)](https://pypi.org/project/logbrew-fastapi/)
+
 ## Install
 
 ```bash
