@@ -2,12 +2,12 @@
 # release-versions checks expect. Release preparation updates the versions here.
 
 public_version = "0.1.0"
-rust = "0.2.5"
-rubygems = "0.1.21"
+rust = "0.2.6"
+rubygems = "0.1.22"
 packagist = "0.1.23"
 unity = "0.2.2"
-maven = "0.2.4"
-java_maven = "0.1.16"
+maven = "0.2.5"
+java_maven = "0.1.17"
 
 # [directory, npm package]
 npm = [
@@ -79,12 +79,12 @@ repo_wide = [
 # Each NuGet package lives at dotnet/logbrew-dotnet/src/<id>/<id>.csproj.
 [[nuget]]
 id = "LogBrew"
-version = "0.1.14"
+version = "0.1.15"
 version_output = "core_version"
 
 [[nuget]]
 id = "LogBrew.AspNetCore"
-version = "0.1.5"
+version = "0.1.6"
 version_output = "aspnetcore_version"
 
 [[nuget]]
@@ -94,22 +94,22 @@ version_output = "efcore_version"
 
 [[nuget]]
 id = "LogBrew.Hangfire"
-version = "0.1.1"
+version = "0.1.2"
 version_output = "hangfire_version"
 
 [[nuget]]
 id = "LogBrew.HttpClient"
-version = "0.1.9"
+version = "0.1.10"
 version_output = "httpclient_version"
 
 [[nuget]]
 id = "LogBrew.StackExchangeRedis"
-version = "0.1.1"
+version = "0.1.2"
 version_output = "redis_version"
 
 [[nuget]]
 id = "LogBrew.OpenTelemetry"
-version = "0.1.1"
+version = "0.1.2"
 version_output = "otel_version"
 
 # Each PyPI package's source lives at DIR/src/PACKAGE, with dots as directory

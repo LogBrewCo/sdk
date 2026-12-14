@@ -2,6 +2,11 @@
 
 User-visible changes to the `logbrew` Rust crate.
 
+## 0.2.6
+
+- Track delivery and background-worker lifecycles with explicit state enums so overlapping shutdowns, failed shutdown recovery, and post-shutdown flush calls behave consistently.
+- Add `authors` package metadata in `Cargo.toml`.
+
 ## 0.2.5
 
 - Queue an issue for each 5xx response in `TowerRequestTelemetryLayer::with_error_issues`, so an Axum handler that returns a 5xx status creates an issue. The issue title names the method, route template, and status, such as `GET /checkout/{cart_id} returned 503`.
