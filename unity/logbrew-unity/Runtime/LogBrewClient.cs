@@ -36,8 +36,14 @@ namespace LogBrew.Unity
         private bool breadcrumbsTruncated;
         private int pendingEventBytes;
         private int droppedEvents;
-        private bool closed;
+        private ClientPhase phase;
         private volatile Dictionary<string, string> visitSource = new Dictionary<string, string>();
+
+        private enum ClientPhase
+        {
+            Open,
+            Closed,
+        }
 
         private LogBrewClient(string apiKey, string sdkName, string sdkVersion, int maxRetries, TelemetryContext? context, int maxQueueSize, int maxQueueBytes, Action<DroppedEvent>? onEventDropped)
         {
@@ -281,7 +287,7 @@ namespace LogBrew.Unity
             {
                 RequireOpen();
                 var response = FlushInternal(transport);
-                closed = true;
+                phase = ClientPhase.Closed;
                 return response;
             }
         }
@@ -395,7 +401,7 @@ namespace LogBrew.Unity
 
         private void RequireOpen()
         {
-            if (closed)
+            if (phase == ClientPhase.Closed)
             {
                 throw new SdkException("shutdown_error", "client is already shut down");
             }

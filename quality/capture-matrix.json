@@ -45,7 +45,7 @@
       },
       "method": "C program linked against the SDK's static library and libcurl HTTP transport, with client resource context, a telemetry scope for session and user, a breadcrumb, and two requests that continue an incoming W3C traceparent; each logs and records a span and a metric, and the declined one captures an issue with a frame from logbrew_issue_frame_from_location; the core has no framework hooks or crash handler, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/c/logbrew-c",
-      "inputs": "8ba349b86594c9db78ee37667d0b1f792af1c80c70ad811191d3ea7edb0e6556"
+      "inputs": "65165352c6d3bdd2c5833bdeeae8100b3cdd0bad4fcbae3b4e7d3cb58707cde9"
     },
     "cpp/logbrew-cpp": {
       "share": 100.0,
@@ -76,7 +76,7 @@
       },
       "method": "C++ program built with CMake find_package(LogBrew) against the installed SDK and LogBrew::HttpTransport, with client resource context, a TelemetryScope for session and user, a breadcrumb, and two requests under TraceScope from an incoming W3C traceparent; each logs and records a span and a metric, and a thrown and caught exception captures an issue with a frame from issue_frame_from_location; the core has no framework hooks or crash handler, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/cpp/logbrew-cpp",
-      "inputs": "0d3fb690158900f56089e7f30bb728b770eb54d39e5d9d7e1fa60ade3506a6cf"
+      "inputs": "d29cfc6a18afb7a65a7f8f0bfddc621216e02f7fa41f53c2895a2d618d34d490"
     },
     "dotnet/logbrew-dotnet/src/LogBrew": {
       "share": 100.0,
@@ -1471,7 +1471,7 @@
       },
       "method": "Axum 0.8 server with the crate's tower, tracing, and http features: TowerRequestTelemetryLayer as a route layer with error issues on, LogBrewTracingLayer with span events and error issues for logs, an app middleware that sets the user in a scoped TelemetryContext, release, environment, and service in the client context, and automatic HTTP delivery; one request that succeeds and one whose handler returns an error response that logs through tracing::error!, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/rust/logbrew",
-      "inputs": "d2c3dae56b33be3b04a1ec789771d79c665dac432dbe908dfd8208064c9e56db"
+      "inputs": "f1e815dd7ed17e3bad8b26f38a2c151968fd7fe9e2d9860e217635102eea7ab6"
     },
     "swift/logbrew-swift": {
       "share": 100.0,
@@ -1530,7 +1530,7 @@
       },
       "method": "No Unity editor runs here, so the package's Runtime sources compile into a .NET console player the way scripts/check_unity_package.sh tests them, with a small UnityEngine shim for Debug.Log, Application.logMessageReceived, and Application.absoluteURL; the game calls SetVisitSource with the campaign link that started it, wires the log callback to CaptureLogMessage, adds a breadcrumb, captures a caught exception, sends one request through UnityRequestTracker to a local HttpListener, runs a tracked coroutine, a pause, a scene load, and a frame metric under session, user, and incoming-trace context, then flushes through HttpTransport",
       "probe": "tools/capture-matrix/probes/unity/logbrew-unity",
-      "inputs": "aab02b51c0edee0d4e22e1a82d43e06ad181a04333b5d7516f4f6cc880803551"
+      "inputs": "3c0a5a5a5c74131d257a0261a3588ab21d446dfd6382545bb77eee0dcd67c4e9"
     }
   }
 }
