@@ -10,7 +10,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from threading import RLock
-from typing import Any, cast
+from typing import Any, TypeAlias, cast
 
 from logbrew_sdk import _instrumentation
 from logbrew_sdk._celery_instrumentation import (
@@ -131,12 +131,10 @@ class LogBrewCeleryWorkerLifecycle:
         self._config = config
         self._timestamp = timestamp
         self._max_in_flight_tasks = max_in_flight_tasks
-        self._state: _WorkerProcessState | None = None
+        self._phase: _ProcessPhase = _ProcessNotStarted()
         self._lock = RLock()
         self._dispatch_prefix = f"logbrew-celery-worker-{id(self)}"
         self._installed = False
-        self._shutting_down = False
-        self._process_shutdown_complete = False
 
     @property
     def installed(self) -> bool:
@@ -149,9 +147,10 @@ class LogBrewCeleryWorkerLifecycle:
         """Return the current child-process client after process initialization."""
 
         with self._lock:
-            if self._state is None or not self._state.ready:
-                return None
-            return self._state.client
+            phase = self._phase
+            if isinstance(phase, (_ProcessRunning, _ProcessShuttingDown)) and phase.state.ready:
+                return phase.state.client
+            return None
 
     def install(self) -> None:
         """Attach child init/shutdown receivers without constructing runtime state."""
@@ -178,13 +177,14 @@ class LogBrewCeleryWorkerLifecycle:
         with self._lock:
             if not self._installed:
                 raise SdkError("configuration_error", "Celery worker lifecycle is not installed")
-            if self._process_shutdown_complete:
+            phase = self._phase
+            if isinstance(phase, (_ProcessShuttingDown, _ProcessFinished)):
                 return None
-            if self._state is not None:
-                if not self._state.instrumentation.installed:
-                    self._state.instrumentation.install()
-                    self._state.ready = True
-                return self._state.instrumentation
+            if isinstance(phase, _ProcessRunning):
+                if not phase.state.instrumentation.installed:
+                    phase.state.instrumentation.install()
+                    phase.state.ready = True
+                return phase.state.instrumentation
 
             transport = self._transport_factory()
             _validate_process_transport(transport)
@@ -199,38 +199,38 @@ class LogBrewCeleryWorkerLifecycle:
                 trace=None,
                 max_in_flight_tasks=self._max_in_flight_tasks,
             )
-            self._state = _WorkerProcessState(
+            state = _WorkerProcessState(
                 client=client,
                 transport=transport,
                 instrumentation=instrumentation,
             )
+            self._phase = _ProcessRunning(state)
             instrumentation.install()
-            self._state.ready = True
+            state.ready = True
             return instrumentation
 
     def shutdown_current_process(self) -> TransportResponse | None:
         """Stop task capture and deliver this child process's queued telemetry."""
 
         with self._lock:
-            state = self._state
-            if state is None or self._shutting_down:
+            phase = self._phase
+            if not isinstance(phase, _ProcessRunning):
                 return None
+            state = phase.state
             if state.instrumentation.in_flight_tasks:
                 raise _CeleryWorkerTasksActive
-            self._shutting_down = True
+            self._phase = _ProcessShuttingDown(state)
 
         try:
             state.instrumentation.uninstall()
             response = cast(TransportResponse, state.client.shutdown(state.transport))
         except Exception:
             with self._lock:
-                self._shutting_down = False
+                self._phase = _ProcessRunning(state)
             raise
 
         with self._lock:
-            self._state = None
-            self._shutting_down = False
-            self._process_shutdown_complete = True
+            self._phase = _ProcessFinished()
         return response
 
     def uninstall(self) -> Any:
@@ -289,6 +289,29 @@ class _WorkerProcessState:
     transport: Any
     instrumentation: LogBrewCeleryInstrumentation
     ready: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class _ProcessNotStarted:
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class _ProcessRunning:
+    state: _WorkerProcessState
+
+
+@dataclass(frozen=True, slots=True)
+class _ProcessShuttingDown:
+    state: _WorkerProcessState
+
+
+@dataclass(frozen=True, slots=True)
+class _ProcessFinished:
+    pass
+
+
+_ProcessPhase: TypeAlias = _ProcessNotStarted | _ProcessRunning | _ProcessShuttingDown | _ProcessFinished
 
 
 class _CeleryWorkerLifecycleError(RuntimeError):
