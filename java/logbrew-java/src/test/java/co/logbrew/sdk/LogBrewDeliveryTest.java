@@ -244,11 +244,19 @@ public final class LogBrewDeliveryTest {
     private void testFailedShutdownReopensAndRetainsWork() {
         LogBrewClient client = client(DeliveryOptions.builder().maxRetries(0).build());
         enqueueLog(client, "evt_java_shutdown_initial", "initial");
+        AtomicReference<DeliveryHealth.Lifecycle> drainingLifecycle = new AtomicReference<>();
+        AtomicReference<SdkException> drainingCapture = new AtomicReference<>();
 
-        SdkException failure = expectSdkException(() ->
-            client.shutdown(RecordingTransport.scripted(Integer.valueOf(503))));
+        SdkException failure = expectSdkException(() -> client.shutdown((apiKey, body) -> {
+            drainingLifecycle.set(client.deliveryHealth().lifecycle());
+            drainingCapture.set(expectSdkException(() -> enqueueLog(client, "evt_java_shutdown_draining", "draining")));
+            return new TransportResponse(503, 0);
+        }));
 
         assertEquals("transport_error", failure.code(), "failed shutdown code");
+        assertEquals(DeliveryHealth.Lifecycle.CLOSING, drainingLifecycle.get(), "shutdown drains while closing");
+        assertEquals("shutdown_error: client is shutting down", drainingCapture.get().getMessage(), "closing rejects capture");
+        assertEquals(DeliveryHealth.Lifecycle.OPEN, client.deliveryHealth().lifecycle(), "failed shutdown lifecycle");
         assertTrue(!client.isClosed(), "failed shutdown reopens client");
         assertEquals(1, client.pendingEvents(), "failed shutdown retains work");
         enqueueLog(client, "evt_java_shutdown_recovery", "recovery");
@@ -259,6 +267,8 @@ public final class LogBrewDeliveryTest {
         assertEquals(2, recovered.acceptedEvents(), "recovered accepted events");
         assertTrue(client.isClosed(), "recovered shutdown closes client");
         assertEquals(0, client.pendingEvents(), "recovered shutdown pending events");
+        assertEquals(0, client.shutdown(RecordingTransport.alwaysAccept()).acceptedEvents(), "repeated shutdown sends nothing");
+        assertEquals(DeliveryHealth.Lifecycle.CLOSED, client.deliveryHealth().lifecycle(), "repeated shutdown lifecycle");
         testsRun++;
     }
 
