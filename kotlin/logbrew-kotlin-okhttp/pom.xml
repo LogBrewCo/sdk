@@ -23,8 +23,14 @@
     </developer>
   </developers>
   <scm>
+    <connection>scm:git:https://github.com/LogBrewCo/sdk.git</connection>
+    <developerConnection>scm:git:https://github.com/LogBrewCo/sdk.git</developerConnection>
     <url>https://github.com/LogBrewCo/sdk</url>
   </scm>
+  <issueManagement>
+    <system>GitHub Issues</system>
+    <url>https://github.com/LogBrewCo/sdk/issues</url>
+  </issueManagement>
   <dependencies>
     <dependency>
       <groupId>co.logbrew</groupId>
