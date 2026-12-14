@@ -918,7 +918,7 @@
       },
       "method": "Nuxt 4 production build (nuxt build, then the Nitro Node server) with the module in nuxt.config, request metrics, the request user from a server middleware, and Pino capture from @logbrew/node; one page that renders, one API route that succeeds, one that throws, and one page that throws during the server render",
       "probe": "tools/capture-matrix/probes/js/logbrew-nuxt",
-      "inputs": "b32140c3d209636f4d62bdb627053a980bd21e00ea595683e9f33287bd78edb1"
+      "inputs": "6ef2165138adcf946c92bf99be3da12aa4aec011a5aeb60ee5caf313f8f160ff"
     },
     "js/logbrew-prisma": {
       "share": 100.0,
