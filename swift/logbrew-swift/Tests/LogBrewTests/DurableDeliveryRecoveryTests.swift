@@ -168,10 +168,10 @@ private final class DurableFailureCollector: @unchecked Sendable {
     private let lock = NSLock()
     private var failures: [Error] = []
 
-    var count: Int {
+    var isEmpty: Bool {
         lock.lock()
         defer { lock.unlock() }
-        return failures.count
+        return failures.isEmpty
     }
 
     func append(_ error: Error) {
