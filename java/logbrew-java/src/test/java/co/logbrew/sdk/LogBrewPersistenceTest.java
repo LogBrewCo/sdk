@@ -43,13 +43,20 @@ public final class LogBrewPersistenceTest {
         try {
             try (EncryptedEventStore store = EncryptedEventStore.open(directory, key)) {
                 LogBrewClient client = persistentClient(store);
+                assertEquals(true, client.persistenceStatus().recoveryRequired(), "status before recovery");
                 assertEquals(
                     "persistence_recovery_required",
                     expectSdkException(() -> enqueueLog(client, "evt_java_persist_1", "café")).code(),
                     "capture before recovery"
                 );
+                assertEquals(
+                    "persistence_recovery_required",
+                    expectSdkException(() -> client.flush(RecordingTransport.alwaysAccept())).code(),
+                    "flush before recovery"
+                );
                 PersistenceStatus empty = client.recoverPersistedEvents();
                 assertEquals(0, empty.pendingEvents(), "initial persisted events");
+                assertEquals(false, client.persistenceStatus().recoveryRequired(), "status after recovery");
                 enqueueLog(
                     client,
                     "evt_java_persist_1",

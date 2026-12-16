@@ -1,4 +1,6 @@
 use crate::SdkError;
+#[cfg(feature = "tower")]
+use crate::breadcrumb_scope;
 use alloc::collections::BTreeMap;
 use alloc::rc::Rc;
 use core::cell::RefCell;
@@ -7,7 +9,7 @@ use core::pin::Pin;
 use core::sync::atomic::{AtomicU64, Ordering};
 use core::task::{Context, Poll};
 use serde::{Deserialize, Serialize};
-use std::env::consts;
+use std::env::{self, consts};
 
 /// Current wire-contract version for shared LogBrew telemetry context.
 pub const TELEMETRY_CONTEXT_SCHEMA_VERSION: u8 = 1;
@@ -1264,6 +1266,8 @@ pub fn activate_telemetry_context(
             context: validated,
         });
     });
+    #[cfg(feature = "tower")]
+    breadcrumb_scope::record_context(current_telemetry_context);
     Ok(TelemetryContextGuard {
         scope_id: Some(scope_id),
         not_send: PhantomData,
@@ -1326,4 +1330,26 @@ pub(crate) fn merge_captured_contexts(
     contexts.into_iter().try_fold(None, |merged, context| {
         merge_normalized_contexts(merged, context)
     })
+}
+
+/// Service name, deployment environment, and release from the `LOGBREW_SERVICE_NAME`,
+/// `LOGBREW_ENVIRONMENT`, and `LOGBREW_RELEASE` variables. The client merges this context under
+/// its explicit context, so an explicit field wins. A blank value, a value over 256 characters, or
+/// a value with a control character is ignored.
+pub(crate) fn environment_variable_context() -> Option<TelemetryContext> {
+    let read = |name: &str| {
+        let value = env::var(name).ok()?;
+        required_string(&value, name, MAX_CONTEXT_STRING_CHARS).ok()
+    };
+    let deployment = TelemetryDeployment {
+        environment: read("LOGBREW_ENVIRONMENT"),
+        release: read("LOGBREW_RELEASE"),
+    };
+    let resource = TelemetryResource {
+        service: read("LOGBREW_SERVICE_NAME").map(TelemetryNamedVersion::new),
+        deployment: (deployment.environment.is_some() || deployment.release.is_some())
+            .then_some(deployment),
+        ..TelemetryResource::new()
+    };
+    (!resource.is_empty()).then(|| TelemetryContext::new().with_resource(resource))
 }

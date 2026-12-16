@@ -45,7 +45,7 @@
       },
       "method": "C program linked against the SDK's static library and libcurl HTTP transport, with client resource context, a telemetry scope for session and user, a breadcrumb, and two requests that continue an incoming W3C traceparent; each logs and records a span and a metric, and the declined one captures an issue with a frame from logbrew_issue_frame_from_location; the core has no framework hooks or crash handler, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/c/logbrew-c",
-      "inputs": "8ba349b86594c9db78ee37667d0b1f792af1c80c70ad811191d3ea7edb0e6556"
+      "inputs": "65165352c6d3bdd2c5833bdeeae8100b3cdd0bad4fcbae3b4e7d3cb58707cde9"
     },
     "cpp/logbrew-cpp": {
       "share": 100.0,
@@ -76,7 +76,7 @@
       },
       "method": "C++ program built with CMake find_package(LogBrew) against the installed SDK and LogBrew::HttpTransport, with client resource context, a TelemetryScope for session and user, a breadcrumb, and two requests under TraceScope from an incoming W3C traceparent; each logs and records a span and a metric, and a thrown and caught exception captures an issue with a frame from issue_frame_from_location; the core has no framework hooks or crash handler, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/cpp/logbrew-cpp",
-      "inputs": "0d3fb690158900f56089e7f30bb728b770eb54d39e5d9d7e1fa60ade3506a6cf"
+      "inputs": "d29cfc6a18afb7a65a7f8f0bfddc621216e02f7fa41f53c2895a2d618d34d490"
     },
     "dotnet/logbrew-dotnet/src/LogBrew": {
       "share": 100.0,
@@ -107,7 +107,7 @@
       },
       "method": "LogBrewClient with automatic HttpTransport delivery, service and deployment context in LogBrewClientOptions, the ILogger provider, and LogBrewHttpRequestTelemetry for one request that succeeds and one whose thrown exception becomes an issue through IssueAttributes.FromException; the core has no framework hooks, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew",
-      "inputs": "d72052a6638ed2b2ec093e2903f5236c77cd1718229119d3d7ef8278938a50d6"
+      "inputs": "a3b795903e638713336152c47f0687e9356dd34654bceb54da888bc3c2f277e8"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.AspNetCore": {
       "share": 100.0,
@@ -140,7 +140,7 @@
       },
       "method": "ASP.NET Core minimal API with builder.AddLogBrew() configured through LOGBREW_* variables, information-level ILogger capture, dependency telemetry, a request context provider for the user, and app.UseLogBrew(); one request from a campaign link that succeeds and calls a dependency, and one whose handler throws",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.AspNetCore",
-      "inputs": "c0731f35d783aaf4599e39fb067e3c61619b5bcad8f209d6158dde4fd74a6f80"
+      "inputs": "64af796b25c33c434addffb6cec448379b94882f0c6a05ac5014af7ad4fd0070"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.EntityFrameworkCore": {
       "share": 100.0,
@@ -172,7 +172,7 @@
       },
       "method": "EF Core 10 DbContext on an in-memory SQLite connection with AddLogBrewCommandTelemetry, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; one unit of work under an incoming traceparent that creates, saves, and queries rows, and one raw query that fails in the provider",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.EntityFrameworkCore",
-      "inputs": "389f2a8034f31f7e28daf82cf0393e2c4a562d68c32257a32cc72551cae1233a"
+      "inputs": "1a25f56a0980cfe183139e29db9c857e01f5dbd0826ee77e56dbde54adb594c2"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.Hangfire": {
       "share": 100.0,
@@ -204,7 +204,7 @@
       },
       "method": "Hangfire BackgroundJobServer on Hangfire.InMemory storage (as the package's tests use) with UseLogBrewHangfire, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; one job that succeeds and one that throws with retries off, each setting the user with LogBrewTrace.SetUser and logging inside the job",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.Hangfire",
-      "inputs": "7665c11cd7efab0b548856042869a00b0cc495906cddb6ea7b14680de9ab532b"
+      "inputs": "191642978fa8abe2769a9220945e40215d33b63c0146abc404d59e8aad043fe2"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.HttpClient": {
       "share": 100.0,
@@ -236,7 +236,7 @@
       },
       "method": "IHttpClientFactory named client with AddLogBrewCorrelation, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; under an incoming traceparent, one request to a local HttpListener that succeeds and one to a closed port that throws",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.HttpClient",
-      "inputs": "6e7ea8323fc12300abee08d2706e2577782794f68963494dc3d500249b37a936"
+      "inputs": "5bde737ec07f55a70dee8b41247bfb7c2737c596c2e139506dcbc2459364cff4"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.OpenTelemetry": {
       "share": 100.0,
@@ -267,7 +267,7 @@
       },
       "method": "OpenTelemetry TracerProvider with an app ActivitySource and the built-in System.Net.Http source, AddLogBrew processor with service context, the user context active, a LogBrewClient with automatic HttpTransport delivery, deployment context, and the ILogger provider; one server Activity continued from an incoming traceparent, with the url.query, server.address, and http.request.header.referer tags of a campaign link, that calls a local HttpListener, and one whose outbound call throws, is logged through ILogger, and is recorded with Activity.AddException and an error status",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.OpenTelemetry",
-      "inputs": "6c4eae4229e2e7d22090fa6cf79b236d518f6d68f9dbc642c00d39935c62dd28"
+      "inputs": "95932e5ca88442045dffa5f5d04e7925e2f82f984301db064d6562b99a70f502"
     },
     "dotnet/logbrew-dotnet/src/LogBrew.StackExchangeRedis": {
       "share": 100.0,
@@ -299,7 +299,7 @@
       },
       "method": "StackExchange.Redis against a local redis-server started by the probe, with TraceLogBrewCommand and TraceLogBrewCommandAsync, a LogBrewClient with automatic HttpTransport delivery, service and deployment context, and the ILogger provider; under an incoming traceparent, a SET and GET that succeed and an INCR on a text value that the server rejects",
       "probe": "tools/capture-matrix/probes/dotnet/logbrew-dotnet/src/LogBrew.StackExchangeRedis",
-      "inputs": "e6a66440c19a966b0410ac0810b9d79d0805c8e0e0d0e8bd138c1cd19a99b948"
+      "inputs": "d160d3b16a67b6b4b3758e00ef97becfb9f970e282367a58f90f9b50b70a1aa2"
     },
     "go/logbrew": {
       "share": 100.0,
@@ -330,7 +330,7 @@
       },
       "method": "net/http server whose ServeMux is wrapped with NewHTTPHandlerWithOptions (request metric and server error issues on), with the slog handler, SetLogBrewUser in each handler, and release, environment, and service in Config.Context; one request that succeeds and one that panics, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/go/logbrew",
-      "inputs": "4a8818bb6248a4300cca4330ce69cf0c92345fc31109b5f31966d714f89f212f"
+      "inputs": "3e5facaf66e4bc779c80399e1118fceec4860a0f524fec291fdfc1be7a57e862"
     },
     "go/logbrew/asynq": {
       "share": 100.0,
@@ -362,7 +362,7 @@
       },
       "method": "Asynq producer and worker against a local redis-server: EnqueueContext from a context that continues a W3C traceparent, the documented worker middleware, the core slog handler, SetLogBrewUser in each handler, and release, environment, and service in Config.Context; one task that succeeds and one that returns an error on its last attempt",
       "probe": "tools/capture-matrix/probes/go/logbrew/asynq",
-      "inputs": "4f9041862a7f0f7aee41346c720fb6cc47d5dd2284c8212d2c181092bf931305"
+      "inputs": "4ed60f935a952f1a3015cfd4f1d082baaf8b6b6e8514b9a6952791f28b0bbe9f"
     },
     "go/logbrew/gin": {
       "share": 100.0,
@@ -393,7 +393,7 @@
       },
       "method": "Gin router with gin.Recovery and the documented middleware (request metrics and server error issues on), the core slog handler, SetLogBrewUser in each handler, and release, environment, and service in Config.Context; one request from a campaign link that succeeds and one that panics, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/go/logbrew/gin",
-      "inputs": "e124eeae7f0f92b7d8ea2279ee62d85d65f683d667e1ef80cab354096a72a87c"
+      "inputs": "e28cce35877fe6d68bc7ef8c30c27d6e356b2a4a25e5b29bb87e8820ac4abfa8"
     },
     "go/logbrew/otel": {
       "share": 100.0,
@@ -424,7 +424,7 @@
       },
       "method": "net/http server instrumented with the OpenTelemetry Go API (W3C propagator, server spans with the user.id, server.address, url.query, and http.request.header.referer attributes, a span event before the failure, RecordError with WithStackTrace, and an http.server.request.duration histogram) with a TracerProvider whose SimpleSpanProcessor uses the documented LogBrew span exporter and a MeterProvider whose PeriodicReader uses the documented LogBrew metric exporter; logs go through the core slog handler after the documented OTel context copy; one request from a campaign link that succeeds and one that fails, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/go/logbrew/otel",
-      "inputs": "aaff4e391eb93d2bfd860cc01c4028928dd892d591abf1fabfd897d71bb9d113"
+      "inputs": "f2f19206fa2b7e5305c6b549e8f1f2ee93763493238ad2b71f1875b0eb85a9f1"
     },
     "java/logbrew-java": {
       "share": 100.0,
@@ -455,7 +455,7 @@
       },
       "method": "Spring Boot 4 web app (embedded Tomcat) with Spring Security signing in the user from an X-Forwarded-User header, the auto-registered LogBrewServletFilter with logbrew.servlet.user-from-principal=true and LogBrewSpringExceptionResolver, the LogBrewLogbackAppender on an SLF4J logger, an auto-instrumented RestTemplate, an automatic HttpTransport client with the documented service and deployment context, and a W3C traceparent; one request that succeeds and one whose RestTemplate payment call gets a 503 and throws",
       "probe": "tools/capture-matrix/probes/java/logbrew-java",
-      "inputs": "f113790a171f06b4a4b88585fb42f4f9e6282172dd2f44390a3d6820b81158a3"
+      "inputs": "fcc35fa01ae33e8bdde8e6a52319880273577a972e5d6681bce8c63a7ddd7270"
     },
     "js/logbrew-amqplib": {
       "share": 100.0,
@@ -1096,7 +1096,7 @@
       },
       "method": "LogBrewAndroid client with the documented service, deployment, and subject context, setVisitSource with the campaign link that opened the app, a W3C trace and session restored by LogBrewCoroutines on Dispatchers.IO, HttpURLConnection request spans against a local API, Android log capture, a breadcrumb, a metric, and an issue from captureThrowable for the failed call; the core has no framework hooks, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin",
-      "inputs": "b25a80919665398c11255d454c4e14545efe52b526d84e0d33c20813bc006772"
+      "inputs": "2e2a5748085bd961b0a534ecd911063aa37e066d208729a4a81e76b107cb14b8"
     },
     "kotlin/logbrew-kotlin-okhttp": {
       "share": 100.0,
@@ -1127,7 +1127,7 @@
       },
       "method": "OkHttp 4 client with LogBrewOkHttpInterceptor, phase timings, and LogBrewOkHttpCallFactory under a W3C trace and session, on a LogBrewAndroid client with the documented service, deployment, and subject context; one call that succeeds against a local API and one that fails to connect, so the interceptor sends a span, a breadcrumb, and a duration metric for each call and an issue for the failed one; Android log capture from the core for each",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin-okhttp",
-      "inputs": "02acb053bbe370aa84a1a58d1353822e0da478a0e5336501c4bc4f37c5e0a4f0"
+      "inputs": "e0ee00cc4afe5964c7d1094e309a706e3d0991a2950d9e54ee44adfd2fab39ba"
     },
     "objc/logbrew-objc": {
       "share": 100.0,
@@ -1156,7 +1156,7 @@
       },
       "method": "Objective-C program compiled with the SDK sources the way Install From Source shows, with client resource context, setVisitSourceFromURL with the campaign link that opened the app, an LBWTelemetry scope for session and user, a continued W3C trace, a breadcrumb, a log, an explicit metric, and NSURLSession requests through startURLSessionSpanForRequest and captureURLSessionSpanWithID: one succeeds against a local backend and one fails to connect, and its NSError becomes an issue through LBWIssueDiagnostics; the source package has no crash engine (LogBrewCrash ships with the Swift package), so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/objc/logbrew-objc",
-      "inputs": "8484fe0f57a5faa0e7a4627d3f3cddb0f14a5145ae6b550063f895783c81fba7"
+      "inputs": "dd83ac8606ec51c48d8f25ef857d83f29da3b036bf712d1976c0b93622b5e259"
     },
     "php/logbrew-php": {
       "share": 100.0,
@@ -1187,7 +1187,7 @@
       },
       "method": "Plain PHP request handling under the PHP built-in server: per request, LogBrewHttpRequestTelemetry from the incoming traceparent with setRequestSource from the query string, Referer, and Host, the documented client context for service, environment, and release, LogBrewTelemetry with the request user, LogBrewPsrLogger, an issue from IssueDiagnostics::fromThrowable for the thrown error, finishSpanAndMetric, and shutdown through HttpTransport; one request that succeeds and one that throws; the package's framework bridges are Symfony and Laravel, and plain PHP has no framework that catches errors, so the documented helpers are the capture path",
       "probe": "tools/capture-matrix/probes/php/logbrew-php",
-      "inputs": "2e902b1476b3c9a9ddd56ea3f53f995b9ed40585230a57ea7b01ce6405b9030a"
+      "inputs": "29920fd027e3626915f1bf23a677471414d0cc64a1c574ac906b0d058f668f05"
     },
     "python/langchain_logbrew": {
       "share": 100.0,
@@ -1219,7 +1219,7 @@
       },
       "method": "LangChain create_agent with LogBrewMiddleware (capture_metrics on) first in the middleware list on a LogBrewClient with HttpTransport, a fake tool-calling chat model in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises",
       "probe": "tools/capture-matrix/probes/python/langchain_logbrew",
-      "inputs": "2a09e0591aaba471158b826482c7954abaa1af2c1eab515d864b4641aa7ef6fd"
+      "inputs": "51fa02c95ff7dfe3efebbe765ae15d89190ed87b48d52226ec2547eca561ad92"
     },
     "python/llama_index_observability_logbrew": {
       "share": 100.0,
@@ -1251,7 +1251,7 @@
       },
       "method": "LogBrewClient with HttpTransport, instrument_llama_index with capture_metrics, and a LogBrewLoggingHandler on the tool's logger; inside a request trace from an incoming traceparent with set_logbrew_user, a LlamaIndex query engine over a vector index (mock embeddings and model) and a FunctionAgent whose tool raises, which the agent handles",
       "probe": "tools/capture-matrix/probes/python/llama_index_observability_logbrew",
-      "inputs": "315960e141346ce0f4256c7be490aafeeeac5b5077b4417276b3d015ba5387f5"
+      "inputs": "f8eca0d9f7a0cbbebe336f86744cfca34cc1e11630e2fc13c4709fad3afea642"
     },
     "python/logbrew_django": {
       "share": 100.0,
@@ -1282,7 +1282,7 @@
       },
       "method": "Django 5.2 project with LogBrewDjangoMiddleware first, configure_logbrew with an HttpTransport and capture_request_metrics, LogBrewLoggingHandler on the app logger, and a later middleware that calls set_logbrew_user; one request that succeeds and one that raises, through Django's test client and WSGI handler",
       "probe": "tools/capture-matrix/probes/python/logbrew_django",
-      "inputs": "1676338c232d28f942e1bdcdb8db5515a4006b7f160f799c0b732655738ae758"
+      "inputs": "9fbdf038578a8d427ac66e5ca2baa76155a67a5f7804d3fb9fb06752af85194c"
     },
     "python/logbrew_fastapi": {
       "share": 100.0,
@@ -1313,7 +1313,7 @@
       },
       "method": "FastAPI app with init_logbrew, an HttpTransport, capture_request_metrics, the returned logging handler on the app logger, and set_logbrew_user in a dependency; one request that succeeds and one that raises, through Starlette's TestClient with the app lifespan",
       "probe": "tools/capture-matrix/probes/python/logbrew_fastapi",
-      "inputs": "7ed916dcfa0055f6715770ab9c07e82016f2477b58e7d9e8bcf2bf1a961c8cd1"
+      "inputs": "326af997cbc8abfaf1d28c9919abf87944e1f90a32bbf4da22dbd15f25b3eb19"
     },
     "python/logbrew_flask": {
       "share": 100.0,
@@ -1344,7 +1344,7 @@
       },
       "method": "Flask 3 app with init_logbrew, an HttpTransport, capture_request_metrics, LogBrewLoggingHandler on app.logger, and set_logbrew_user in a before_request hook; one request that succeeds and one that raises, through Werkzeug's test client",
       "probe": "tools/capture-matrix/probes/python/logbrew_flask",
-      "inputs": "72ba42d0be3bf6b26a5a488804f4e37d6ecc5554076c731f68e97152214bc084"
+      "inputs": "0e3ae1b107cd0d8ed64fecbcf36ed9a46de3fb405ff0c5d547547856c46b0a9b"
     },
     "python/logbrew_py": {
       "share": 100.0,
@@ -1375,7 +1375,7 @@
       },
       "method": "LogBrewClient with HttpTransport and a documented session context, LogBrewLoggingHandler on a stdlib logger, use_logbrew_trace from an incoming traceparent with set_logbrew_user, a span from span_attributes_from_trace_context, an explicit metric, and an issue from create_issue_attributes_from_exception for a raised error; the core has no framework hooks, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/python/logbrew_py",
-      "inputs": "2785a9dfd782753f487c2f4b53c196319dd35ab985d7b4452e9b1e727fd3756e"
+      "inputs": "7c9e911310a692c9d57c0793610c00fafb793e2bbc087edfbeb2b2ac1c1c6408"
     },
     "python/openai_agents_logbrew": {
       "share": 100.0,
@@ -1407,7 +1407,7 @@
       },
       "method": "LogBrewTracingProcessor (capture_metrics on) in place of the SDK's trace processors on a LogBrewClient with HttpTransport, a real OpenAI Agents Runner with OpenAIChatCompletionsModel against a local scripted Chat Completions server in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises",
       "probe": "tools/capture-matrix/probes/python/openai_agents_logbrew",
-      "inputs": "45e1bee47845023ca1432de5d1cb925a14342409df4fde22a66d4429fb23cb42"
+      "inputs": "70a7a1eb43ad0c31d75d32dd9f8df7145e63494d64cb1c8971126c7f5582dec7"
     },
     "ruby/logbrew-ruby": {
       "share": 100.0,
@@ -1440,7 +1440,7 @@
       },
       "method": "Rails 8.1 app with the gem's automatic Railtie (LOGBREW_SERVER_API_KEY, LOGBREW_ENDPOINT, LOGBREW_CAPTURE_RAILS_LOGS, LOGBREW_CAPTURE_REQUEST_METRICS), an ActionController before_action that calls LogBrew.set_user, and Rails.logger calls; one request that succeeds and one that raises, through the full Rails middleware stack with Rack::MockRequest",
       "probe": "tools/capture-matrix/probes/ruby/logbrew-ruby",
-      "inputs": "c030e55ae3e8925910090c0d0d6134c3ac2fff230fd46708d12875314e1d2f07"
+      "inputs": "bf95ccdc36dda8eabf9eda8b72f3b5ff6b34778d1ba9e05b10c1e1d0c3a8b5e0"
     },
     "rust/logbrew": {
       "share": 100.0,
@@ -1464,14 +1464,14 @@
       },
       "missing": [],
       "events": {
-        "issue": 1,
+        "issue": 2,
         "log": 3,
         "metric": 2,
         "span": 2
       },
       "method": "Axum 0.8 server with the crate's tower, tracing, and http features: TowerRequestTelemetryLayer as a route layer with error issues on, LogBrewTracingLayer with span events and error issues for logs, an app middleware that sets the user in a scoped TelemetryContext, release, environment, and service in the client context, and automatic HTTP delivery; one request that succeeds and one whose handler returns an error response that logs through tracing::error!, both with a W3C traceparent",
       "probe": "tools/capture-matrix/probes/rust/logbrew",
-      "inputs": "a276087f29fb0bc4d63af2d8aead96cb924cbf48bebb074b5082586fb10e65b5"
+      "inputs": "f1e815dd7ed17e3bad8b26f38a2c151968fd7fe9e2d9860e217635102eea7ab6"
     },
     "swift/logbrew-swift": {
       "share": 100.0,
@@ -1530,7 +1530,7 @@
       },
       "method": "No Unity editor runs here, so the package's Runtime sources compile into a .NET console player the way scripts/check_unity_package.sh tests them, with a small UnityEngine shim for Debug.Log, Application.logMessageReceived, and Application.absoluteURL; the game calls SetVisitSource with the campaign link that started it, wires the log callback to CaptureLogMessage, adds a breadcrumb, captures a caught exception, sends one request through UnityRequestTracker to a local HttpListener, runs a tracked coroutine, a pause, a scene load, and a frame metric under session, user, and incoming-trace context, then flushes through HttpTransport",
       "probe": "tools/capture-matrix/probes/unity/logbrew-unity",
-      "inputs": "60f1cf7e4a754cd0344e9bd11d96791c1b35328b6e42fcb9d1b8aa235e65d5d2"
+      "inputs": "3c0a5a5a5c74131d257a0261a3588ab21d446dfd6382545bb77eee0dcd67c4e9"
     }
   }
 }

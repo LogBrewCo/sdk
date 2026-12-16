@@ -37,6 +37,7 @@ from logbrew_sdk._automatic_delivery import (
     DeliveryHealthSnapshot,
     DeliveryPrefix,
     DeliverySendError,
+    Lifecycle,
     parse_rate_limit_retry_after_ms,
     parse_retry_after_ms,
     read_rate_limit_code,
@@ -631,8 +632,7 @@ class LogBrewClient:
         self._flush_lock = Lock()
         self._flush_owner_thread_id: int | None = None
         self._frozen_prefix: DeliveryPrefix | None = None
-        self._closing = False
-        self.closed = False
+        self._lifecycle = Lifecycle.OPEN
         self._owned_transport = transport
         if persistent_queue_directory is None:
             queue: EventQueue = MemoryEventQueue()
@@ -660,6 +660,15 @@ class LogBrewClient:
         )
         if self._queue.count:
             self._automatic_delivery.event_retained(self._queue.count)
+
+    @property
+    def closed(self) -> bool:
+        """Return whether shutdown finished, so later writes and deliveries fail."""
+        return self._lifecycle is Lifecycle.CLOSED
+
+    @closed.setter
+    def closed(self, value: bool) -> None:
+        self._lifecycle = Lifecycle.CLOSED if value else Lifecycle.OPEN
 
     @property
     def events(self) -> list[dict[str, Any]]:
@@ -715,7 +724,7 @@ class LogBrewClient:
         """Explicitly and durably remove all locally queued events."""
         self._assert_owner()
         with self._state_lock:
-            if self.closed or self._closing:
+            if self._lifecycle is not Lifecycle.OPEN:
                 raise SdkError("shutdown_error", "client is already shut down")
             if self._flush_owner_thread_id is not None:
                 raise SdkError("queue_busy_error", "pending events cannot be purged during delivery")
@@ -729,7 +738,7 @@ class LogBrewClient:
 
         self._assert_owner()
         with self._state_lock:
-            if self.closed or self._closing:
+            if self._lifecycle is not Lifecycle.OPEN:
                 raise SdkError("shutdown_error", "client is already shut down")
             if self._flush_owner_thread_id is not None:
                 raise SdkError("queue_busy_error", "pending events cannot be recovered during delivery")
@@ -825,7 +834,7 @@ class LogBrewClient:
         thread_id = get_ident()
         with self._state_lock:
             self._require_open_for_delivery(thread_id)
-            self._closing = True
+            self._lifecycle = Lifecycle.SHUTTING_DOWN
         try:
             scheduler = self._automatic_delivery.begin_shutdown()
             if scheduler is not None and scheduler.ident != thread_id:
@@ -862,14 +871,13 @@ class LogBrewClient:
                     self._automatic_delivery.manual_delivery_finished()
         except BaseException:
             with self._state_lock:
-                self._closing = False
+                self._lifecycle = Lifecycle.OPEN
                 pending_events = self._queue.count
             self._automatic_delivery.abort_shutdown(pending_events)
             raise
 
         with self._state_lock:
-            self._closing = False
-            self.closed = True
+            self._lifecycle = Lifecycle.CLOSED
         self._automatic_delivery.mark_closed()
         return response
 
@@ -908,7 +916,7 @@ class LogBrewClient:
         request_bytes = len(f'{{"sdk":{self._sdk_json},"events":[{event_json}]}}'.encode())
 
         with self._state_lock:
-            if self.closed or self._closing:
+            if self._lifecycle is not Lifecycle.OPEN:
                 raise SdkError("shutdown_error", "client is already shut down")
             reason, evicted_drops = self._admission(event_type, attributes, event_bytes, request_bytes)
             if reason is not None:
@@ -1136,7 +1144,7 @@ class LogBrewClient:
         thread_id = get_ident()
         with self._flush_lock:
             with self._state_lock:
-                if self.closed or self._closing:
+                if self._lifecycle is not Lifecycle.OPEN:
                     return 0, 0 if self.closed else self._queue.count
                 self._require_open_for_delivery(thread_id)
                 self._flush_owner_thread_id = thread_id
@@ -1157,7 +1165,7 @@ class LogBrewClient:
         return self._owned_transport
 
     def _require_open_for_delivery(self, thread_id: int) -> None:
-        if self.closed or self._closing:
+        if self._lifecycle is not Lifecycle.OPEN:
             raise SdkError("shutdown_error", "client is already shut down")
         if self._flush_owner_thread_id == thread_id:
             raise SdkError("queue_reentrant_error", "delivery cannot be reentered from the transport")

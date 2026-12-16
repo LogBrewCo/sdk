@@ -13,7 +13,9 @@ use logbrew::{
     with_telemetry_context, with_telemetry_context_async,
 };
 use serde_json::Value;
+use std::env;
 use std::panic;
+use std::process::Command;
 use std::sync::Barrier;
 use std::thread;
 use tokio::task::yield_now;
@@ -138,6 +140,65 @@ fn all_seven_signals_receive_shared_context_and_event_overrides() {
         assert_eq!(context["tags"]["region"], "us");
         assert_eq!(context["tags"]["request.kind"], "checkout");
     }
+}
+
+/// Each case runs in a child test process that sets the `LOGBREW_*` variables.
+#[test]
+fn client_reads_service_environment_and_release_variables_under_explicit_context() {
+    const CASE: &str = "LOGBREW_ENVIRONMENT_VARIABLE_TEST_CASE";
+    let Ok(case) = env::var(CASE) else {
+        let long_release = "r".repeat(257);
+        for (case, service, environment, release) in [
+            ("valid", " env-service \n", "staging", "env@1.0.0"),
+            ("ignored", "bad\u{7}service", "   ", long_release.as_str()),
+        ] {
+            let output = Command::new(env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "client_reads_service_environment_and_release_variables_under_explicit_context",
+                    "--nocapture",
+                ])
+                .env(CASE, case)
+                .env("LOGBREW_SERVICE_NAME", service)
+                .env("LOGBREW_ENVIRONMENT", environment)
+                .env("LOGBREW_RELEASE", release)
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{case} failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+        return;
+    };
+    let mut client = deterministic_client(
+        TelemetryContext::new().with_resource(
+            TelemetryResource::new()
+                .with_deployment(TelemetryDeployment::new().with_release("explicit@2.0.0")),
+        ),
+    );
+    client
+        .log(
+            "evt_environment_variables",
+            "2026-06-02T10:00:00Z",
+            LogEvent::new("worker started", "info"),
+        )
+        .unwrap();
+    let payload: Value = serde_json::from_str(&client.preview_json().unwrap()).unwrap();
+    let resource = &payload["events"][0]["attributes"]["context"]["resource"];
+    let expected = if case == "valid" {
+        serde_json::json!([
+            {"name": "env-service"},
+            {"environment": "staging", "release": "explicit@2.0.0"}
+        ])
+    } else {
+        serde_json::json!([null, {"release": "explicit@2.0.0"}])
+    };
+    assert_eq!(
+        serde_json::json!([resource["service"], resource["deployment"]]),
+        expected
+    );
 }
 
 #[test]

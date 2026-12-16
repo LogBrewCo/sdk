@@ -7,6 +7,7 @@ import tempfile
 import threading
 import time
 import unittest
+from collections.abc import Callable
 from dataclasses import FrozenInstanceError, asdict
 from datetime import datetime, timedelta, timezone
 from email.message import Message
@@ -497,23 +498,67 @@ class AutomaticDeliveryPublicContractTests(unittest.TestCase):
             client.shutdown()
         client.shutdown(ScriptedTransport(202))
 
-    def test_retryable_shutdown_failure_reopens_and_reschedules_retained_work(self) -> None:
-        transport = ScriptedTransport(
-            TransportError.network("private failure"),
-            202,
-        )
-        client = create_client(
-            transport,
-            max_retries=0,
-            automatic_delivery=False,
-        )
+    def test_shutdown_lifecycle_reopens_after_failure_and_rejects_every_call_once_closed(self) -> None:
+        transport = ScriptedTransport(TransportError.network("private failure"), 202)
+        client = create_client(transport, max_retries=0, automatic_delivery=False)
         capture_log(client, "evt_reopened")
         with self.assertRaises(SdkError):
             client.shutdown()
-        self.assertEqual(client.pending_events(), 1)
+        self.assertFalse(client.closed)
+        self.assertEqual(client.delivery_health().lifecycle, "idle")
         capture_log(client, "evt_after_failure")
-        response = client.shutdown()
-        self.assertEqual(response.accepted_events, 2)
+        self.assertEqual(client.shutdown().accepted_events, 2)
+
+        self.assertTrue(client.closed)
+        closed_health = client.delivery_health()
+        self.assertEqual(
+            (closed_health.lifecycle, closed_health.pending_events, closed_health.retry_delay_ms), ("closed", 0, 0)
+        )
+        rejected: dict[str, Callable[[], object]] = {
+            "shutdown": client.shutdown,
+            "flush": client.flush,
+            "purge": client.purge_pending_events,
+            "recover": client.recover_pending_events,
+            "capture": lambda: capture_log(client, "evt_late"),
+        }
+        for name, call in rejected.items():
+            with self.subTest(call=name), self.assertRaises(SdkError) as raised:
+                call()
+            self.assertEqual(raised.exception.code, "shutdown_error")
+        self.assertEqual(client.delivery_health(), closed_health)
+
+    def test_schedule_moves_between_retry_pause_and_probe_through_owned_manual_flushes(self) -> None:
+        transport = ScriptedTransport(
+            TransportResponse(status_code=503, attempts=1, retry_after_ms=300_000),
+            401,
+            TransportResponse(status_code=429, attempts=1, error_code="usage_limit_exceeded"),
+            202,
+        )
+        client = create_client(transport, max_retries=0, delivery_interval_seconds=3600)
+
+        def schedule() -> tuple[str, str, str, bool]:
+            health = client.delivery_health()
+            return health.lifecycle, health.last_outcome, health.pause_reason, health.retry_delay_ms > 0
+
+        capture_log(client, "evt_schedule")
+        self.assertEqual(schedule(), ("scheduled", "none", "none", False))
+        for expected in (
+            ("scheduled", "retry_scheduled", "none", True),
+            ("paused", "paused", "authentication", True),
+            ("paused", "paused", "quota", True),
+        ):
+            with self.assertRaises(SdkError):
+                client.flush()
+            self.assertEqual(schedule(), expected)
+        client.purge_pending_events()
+        self.assertEqual(schedule(), ("paused", "paused", "quota", False))
+        capture_log(client, "evt_probe")
+        self.assertEqual(schedule(), ("paused", "paused", "quota", True))
+        self.assertEqual(client.flush().accepted_events, 1)
+        self.assertEqual(schedule(), ("idle", "accepted", "none", False))
+        self.assertEqual(client.delivery_health().consecutive_failures, 0)
+        self.assertEqual(len(transport.sent_bodies), 4)
+        client.shutdown()
 
     def test_confirmed_acknowledgement_failure_cannot_resend_a_stale_frozen_prefix(self) -> None:
         client = create_client(automatic_delivery=False)

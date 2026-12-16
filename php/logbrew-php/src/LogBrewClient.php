@@ -139,11 +139,7 @@ final class LogBrewClient
 
     private int $pendingEventBytes = 0;
 
-    private ?string $retryBatchBody = null;
-
-    private int $retryBatchEvents = 0;
-
-    private bool $retryBatchCarriesReport = false;
+    private ?RetryBatch $retryBatch = null;
 
     private int $droppedEvents = 0;
 
@@ -169,11 +165,7 @@ final class LogBrewClient
     /** Minimum nanoseconds between drop count saves during a drop burst. */
     private int $reportSaveInterval = 1_000_000_000;
 
-    private bool $closed = false;
-
-    private bool $closing = false;
-
-    private bool $flushing = false;
+    private ClientLifecycle $lifecycle = ClientLifecycle::Open;
 
     private string $batchPrefix;
 
@@ -296,7 +288,7 @@ final class LogBrewClient
         if ($this->eventStore === null) {
             throw new SdkError('persistent_queue_error', 'client has no persistent event store');
         }
-        if ($this->closed || $this->closing || $this->flushing) {
+        if ($this->lifecycle !== ClientLifecycle::Open) {
             throw new SdkError('shutdown_error', 'client cannot purge persistent events in its current state');
         }
         $this->eventStore->purge();
@@ -305,8 +297,7 @@ final class LogBrewClient
         $this->serializedEventBytes = [];
         $this->storedEventSequences = [];
         $this->pendingEventBytes = 0;
-        $this->retryBatchBody = null;
-        $this->retryBatchEvents = 0;
+        $this->retryBatch = null;
     }
 
     /**
@@ -373,21 +364,11 @@ final class LogBrewClient
      */
     public function flush(Transport $transport): TransportResponse
     {
-        if ($this->closed) {
-            throw new SdkError('shutdown_error', 'client is already shut down');
-        }
-        if ($this->closing) {
-            throw new SdkError('shutdown_error', 'client is shutting down');
-        }
-        if ($this->flushing) {
-            throw new SdkError('flush_error', 'flush is already in progress');
-        }
-
-        $this->flushing = true;
+        $this->beginDelivery(ClientLifecycle::Flushing);
         try {
             return $this->flushInternal($transport);
         } finally {
-            $this->flushing = false;
+            $this->lifecycle = ClientLifecycle::Open;
         }
     }
 
@@ -396,18 +377,8 @@ final class LogBrewClient
      */
     public function shutdown(Transport $transport): TransportResponse
     {
-        if ($this->closed) {
-            throw new SdkError('shutdown_error', 'client is already shut down');
-        }
-        if ($this->closing) {
-            throw new SdkError('shutdown_error', 'client is shutting down');
-        }
-        if ($this->flushing) {
-            throw new SdkError('flush_error', 'flush is already in progress');
-        }
-
-        $this->closing = true;
-        $this->flushing = true;
+        $this->beginDelivery(ClientLifecycle::ShuttingDown);
+        $succeeded = false;
         try {
             try {
                 $response = $this->flushInternal($transport);
@@ -415,11 +386,29 @@ final class LogBrewClient
                 $this->saveClientReport(true);
             }
             $this->eventStore?->close();
-            $this->closed = true;
+            $succeeded = true;
             return $response;
         } finally {
-            $this->flushing = false;
-            $this->closing = false;
+            $this->lifecycle = $succeeded ? ClientLifecycle::Closed : ClientLifecycle::Open;
+        }
+    }
+
+    private function beginDelivery(ClientLifecycle $delivery): void
+    {
+        $this->rejectClosed();
+        if ($this->lifecycle === ClientLifecycle::Flushing) {
+            throw new SdkError('flush_error', 'flush is already in progress');
+        }
+        $this->lifecycle = $delivery;
+    }
+
+    private function rejectClosed(): void
+    {
+        if ($this->lifecycle === ClientLifecycle::Closed) {
+            throw new SdkError('shutdown_error', 'client is already shut down');
+        }
+        if ($this->lifecycle === ClientLifecycle::ShuttingDown) {
+            throw new SdkError('shutdown_error', 'client is shutting down');
         }
     }
 
@@ -432,12 +421,7 @@ final class LogBrewClient
         ?TelemetryContext $eventContext
     ): void
     {
-        if ($this->closed) {
-            throw new SdkError('shutdown_error', 'client is already shut down');
-        }
-        if ($this->closing) {
-            throw new SdkError('shutdown_error', 'client is shutting down');
-        }
+        $this->rejectClosed();
         self::requireNonEmpty('event id', $id);
         self::requireTimestamp($timestamp);
         $ambientContext = LogBrewTelemetry::currentContext();
@@ -539,7 +523,7 @@ final class LogBrewClient
         $indexes = [];
         $events = count($this->events);
         $bytes = $this->pendingEventBytes + $eventBytes;
-        for ($index = $this->retryBatchEvents; $index < count($this->events) && $this->overflows($events, $bytes); $index++) {
+        for ($index = $this->retryBatch->events ?? 0; $index < count($this->events) && $this->overflows($events, $bytes); $index++) {
             if (!self::isFatalEvent($this->events[$index])) {
                 $indexes[] = $index;
                 $events--;
@@ -637,16 +621,14 @@ final class LogBrewClient
         $batches = 0;
         $statusCode = 204;
 
-        $retryBatchBody = $this->retryBatchBody;
-        if ($retryBatchBody !== null) {
-            $this->stagePersistentBatch($this->retryBatchEvents, $retryBatchBody);
-            $response = $this->sendBatch($transport, $retryBatchBody);
-            $retryBatchEvents = $this->retryBatchEvents;
-            $this->acknowledge($retryBatchEvents);
-            $this->retryBatchBody = null;
-            $this->retryBatchEvents = 0;
-            $this->clearReportAfterAcknowledgement();
-            $remainingEvents -= $retryBatchEvents;
+        $retryBatch = $this->retryBatch;
+        if ($retryBatch !== null) {
+            $this->stagePersistentBatch($retryBatch->events, $retryBatch->body);
+            $response = $this->sendBatch($transport, $retryBatch->body);
+            $this->acknowledge($retryBatch->events);
+            $this->retryBatch = null;
+            $this->clearReportAfterAcknowledgement($retryBatch);
+            $remainingEvents -= $retryBatch->events;
             $attempts += $response->attempts;
             $batches++;
             $statusCode = $response->statusCode;
@@ -656,14 +638,12 @@ final class LogBrewClient
             $batch = $this->nextBatch(min($remainingEvents, $this->maxBatchEvents));
             $this->stagePersistentBatch($batch['events'], $batch['body']);
             // Record the batch before sending so a failed send retries it and fatal eviction skips it.
-            $this->retryBatchBody = $batch['body'];
-            $this->retryBatchEvents = $batch['events'];
-            $this->retryBatchCarriesReport = $batch['report'];
+            $retryBatch = new RetryBatch($batch['body'], $batch['events'], $batch['report']);
+            $this->retryBatch = $retryBatch;
             $response = $this->sendBatch($transport, $batch['body']);
             $this->acknowledge($batch['events']);
-            $this->retryBatchBody = null;
-            $this->retryBatchEvents = 0;
-            $this->clearReportAfterAcknowledgement();
+            $this->retryBatch = null;
+            $this->clearReportAfterAcknowledgement($retryBatch);
             $remainingEvents -= $batch['events'];
             $attempts += $response->attempts;
             $batches++;
@@ -747,12 +727,11 @@ final class LogBrewClient
         return $this->pendingReport['json'] ?? null;
     }
 
-    private function clearReportAfterAcknowledgement(): void
+    private function clearReportAfterAcknowledgement(RetryBatch $batch): void
     {
         // Drops recorded while the request was in flight stay unreported and get a new report ID.
-        if ($this->retryBatchCarriesReport) {
+        if ($batch->carriesReport) {
             $this->pendingReport = null;
-            $this->retryBatchCarriesReport = false;
             $this->saveClientReport(true);
         }
     }
@@ -811,8 +790,11 @@ final class LogBrewClient
                 'json' => json_encode(['report_id' => $id, 'dropped_events' => $drops], JSON_THROW_ON_ERROR),
                 'drops' => $drops,
             ];
-            $this->retryBatchCarriesReport = $this->retryBatchBody !== null
-                && str_contains($this->retryBatchBody, '"report_id":"' . $id . '"');
+            $retryBatch = $this->retryBatch;
+            if ($retryBatch !== null) {
+                $carriesReport = str_contains($retryBatch->body, '"report_id":"' . $id . '"');
+                $this->retryBatch = new RetryBatch($retryBatch->body, $retryBatch->events, $carriesReport);
+            }
         }
     }
 
@@ -878,8 +860,8 @@ final class LogBrewClient
             if ($expectedSequences !== $retry['sequences']) {
                 throw new SdkError('persistent_queue_error', 'persistent retry batch does not match the SDK queue');
             }
-            $this->retryBatchBody = $retry['body'];
-            $this->retryBatchEvents = $retryEvents;
+            $this->retryBatch = new RetryBatch($retry['body'], $retryEvents, false);
+
         }
         $this->loadClientReport($this->eventStore);
     }
