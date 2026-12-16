@@ -396,6 +396,13 @@ const App = defineComponent({
   }
 });
 
+const TypedOptionsApi = defineComponent({
+  name: "TypedOptionsApi",
+  render() {
+    return h("em", `${this.$logbrew.client.pendingEvents()}`);
+  }
+});
+
 const app = createSSRApp(App);
 app.use(createLogBrewVuePlugin({
   client,
@@ -406,7 +413,7 @@ async function render(): Promise<string> {
   return renderToString(app);
 }
 
-export { render };
+export { render, TypedOptionsApi };
 EOF
 
 cat > tsconfig.json <<'EOF'

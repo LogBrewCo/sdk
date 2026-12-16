@@ -731,7 +731,7 @@
       },
       "method": "Hono 5 app with the documented middleware, correlated request logging, request metrics, and request user; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-hono",
-      "inputs": "0df763d5125c957378e0d9dc25047b2549acc3432a1e40e0a353bd376fa70757"
+      "inputs": "c3a36f56352a9b8e67aa254b29cba9268b22cd716094663fea90f8e0e7011983"
     },
     "js/logbrew-js": {
       "share": 100.0,
@@ -950,7 +950,7 @@
       },
       "method": "Prisma 7 client on a local SQLite file through the better-sqlite3 driver adapter, instrumented with instrumentLogBrewPrismaClient inside an active Node trace with a request user and Prisma's info, warn, and error log events; two queries that succeed and one unique-constraint failure",
       "probe": "tools/capture-matrix/probes/js/logbrew-prisma",
-      "inputs": "da70eef0fe8f7ff5f8395ff06caa1390ba0848a9c6dc9ef733dc21e452d96f05"
+      "inputs": "e5fb26484ba377bb12f5e83f3122555a5f101573c8b3435fbebfc944919cd292"
     },
     "js/logbrew-react": {
       "share": 100.0,
@@ -1066,7 +1066,7 @@
       },
       "method": "Vue 3 app mounted under happy-dom with createLogBrewVuePlugin, which installs @logbrew/browser with its fetch transport, breadcrumbs, and request spans, plus $logbrew and console capture; one API call through window.fetch under tracePropagationTargets and a click handler that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-vue",
-      "inputs": "db23de81a4e5ef9141ffd6af295426db9786f1950d59df6fe8703f5eba26eff4"
+      "inputs": "126ed34c243c89db09589194749da4e4ffa877093b117369a544a23e98d0b1e0"
     },
     "kotlin/logbrew-kotlin": {
       "share": 100.0,

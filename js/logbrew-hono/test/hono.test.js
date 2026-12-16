@@ -3,12 +3,16 @@ import { HTTPException } from "hono/http-exception";
 import { Hono } from "hono";
 import { RecordingTransport } from "@logbrew/sdk";
 import assert from "node:assert/strict";
+import commonjsHono from "../index.cjs";
 import { defineHandler } from "hono/handler";
 import { logger } from "hono/logger";
 import { setLogBrewUser } from "@logbrew/node";
 import test from "node:test";
 
-/** @typedef {{ activeSpan: string | undefined, traceparent: string | undefined, tracestate: string | undefined }} ObservedTrace */
+/**
+ * @typedef {{ activeSpan: string | undefined, traceparent: string | undefined, tracestate: string | undefined }} ObservedTrace
+ * @typedef {{ readonly format: string, readonly logbrewHonoErrorHandler: typeof logbrewHonoErrorHandler, readonly logbrewHonoMiddleware: typeof logbrewHonoMiddleware }} Adapter
+ */
 
 const OK = 200;
 const NOT_FOUND = 404;
@@ -28,6 +32,12 @@ const IN_TRACEPARENT = `00-${TRACE_ID}-${PARENT_SPAN_ID}-01`;
 const OUT_TRACEPARENT = `00-${TRACE_ID}-${SPAN_ID}-01`;
 const TRACESTATE = "congo=t61rcWkgMzE,rojo=00f067aa0ba902b7";
 const KEY = "LOGBREW_SERVER_API_KEY";
+
+/** @type {readonly Adapter[]} */
+const adapters = [
+  { format: "esm", logbrewHonoErrorHandler, logbrewHonoMiddleware },
+  { format: "cjs", logbrewHonoErrorHandler: commonjsHono.logbrewHonoErrorHandler, logbrewHonoMiddleware: commonjsHono.logbrewHonoMiddleware }
+];
 
 /**
  * @param {unknown} value
@@ -70,16 +80,17 @@ function recordedOfType(transport, type) {
 }
 
 /**
+ * @param {Adapter} adapter
  * @returns {{ readonly app: Hono, readonly observed: ObservedTrace, readonly transport: RecordingTransport }}
  */
-function createTracedApp() {
+function createTracedApp(adapter) {
   const transport = RecordingTransport.alwaysAccept();
   let tick = ZERO;
   const times = [START_MS, END_MS];
   /** @type {ObservedTrace} */
   const observed = { activeSpan: undefined, traceparent: undefined, tracestate: undefined };
   const app = new Hono();
-  app.use("*", logbrewHonoMiddleware({ captureRequestLogs: true, captureRequestMetrics: true, now: () => "2026-06-02T10:00:06.025Z", nowMs: () => { const value = times[tick] ?? END_MS; tick += ONE; return value; }, serverApiKey: KEY, spanIdFactory: () => SPAN_ID, transport }));
+  app.use("*", adapter.logbrewHonoMiddleware({ captureRequestLogs: true, captureRequestMetrics: true, now: () => "2026-06-02T10:00:06.025Z", nowMs: () => { const value = times[tick] ?? END_MS; tick += ONE; return value; }, serverApiKey: KEY, spanIdFactory: () => SPAN_ID, transport }));
   const api = new Hono();
   api.get("/orders/:orderId", defineHandler(async (context) => {
     await Promise.resolve();
@@ -112,13 +123,14 @@ function assertTracedTelemetry(transport) {
 }
 
 /**
+ * @param {Adapter} adapter
  * @returns {{ readonly app: Hono, readonly transport: RecordingTransport }}
  */
-function createErrorApp() {
+function createErrorApp(adapter) {
   const transport = RecordingTransport.alwaysAccept();
   const app = new Hono();
-  app.use("*", logbrewHonoMiddleware({ serverApiKey: KEY, spanIdFactory: () => SPAN_ID, transport }));
-  app.onError(logbrewHonoErrorHandler({ fallback: (thrown, context) => context.json({ failed: thrown.message }, SERVER_ERROR), serverApiKey: KEY, transport }));
+  app.use("*", adapter.logbrewHonoMiddleware({ serverApiKey: KEY, spanIdFactory: () => SPAN_ID, transport }));
+  app.onError(adapter.logbrewHonoErrorHandler({ fallback: (thrown, context) => context.json({ failed: thrown.message }, SERVER_ERROR), serverApiKey: KEY, transport }));
   app.get("/checkout/:cartId", (context) => { context.get("logbrew")?.log("charging card", { level: "warn" }); throw new Error("gateway timeout"); });
   app.get("/non-error/:id", () => { throw "upstream string fault"; });
   return { app, transport };
@@ -139,26 +151,28 @@ function createClientErrorApp(captureClientErrors) {
   return { app, forwarded, transport };
 }
 
-void test("captures route-template spans, sub-apps, defineHandler, W3C traceparent/tracestate, correlated logs, metrics, campaign source, and user", async () => {
-  const { app, observed, transport } = createTracedApp();
-  const response = await app.request("https://shop.example.com/api/orders/ord-99?utm_source=newsletter&utm_medium=email&utm_campaign=launch&session=private-value", { headers: { referer: "https://forum.example.org/post/12", traceparent: IN_TRACEPARENT, tracestate: TRACESTATE } });
-  assert.equal(response.status === OK && response.headers.get("traceparent") === OUT_TRACEPARENT && response.headers.get("tracestate") === TRACESTATE, true);
-  assert.deepEqual(await response.json(), { ok: true, orderId: "ord-99" });
-  assert.deepEqual(observed, { activeSpan: SPAN_ID, traceparent: OUT_TRACEPARENT, tracestate: TRACESTATE });
-  assertTracedTelemetry(transport);
-});
+for (const adapter of adapters) {
+  void test(`${adapter.format}: captures route-template spans, sub-apps, defineHandler, W3C traceparent/tracestate, correlated logs, metrics, campaign source, and user`, async () => {
+    const { app, observed, transport } = createTracedApp(adapter);
+    const response = await app.request("https://shop.example.com/api/orders/ord-99?utm_source=newsletter&utm_medium=email&utm_campaign=launch&session=private-value", { headers: { referer: "https://forum.example.org/post/12", traceparent: IN_TRACEPARENT, tracestate: TRACESTATE } });
+    assert.equal(response.status === OK && response.headers.get("traceparent") === OUT_TRACEPARENT && response.headers.get("tracestate") === TRACESTATE, true);
+    assert.deepEqual(await response.json(), { ok: true, orderId: "ord-99" });
+    assert.deepEqual(observed, { activeSpan: SPAN_ID, traceparent: OUT_TRACEPARENT, tracestate: TRACESTATE });
+    assertTracedTelemetry(transport);
+  });
 
-void test("captures unhandled Error and non-Error throws via Hono v5 onError, attaches breadcrumbs, and deduplicates with logbrewHonoErrorHandler", async () => {
-  const { app, transport } = createErrorApp();
-  const first = await app.request("http://localhost/checkout/cart-77", { headers: { traceparent: IN_TRACEPARENT } });
-  const second = await app.request("http://localhost/non-error/item-2");
-  const issues = recordedOfType(transport, "issue");
-  const [span] = recordedOfType(transport, "span");
-  assert.equal(first.status === SERVER_ERROR && second.status === SERVER_ERROR && first.headers.get("traceparent") === OUT_TRACEPARENT, true);
-  assert.equal(issues.length === TWO && readPath(issues[ZERO], ["attributes", "title"]) === "GET /checkout/:cartId failed" && readPath(issues[ONE], ["attributes", "title"]) === "GET /non-error/:id failed", true);
-  assert.equal(readPath(issues[ZERO], ["attributes", "exception", "mechanism", "type"]) === "hono.onError" && readPath(issues[ZERO], ["attributes", "exception", "mechanism", "handled"]) === false && readPath(span, ["attributes", "status"]) === "error", true);
-  assert.equal(isList(readPath(issues[ZERO], ["attributes", "stackFrames"])) && isList(readPath(issues[ZERO], ["attributes", "breadcrumbs"])), true);
-});
+  void test(`${adapter.format}: captures unhandled Error and non-Error throws via Hono v5 onError, attaches breadcrumbs, and deduplicates with logbrewHonoErrorHandler`, async () => {
+    const { app, transport } = createErrorApp(adapter);
+    const first = await app.request("http://localhost/checkout/cart-77", { headers: { traceparent: IN_TRACEPARENT } });
+    const second = await app.request("http://localhost/non-error/item-2");
+    const issues = recordedOfType(transport, "issue");
+    const [span] = recordedOfType(transport, "span");
+    assert.equal(first.status === SERVER_ERROR && second.status === SERVER_ERROR && first.headers.get("traceparent") === OUT_TRACEPARENT, true);
+    assert.equal(issues.length === TWO && readPath(issues[ZERO], ["attributes", "title"]) === "GET /checkout/:cartId failed" && readPath(issues[ONE], ["attributes", "title"]) === "GET /non-error/:id failed", true);
+    assert.equal(readPath(issues[ZERO], ["attributes", "exception", "mechanism", "type"]) === "hono.onError" && readPath(issues[ZERO], ["attributes", "exception", "mechanism", "handled"]) === false && readPath(span, ["attributes", "status"]) === "error", true);
+    assert.equal(isList(readPath(issues[ZERO], ["attributes", "stackFrames"])) && isList(readPath(issues[ZERO], ["attributes", "breadcrumbs"])), true);
+  });
+}
 
 void test("skips 4xx HTTPException by default, captures when captureClientErrors is true, and integrates with hono/logger", async () => {
   const defaultCase = createClientErrorApp(false);
