@@ -505,8 +505,13 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 	if manifest["module"] != nil {
 		check.equal(location, "module", manifest["module"], "./index.js")
 	}
-	check.equal(location, "types", manifest["types"], "./index.d.ts")
 	files := stringSet(manifest["files"])
+	// A package that publishes to JSR keeps its type augmentations out of index.d.ts; npm.d.ts adds them for npm.
+	importTypes := "./index.d.ts"
+	if slices.Contains(files, "npm.d.ts") {
+		importTypes = "./npm.d.ts"
+	}
+	check.equal(location, "types", manifest["types"], importTypes)
 	required := []string{"README.md", "examples", "index.js", "index.cjs", "index.d.ts", "index.d.cts"}
 	exports := []string{}
 	switch name {
@@ -535,7 +540,7 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 			"./release-artifacts.js")
 	}
 	for _, export := range exports {
-		check.jsExport(location, manifest, "./"+export, export, ".d.cts")
+		check.jsExport(location, manifest, "./"+export, "./"+export+".d.ts", ".d.cts")
 	}
 	if name == "@logbrew/react-native" {
 		const diagnostics = "./apple-native-diagnostics"
@@ -544,7 +549,7 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 				field(manifest, "exports", diagnostics, "react-native", member),
 				diagnostics+map[string]string{"types": ".d.ts", "default": ".js"}[member])
 		}
-		check.jsExport(location, manifest, "./expo", "expo", ".d.ts")
+		check.jsExport(location, manifest, "./expo", "./expo.d.ts", ".d.ts")
 		check.equal(location, "peerDependencies.expo", field(manifest, "peerDependencies", "expo"), ">=49")
 		check.equal(location, "peerDependenciesMeta.expo.optional",
 			field(manifest, "peerDependenciesMeta", "expo", "optional"), true)
@@ -557,24 +562,28 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 		core, _ := check.readJSON("js/logbrew-js/package.json")["version"].(string)
 		check.require(caretAllows(peer, core), location+": peerDependencies.@logbrew/sdk must allow @logbrew/sdk "+core)
 	}
-	check.jsExport(location, manifest, ".", "index", ".d.cts")
+	check.jsExport(location, manifest, ".", importTypes, ".d.cts")
 }
 
 // jsExport requires the import and require conditions of one export to point
 // at ./<base>.d.ts, ./<base>.js, ./<base><requireTypes>, and ./<base>.cjs.
-func (check *metadataCheck) jsExport(location string, manifest map[string]any, name, base, requireTypes string) {
+func (check *metadataCheck) jsExport(location string, manifest map[string]any, name, importTypes, requireTypes string) {
 	entry, ok := field(manifest, "exports", name).(map[string]any)
 	label := "exports[" + pyRepr(name) + "]"
 	check.require(ok, location+": "+label+" must be an object")
 	if !ok {
 		return
 	}
+	base := "./" + strings.TrimPrefix(name, "./")
+	if name == "." {
+		base = "./index"
+	}
 	for _, condition := range [][3]string{
-		{"import", "types", ".d.ts"}, {"import", "default", ".js"},
-		{"require", "types", requireTypes}, {"require", "default", ".cjs"},
+		{"import", "types", importTypes}, {"import", "default", base + ".js"},
+		{"require", "types", base + requireTypes}, {"require", "default", base + ".cjs"},
 	} {
 		check.equal(location, label+"."+condition[0]+"."+condition[1], field(entry, condition[0], condition[1]),
-			"./"+base+condition[2])
+			condition[2])
 	}
 }
 
