@@ -38,6 +38,7 @@ const MAX_BREADCRUMB_MESSAGE_LENGTH = 512;
  * }} LoggerState
  * @typedef {{
  *   readonly client: LogBrewClient,
+ *   readonly forward: (method: keyof LogBrewNestBaseLogger, args: readonly unknown[]) => boolean,
  *   readonly idFactory: NonNullable<LogBrewNestLoggerOptions["idFactory"]>,
  *   readonly logger: string,
  *   readonly now: () => string,
@@ -118,6 +119,26 @@ function forwardLoggerCall(baseLogger, method, args) {
   if (typeof target === "function") {
     Reflect.apply(target, baseLogger, args);
   }
+}
+
+/**
+ * @param {Readonly<LogBrewNestBaseLogger> | undefined} baseLogger
+ * @returns {LoggerRuntime["forward"]}
+ */
+function createForwarder(baseLogger) {
+  let forwarding = false;
+  return (method, args) => {
+    if (forwarding) {
+      return false;
+    }
+    forwarding = true;
+    try {
+      forwardLoggerCall(baseLogger, method, args);
+    } finally {
+      forwarding = false;
+    }
+    return true;
+  };
 }
 
 /**
@@ -232,6 +253,19 @@ function capture(runtime, entry) {
 
 /**
  * @param {LoggerRuntime} runtime
+ * @param {keyof LogBrewNestBaseLogger} method
+ * @param {readonly unknown[]} args
+ * @param {LoggerEntry} [entry]
+ * @returns {void}
+ */
+function handleLoggerCall(runtime, method, args, entry) {
+  if (runtime.forward(method, args) && entry !== undefined) {
+    capture(runtime, entry);
+  }
+}
+
+/**
+ * @param {LoggerRuntime} runtime
  * @returns {Pick<LogBrewNestLogger, "flush" | "shutdown">}
  */
 function createDeliveryMethods(runtime) {
@@ -254,10 +288,10 @@ function createDeliveryMethods(runtime) {
  */
 function createNestLogger(options, client) {
   const transport = options.transport ?? createNodeFetchTransport(options);
-  const { baseLogger } = options;
   /** @type {LoggerRuntime} */
   const runtime = {
     client,
+    forward: createForwarder(options.baseLogger),
     idFactory: typeof options.idFactory === "function" ? options.idFactory : defaultLoggerEventId,
     logger: options.logger ?? "nestjs",
     now: typeof options.now === "function" ? options.now : () => new Date().toISOString(),
@@ -270,31 +304,25 @@ function createNestLogger(options, client) {
     transport,
     ...createDeliveryMethods(runtime),
     debug: (message, context) => {
-      forwardLoggerCall(baseLogger, "debug", [message, context]);
-      capture(runtime, { context, level: "info", message });
+      handleLoggerCall(runtime, "debug", [message, context], { context, level: "info", message });
     },
     error: (message, stack, context) => {
-      forwardLoggerCall(baseLogger, "error", [message, stack, context]);
-      capture(runtime, { context, level: "error", message });
+      handleLoggerCall(runtime, "error", [message, stack, context], { context, level: "error", message });
     },
     fatal: (message, stack, context) => {
-      forwardLoggerCall(baseLogger, "fatal", [message, stack, context]);
-      capture(runtime, { context, level: "critical", message });
+      handleLoggerCall(runtime, "fatal", [message, stack, context], { context, level: "critical", message });
     },
     log: (message, context) => {
-      forwardLoggerCall(baseLogger, "log", [message, context]);
-      capture(runtime, { context, level: "info", message });
+      handleLoggerCall(runtime, "log", [message, context], { context, level: "info", message });
     },
     setLogLevels: (levels) => {
-      forwardLoggerCall(baseLogger, "setLogLevels", [levels]);
+      handleLoggerCall(runtime, "setLogLevels", [levels]);
     },
     verbose: (message, context) => {
-      forwardLoggerCall(baseLogger, "verbose", [message, context]);
-      capture(runtime, { context, level: "info", message });
+      handleLoggerCall(runtime, "verbose", [message, context], { context, level: "info", message });
     },
     warn: (message, context) => {
-      forwardLoggerCall(baseLogger, "warn", [message, context]);
-      capture(runtime, { context, level: "warning", message });
+      handleLoggerCall(runtime, "warn", [message, context], { context, level: "warning", message });
     }
   };
 }

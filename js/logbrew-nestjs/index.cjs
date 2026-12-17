@@ -49,9 +49,11 @@ const rxjs = require("rxjs");
  */
 
 const DEFAULT_SDK_NAME = "logbrew-nestjs";
-const DEFAULT_SDK_VERSION = "0.1.18";
+const DEFAULT_SDK_VERSION = "0.1.19";
 const DEFAULT_MAX_RETRIES = 2;
 const MIN_DURATION_MS = 0;
+/** @type {WeakMap<object, LogBrewTraceContext>} */
+const middlewareTraces = new WeakMap();
 
 /**
  * @param {CreateLogBrewNestClientConfig} [config]
@@ -238,35 +240,29 @@ async function captureRequestFinish(options, intercepted) {
  * @param {LogBrewNestOptions} options
  * @param {InterceptedRequest} intercepted
  * @param {unknown} error
- * @returns {Promise<void>}
+ * @returns {void}
  */
-async function captureRequestError(options, intercepted, error) {
-  const { client, executionContext, request, response, shutdownClient, transport } = intercepted;
-  const runtime = { client, executionContext, request, response, trace: intercepted.trace };
-  const event =
-    typeof options.errorEvent === "function"
-      ? options.errorEvent(error, runtime)
-      : createErrorEvent(error, request, { now: options.now, trace: runtime.trace });
+function recordRequestIssue(options, intercepted, error) {
+  const { client, executionContext, request, response, trace } = intercepted;
+  const runtime = { client, executionContext, request, response, trace };
   try {
+    const event =
+      typeof options.errorEvent === "function"
+        ? options.errorEvent(error, runtime)
+        : createErrorEvent(error, request, { now: options.now, trace });
     client.issue(event.id, event.timestamp, event.attributes);
     markReportedError(error);
-    await notifyFlush(options, await flushCapturedClient(client, transport, shutdownClient), runtime);
   } catch (captureError) {
-    await notifyFailure(options, captureError, runtime);
+    void notifyFailure(options, captureError, runtime);
   }
 }
 
 /**
  * @param {LogBrewNestOptions} options
- * @param {TimedRequest} intercepted
- * @returns {void}
+ * @returns {boolean}
  */
-function captureAfterResponse(options, intercepted) {
-  if (options.captureRequests !== false || options.captureRequestMetrics === true) {
-    intercepted.response.once("close", () => {
-      void captureRequestFinish(options, intercepted);
-    });
-  }
+function capturesFinishedRequests(options) {
+  return options.captureRequests !== false || options.captureRequestMetrics === true;
 }
 
 /**
@@ -276,10 +272,16 @@ function captureAfterResponse(options, intercepted) {
  */
 function captureAndRethrow(options, intercepted) {
   return (error) => {
-    if (options.captureClientErrors !== true && isClientError(error)) {
-      captureAfterResponse(options, intercepted);
-    } else {
-      void captureRequestError(options, intercepted, error);
+    const reportsIssue = options.captureClientErrors === true || !isClientError(error);
+    if (reportsIssue) {
+      recordRequestIssue(options, intercepted, error);
+    }
+    if (reportsIssue || capturesFinishedRequests(options)) {
+      intercepted.response.once("close", () => {
+        runWithLogBrewTrace(intercepted.trace, () => {
+          void captureRequestFinish(options, intercepted);
+        });
+      });
     }
     return rxjs.throwError(() => error);
   };
@@ -299,7 +301,7 @@ function interceptRequest(options, defaultTransport, executionContext) {
   const response = http.getResponse();
   const client = resolveClient(options, { executionContext, request, response });
   const transport = resolveTransport(options, { client, executionContext, request, response }, defaultTransport);
-  const trace = createRequestTraceContext(request, response, options);
+  const trace = middlewareTraces.get(request) ?? createRequestTraceContext(request, response, options);
   return { client, executionContext, request, response, shutdownClient: !options.client, trace, transport };
 }
 
@@ -335,7 +337,7 @@ function handleWithCapture(options, intercepted, next) {
   return next.handle().pipe(
     rxjs.tap({
       complete: () => {
-        if (options.captureRequests !== false || options.captureRequestMetrics === true) {
+        if (capturesFinishedRequests(options)) {
           void captureRequestFinish(options, intercepted);
         }
       }
@@ -354,6 +356,18 @@ class LogBrewInterceptor {
     this.options = options;
     /** @readonly */
     this.defaultTransport = options.transport === undefined ? createNodeFetchTransport(options) : undefined;
+    /**
+     * @readonly
+     * @param {Request} request
+     * @param {Response} response
+     * @param {() => void} next
+     * @returns {void}
+     */
+    this.middleware = (request, response, next) => {
+      const trace = createRequestTraceContext(request, response, options);
+      middlewareTraces.set(request, trace);
+      runWithLogBrewTrace(trace, next);
+    };
   }
 
   /**
