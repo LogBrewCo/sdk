@@ -174,7 +174,12 @@ class ProcessErrorCaptureInstallTests(unittest.TestCase):
         self.assertEqual(len(failures), 1)
 
     def test_invalid_configuration_is_rejected(self) -> None:
-        for kwargs in ({"flush_timeout_seconds": 31}, {"flush_timeout_seconds": True}, {"transport": object()}):
+        invalid_cases: tuple[dict[str, Any], ...] = (
+            {"flush_timeout_seconds": 31},
+            {"flush_timeout_seconds": True},
+            {"transport": object()},
+        )
+        for kwargs in invalid_cases:
             with self.subTest(kwargs=kwargs), self.assertRaises(SdkError):
                 install_process_error_capture(self.client(), **kwargs)
         with self.assertRaises(SdkError):

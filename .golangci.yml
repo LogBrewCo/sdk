@@ -1,0 +1,75 @@
+version: "2"
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - copyloopvar
+    - errcheck
+    - errorlint
+    - exhaustive
+    - gosec
+    - govet
+    - ineffassign
+    - nilerr
+    - nilnil
+    - noctx
+    - staticcheck
+    - unconvert
+    - unused
+  settings:
+    exhaustive:
+      default-signifies-exhaustive: true
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+        - inline
+        - shadow
+    staticcheck:
+      checks:
+        - all
+        - -ST*
+        - -QF*
+  exclusions:
+    rules:
+      # Example fixtures, test inputs, and environment-variable or header name constants.
+      - path: (_test\.go|examples/|go/logbrew/logbrew\.go|tools/toolchain-probe/native_upload\.go)
+        linters: [gosec]
+        text: "G101:"
+      # CLI verification tools and tests invoke git, go, bun, and test binaries by design.
+      - path: (_test\.go|tools/toolchain-probe/)
+        linters: [gosec]
+        text: "(G204|G702):"
+      # CLI verification tools and persistence storage operate on configured file paths.
+      - path: (_test\.go|tools/|go/logbrew/persistence)
+        linters: [gosec]
+        text: "(G301|G302|G304|G306|G703):"
+      # HTTP transport and registry verifiers send requests to configured endpoints.
+      - path: (go/logbrew/logbrew\.go|tools/toolchain-probe/release_registry_checks\.go)
+        linters: [gosec]
+        text: "G704:"
+      # Retry jitter uses non-cryptographic randomness; npm shasums and UUIDv5 require SHA-1.
+      - path: go/logbrew/delivery\.go
+        linters: [gosec]
+        text: "G404:"
+      - path: tools/toolchain-probe/(js_artifacts|release_registry_checks|release_checks_test)\.go
+        linters: [gosec]
+        text: "(G401|G505):"
+      # Bounds-checked binary header and stat conversions and slice windows in storage/archive parsers.
+      - path: (go/logbrew/|tools/toolchain-probe/)
+        linters: [gosec]
+        text: "(G115|G602):"
+      # filepath.WalkDir callbacks skip unreadable entries and JSON validator returns error text tuple.
+      - path: tools/toolchain-probe/(confidentiality_scan|generated_artifacts|js_artifacts|markdown_links|release_plan)\.go
+        linters: [nilerr]
+      # Optional config/context helpers and not-found registry lookups intentionally return (nil, nil).
+      - path: (go/logbrew/(delivery|telemetry_context)|tools/toolchain-probe/(release_registry_checks|release_versions|sdist))\.go
+        linters: [nilnil]
+      # syscall.Stat_t integer field widths differ between Darwin and Linux.
+      - path: go/logbrew/persistence_files_unix\.go
+        linters: [unconvert]

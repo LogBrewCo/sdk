@@ -24,6 +24,7 @@ from logbrew_sdk import (
     TransportError,
     TransportResponse,
 )
+from logbrew_sdk._event_queue import MemoryEventQueue
 from logbrew_sdk._automatic_delivery import (
     MAX_HEALTH_COUNTER,
     _pause_probe_delay_seconds,
@@ -83,7 +84,7 @@ class UnexpectedFailureTransport:
         raise RuntimeError("private callback detail")
 
 
-class AcknowledgeThenFailQueue:
+class AcknowledgeThenFailQueue(MemoryEventQueue):
     def __init__(self, delegate: Any) -> None:
         self._delegate = delegate
         self._failed = False

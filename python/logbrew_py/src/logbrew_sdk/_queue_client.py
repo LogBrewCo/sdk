@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -380,7 +380,7 @@ def _queue_span_request(
 
 
 @contextmanager
-def _capture_queue_span(request: _QueueSpanRequest) -> Iterator[None]:
+def _capture_queue_span(request: _QueueSpanRequest) -> Generator[None, None, None]:
     with use_logbrew_trace(request.trace):
         try:
             yield

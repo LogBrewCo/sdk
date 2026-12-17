@@ -3,6 +3,7 @@ package logbrew
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -739,8 +740,8 @@ func persistenceEvent(id string) Event {
 
 func assertSDKErrorCode(t *testing.T, err error, code string) {
 	t.Helper()
-	typed, ok := err.(*SdkError)
-	if !ok || typed.Code != code {
+	var typed *SdkError
+	if !errors.As(err, &typed) || typed.Code != code {
 		t.Fatalf("expected %s, got %T %v", code, err, err)
 	}
 }

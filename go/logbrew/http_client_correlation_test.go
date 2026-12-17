@@ -81,6 +81,9 @@ func TestHTTPClientCorrelationRequiresValidParentForLiteralPassThrough(t *testin
 			request.Header.Set("traceparent", "caller-owned")
 
 			got, gotErr := transport.RoundTrip(request)
+			if got != nil && got.Body != nil {
+				defer func() { _ = got.Body.Close() }()
+			}
 			if gotErr != nil || got != response {
 				t.Fatalf("literal pass-through changed result: response=%#v error=%v", got, gotErr)
 			}
@@ -159,6 +162,9 @@ func TestHTTPClientCorrelationCreatesExactChildAndPreservesCaller(t *testing.T) 
 	}
 
 	got, gotErr := transport.RoundTrip(request)
+	if got != nil && got.Body != nil {
+		defer func() { _ = got.Body.Close() }()
+	}
 	if gotErr != nil || got != response {
 		t.Fatalf("RoundTrip changed app result: response=%#v error=%v", got, gotErr)
 	}
@@ -232,6 +238,9 @@ func TestHTTPClientCorrelationSetupFailureIsAdvisory(t *testing.T) {
 	}
 
 	got, gotErr := transport.RoundTrip(request)
+	if got != nil && got.Body != nil {
+		defer func() { _ = got.Body.Close() }()
+	}
 	if gotErr != nil || got != response || received != request || baseCalls.Load() != 1 {
 		t.Fatalf("advisory setup failure changed app send: response=%#v error=%v request=%p received=%p calls=%d", got, gotErr, request, received, baseCalls.Load())
 	}
@@ -264,7 +273,7 @@ func TestHTTPClientCorrelationSetupFailureIsAdvisory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer okResponse.Body.Close()
+	defer func() { _ = okResponse.Body.Close() }()
 	if okResponse.StatusCode != http.StatusNoContent {
 		t.Fatalf("unexpected response status: %d", okResponse.StatusCode)
 	}
@@ -320,7 +329,10 @@ func TestHTTPClientCorrelationPreservesErrorAndCancellationIdentity(t *testing.T
 				t.Fatal(err)
 			}
 			response, gotErr := transport.RoundTrip(mustHTTPClientRequest(t, http.MethodDelete, "https://api.example.test/private", httpClientTestParentID))
-			if response != nil || gotErr != test.err {
+			if response != nil && response.Body != nil {
+				defer func() { _ = response.Body.Close() }()
+			}
+			if response != nil || !errors.Is(gotErr, test.err) {
 				t.Fatalf("transport identity changed: response=%#v error=%v", response, gotErr)
 			}
 			metadata := previewHTTPClientSpans(t, client)[0].Attributes["metadata"].(map[string]any)
@@ -356,7 +368,7 @@ func TestHTTPClientCorrelationPreservesErrorAndCancellationIdentity(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	assertText(t, previewHTTPClientPayload(t, statusClient), []string{`"status": "error"`, `"statusCode": 429`}, []string{"debug=true", "quota exceeded"})
 }
 

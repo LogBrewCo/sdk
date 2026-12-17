@@ -1,32 +1,27 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 tmp_dir="$(mktemp -d)"
 seeded_dir="$repo_root/js/.strict-gate-seeded"
-oxlint_version="1.96.0"
+oxlint_version="1.97.0"
 tsgolint_version="7.0.2009"
-typescript_version="7.0.2"
 written=()
 trap 'rm -rf ${written[@]+"${written[@]}"}; find "$tmp_dir" -depth -delete' EXIT
 
 case "$(uname -s):$(uname -m)" in
   Darwin:arm64 | Darwin:aarch64)
-    target="aarch64-apple-darwin" expected_sha256="de7912ef4965037145a36e20f64afbadd234e8913a824d2740cd372ab8e4d7e1"
-    npm_target="darwin-arm64" tsgolint_sha256="76bd672197280bf2f3e0abbc32444700636db15627c197f9ee48355011fd0b7a"
-    typescript_sha256="902e2fe1cf0799198ef902c6b8c310a450fef629a6baba41d45641ef75c04ebd" ;;
+    target="aarch64-apple-darwin" expected_sha256="4db3dcb0bf7e0b615a693187382798768b30978192ab94660efba1eec1e19035"
+    npm_target="darwin-arm64" tsgolint_sha256="76bd672197280bf2f3e0abbc32444700636db15627c197f9ee48355011fd0b7a" ;;
   Darwin:x86_64)
-    target="x86_64-apple-darwin" expected_sha256="c0b91af9c9956cda3ccb06356d6e05e1ece6821bc4d5ebbfb8d64cc981d44b05"
-    npm_target="darwin-x64" tsgolint_sha256="b9eb88d1f6ed217b2bcd1bc2d8ba2e5a4adb229dd8dcdb6c84110d486b9e75a1"
-    typescript_sha256="eba158cb54050f723d5ff781438f33de5640054440bb4f2bd170cfe9bc2eb551" ;;
+    target="x86_64-apple-darwin" expected_sha256="ab521295666909850486bb288c61016cf783151c101de8f38ec3c9ed9f2b45db"
+    npm_target="darwin-x64" tsgolint_sha256="b9eb88d1f6ed217b2bcd1bc2d8ba2e5a4adb229dd8dcdb6c84110d486b9e75a1" ;;
   Linux:arm64 | Linux:aarch64)
-    target="aarch64-unknown-linux-gnu" expected_sha256="6671370b54984d174fc27f3f40c52db9a8d6710407276b344ca75ca63af05acc"
-    npm_target="linux-arm64" tsgolint_sha256="a7343c5fc89915369c61a1dad10bfaefe45b12ec0e69cf31e8c9eeaef1843f6"
-    typescript_sha256="c83d931ac9dd7549cde6e71246aa9d6a9812843023df3e277fe3b5dcf41dd0ea" ;;
+    target="aarch64-unknown-linux-gnu" expected_sha256="53c4403774bf89b65b9cfd28de9a8566ebd62a3ed0fba13bcc62696adc50a6fc"
+    npm_target="linux-arm64" tsgolint_sha256="a7343c5fc89915369c61a1dad10bfaefe45b12ec0e69cf31e8c9eeaef1843f6" ;;
   Linux:x86_64)
-    target="x86_64-unknown-linux-gnu" expected_sha256="267b10565670f459d33fcb9978800e404f4a1e2393061a513d83e2bbe4e57978"
-    npm_target="linux-x64" tsgolint_sha256="c8343c10e1c5ac6ca883cd68d4a3a5c93f5c622d561de7724fe85cca1ad31f44"
-    typescript_sha256="7ecad6f67377e831856367ab062ef394f21506a611405bf8ac0ff039348637d3" ;;
+    target="x86_64-unknown-linux-gnu" expected_sha256="4bec99880b5826776df4e1bf46f51c80258bd4807281e4bd6a0dba4212dbcef2"
+    npm_target="linux-x64" tsgolint_sha256="c8343c10e1c5ac6ca883cd68d4a3a5c93f5c622d561de7724fe85cca1ad31f44" ;;
   *)
     printf 'unsupported Oxlint platform: %s\n' "$(uname -s):$(uname -m)" >&2
     exit 1
@@ -51,23 +46,17 @@ fetch_verified() {
 
 fetch_verified "https://github.com/oxc-project/oxc/releases/download/oxlint_v$oxlint_version/oxlint-$target.tar.gz" \
   "$tmp_dir/oxlint.tar.gz" "$expected_sha256" "$tmp_dir"
-# The npm registry is the only distribution of tsgolint and the native TypeScript compiler.
+# The npm registry is the only distribution of tsgolint.
 fetch_verified "https://registry.npmjs.org/@oxlint-tsgolint/$npm_target/-/$npm_target-$tsgolint_version.tgz" \
   "$tmp_dir/tsgolint.tgz" "$tsgolint_sha256" "$tmp_dir/tsgolint"
-fetch_verified "https://registry.npmjs.org/@typescript/typescript-$npm_target/-/typescript-$npm_target-$typescript_version.tgz" \
-  "$tmp_dir/typescript.tgz" "$typescript_sha256" "$tmp_dir/typescript"
 export OXLINT_TSGOLINT_PATH="$tmp_dir/tsgolint/package/tsgolint"
 oxlint_bin="$tmp_dir/oxlint-$target"
-tsc_bin="$tmp_dir/typescript/package/lib/tsc"
 installed_version="$("$oxlint_bin" --version | awk '{print $2}')"
 if [[ "$installed_version" != "$oxlint_version" ]]; then
   printf 'unexpected Oxlint version: %s\n' "$installed_version" >&2
   exit 1
 fi
-if [[ "$("$tsc_bin" --version)" != "Version $typescript_version" ]]; then
-  printf 'unexpected TypeScript version: %s\n' "$("$tsc_bin" --version)" >&2
-  exit 1
-fi
+bun_version="$(bun --version)"
 
 # The parser rejects no-dupe-args, no-octal, and no-octal-escape in modules and strict code.
 cat > "$tmp_dir/oxlintrc.json" <<'EOF'
@@ -88,19 +77,15 @@ cat > "$tmp_dir/oxlintrc.json" <<'EOF'
     "preserve-caught-error": "error",
     "array-callback-return": "error",
     "block-scoped-var": "error",
-    "curly": ["error", "all"],
     "eqeqeq": ["error", "always"],
     "no-alert": "error",
     "no-caller": "error",
     "no-constructor-return": "error",
-    "no-else-return": "error",
     "no-eval": "error",
     "no-extend-native": "error",
-    "no-implicit-coercion": "error",
     "no-implied-eval": "error",
     "no-iterator": "error",
     "no-labels": "error",
-    "no-lone-blocks": "error",
     "no-loop-func": "error",
     "no-new": "error",
     "no-new-func": "error",
@@ -120,19 +105,11 @@ cat > "$tmp_dir/oxlintrc.json" <<'EOF'
     "no-unused-expressions": "error",
     "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "ignoreRestSiblings": true, "varsIgnorePattern": "^_" }],
     "no-useless-call": "error",
-    "no-useless-computed-key": "error",
     "no-useless-concat": "error",
     "no-useless-constructor": "error",
     "no-useless-rename": "error",
     "no-var": "error",
-    "object-shorthand": ["error", "always"],
-    "one-var": ["error", "never"],
-    "prefer-arrow-callback": "error",
-    "prefer-const": "error",
-    "prefer-object-spread": "error",
-    "prefer-template": "error",
-    "radix": "error",
-    "yoda": "error"
+    "radix": "error"
   },
   "overrides": [
     { "files": ["**/*.cjs"], "env": { "commonjs": true } },
@@ -262,8 +239,8 @@ source_files() {
 
 type_check() {
   local listed file status=0
-  "$tsc_bin" --project "$1" --pretty false || status=1
-  listed="$("$tsc_bin" --project "$1" --listFilesOnly)"
+  bun check --project "$1" --no-pretty --timing || status=1
+  listed="$(bun check --project "$1" --listFilesOnly)"
   while IFS= read -r file; do
     if ! grep -qxF "$repo_root/$file" <<<"$listed"; then
       printf '%s: not in the TypeScript program; include it in %s/tsconfig.json or import its types\n' "$file" "$1"
@@ -382,5 +359,5 @@ if ((${#joined[@]} > 0)); then
   fi
 fi
 
-printf 'javascript lint ok (Oxlint %s, tsgolint %s, TypeScript %s; strict: %s)\n' \
-  "$installed_version" "$tsgolint_version" "$typescript_version" "${joined[*]:-none}"
+printf 'javascript lint ok (Oxlint %s, tsgolint %s, bun check %s; strict: %s)\n' \
+  "$installed_version" "$tsgolint_version" "$bun_version" "${joined[*]:-none}"

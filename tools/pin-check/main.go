@@ -83,13 +83,13 @@ func run(root string, stdout, stderr io.Writer) (int, error) {
 	}
 	sort.Strings(problems)
 	for _, problem := range problems {
-		fmt.Fprintln(stderr, "pin-check:", problem)
+		_, _ = fmt.Fprintln(stderr, "pin-check:", problem)
 	}
 	if len(problems) > 0 {
-		fmt.Fprintf(stderr, "pin-check: pin each install by digest or lockfile, or list it in %s with a reason\n", allowlistPath)
+		_, _ = fmt.Fprintf(stderr, "pin-check: pin each install by digest or lockfile, or list it in %s with a reason\n", allowlistPath)
 		return 1, nil
 	}
-	fmt.Fprintf(stdout, "pin-check: %d installs pinned, %d listed in %s\n", total-len(unpinned), len(allowed), allowlistPath)
+	_, _ = fmt.Fprintf(stdout, "pin-check: %d installs pinned, %d listed in %s\n", total-len(unpinned), len(allowed), allowlistPath)
 	return 0, nil
 }
 
@@ -104,7 +104,7 @@ func scan(root string) ([]checker.Dependency, int, error) {
 	if err := client.InitRepo(repo, clients.HeadSHA, 0); err != nil {
 		return nil, 0, err
 	}
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	data, err := raw.PinningDependencies(&checker.CheckRequest{
 		Ctx:        ctx,
 		RepoClient: client,
@@ -160,7 +160,7 @@ func readAllowlist(path string) (map[install]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	lines := bufio.NewScanner(file)
 	for n := 1; lines.Scan(); n++ {
 		line := lines.Text()

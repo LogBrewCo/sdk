@@ -1089,11 +1089,16 @@ func boundName(name xml.Name, scopes [][]string) bool {
 		slices.ContainsFunc(scopes, func(declared []string) bool { return slices.Contains(declared, name.Space) })
 }
 
+const maxManifestXMLBytes = 4 << 20
+
 // parseXML reads text as UTF-8 whatever encoding the declaration names, and
 // rejects an XML declaration after the start of the document, like
 // ElementTree.fromstring on decoded text.
 func parseXML(data []byte) (*xmlElement, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	if len(data) > maxManifestXMLBytes {
+		return nil, errors.New("XML document exceeds size limit")
+	}
+	decoder := xml.NewDecoder(io.LimitReader(bytes.NewReader(data), maxManifestXMLBytes))
 	decoder.CharsetReader = func(_ string, input io.Reader) (io.Reader, error) { return input, nil }
 	start := int64(len(data) - len(bytes.TrimPrefix(data, []byte("\ufeff"))))
 	var root *xmlElement

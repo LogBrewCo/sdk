@@ -2,6 +2,7 @@ package logbrew
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -146,7 +147,7 @@ func enqueueAll(t *testing.T, client *Client) {
 
 func runRepoCommand(t *testing.T, dir string, name string, args ...string) (string, string) {
 	t.Helper()
-	cmd := exec.Command(name, args...)
+	cmd := exec.CommandContext(context.Background(), name, args...)
 	cmd.Dir = dir
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
@@ -484,7 +485,7 @@ func TestIssueAttributesFromErrorPreservesUnwrapEvidenceWithoutErrorText(t *test
 		t.Fatalf("joined error evidence is incomplete or unsafe: %s", joinedPreview)
 	}
 
-	deep := error(errors.New("private depth 9"))
+	deep := errors.New("private depth 9")
 	for depth := 8; depth >= 0; depth-- {
 		deep = fmt.Errorf("private depth %d: %w", depth, deep)
 	}

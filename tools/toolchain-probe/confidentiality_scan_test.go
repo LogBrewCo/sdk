@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,7 +27,7 @@ func scanFixture(t *testing.T, files map[string]string, gitRepository bool) []st
 	t.Helper()
 	root := t.TempDir()
 	if gitRepository {
-		if err := exec.Command("git", "init", "-q", root).Run(); err != nil {
+		if err := exec.CommandContext(context.Background(), "git", "init", "-q", root).Run(); err != nil {
 			t.Fatal(err)
 		}
 	}

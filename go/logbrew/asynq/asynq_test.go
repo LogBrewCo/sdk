@@ -24,10 +24,10 @@ func TestProducerAndWorkerCorrelateTerminalEvidenceWithoutPrivateData(t *testing
 		t.Fatal(err)
 	}
 	producer := &recordingEnqueuer{}
-	options := make([]asynq.Option, 1, 2)
-	options[0] = asynq.MaxRetry(3)
-	optionBacking := options[:2]
+	optionBacking := make([]asynq.Option, 2)
+	optionBacking[0] = asynq.MaxRetry(3)
 	optionBacking[1] = asynq.Queue("caller-owned")
+	options := optionBacking[:1]
 	info, err := EnqueueContext(
 		logbrew.ContextWithLogBrewTrace(context.Background(), parent),
 		producer,
