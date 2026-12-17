@@ -169,12 +169,6 @@ declare function captureVueError(
   options?: LogBrewVueOptions
 ): Promise<TransportResponse>;
 
-declare module "@vue/runtime-core" {
-  interface ComponentCustomProperties {
-    $logbrew: LogBrewVueContext;
-  }
-}
-
 declare const defaultExport: {
   captureVueError: typeof captureVueError;
   createLogBrewVueClient: typeof createLogBrewVueClient;

@@ -506,8 +506,10 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 		check.equal(location, "module", manifest["module"], "./index.js")
 	}
 	importTypes := "./index.d.ts"
+	requireTypes := "./index.d.cts"
 	if name == "@logbrew/vue" {
 		importTypes = "./npm.d.ts"
+		requireTypes = "./npm.d.cts"
 	}
 	check.equal(location, "types", manifest["types"], importTypes)
 	files := stringSet(manifest["files"])
@@ -531,7 +533,7 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 			"release-artifacts.js", "release-artifacts.d.ts", "release-artifacts.d.cts")
 		exports = []string{"release-artifacts"}
 	case "@logbrew/vue":
-		required = append(required, "npm.d.ts")
+		required = append(required, "npm.d.ts", "npm.d.cts")
 	}
 	for _, file := range required {
 		check.require(slices.Contains(files, file), location+": files must include "+pyRepr(file))
@@ -541,7 +543,7 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 			"./release-artifacts.js")
 	}
 	for _, export := range exports {
-		check.jsExport(location, manifest, "./"+export, export, "./"+export+".d.ts", ".d.cts")
+		check.jsExport(location, manifest, "./"+export, export, "./"+export+".d.ts", "./"+export+".d.cts")
 	}
 	if name == "@logbrew/react-native" {
 		const diagnostics = "./apple-native-diagnostics"
@@ -550,7 +552,7 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 				field(manifest, "exports", diagnostics, "react-native", member),
 				diagnostics+map[string]string{"types": ".d.ts", "default": ".js"}[member])
 		}
-		check.jsExport(location, manifest, "./expo", "expo", "./expo.d.ts", ".d.ts")
+		check.jsExport(location, manifest, "./expo", "expo", "./expo.d.ts", "./expo.d.ts")
 		check.equal(location, "peerDependencies.expo", field(manifest, "peerDependencies", "expo"), ">=49")
 		check.equal(location, "peerDependenciesMeta.expo.optional",
 			field(manifest, "peerDependenciesMeta", "expo", "optional"), true)
@@ -563,11 +565,11 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 		core, _ := check.readJSON("js/logbrew-js/package.json")["version"].(string)
 		check.require(caretAllows(peer, core), location+": peerDependencies.@logbrew/sdk must allow @logbrew/sdk "+core)
 	}
-	check.jsExport(location, manifest, ".", "index", importTypes, ".d.cts")
+	check.jsExport(location, manifest, ".", "index", importTypes, requireTypes)
 }
 
 // jsExport requires the import and require conditions of one export to point
-// at importTypes, ./<base>.js, ./<base><requireTypes>, and ./<base>.cjs.
+// at importTypes, ./<base>.js, requireTypes, and ./<base>.cjs.
 func (check *metadataCheck) jsExport(location string, manifest map[string]any, name, base, importTypes, requireTypes string) {
 	entry, ok := field(manifest, "exports", name).(map[string]any)
 	label := "exports[" + pyRepr(name) + "]"
@@ -577,7 +579,7 @@ func (check *metadataCheck) jsExport(location string, manifest map[string]any, n
 	}
 	for _, condition := range [][3]string{
 		{"import", "types", importTypes}, {"import", "default", "./" + base + ".js"},
-		{"require", "types", "./" + base + requireTypes}, {"require", "default", "./" + base + ".cjs"},
+		{"require", "types", requireTypes}, {"require", "default", "./" + base + ".cjs"},
 	} {
 		check.equal(location, label+"."+condition[0]+"."+condition[1], field(entry, condition[0], condition[1]),
 			condition[2])

@@ -610,6 +610,7 @@
         "logbrew-*/index.d.cts",
         "logbrew-*/index.d.ts",
         "logbrew-*/index.js",
+        "logbrew-vue/npm.d.cts",
         "logbrew-vue/npm.d.ts",
         "logbrew-js/vite-release-artifacts.d.cts",
         "logbrew-js/vite-release-artifacts.d.ts",

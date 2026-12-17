@@ -1066,7 +1066,7 @@
       },
       "method": "Vue 3 app mounted under happy-dom with createLogBrewVuePlugin, which installs @logbrew/browser with its fetch transport, breadcrumbs, and request spans, plus $logbrew and console capture; one API call through window.fetch under tracePropagationTargets and a click handler that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-vue",
-      "inputs": "d7f9b7d9d67e73637e2c5afaebc81381376e2667edf82a76305412731e358714"
+      "inputs": "b1844b6d07472fbe7a41c037d5eb79471072c6a0efb058a92712529b58c4ef39"
     },
     "kotlin/logbrew-kotlin": {
       "share": 100.0,
