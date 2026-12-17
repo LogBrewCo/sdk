@@ -487,7 +487,7 @@
       },
       "method": "amqplib publish and consume through the documented amqplibSendToQueueWithLogBrewSpan and withLogBrewAmqplibConsumer, the publisher inside an active Node trace with a request user, and Pino capture from @logbrew/node; no RabbitMQ broker is installed, so the channel is an in-memory stand-in with the amqplib sendToQueue and consume shapes, as in the package's own examples; one message that succeeds and one whose consumer throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-amqplib",
-      "inputs": "5dc8e7229e38cfb2e672305df421963a3c93c4c989b6c41aac8f8c607d77888b"
+      "inputs": "f17f870c6d29ee501884515304f917dfb77b1003a3e83d148502d19ad5e1edd0"
     },
     "js/logbrew-angular": {
       "share": 100.0,
