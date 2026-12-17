@@ -15,6 +15,9 @@ Span metadata uses the OpenTelemetry GenAI names (`gen_ai.request.model`,
 
 LogBrew has a generous free tier, no card needed.
 
+- Documentation: [LangChain guide](https://docs.logbrew.co/guides/langchain)
+- Package: [PyPI (langchain-logbrew)](https://pypi.org/project/langchain-logbrew/)
+
 ## Install
 
 ```bash

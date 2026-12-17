@@ -6,6 +6,10 @@
 
 Public PHP SDK for creating LogBrew event batches, validating them locally, and flushing them through dependency-free HTTP delivery, with opt-in request trace correlation plus PSR-3, Monolog, a native Symfony bundle, and a config-cache-safe Laravel logger factory.
 
+- Documentation: [PHP guide](https://docs.logbrew.co/guides/php), [Laravel guide](https://docs.logbrew.co/guides/laravel), [Symfony guide](https://docs.logbrew.co/guides/symfony)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [Packagist (logbrew/sdk)](https://packagist.org/packages/logbrew/sdk)
+
 ## Install
 
 ```bash

@@ -2,6 +2,10 @@
 
 Opt-in StackExchange.Redis command tracing for LogBrew .NET apps.
 
+- Documentation: [ASP.NET Core guide](https://docs.logbrew.co/guides/aspnetcore)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [NuGet (LogBrew.StackExchangeRedis)](https://www.nuget.org/packages/LogBrew.StackExchangeRedis)
+
 ```bash
 dotnet add package LogBrew.StackExchangeRedis
 ```

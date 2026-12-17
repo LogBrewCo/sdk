@@ -18,6 +18,9 @@ not the legacy callback manager.
 
 LogBrew has a generous free tier, no card needed.
 
+- Documentation: [LlamaIndex guide](https://docs.logbrew.co/guides/llamaindex)
+- Package: [PyPI (llama-index-observability-logbrew)](https://pypi.org/project/llama-index-observability-logbrew/)
+
 ## Install
 
 ```bash

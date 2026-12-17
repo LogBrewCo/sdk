@@ -6,6 +6,10 @@
 
 Unity package for building, validating, previewing, and flushing LogBrew event batches from games and realtime apps.
 
+- Documentation: [Unity guide](https://docs.logbrew.co/guides/unity)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [OpenUPM (co.logbrew.unity)](https://openupm.com/packages/co.logbrew.unity/)
+
 The package is source-only, targets Unity `2021.3` or newer through UPM, and has no runtime package dependencies.
 
 ## Install

@@ -2,6 +2,8 @@
 
 See your LogBrew issues and errors without leaving Raycast. [LogBrew](https://logbrew.co) groups the errors, logs, and traces your apps send into issues you can act on, and you can start on the free plan.
 
+- Documentation: [CLI guide](https://docs.logbrew.co/guides/cli), [MCP guide](https://docs.logbrew.co/guides/mcp)
+
 ## Commands
 
 | Command | What it does |

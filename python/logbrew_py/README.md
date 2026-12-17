@@ -6,6 +6,10 @@
 
 Public Python SDK for creating LogBrew event batches, validating them locally, and flushing them through a transport.
 
+- Documentation: [Python guide](https://docs.logbrew.co/guides/python-logging), [Django guide](https://docs.logbrew.co/guides/django), [FastAPI guide](https://docs.logbrew.co/guides/fastapi)
+- Website: [logbrew.co](https://logbrew.co)
+- Package: [PyPI (logbrew-sdk)](https://pypi.org/project/logbrew-sdk/)
+
 ## Install
 
 ```bash
