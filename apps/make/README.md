@@ -1,13 +1,13 @@
 # LogBrew for Make
 
-Connect [LogBrew](https://logbrew.co) error tracking and logs to your Make scenarios. Start a scenario when LogBrew finds a new issue or an alert fires, send logs from any scenario, and resolve issues when a fix ships. You can start on the LogBrew free plan.
+Connect [LogBrew](https://logbrew.co) error tracking and logs to your Make scenarios. Start a scenario when LogBrew finds a new issue or an alert fires, send logs from any scenario, and resolve issues when a fix ships. Start on LogBrew's generous free tier, no card needed.
 
 ## Modules
 
 | Type | Name | What it does |
 | --- | --- | --- |
 | Trigger | Watch New Issues | Starts the scenario for each issue LogBrew sees for the first time in the project. Each bundle has the title, severity, occurrence count, and a link to the issue in LogBrew. |
-| Trigger | Watch New Alerts | Starts the scenario each time one of the project's alert rules fires. |
+| Trigger | Watch New Alerts | Starts the scenario when one of the project's alert rules fires. |
 | Action | Send a Log | Sends 1 log line with a level, a message, and your own attributes. |
 | Action | Resolve an Issue | Marks an issue resolved. LogBrew opens it again if the error comes back. |
 | Universal | Make an API Call | Sends any LogBrew API request with your connection. |
@@ -19,6 +19,8 @@ Connect [LogBrew](https://logbrew.co) error tracking and logs to your Make scena
 3. In Make, add a LogBrew module to a scenario and create a connection. Paste the API token, and the ingest key if you made one. Make reads your project list to confirm the connection.
 
 Watch New Issues reads the issues seen in the last 7 days on each run, so schedule the scenario to run at least once a week.
+
+Watch New Alerts reads all of the project's alert rules on each run. If a rule fires more than once between 2 runs, the next run returns 1 bundle for it, with the latest firing time.
 
 ## Example scenarios
 
