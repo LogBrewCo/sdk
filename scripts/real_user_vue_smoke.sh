@@ -57,6 +57,7 @@ grep -q '^package/index.js$' "$tmp_dir/vue-tarball.txt"
 grep -q '^package/index.cjs$' "$tmp_dir/vue-tarball.txt"
 grep -q '^package/index.d.ts$' "$tmp_dir/vue-tarball.txt"
 grep -q '^package/index.d.cts$' "$tmp_dir/vue-tarball.txt"
+grep -q '^package/npm.d.ts$' "$tmp_dir/vue-tarball.txt"
 grep -q '^package/examples/index.mjs$' "$tmp_dir/vue-tarball.txt"
 grep -q '^package/examples/package.json$' "$tmp_dir/vue-tarball.txt"
 grep -q '^package/examples/readme-example.mjs$' "$tmp_dir/vue-tarball.txt"
@@ -360,6 +361,7 @@ import {
   createVueTraceparent,
   createVueViewEvent,
   shouldPropagateTraceparent,
+  type LogBrewVueContext,
   type TracePropagationTarget,
   useLogBrew
 } from "@logbrew/vue";
@@ -401,6 +403,8 @@ app.use(createLogBrewVuePlugin({
   client,
   transport: RecordingTransport.alwaysAccept()
 }));
+const vueContext: LogBrewVueContext = app.config.globalProperties.$logbrew;
+void vueContext;
 
 async function render(): Promise<string> {
   return renderToString(app);

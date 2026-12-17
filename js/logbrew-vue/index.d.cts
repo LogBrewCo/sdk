@@ -12,7 +12,6 @@
  * @module
  */
 
-/// <reference path="./component-properties.d.ts" />
 import type { App, ComponentPublicInstance, InjectionKey } from "vue";
 import type { BrowserTraceContext, LogBrewBrowserOptions } from "@logbrew/browser";
 import type {
@@ -169,6 +168,12 @@ declare function captureVueError(
   context: LogBrewVueContext,
   options?: LogBrewVueOptions
 ): Promise<TransportResponse>;
+
+declare module "@vue/runtime-core" {
+  interface ComponentCustomProperties {
+    $logbrew: LogBrewVueContext;
+  }
+}
 
 declare const defaultExport: {
   captureVueError: typeof captureVueError;
