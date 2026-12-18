@@ -2,7 +2,7 @@
   "name": "bullmq",
   "private": true,
   "dependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "bullmq": "6.7.13",
     "typescript": "7.0.2"
   }

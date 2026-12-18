@@ -2,7 +2,7 @@
   "name": "node-axios",
   "private": true,
   "dependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "axios": "1.22.0",
     "typescript": "7.0.2"
   }
