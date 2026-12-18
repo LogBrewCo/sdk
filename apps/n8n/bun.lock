@@ -5,7 +5,7 @@
     "": {
       "name": "n8n-nodes-logbrew",
       "devDependencies": {
-        "@n8n/node-cli": "1.6.1",
+        "@n8n/node-cli": "1.6.2",
         "@types/bun": "1.4.5",
         "@types/node": "26.6.12",
         "eslint": "10.16.0",
@@ -122,15 +122,15 @@
 
     "@marijn/find-cluster-break": ["@marijn/find-cluster-break@1.0.4", "", {}, "sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ=="],
 
-    "@n8n/ai-node-sdk": ["@n8n/ai-node-sdk@1.6.1", "", { "dependencies": { "@n8n/ai-utilities": "1.6.1" } }, "sha512-ik9OZVWrvFLsF1BK/PDow8jepLjF5idud2DmBxcUmTaFZ/aB5OgS64BRDo8N9lvs9fcq1DSK8b54Xgqz3SL3uA=="],
+    "@n8n/ai-node-sdk": ["@n8n/ai-node-sdk@1.6.2", "", { "dependencies": { "@n8n/ai-utilities": "1.6.2" } }, "sha512-ZnfEVMPhVVxq7SrhklS2aSsIObDmA9rsUHVm7SxTmPjd63t8JbJ1EnAMWhhICa8czVjNKhVCF8YCggNE2VYkGQ=="],
 
-    "@n8n/ai-utilities": ["@n8n/ai-utilities@1.6.1", "", { "dependencies": { "@ai-sdk/provider": "^4.0.39", "@langchain/classic": "1.0.27", "@langchain/community": "1.1.27", "@langchain/core": "1.2.8", "@langchain/openai": "1.4.4", "@langchain/textsplitters": "1.0.1", "@n8n/api-types": "2.6.1", "@n8n/backend-network": "2.6.1", "@n8n/errors": "1.5.0", "@n8n/typescript-config": "2.4.0", "@n8n/utils": "2.6.1", "@thednp/dommatrix": "^3.1.1", "js-tiktoken": "1.0.21", "langchain": "1.2.30", "lodash": "4.18.1", "n8n-workflow": "3.6.1", "pdf-parse": "2.4.5", "tmp-promise": "3.0.3", "undici": "^7.30.1", "zod": "3.25.76", "zod-to-json-schema": "3.23.3" } }, "sha512-JhqLXv5xo4Q44noue8M7FA+y3J5RDj5v4IgGlie4UcNOMChjlMrYkZcr1YVex+N/J1PLM2W0jMblsDWviWBi9A=="],
+    "@n8n/ai-utilities": ["@n8n/ai-utilities@1.6.2", "", { "dependencies": { "@ai-sdk/provider": "^4.0.39", "@langchain/classic": "1.0.27", "@langchain/community": "1.1.27", "@langchain/core": "1.2.8", "@langchain/openai": "1.4.4", "@langchain/textsplitters": "1.0.1", "@n8n/api-types": "2.6.1", "@n8n/backend-network": "2.6.2", "@n8n/errors": "1.5.0", "@n8n/typescript-config": "2.4.0", "@n8n/utils": "2.6.1", "@thednp/dommatrix": "^3.1.1", "js-tiktoken": "1.0.21", "langchain": "1.2.30", "lodash": "4.18.1", "n8n-workflow": "3.6.1", "pdf-parse": "2.4.5", "tmp-promise": "3.0.3", "undici": "^7.30.5", "zod": "3.25.76", "zod-to-json-schema": "3.23.3" } }, "sha512-RRkx82Ftu11sWtJwG5zOfhNn9exYFBF8VVGqj1doNJ9VoiYSxonrSsUbloGIWF7aG2vJBZGvdbEDoHtjuY8iqg=="],
 
     "@n8n/api-types": ["@n8n/api-types@2.6.1", "", { "dependencies": { "@asteasolutions/zod-to-openapi": "7.3.4", "@n8n/inbound-auth": "1.6.1", "@n8n/permissions": "1.6.0", "@n8n/utils": "2.6.1", "@n8n_io/ai-assistant-sdk": "1.27.0", "n8n-workflow": "3.6.1", "validator": "13.15.26", "xss": "1.0.15" }, "peerDependencies": { "zod": "3.25.76" } }, "sha512-ktYvBFHBzjHBuWe3rQFhAs7qeM29h9GvMclI6FTjtoe0aT8QMtpz+HQks9i6o7dFJfbZ8AghL5GMgq58GjaPHA=="],
 
     "@n8n/backend-common": ["@n8n/backend-common@2.6.1", "", { "dependencies": { "@n8n/config": "3.6.1", "@n8n/constants": "1.5.0", "@n8n/decorators": "2.6.1", "@n8n/di": "1.4.0", "@n8n/errors": "1.5.0", "@n8n/utils": "2.6.1", "callsites": "3.1.0", "flatted": "3.4.2", "logform": "2.6.1", "n8n-workflow": "3.6.1", "picocolors": "1.0.1", "stream-json": "1.9.1", "winston": "3.14.2", "yargs-parser": "21.1.1" } }, "sha512-yrUxt0ujXsMpCA9PQif5sJH0TeKjyOMPsXwcKFnHo7vyEtWy5sApjrAi6R6yUCBU4iUuLpOgAf1+Ce8s3mogMA=="],
 
-    "@n8n/backend-network": ["@n8n/backend-network@2.6.1", "", { "dependencies": { "@n8n/backend-common": "2.6.1", "@n8n/config": "3.6.1", "@n8n/constants": "1.5.0", "@n8n/di": "1.4.0", "@n8n/errors": "1.5.0", "@n8n/utils": "2.6.1", "axios": "1.20.0", "cache-manager": "5.2.3", "form-data": "4.0.6", "http-proxy-agent": "7.0.2", "https-proxy-agent": "7.0.6", "iconv-lite": "0.6.3", "n8n-workflow": "3.6.1", "proxy-from-env": "^1.1.0", "qs": "6.16.0", "undici": "^7.30.1", "zod": "3.25.76" } }, "sha512-ZMByUXEvcin2JBW8kbXaAI6UFb5KCzj4RmcJQYUS0BRe6AFVS4zAJo0bFyPwg2lWXt2rftatHNxoyWp1CQUXvg=="],
+    "@n8n/backend-network": ["@n8n/backend-network@2.6.2", "", { "dependencies": { "@n8n/backend-common": "2.6.1", "@n8n/config": "3.6.1", "@n8n/constants": "1.5.0", "@n8n/di": "1.4.0", "@n8n/errors": "1.5.0", "@n8n/utils": "2.6.1", "axios": "1.20.0", "cache-manager": "5.2.3", "form-data": "4.0.6", "http-proxy-agent": "7.0.2", "https-proxy-agent": "7.0.6", "iconv-lite": "0.6.3", "n8n-workflow": "3.6.1", "proxy-from-env": "^1.1.0", "qs": "6.16.0", "undici": "^7.30.5", "zod": "3.25.76" } }, "sha512-uwQRQ/LF7GCIdqzYm5B2FOxY7Gkh0pUchdTptnAe7IPHOTS5ZOYcsdxKQLlLMD0OuEH/8P0tY+IUjX3jn7mj3w=="],
 
     "@n8n/config": ["@n8n/config@3.6.1", "", { "dependencies": { "@n8n/constants": "1.5.0", "@n8n/di": "1.4.0", "reflect-metadata": "0.2.2", "zod": "3.25.76" } }, "sha512-Cq0Mt9hBrsenLBdXiOOoxS+laaqOYN5sF6gmneih8MxahZdKyyK1YI9LCxP8UISk5Jsm88CkEI0yv9Q4pSt0Fg=="],
 
@@ -148,7 +148,7 @@
 
     "@n8n/inbound-auth": ["@n8n/inbound-auth@1.6.1", "", { "dependencies": { "@n8n/errors": "1.5.0", "@n8n/permissions": "1.6.0", "n8n-workflow": "3.6.1" }, "peerDependencies": { "zod": "3.25.76" } }, "sha512-Hkc25wpyXrV9/30JQl6ienrKYImI+57HTJJUeodUoX8eT7l+fk9jepw163G284VW3X7BFzqdLuaFPwBXpxBQrg=="],
 
-    "@n8n/node-cli": ["@n8n/node-cli@1.6.1", "", { "dependencies": { "@clack/prompts": "^0.11.0", "@eslint/js": "^9.29.0", "@n8n/ai-node-sdk": "1.6.1", "@n8n/eslint-plugin-community-nodes": "1.6.1", "@n8n/utils": "2.6.1", "@oclif/core": "^4.5.2", "change-case": "^5.4.4", "eslint": "9.29.0", "eslint-import-resolver-typescript": "^4.4.3", "eslint-plugin-import-x": "^4.15.2", "eslint-plugin-n8n-nodes-base": "^2.0.0", "fast-glob": "3.3.3", "handlebars": "4.7.10", "picocolors": "1.0.1", "prettier": "3.6.2", "rimraf": "6.0.1", "ts-morph": "^27.0.2", "typescript-eslint": "8.70.0" }, "bin": { "n8n-node": "bin/n8n-node.mjs" } }, "sha512-J6TooDmuTUZv3xZ0LP7YA6/rcefQPxcOcdNbgQDy1XYo2GC3tmCG1VZdbNBMv6icab2GMDmZNYlbKD6yG11VQA=="],
+    "@n8n/node-cli": ["@n8n/node-cli@1.6.2", "", { "dependencies": { "@clack/prompts": "^0.11.0", "@eslint/js": "^9.29.0", "@n8n/ai-node-sdk": "1.6.2", "@n8n/eslint-plugin-community-nodes": "1.6.1", "@n8n/utils": "2.6.1", "@oclif/core": "^4.5.2", "change-case": "^5.4.4", "eslint": "9.29.0", "eslint-import-resolver-typescript": "^4.4.3", "eslint-plugin-import-x": "^4.15.2", "eslint-plugin-n8n-nodes-base": "^2.0.0", "fast-glob": "3.3.3", "handlebars": "4.7.10", "picocolors": "1.0.1", "prettier": "3.6.2", "rimraf": "6.0.1", "ts-morph": "^27.0.2", "typescript-eslint": "8.70.0" }, "bin": { "n8n-node": "bin/n8n-node.mjs" } }, "sha512-4WeW+bqnn8zdFyhPli/tM406ktzrr1kqalLbnJX/mP8NI1SGZFUpQPFuK+VskvFlCw6oMMDbyWVKlA11bWHK6w=="],
 
     "@n8n/permissions": ["@n8n/permissions@1.6.0", "", { "dependencies": { "zod": "3.25.76" } }, "sha512-RUl6RcF78xjHQqqCm9nH8tkYmFCuXcl96qKfSA5knHd7r90UEUgBwsqFsFX8A2WLPCxZ1I5PkyEKfwEbXMBIwA=="],
 
@@ -968,7 +968,7 @@
 
     "uint8array-extras": ["uint8array-extras@1.6.0", "", {}, "sha512-8iAasVS4wUx0gPLjH8Xtz2PeDzTSiy8QiLGu2DT3X5GU+egFEQhpnbtkehbAwjvDcxIERmCYcysiODFmE3Ud0Q=="],
 
-    "undici": ["undici@7.30.2", "", {}, "sha512-mLyPQnHwUxaM/rideoK/+KL8DaAJLRl4aBCfmX444aCSLnIaomqPLtNRe2jdCYcsk5wZzXrDIQC8ZeYNRAYyIA=="],
+    "undici": ["undici@7.30.5", "", {}, "sha512-i3Q7zyqV+qOwVSWUtILr0mXTQt0oUevFobbyCKiQ2MZKgYufbel4+RtdTcfvFt89g0kIaLkTzuYsNZNrUNnwHA=="],
 
     "undici-types": ["undici-types@8.9.0", "", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
 
