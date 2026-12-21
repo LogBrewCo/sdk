@@ -104,7 +104,8 @@ func (checker *checkedSchema) validateDocument(document any) (valid bool, err er
 	// evaluation; others on the same checker, concurrent or later, are unaffected.
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			if recovered != errCheckRegex {
+			recoveredErr, ok := recovered.(error)
+			if !ok || !errors.Is(recoveredErr, errCheckRegex) {
 				panic(recovered)
 			}
 			valid, err = false, errCheckRegex

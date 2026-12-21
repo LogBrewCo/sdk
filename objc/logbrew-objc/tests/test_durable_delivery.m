@@ -84,9 +84,98 @@ static void LBWTestWrongRecordTypesFailClosed(void) {
   LBWAssert([fileManager removeItemAtURL:parent error:&error], @"typed corruption parent cleanup failed");
 }
 
+static void LBWTestDurableStorageLifecycleTransitions(void) {
+  NSFileManager *fileManager = [NSFileManager defaultManager];
+  NSURL *parent = [[fileManager temporaryDirectory]
+      URLByAppendingPathComponent:NSUUID.UUID.UUIDString
+                       isDirectory:YES];
+  NSError *error = nil;
+  LBWAssert([fileManager createDirectoryAtURL:parent
+                  withIntermediateDirectories:NO
+                                   attributes:@{NSFilePosixPermissions : @0700}
+                                        error:&error],
+            @"durable lifecycle parent creation failed");
+
+  LBWClient *client = LBWNewDurableClient();
+  LBWAssert([client purgeDurableDeliveryWithError:&error], @"idempotent disabled purge failed");
+  LBWDurableDeliveryOptions *options = [[LBWDurableDeliveryOptions alloc] initWithDirectoryURL:parent];
+  LBWAssert([client enableDurableDeliveryWithOptions:options error:&error], @"durable lifecycle enable failed");
+  error = nil;
+  LBWAssert(![client enableDurableDeliveryWithOptions:options error:&error] &&
+                [error.userInfo[LBWErrorStableCodeKey] isEqualToString:@"configuration_error"],
+            @"duplicate durable enable was accepted");
+
+  LBWAutomaticDeliveryOptions *autoOptions = [[LBWAutomaticDeliveryOptions alloc] init];
+  autoOptions.interval = 30.0;
+  autoOptions.threshold = 1U;
+  autoOptions.retryBaseDelay = 0.05;
+  autoOptions.maxRetryDelay = 0.2;
+  LBWRecordingTransport *transport = [[LBWRecordingTransport alloc] init];
+  LBWAssert([client startAutomaticDeliveryWithTransport:transport options:autoOptions error:&error],
+            @"durable lifecycle automatic start failed");
+
+  NSURL *owned = [parent URLByAppendingPathComponent:@"logbrew-delivery-v1" isDirectory:YES];
+  LBWAssert([fileManager setAttributes:@{NSFilePosixPermissions : @0500}
+                          ofItemAtPath:owned.path
+                                 error:&error],
+            @"durable lifecycle read-only setup failed");
+  error = nil;
+  LBWAssert(![client logWithID:@"objc-durable-write-fail"
+                     timestamp:@"2026-07-18T12:00:14Z"
+                    attributes:@{ @"message": @"write fail", @"level": @"info" }
+                         error:&error],
+            @"durable write failure was accepted");
+  LBWDeliveryHealth *paused = client.deliveryHealth;
+  LBWAssert(paused.state == LBWDeliveryStatePaused &&
+                paused.pauseReason == LBWDeliveryPauseReasonStorage &&
+                paused.nextRetryDelay == 0.0 &&
+                !paused.inFlight,
+            @"durable write failure did not enter storage pause without wake");
+
+  error = nil;
+  LBWAssert(![client recoverAutomaticDeliveryWithError:&error] &&
+                [error.userInfo[LBWErrorStableCodeKey] isEqualToString:@"storage_corrupt"],
+            @"recover bypassed durable storage pause");
+
+  [client stopAutomaticDelivery];
+  LBWDeliveryHealth *stoppedPaused = client.deliveryHealth;
+  LBWAssert(stoppedPaused.state == LBWDeliveryStatePaused &&
+                stoppedPaused.pauseReason == LBWDeliveryPauseReasonStorage &&
+                stoppedPaused.nextRetryDelay == 0.0,
+            @"stop cleared durable storage pause");
+
+  LBWAssert([fileManager setAttributes:@{NSFilePosixPermissions : @0700}
+                          ofItemAtPath:owned.path
+                                 error:&error],
+            @"durable lifecycle mode reset failed");
+  LBWAssert([client purgeDurableDeliveryWithError:&error], @"durable storage pause purge failed");
+  LBWDeliveryHealth *afterPurge = client.deliveryHealth;
+  LBWAssert(afterPurge.state == LBWDeliveryStateManual &&
+                afterPurge.pauseReason == LBWDeliveryPauseReasonNone &&
+                afterPurge.nextRetryDelay == 0.0 &&
+                !afterPurge.inFlight &&
+                afterPurge.queuedEvents == 0U,
+            @"purge did not reset lifecycle to manual");
+  LBWAssert([client purgeDurableDeliveryWithError:&error], @"second purge was not idempotent");
+
+  LBWAssert([client enableDurableDeliveryWithOptions:options error:&error],
+            @"re-enable durable delivery after purge failed");
+  LBWAssert([client logWithID:@"objc-durable-after-purge"
+                    timestamp:@"2026-07-18T12:00:15Z"
+                   attributes:@{ @"message": @"recovered", @"level": @"info" }
+                        error:&error],
+            @"capture after durable re-enable failed");
+  LBWRecordingTransport *flushTransport = [[LBWRecordingTransport alloc] init];
+  LBWAssert([client flushWithTransport:flushTransport error:&error] != nil && client.pendingEvents == 0U,
+            @"flush after durable re-enable failed");
+  LBWAssert([client purgeDurableDeliveryWithError:&error], @"final durable lifecycle purge failed");
+  LBWAssert([fileManager removeItemAtURL:parent error:&error], @"durable lifecycle parent cleanup failed");
+}
+
 int main(void) {
   @autoreleasepool {
     LBWTestWrongRecordTypesFailClosed();
+    LBWTestDurableStorageLifecycleTransitions();
     NSFileManager *fileManager = [NSFileManager defaultManager];
     NSURL *root = [[fileManager temporaryDirectory]
         URLByAppendingPathComponent:[[NSUUID UUID] UUIDString]

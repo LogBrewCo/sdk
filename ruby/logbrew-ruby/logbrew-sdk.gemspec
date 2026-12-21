@@ -9,7 +9,8 @@ Gem::Specification.new("logbrew-sdk", LogBrew::VERSION) do |spec|
   spec.homepage = "https://logbrew.co"
   spec.metadata = {
     "source_code_uri" => "https://github.com/LogBrewCo/sdk",
-    "documentation_uri" => "https://docs.logbrew.co"
+    "documentation_uri" => "https://docs.logbrew.co",
+    "bug_tracker_uri" => "https://github.com/LogBrewCo/sdk/issues"
   }
   spec.files = Dir[
     "README.md",

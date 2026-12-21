@@ -7,6 +7,7 @@ use super::{
 };
 use crate::{SdkError, Transport, TransportResponse};
 use alloc::sync::{Arc, Weak};
+use core::mem;
 use core::time::Duration;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -21,17 +22,121 @@ pub(super) struct AutomaticDelivery {
 }
 
 struct SchedulerState {
-    active: bool,
-    running: bool,
-    stop_requested: bool,
+    worker: WorkerPhase,
+    schedule: DeliverySchedule,
     wake_flags: WakeFlags,
     manual_deliveries: usize,
     first_pending_at: Option<Instant>,
-    retry_at: Option<Instant>,
-    next_retry_delay: Duration,
     consecutive_failures: u32,
-    pause_reason: DeliveryPauseReason,
-    worker: Option<JoinHandle<()>>,
+}
+
+enum WorkerPhase {
+    Idle,
+    Running(JoinHandle<()>),
+    Stopped(Option<JoinHandle<()>>),
+    Stopping(Option<JoinHandle<()>>),
+}
+
+impl WorkerPhase {
+    const fn enabled(&self) -> bool {
+        matches!(*self, Self::Idle | Self::Running(_))
+    }
+
+    fn halt(&mut self) {
+        *self = match mem::replace(self, Self::Stopped(None)) {
+            Self::Idle => Self::Stopped(None),
+            Self::Running(worker) => Self::Stopped(Some(worker)),
+            Self::Stopped(worker) | Self::Stopping(worker) => Self::Stopped(worker),
+        };
+    }
+
+    fn request_stop(&mut self) {
+        *self = match mem::replace(self, Self::Stopped(None)) {
+            Self::Idle => Self::Stopped(None),
+            Self::Running(worker) => Self::Stopping(Some(worker)),
+            Self::Stopped(worker) => Self::Stopped(worker),
+            Self::Stopping(worker) => Self::Stopping(worker),
+        };
+    }
+
+    const fn running(&self) -> bool {
+        matches!(*self, Self::Running(_) | Self::Stopping(_))
+    }
+
+    const fn stop_requested(&self) -> bool {
+        matches!(*self, Self::Stopped(_) | Self::Stopping(_))
+    }
+
+    const fn take_worker(&mut self) -> Option<JoinHandle<()>> {
+        match *self {
+            Self::Stopped(ref mut worker) | Self::Stopping(ref mut worker) => worker.take(),
+            Self::Idle | Self::Running(_) => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum DeliverySchedule {
+    Halted,
+    Paused(PauseCause, Option<RetryDeadline>),
+    Ready,
+    Retrying(RetryDeadline),
+}
+
+impl DeliverySchedule {
+    const fn clear_deadline(&mut self) {
+        *self = match *self {
+            Self::Paused(cause, _) => Self::Paused(cause, None),
+            Self::Ready | Self::Retrying(_) => Self::Ready,
+            Self::Halted => Self::Halted,
+        };
+    }
+
+    const fn deadline(self) -> Option<RetryDeadline> {
+        match self {
+            Self::Paused(_, deadline) => deadline,
+            Self::Retrying(deadline) => Some(deadline),
+            Self::Halted | Self::Ready => None,
+        }
+    }
+
+    const fn pause_reason(self) -> DeliveryPauseReason {
+        match self {
+            Self::Halted => DeliveryPauseReason::State,
+            Self::Paused(PauseCause::Authentication, _) => DeliveryPauseReason::Authentication,
+            Self::Paused(PauseCause::Quota, _) => DeliveryPauseReason::Quota,
+            Self::Paused(PauseCause::Rejected, _) => DeliveryPauseReason::Rejected,
+            Self::Ready | Self::Retrying(_) => DeliveryPauseReason::None,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum PauseCause {
+    Authentication,
+    Quota,
+    Rejected,
+}
+
+#[derive(Clone, Copy)]
+struct RetryDeadline {
+    at: Instant,
+    delay: Duration,
+}
+
+impl RetryDeadline {
+    fn after(delay: Duration) -> Option<Self> {
+        Instant::now()
+            .checked_add(delay)
+            .map(|at| Self { at, delay })
+    }
+}
+
+#[derive(Clone, Copy)]
+enum FailureResponse {
+    Halt,
+    Probe(PauseCause),
+    Retry,
 }
 
 struct WakeFlags {
@@ -72,9 +177,7 @@ impl AutomaticDelivery {
     fn begin_manual_delivery(&self) {
         let mut state = self.scheduler_even_if_poisoned();
         state.manual_deliveries = state.manual_deliveries.saturating_add(1);
-        state.pause_reason = DeliveryPauseReason::None;
-        state.retry_at = None;
-        state.next_retry_delay = Duration::ZERO;
+        state.schedule = DeliverySchedule::Ready;
         drop(state);
         self.wake.notify_all();
     }
@@ -110,12 +213,15 @@ impl AutomaticDelivery {
     pub(super) fn health(&self) -> AutomaticHealth {
         let state = self.scheduler_even_if_poisoned();
         AutomaticHealth {
-            enabled: state.active,
-            running: state.running,
+            enabled: state.worker.enabled(),
+            running: state.worker.running(),
             wake_coalesced: state.wake_flags.coalesced,
             consecutive_failures: state.consecutive_failures,
-            pause_reason: state.pause_reason,
-            next_retry_delay: state.next_retry_delay,
+            pause_reason: state.schedule.pause_reason(),
+            next_retry_delay: state
+                .schedule
+                .deadline()
+                .map_or(Duration::ZERO, |deadline| deadline.delay),
         }
     }
 
@@ -138,20 +244,19 @@ impl AutomaticDelivery {
             config,
             transport: Mutex::new(transport),
             scheduler: Mutex::new(SchedulerState {
-                active: config.enabled,
-                running: false,
-                stop_requested: false,
+                worker: if config.enabled {
+                    WorkerPhase::Idle
+                } else {
+                    WorkerPhase::Stopped(None)
+                },
+                schedule: DeliverySchedule::Ready,
                 wake_flags: WakeFlags {
                     pending: false,
                     coalesced: false,
                 },
                 manual_deliveries: 0,
                 first_pending_at: None,
-                retry_at: None,
-                next_retry_delay: Duration::ZERO,
                 consecutive_failures: 0,
-                pause_reason: DeliveryPauseReason::None,
-                worker: None,
             }),
             wake: Condvar::new(),
         }
@@ -163,11 +268,11 @@ impl AutomaticDelivery {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         loop {
-            if state.stop_requested {
-                state.running = false;
+            if state.worker.stop_requested() {
+                state.worker.halt();
                 return WorkerAction::Stop;
             }
-            if state.manual_deliveries > 0 || state.pause_reason == DeliveryPauseReason::State {
+            if state.manual_deliveries > 0 || matches!(state.schedule, DeliverySchedule::Halted) {
                 state = self
                     .wake
                     .wait(state)
@@ -183,13 +288,12 @@ impl AutomaticDelivery {
                     return action;
                 }
             };
-            if state.wake_flags.pending && state.retry_at.is_none() {
+            if state.wake_flags.pending && state.schedule.deadline().is_none() {
                 state.wake_flags.pending = false;
                 return WorkerAction::Deliver;
             }
             if deadline.is_some_and(|due| due <= now) {
-                state.retry_at = None;
-                state.next_retry_delay = Duration::ZERO;
+                state.schedule.clear_deadline();
                 return WorkerAction::Deliver;
             }
 
@@ -209,8 +313,8 @@ impl AutomaticDelivery {
     }
 
     fn next_deadline(&self, state: &SchedulerState) -> Result<Option<Instant>, WorkerAction> {
-        match (state.retry_at, state.first_pending_at) {
-            (Some(deadline), _) => Ok(Some(deadline)),
+        match (state.schedule.deadline(), state.first_pending_at) {
+            (Some(deadline), _) => Ok(Some(deadline.at)),
             (None, Some(started)) => started
                 .checked_add(self.config.interval)
                 .map(Some)
@@ -225,26 +329,23 @@ impl AutomaticDelivery {
         pending_events: usize,
     ) -> Result<(), SdkError> {
         let mut state = self.lock_scheduler()?;
-        if !state.active {
-            return Ok(());
-        }
-        if !state.running {
-            state.running = true;
-            state.stop_requested = false;
-            let automatic = Arc::clone(self);
-            let weak_client = Arc::downgrade(client);
-            if let Ok(worker) = thread::Builder::new()
-                .name("logbrew-delivery".to_owned())
-                .spawn(move || automatic.run(&weak_client))
-            {
-                state.worker = Some(worker);
-            } else {
-                state.running = false;
-                return Err(SdkError::new(
-                    "scheduler_error",
-                    "automatic delivery worker could not start",
-                ));
+        match state.worker {
+            WorkerPhase::Idle => {
+                let automatic = Arc::clone(self);
+                let weak_client = Arc::downgrade(client);
+                let worker = thread::Builder::new()
+                    .name("logbrew-delivery".to_owned())
+                    .spawn(move || automatic.run(&weak_client))
+                    .map_err(|_error| {
+                        SdkError::new(
+                            "scheduler_error",
+                            "automatic delivery worker could not start",
+                        )
+                    })?;
+                state.worker = WorkerPhase::Running(worker);
             }
+            WorkerPhase::Running(_) => {}
+            WorkerPhase::Stopped(_) | WorkerPhase::Stopping(_) => return Ok(()),
         }
         let interval_started = state.first_pending_at.is_none();
         if interval_started {
@@ -295,20 +396,16 @@ impl AutomaticDelivery {
         match *result {
             Ok(_) => {
                 state.consecutive_failures = 0;
-                state.pause_reason = DeliveryPauseReason::None;
-                state.retry_at = None;
-                state.next_retry_delay = Duration::ZERO;
+                state.schedule = DeliverySchedule::Ready;
                 state.first_pending_at = (pending_events > 0).then(Instant::now);
                 state.wake_flags.coalesced = false;
-                if pending_events >= self.config.threshold && state.active && !manual {
+                if pending_events >= self.config.threshold && state.worker.enabled() && !manual {
                     state.wake_flags.pending = true;
                 }
             }
-            Err(_) if manual && !state.active => {
+            Err(_) if manual && !state.worker.enabled() => {
                 state.consecutive_failures = 0;
-                state.pause_reason = DeliveryPauseReason::None;
-                state.retry_at = None;
-                state.next_retry_delay = Duration::ZERO;
+                state.schedule = DeliverySchedule::Ready;
                 state.first_pending_at = None;
                 state.wake_flags.pending = false;
                 state.wake_flags.coalesced = false;
@@ -320,56 +417,20 @@ impl AutomaticDelivery {
             Err(ref error) => {
                 state.consecutive_failures = state.consecutive_failures.saturating_add(1);
                 state.first_pending_at = (pending_events > 0).then(Instant::now);
-                let rate_limit_wait = client.rate_limit_wait();
-                let pause_reason = if rate_limit_wait == RateLimitWait::NotLimited {
-                    pause_reason(error, client.last_code())
+                if let Some(schedule) =
+                    self.schedule_after_failure(client, error, state.consecutive_failures)
+                {
+                    state.schedule = schedule;
+                    client.record_automatic_outcome(
+                        if matches!(schedule, DeliverySchedule::Retrying(_)) {
+                            DeliveryOutcome::RetryScheduled
+                        } else {
+                            DeliveryOutcome::Paused
+                        },
+                    );
                 } else {
-                    DeliveryPauseReason::None
-                };
-                state.pause_reason = pause_reason;
-                state.retry_at = None;
-                state.next_retry_delay = Duration::ZERO;
-                let delay = match pause_reason {
-                    DeliveryPauseReason::None => {
-                        let backoff = retry_delay(
-                            self.config.retry_base_delay,
-                            self.config.retry_max_delay,
-                            state.consecutive_failures,
-                            jitter_seed(),
-                        );
-                        Some(match rate_limit_wait {
-                            RateLimitWait::NotLimited => backoff,
-                            RateLimitWait::Backoff => rate_limit_delay(backoff, jitter_seed()),
-                            RateLimitWait::RetryAfter(retry_after) => {
-                                rate_limit_delay(retry_after, jitter_seed())
-                            }
-                        })
-                    }
-                    DeliveryPauseReason::State => None,
-                    DeliveryPauseReason::Authentication
-                    | DeliveryPauseReason::Quota
-                    | DeliveryPauseReason::Rejected => Some(pause_probe_delay(
-                        self.config.retry_max_delay,
-                        state.consecutive_failures,
-                        jitter_seed(),
-                    )),
-                };
-                let outcome = if pause_reason == DeliveryPauseReason::None {
-                    DeliveryOutcome::RetryScheduled
-                } else {
-                    DeliveryOutcome::Paused
-                };
-                match delay.map(|wait| (wait, Instant::now().checked_add(wait))) {
-                    Some((_, None)) => {
-                        fail_closed_scheduler(&mut state);
-                        scheduler_failed = true;
-                    }
-                    Some((wait, deadline)) => {
-                        state.next_retry_delay = wait;
-                        state.retry_at = deadline;
-                        client.record_automatic_outcome(outcome);
-                    }
-                    None => client.record_automatic_outcome(outcome),
+                    fail_closed_scheduler(&mut state);
+                    scheduler_failed = true;
                 }
             }
         }
@@ -382,11 +443,9 @@ impl AutomaticDelivery {
 
     pub(super) fn request_stop(&self) {
         let mut state = self.scheduler_even_if_poisoned();
-        state.active = false;
-        state.stop_requested = true;
+        state.worker.request_stop();
         state.wake_flags.pending = false;
-        state.retry_at = None;
-        state.next_retry_delay = Duration::ZERO;
+        state.schedule.clear_deadline();
         drop(state);
         self.wake.notify_all();
     }
@@ -413,7 +472,46 @@ impl AutomaticDelivery {
 
     #[cfg(test)]
     pub(super) fn running_for_test(&self) -> bool {
-        self.scheduler_even_if_poisoned().running
+        self.scheduler_even_if_poisoned().worker.running()
+    }
+
+    fn schedule_after_failure(
+        &self,
+        client: &ClientInner,
+        error: &SdkError,
+        failures: u32,
+    ) -> Option<DeliverySchedule> {
+        let rate_limit_wait = client.rate_limit_wait();
+        let response = if rate_limit_wait == RateLimitWait::NotLimited {
+            failure_response(error, client.last_code())
+        } else {
+            FailureResponse::Retry
+        };
+        match response {
+            FailureResponse::Halt => Some(DeliverySchedule::Halted),
+            FailureResponse::Probe(cause) => RetryDeadline::after(pause_probe_delay(
+                self.config.retry_max_delay,
+                failures,
+                jitter_seed(),
+            ))
+            .map(|deadline| DeliverySchedule::Paused(cause, Some(deadline))),
+            FailureResponse::Retry => {
+                let backoff = retry_delay(
+                    self.config.retry_base_delay,
+                    self.config.retry_max_delay,
+                    failures,
+                    jitter_seed(),
+                );
+                RetryDeadline::after(match rate_limit_wait {
+                    RateLimitWait::NotLimited => backoff,
+                    RateLimitWait::Backoff => rate_limit_delay(backoff, jitter_seed()),
+                    RateLimitWait::RetryAfter(retry_after) => {
+                        rate_limit_delay(retry_after, jitter_seed())
+                    }
+                })
+                .map(DeliverySchedule::Retrying)
+            }
+        }
     }
 
     fn scheduler_even_if_poisoned(&self) -> MutexGuard<'_, SchedulerState> {
@@ -438,7 +536,7 @@ impl AutomaticDelivery {
         self.request_stop();
         let worker = {
             let mut state = self.scheduler_even_if_poisoned();
-            state.worker.take()
+            state.worker.take_worker()
         };
         if let Some(handle) = worker {
             handle.join().map_err(|_error| {
@@ -449,14 +547,14 @@ impl AutomaticDelivery {
             })?;
         }
         let mut state = self.scheduler_even_if_poisoned();
-        state.running = false;
+        state.worker.halt();
         drop(state);
         Ok(())
     }
 
     #[cfg(test)]
     pub(super) fn stop_requested_for_test(&self) -> bool {
-        self.scheduler_even_if_poisoned().stop_requested
+        self.scheduler_even_if_poisoned().worker.stop_requested()
     }
 
     pub(super) fn with_manual_delivery<F>(
@@ -474,33 +572,31 @@ impl AutomaticDelivery {
     }
 }
 
-const fn fail_closed_scheduler(state: &mut SchedulerState) {
-    state.active = false;
-    state.running = false;
-    state.stop_requested = true;
+fn fail_closed_scheduler(state: &mut SchedulerState) {
+    state.worker.halt();
     state.wake_flags.pending = false;
     state.wake_flags.coalesced = false;
     state.first_pending_at = None;
-    state.retry_at = None;
-    state.next_retry_delay = Duration::ZERO;
-    state.pause_reason = DeliveryPauseReason::State;
+    state.schedule = DeliverySchedule::Halted;
 }
 
-fn pause_reason(error: &SdkError, category: DeliveryCodeCategory) -> DeliveryPauseReason {
+fn failure_response(error: &SdkError, category: DeliveryCodeCategory) -> FailureResponse {
     if error.code == "quota_exhausted" {
-        DeliveryPauseReason::Quota
+        FailureResponse::Probe(PauseCause::Quota)
     } else {
         match category {
-            DeliveryCodeCategory::Authentication => DeliveryPauseReason::Authentication,
-            DeliveryCodeCategory::Rejected => DeliveryPauseReason::Rejected,
+            DeliveryCodeCategory::Authentication => {
+                FailureResponse::Probe(PauseCause::Authentication)
+            }
+            DeliveryCodeCategory::Rejected => FailureResponse::Probe(PauseCause::Rejected),
             DeliveryCodeCategory::Serialization
             | DeliveryCodeCategory::Acknowledgement
-            | DeliveryCodeCategory::State => DeliveryPauseReason::State,
+            | DeliveryCodeCategory::State => FailureResponse::Halt,
             DeliveryCodeCategory::None
             | DeliveryCodeCategory::QueueFull
             | DeliveryCodeCategory::EventTooLarge
             | DeliveryCodeCategory::Network
-            | DeliveryCodeCategory::Server => DeliveryPauseReason::None,
+            | DeliveryCodeCategory::Server => FailureResponse::Retry,
         }
     }
 }

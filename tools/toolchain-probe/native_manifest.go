@@ -174,7 +174,7 @@ func (artifact *nativeArtifact) entry(kind, path string) map[string]any {
 			fileSize := nativeSize(file)
 			size += fileSize
 			if !nativeRegular(path) {
-				fmt.Fprintf(digest, "%s\x00%s\x00%d\x00", artifact.relative(file), nativeSHA256(file), fileSize)
+				_, _ = fmt.Fprintf(digest, "%s\x00%s\x00%d\x00", artifact.relative(file), nativeSHA256(file), fileSize)
 			}
 		}
 		sum := hex.EncodeToString(digest.Sum(nil))

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -130,7 +131,7 @@ func ghAPI(path string) ([]byte, error) {
 	if _, err := exec.LookPath("gh"); err != nil {
 		return nil, errors.New("GitHub CLI `gh` is required when fixture JSON files are not provided")
 	}
-	command := exec.Command("gh", "api", path)
+	command := exec.CommandContext(context.Background(), "gh", "api", path)
 	var stderr strings.Builder
 	command.Stderr = &stderr
 	data, err := command.Output()

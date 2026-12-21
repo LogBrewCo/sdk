@@ -2,8 +2,8 @@
   "name": "svelte",
   "private": true,
   "dependencies": {
-    "@types/node": "26.6.11",
-    "svelte": "5.60.2",
+    "@types/node": "26.6.12",
+    "svelte": "5.61.0",
     "typescript": "7.0.2"
   }
 }

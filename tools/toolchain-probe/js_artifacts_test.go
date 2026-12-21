@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -419,7 +420,7 @@ func TestJSFakeIntake(t *testing.T) {
 	statuses := []int{}
 	for _, test := range []struct{ route, token string }{{"/retry-success?q=1", "token"}, {"/retry-success", "x"},
 		{"/retry-success", "token"}, {"/other", "token"}} {
-		request, _ := http.NewRequest(http.MethodPost, "http://127.0.0.1:"+readText(t, portFile)+test.route,
+		request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "http://127.0.0.1:"+readText(t, portFile)+test.route,
 			strings.NewReader(`javascript_source_map_manifest name="source_map_0" `+root))
 		request.Header.Set("Authorization", "Bearer "+test.token)
 		response, err := http.DefaultClient.Do(request)

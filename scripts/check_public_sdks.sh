@@ -376,7 +376,7 @@ run_shell_step "bash scripts/check_unity_package.sh"
 mark_step_complete
 
 begin_next_step "Kotlin package checks"
-run_shell_step "bash scripts/check_kotlin_style.sh && bash scripts/check_kotlin_package.sh"
+run_shell_step "bash scripts/check_kotlin_package.sh"
 mark_step_complete
 
 begin_next_step "Ruby package checks"

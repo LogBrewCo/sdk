@@ -288,7 +288,7 @@ grep -q 'tokio v1\.' axum-cargo-tree.txt
 grep -q 'tower v0\.5\.' axum-cargo-tree.txt
 cargo doc --quiet --locked --no-deps --package logbrew
 test -f target/doc/logbrew/struct.TowerRequestTelemetryLayer.html
-grep -q 'Opt in to one typed issue when the wrapped Tower service returns an error\.' target/doc/logbrew/struct.TowerRequestTelemetryLayer.html
+grep -q 'Opt in to one issue when the wrapped Tower service returns an error or a 5xx response\.' target/doc/logbrew/struct.TowerRequestTelemetryLayer.html
 grep -q 'Override the error-issue event ID prefix appended with the request span ID\.' target/doc/logbrew/struct.TowerRequestTelemetryLayer.html
 cargo run --quiet --locked --bin axum-app > axum.stdout.json 2> axum.stderr.json
 python3 "$repo_root/scripts/check_rust_axum_payload.py" axum.stdout.json axum.stderr.json >/dev/null

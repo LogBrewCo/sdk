@@ -506,7 +506,7 @@ class ArqInstrumentationTests(unittest.IsolatedAsyncioTestCase):
                 entered.set()
             await entered.wait()
             if cancel:
-                raise asyncio.CancelledError()
+                raise asyncio.CancelledError
             await asyncio.Event().wait()
 
         self.worker.functions["task"] = func(task, name="task", timeout=0.05)

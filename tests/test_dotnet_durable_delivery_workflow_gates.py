@@ -855,7 +855,7 @@ class DotnetDurableDeliveryWorkflowGateTests(unittest.TestCase):
 
             unreadable = root / "unreadable"
             unreadable.mkdir()
-            with mock.patch.object(Path, "iterdir", side_effect=OSError("fixed failure")):
+            with mock.patch.object(verifier.os, "scandir", side_effect=OSError("fixed failure")):
                 self.assertEqual(
                     verifier.inspect_admission_readiness(unreadable, request).value,
                     "admission witness invalid: inventory",
@@ -1016,22 +1016,21 @@ class DotnetDurableDeliveryWorkflowGateTests(unittest.TestCase):
             witness = root / "witness"
             request = root / "request"
             write_test_witness(witness, APP_WITNESS_STAGES[:2])
-            temporary = witness / verifier.WITNESS_TEMPORARY_NAME
             elapsed = 0.0
             snapshots = 0
-            original_iterdir = Path.iterdir
+            original_snapshot = verifier._snapshot_admission_entries
 
             def delayed_publication(path: Path):
                 nonlocal snapshots
                 if path != witness:
-                    return original_iterdir(path)
+                    return original_snapshot(path)
                 snapshots += 1
-                entries = [witness / APP_WITNESS_STAGES[0]]
+                names = [APP_WITNESS_STAGES[0]]
                 if snapshots == 1:
-                    entries.append(temporary)
+                    names.append(verifier.WITNESS_TEMPORARY_NAME)
                 elif elapsed >= 0.02:
-                    entries.append(witness / APP_WITNESS_STAGES[1])
-                return iter(entries)
+                    names.append(APP_WITNESS_STAGES[1])
+                return {name: witness / name for name in names}, {}
 
             def monotonic() -> float:
                 return elapsed
@@ -1041,7 +1040,11 @@ class DotnetDurableDeliveryWorkflowGateTests(unittest.TestCase):
                 elapsed += seconds
 
             with (
-                mock.patch.object(Path, "iterdir", new=delayed_publication),
+                mock.patch.object(
+                    verifier,
+                    "_snapshot_admission_entries",
+                    new=delayed_publication,
+                ),
                 mock.patch.object(
                     verifier,
                     "_temporary_witness_validity",
@@ -1150,6 +1153,125 @@ class DotnetDurableDeliveryWorkflowGateTests(unittest.TestCase):
                 elapsed,
                 verifier.WITNESS_PUBLICATION_DEADLINE_SECONDS,
             )
+
+    def test_torn_snapshot_during_rename_succeeds_without_waiting_for_next_stage(self) -> None:
+        self.assertTrue(VERIFIER.is_file(), "durability verifier helper is missing")
+        verifier = load_verifier()
+
+        cases = (
+            (
+                "torn-completed",
+                APP_WITNESS_STAGES,
+                APP_WITNESS_STAGES[-1],
+                (None, "pending-verified", False),
+            ),
+            (
+                "torn-intermediate",
+                APP_WITNESS_STAGES[:4],
+                APP_WITNESS_STAGES[3],
+                (
+                    verifier.AdmissionOutcome.RETRY_OBSERVATION_TIMEOUT,
+                    APP_WITNESS_STAGES[3],
+                    False,
+                ),
+            ),
+            (
+                "torn-creation-failure",
+                (APP_WITNESS_STAGES[0], CREATION_FAILURE_CASES[2][0]),
+                CREATION_FAILURE_CASES[2][0],
+                (
+                    verifier.CREATION_FAILURE_STAGES[CREATION_FAILURE_CASES[2][0]],
+                    APP_WITNESS_STAGES[0],
+                    False,
+                ),
+            ),
+        )
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            request = root / "request"
+            request.write_bytes(b"request")
+            for name, stages, renamed_stage, expected in cases:
+                with self.subTest(case=name):
+                    witness = root / name
+                    write_test_witness(witness, stages)
+                    temporary = witness / verifier.WITNESS_TEMPORARY_NAME
+                    snapshots = 0
+
+                    def torn_entries(
+                        path: Path,
+                        _stages: tuple[str, ...] = stages,
+                        _renamed: str = renamed_stage,
+                        _temporary: Path = temporary,
+                    ):
+                        nonlocal snapshots
+                        snapshots += 1
+                        entries = {stage: path / stage for stage in _stages}
+                        inodes = {stage: index + 1 for index, stage in enumerate(_stages)}
+                        if snapshots == 1:
+                            entries[verifier.WITNESS_TEMPORARY_NAME] = _temporary
+                            inodes[verifier.WITNESS_TEMPORARY_NAME] = inodes[_renamed]
+                        return entries, inodes
+
+                    with mock.patch.object(
+                        verifier,
+                        "_snapshot_admission_entries",
+                        side_effect=torn_entries,
+                    ):
+                        self.assertEqual(
+                            verifier.inspect_admission_witness(witness, request),
+                            expected,
+                        )
+                    self.assertEqual(snapshots, 2)
+
+    def test_process_exit_after_terminal_marker_publication_reports_failure(self) -> None:
+        self.assertTrue(VERIFIER.is_file(), "durability verifier helper is missing")
+        verifier = load_verifier()
+
+        class ExitedProcess:
+            def poll(self) -> int:
+                return 1
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            witness = root / "witness"
+            request = root / "request"
+            write_test_witness(witness, APP_WITNESS_STAGES[:1])
+            temporary = witness / verifier.WITNESS_TEMPORARY_NAME
+            temporary.write_bytes(verifier.WITNESS_VALUE)
+            failure_marker = CREATION_FAILURE_CASES[2][0]
+            calls = 0
+            original_inspect = verifier.inspect_admission_witness
+
+            def publish_between_polls(marker_dir: Path, req_path: Path, **kwargs):
+                nonlocal calls
+                calls += 1
+                result = original_inspect(marker_dir, req_path, **kwargs)
+                if calls == 1 and temporary.exists():
+                    temporary.replace(witness / failure_marker)
+                return result
+
+            with (
+                mock.patch.object(
+                    verifier,
+                    "inspect_admission_witness",
+                    side_effect=publish_between_polls,
+                ),
+                mock.patch.object(
+                    verifier.subprocess,
+                    "Popen",
+                    return_value=ExitedProcess(),
+                ),
+            ):
+                result = verifier.run_until_ready_and_kill(
+                    ["fixed-child"],
+                    witness,
+                    request,
+                    root / "stdout",
+                    root / "stderr",
+                    timeout_seconds=2,
+                )
+
+            self.assertEqual(result.value, CREATION_FAILURE_CASES[2][1])
 
     def test_admission_timeout_distinguishes_witness_and_request(self) -> None:
         self.assertTrue(VERIFIER.is_file(), "durability verifier helper is missing")

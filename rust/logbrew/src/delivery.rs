@@ -6,7 +6,9 @@ mod queue;
 #[cfg(test)]
 mod tests;
 
-use crate::telemetry_context::{context_from_value, context_to_value, merge_captured_contexts};
+use crate::telemetry_context::{
+    context_from_value, context_to_value, environment_variable_context, merge_captured_contexts,
+};
 use crate::{
     ActionEvent, EnvironmentEvent, Event, EventBatch, IssueEvent, LogEvent, MetricEvent,
     ReleaseEvent, SdkError, SdkInfo, SpanEvent, TelemetryContext, TelemetryTraceContext, Transport,
@@ -266,6 +268,11 @@ impl ClientBuilder {
 
     /// Build a bounded LogBrew client from the configured public settings.
     ///
+    /// The client reads `LOGBREW_SERVICE_NAME`, `LOGBREW_ENVIRONMENT`, and `LOGBREW_RELEASE` into
+    /// the service name, deployment environment, and release of every event. A field set with
+    /// [`ClientBuilder::context`] wins over its variable. Blank values, values over 256
+    /// characters, and values with control characters are ignored.
+    ///
     /// # Errors
     ///
     /// Returns an [`SdkError`] when a configured setting is invalid.
@@ -331,7 +338,11 @@ impl ClientBuilder {
         let runtime_context = self
             .capture_runtime_context
             .then(TelemetryContext::runtime_defaults);
-        let context = merge_captured_contexts([runtime_context, self.context])?;
+        let context = merge_captured_contexts([
+            runtime_context,
+            environment_variable_context(),
+            self.context,
+        ])?;
         #[cfg(feature = "persistence")]
         let state = build_client_state(
             max_queue_events,
@@ -428,6 +439,9 @@ impl ClientBuilder {
     }
 
     /// Attach privacy-bounded base context merged into every captured signal.
+    ///
+    /// Each field set here wins over the matching `LOGBREW_*` variable that
+    /// [`ClientBuilder::build`] reads.
     #[must_use]
     #[inline]
     pub fn context(mut self, context: TelemetryContext) -> Self {
@@ -1042,7 +1056,7 @@ impl LogBrewClient {
     }
 
     fn require_open_for_capture(&self) -> Result<(), SdkError> {
-        self.lock_state()?.require_open_for_capture()
+        self.lock_state()?.lifecycle.require_open_for_capture()
     }
 
     /// Flush queued events, then mark the client closed so later writes fail.
@@ -1262,13 +1276,11 @@ impl ClientInner {
 
         let result = self.deliver_snapshot(transport, snapshot_end);
         let mut state = self.lock_state()?;
-        state.delivery_in_flight = false;
         state.add_totals(result.totals());
         match result {
             DeliveryResult::Accepted(response) => {
-                state.closing = false;
-                let outcome = if close_on_success {
-                    state.closed = true;
+                state.lifecycle.finish_delivery(true);
+                let outcome = if state.lifecycle == ClientLifecycle::Closed {
                     #[cfg(feature = "persistence")]
                     if let Some(mut disk) = state.disk_queue.take() {
                         disk.close();
@@ -1284,7 +1296,7 @@ impl ClientInner {
                 Ok(response)
             }
             DeliveryResult::Failed(failure) => {
-                state.closing = false;
+                state.lifecycle.finish_delivery(false);
                 state.last_outcome = DeliveryOutcome::Failed;
                 state.last_code = failure.category;
                 drop(state);
@@ -1376,7 +1388,7 @@ impl ClientInner {
     }
 
     fn delivery_in_flight(&self) -> bool {
-        self.state_even_if_poisoned().delivery_in_flight
+        self.state_even_if_poisoned().lifecycle.delivery_in_flight()
     }
 
     fn last_code(&self) -> DeliveryCodeCategory {
@@ -1440,9 +1452,7 @@ struct ClientState {
     #[cfg(feature = "persistence")]
     disk_queue: Option<DiskQueue>,
     frozen_prefix: Option<Arc<FrozenPrefix>>,
-    closing: bool,
-    closed: bool,
-    delivery_in_flight: bool,
+    lifecycle: ClientLifecycle,
     dropped_events: u64,
     attempts: u64,
     batches: u64,
@@ -1462,7 +1472,7 @@ impl ClientState {
     }
 
     fn admit_event(&mut self, event_bytes: Vec<u8>) -> Result<usize, SdkError> {
-        self.require_open_for_capture()?;
+        self.lifecycle.require_open_for_capture()?;
         match self.queue.check_admission(event_bytes.len()) {
             Ok(()) => {}
             Err(QueueAdmissionError::Full) => {
@@ -1515,15 +1525,7 @@ impl ClientState {
     }
 
     fn begin_delivery(&mut self, close_on_success: bool) -> Result<(), SdkError> {
-        self.require_open_for_capture()?;
-        if self.delivery_in_flight {
-            return Err(SdkError::new(
-                "queue_busy_error",
-                "delivery is already in progress",
-            ));
-        }
-        self.delivery_in_flight = true;
-        self.closing = close_on_success;
+        self.lifecycle.begin_delivery(close_on_success)?;
         self.rate_limit_wait = RateLimitWait::NotLimited;
         Ok(())
     }
@@ -1544,9 +1546,7 @@ impl ClientState {
             queue,
             disk_queue: Some(disk_queue),
             frozen_prefix: frozen_prefix.map(Arc::new),
-            closing: false,
-            closed: false,
-            delivery_in_flight: false,
+            lifecycle: ClientLifecycle::Open,
             dropped_events: discarded_events,
             attempts: 0,
             batches: 0,
@@ -1562,7 +1562,7 @@ impl ClientState {
             pending_events: self.queue.len(),
             pending_event_bytes: self.queue.event_bytes(),
             dropped_events: self.dropped_events,
-            closed: self.closed,
+            closed: self.lifecycle == ClientLifecycle::Closed,
             attempts: self.attempts,
             batches: self.batches,
             accepted_events: self.accepted_events,
@@ -1570,7 +1570,7 @@ impl ClientState {
             last_code: self.last_code,
             automatic_enabled: automatic.enabled,
             automatic_running: automatic.running,
-            delivery_in_flight: self.delivery_in_flight,
+            delivery_in_flight: self.lifecycle.delivery_in_flight(),
             wake_coalesced: automatic.wake_coalesced,
             consecutive_failures: automatic.consecutive_failures,
             pause_reason: automatic.pause_reason,
@@ -1584,9 +1584,7 @@ impl ClientState {
             #[cfg(feature = "persistence")]
             disk_queue: None,
             frozen_prefix: None,
-            closing: false,
-            closed: false,
-            delivery_in_flight: false,
+            lifecycle: ClientLifecycle::Open,
             dropped_events: 0,
             attempts: 0,
             batches: 0,
@@ -1602,15 +1600,53 @@ impl ClientState {
         self.last_outcome = DeliveryOutcome::Dropped;
         self.last_code = category;
     }
+}
 
-    fn require_open_for_capture(&self) -> Result<(), SdkError> {
-        if self.closed || self.closing {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ClientLifecycle {
+    Closed,
+    Delivering,
+    Open,
+    ShuttingDown,
+}
+
+impl ClientLifecycle {
+    fn begin_delivery(&mut self, close_on_success: bool) -> Result<(), SdkError> {
+        self.require_open_for_capture()?;
+        if *self == Self::Delivering {
             return Err(SdkError::new(
-                "shutdown_error",
-                "client is already shut down",
+                "queue_busy_error",
+                "delivery is already in progress",
             ));
         }
+        *self = if close_on_success {
+            Self::ShuttingDown
+        } else {
+            Self::Delivering
+        };
         Ok(())
+    }
+
+    const fn delivery_in_flight(self) -> bool {
+        matches!(self, Self::Delivering | Self::ShuttingDown)
+    }
+
+    const fn finish_delivery(&mut self, accepted: bool) {
+        *self = match *self {
+            Self::ShuttingDown if accepted => Self::Closed,
+            Self::Delivering | Self::ShuttingDown | Self::Open => Self::Open,
+            Self::Closed => Self::Closed,
+        };
+    }
+
+    fn require_open_for_capture(self) -> Result<(), SdkError> {
+        match self {
+            Self::Delivering | Self::Open => Ok(()),
+            Self::Closed | Self::ShuttingDown => Err(SdkError::new(
+                "shutdown_error",
+                "client is already shut down",
+            )),
+        }
     }
 }
 

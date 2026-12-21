@@ -40,6 +40,7 @@ namespace LogBrew.Unity.Tests
             Run("unity_request_timings_are_fixed_and_privacy_bounded", UnityRequestTimingsAreFixedAndPrivacyBounded);
             Run("unity_coroutine_wrapper_reactivates_trace_per_step", UnityCoroutineWrapperReactivatesTracePerStep);
             Run("unity_coroutine_tracker_records_completion_and_failure_spans", UnityCoroutineTrackerRecordsCompletionAndFailureSpans);
+            Run("unity_tracked_coroutine_captures_once_and_stops_after_dispose", UnityTrackedCoroutineCapturesOnceAndStopsAfterDispose);
             Run("shared_context_and_metrics_serialize", SharedContextAndMetricsSerialize);
             Run("issue_diagnostics_and_breadcrumbs_serialize", IssueDiagnosticsAndBreadcrumbsSerialize);
             Run("span_events_and_links_serialize", SpanEventsAndLinksSerialize);
@@ -57,7 +58,7 @@ namespace LogBrew.Unity.Tests
             Run("visit_source_app_tags_win_and_next_link_replaces", VisitSourceAppTagsWinAndNextLinkReplaces);
             Run("visit_source_skips_unsafe_values_and_referrers", VisitSourceSkipsUnsafeValuesAndReferrers);
             Run("visit_source_full_tag_set_keeps_app_tags", VisitSourceFullTagSetKeepsAppTags);
-            Console.WriteLine("unity package tests ok (42 tests)");
+            Console.WriteLine("unity package tests ok (43 tests)");
         }
 
         private static void Run(string name, Action test)
@@ -340,10 +341,18 @@ namespace LogBrew.Unity.Tests
         {
             var client = NewClient();
             EnqueueAll(client);
-            var response = client.Shutdown(RecordingTransport.AlwaysAccept());
+            Expect("transport_error", () => client.Shutdown(new RecordingTransport(new object[] { 400 })));
+            client.Action("evt_after_failed_shutdown", "2026-06-02T10:00:06Z", ActionAttributes.Create("deploy", "success"));
+            var transport = RecordingTransport.AlwaysAccept();
+            var response = client.Shutdown(transport);
             AssertEqual(202, response.StatusCode);
             AssertEqual(0, client.PendingEvents());
-            Expect("shutdown_error", () => client.Action("evt_after_shutdown", "2026-06-02T10:00:06Z", ActionAttributes.Create("deploy", "success")));
+            AssertContains(transport.LastBody ?? string.Empty, "\"evt_after_failed_shutdown\"");
+            Expect("shutdown_error", () => client.Action("evt_after_shutdown", "2026-06-02T10:00:07Z", ActionAttributes.Create("deploy", "success")));
+            Expect("shutdown_error", client.ClearBreadcrumbs);
+            Expect("shutdown_error", () => client.Flush(transport));
+            Expect("shutdown_error", () => client.Shutdown(transport));
+            AssertEqual(1, transport.SentBodies.Count);
         }
 
         private static void UnityHelpersAddContextMetadata()
@@ -990,6 +999,38 @@ namespace LogBrew.Unity.Tests
                 }));
         }
 
+        private static void UnityTrackedCoroutineCapturesOnceAndStopsAfterDispose()
+        {
+            var client = NewClient();
+            var tracker = new UnityCoroutineTracker(
+                client,
+                idFactory: () => "evt_unity_coroutine_once_" + client.PendingEvents().ToString(CultureInfo.InvariantCulture),
+                timestampFactory: () => "2026-06-02T10:00:24Z",
+                realtimeMilliseconds: () => 0);
+            var completed = new CountingRoutine(1);
+            using (var coroutine = tracker.Trace("checkout.once", completed))
+            {
+                AssertTrue(coroutine.MoveNext(), "tracked coroutine should yield once");
+                AssertFalse(coroutine.MoveNext(), "tracked coroutine should complete");
+                AssertFalse(coroutine.MoveNext(), "completed coroutine should stay complete");
+            }
+
+            var abandoned = new CountingRoutine(2);
+            var abandonedCoroutine = tracker.Trace("checkout.abandoned", abandoned);
+            AssertTrue(abandonedCoroutine.MoveNext(), "abandoned coroutine should yield once");
+            abandonedCoroutine.Dispose();
+            abandonedCoroutine.Dispose();
+            AssertFalse(abandonedCoroutine.MoveNext(), "disposed coroutine should not resume");
+            AssertTrue(abandonedCoroutine.Current == null, "disposed coroutine should expose no current value");
+
+            var body = client.PreviewJson();
+            AssertEqual(1, CountOccurrences(body, "\"unity.coroutine:checkout.once\""));
+            AssertEqual(0, CountOccurrences(body, "checkout.abandoned"));
+            AssertEqual(1, completed.Disposals);
+            AssertEqual(1, abandoned.Steps);
+            AssertEqual(1, abandoned.Disposals);
+        }
+
         private static IEnumerator FailingCoroutine()
         {
             yield return "before_failure";
@@ -1627,6 +1668,46 @@ namespace LogBrew.Unity.Tests
             if (!value)
             {
                 throw new InvalidOperationException(message);
+            }
+        }
+
+        private sealed class CountingRoutine : IEnumerator, IDisposable
+        {
+            private readonly int length;
+
+            internal CountingRoutine(int length)
+            {
+                this.length = length;
+            }
+
+            public object Current
+            {
+                get { return Steps; }
+            }
+
+            internal int Steps { get; private set; }
+
+            internal int Disposals { get; private set; }
+
+            public bool MoveNext()
+            {
+                if (Steps == length)
+                {
+                    return false;
+                }
+
+                Steps++;
+                return true;
+            }
+
+            public void Reset()
+            {
+                Steps = 0;
+            }
+
+            public void Dispose()
+            {
+                Disposals++;
             }
         }
 

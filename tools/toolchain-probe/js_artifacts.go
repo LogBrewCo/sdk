@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha1" // UUID version 5 is defined over SHA-1.
 	"crypto/sha256"
 	"encoding/hex"
@@ -857,7 +858,7 @@ func originalPosition(payload map[string]any, line, column int64) (map[string]an
 // and answers like a release artifact intake. It stops when its port file is
 // removed.
 func jsFakeIntake(values map[string]*string) int {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	var lock sync.Mutex
 	events := []any{}
 	writeState := func() {

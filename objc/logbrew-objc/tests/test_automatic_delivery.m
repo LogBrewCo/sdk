@@ -541,11 +541,185 @@ static void LBWExerciseRateLimitedDelivery(void) {
   [cappedClient stopAutomaticDelivery];
 }
 
+@interface LBWBlockingOutcomeTransport : NSObject <LBWTransport>
+
+@property(nonatomic) dispatch_semaphore_t requestStarted;
+@property(nonatomic) dispatch_semaphore_t releaseRequest;
+@property(nonatomic) NSInteger statusCode;
+@property(nonatomic) NSMutableArray<NSString *> *recordedBodies;
+
+@end
+
+@implementation LBWBlockingOutcomeTransport
+
+- (instancetype)initWithStatusCode:(NSInteger)statusCode {
+  self = [super init];
+  if (self != nil) {
+    _requestStarted = dispatch_semaphore_create(0);
+    _releaseRequest = dispatch_semaphore_create(0);
+    _statusCode = statusCode;
+    _recordedBodies = [NSMutableArray array];
+  }
+  return self;
+}
+
+- (LBWTransportResponse *)sendWithAPIKey:(NSString *)apiKey body:(NSString *)body error:(NSError **)error {
+  (void)apiKey;
+  (void)error;
+  @synchronized(self) {
+    [self.recordedBodies addObject:body];
+  }
+  dispatch_semaphore_signal(self.requestStarted);
+  dispatch_semaphore_wait(self.releaseRequest, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC));
+  return [[LBWTransportResponse alloc] initWithStatusCode:self.statusCode attempts:1U];
+}
+
+@end
+
+static void LBWExerciseDeliveryLifecycleTransitions(void) {
+  NSError *error = nil;
+  LBWClient *client = LBWNewClient();
+  [client stopAutomaticDelivery];
+  [client stopAutomaticDelivery];
+  LBWAssert(client.deliveryHealth.state == LBWDeliveryStateManual &&
+                client.deliveryHealth.pauseReason == LBWDeliveryPauseReasonNone,
+            @"idempotent manual stop changed lifecycle state");
+
+  LBWRecordingTransport *pausedTransport = [[LBWRecordingTransport alloc] initWithSteps:@[
+    [LBWRecordingStep statusCodeStep:401],
+    [LBWRecordingStep statusCodeStep:401]
+  ]];
+  LBWAutomaticDeliveryOptions *options = [[LBWAutomaticDeliveryOptions alloc] init];
+  options.interval = 30.0;
+  options.threshold = 1U;
+  options.retryBaseDelay = 0.05;
+  options.maxRetryDelay = 1.0;
+  LBWAssert([client startAutomaticDeliveryWithTransport:pausedTransport options:options error:&error],
+            @"lifecycle start failed");
+  LBWAssert(![client startAutomaticDeliveryWithTransport:pausedTransport options:options error:&error] &&
+                [error.userInfo[LBWErrorStableCodeKey] isEqualToString:@"configuration_error"],
+            @"duplicate automatic start was accepted");
+  LBWAssert([client recoverAutomaticDeliveryWithError:&error], @"idempotent running recovery failed");
+  LBWAssert([client logWithID:@"objc-lifecycle-pause-fail"
+                    timestamp:@"2026-07-18T12:00:11Z"
+                   attributes:@{ @"message": @"pause then failed shutdown", @"level": @"info" }
+                        error:&error],
+            @"lifecycle pause capture failed");
+  LBWAssert(LBWWaitForDeliveryState(client, LBWDeliveryStatePaused, 2.0), @"lifecycle did not pause");
+  LBWAssert(client.deliveryHealth.pauseReason == LBWDeliveryPauseReasonAuthentication &&
+                client.deliveryHealth.nextRetryDelay > 0.0,
+            @"lifecycle paused health was incomplete");
+
+  error = nil;
+  LBWAssert([client shutdownOwnedTransportWithError:&error] == nil,
+            @"failed shutdown from paused unexpectedly succeeded");
+  LBWDeliveryHealth *afterFailedShutdown = client.deliveryHealth;
+  LBWAssert(afterFailedShutdown.state == LBWDeliveryStateManual &&
+                afterFailedShutdown.pauseReason == LBWDeliveryPauseReasonNone &&
+                afterFailedShutdown.nextRetryDelay == 0.0 &&
+                !afterFailedShutdown.inFlight &&
+                afterFailedShutdown.queuedEvents == 1U,
+            @"failed shutdown from paused leaked pause state");
+
+  LBWRecordingTransport *closeTransport = [[LBWRecordingTransport alloc] initWithSteps:@[
+    [LBWRecordingStep statusCodeStep:401],
+    [LBWRecordingStep statusCodeStep:202]
+  ]];
+  LBWAssert([client startAutomaticDeliveryWithTransport:closeTransport options:options error:&error],
+            @"lifecycle restart after failed shutdown failed");
+  LBWAssert(LBWWaitForDeliveryState(client, LBWDeliveryStatePaused, 2.0), @"lifecycle restart did not pause");
+  LBWAssert(client.deliveryHealth.pauseReason == LBWDeliveryPauseReasonAuthentication,
+            @"lifecycle restart pause reason failed");
+  LBWAssert([client shutdownOwnedTransportWithError:&error] != nil,
+            @"shutdown from paused with accepted response failed");
+  LBWDeliveryHealth *closed = client.deliveryHealth;
+  LBWAssert(closed.state == LBWDeliveryStateClosed &&
+                closed.pauseReason == LBWDeliveryPauseReasonNone &&
+                closed.nextRetryDelay == 0.0 &&
+                !closed.inFlight &&
+                closed.queuedEvents == 0U,
+            @"closed lifecycle leaked pause or wake state");
+
+  NSUInteger sentAtClose = [closeTransport.sentBodies count];
+  [client stopAutomaticDelivery];
+  LBWAssert(client.deliveryHealth.state == LBWDeliveryStateClosed, @"stop escaped closed state");
+  error = nil;
+  LBWAssert([client shutdownWithTransport:closeTransport error:&error] == nil &&
+                error.code == LBWErrorKindShutdown &&
+                [error.userInfo[LBWErrorStableCodeKey] isEqualToString:@"shutdown_error"],
+            @"second shutdown did not fail closed");
+  error = nil;
+  LBWAssert([client flushWithTransport:closeTransport error:&error] == nil &&
+                error.code == LBWErrorKindShutdown,
+            @"flush after close did not fail closed");
+  error = nil;
+  LBWAssert(![client startAutomaticDeliveryWithTransport:closeTransport options:options error:&error] &&
+                error.code == LBWErrorKindShutdown,
+            @"start after close did not fail closed");
+  LBWAssert([closeTransport.sentBodies count] == sentAtClose, @"closed client sent extra requests");
+}
+
+static void LBWExerciseBatchPrefixLifecycle(void) {
+  NSError *error = nil;
+  LBWClient *client = LBWNewClient();
+  LBWRecordingTransport *emptyTransport = [[LBWRecordingTransport alloc] init];
+  LBWTransportResponse *emptyResponse = [client flushWithTransport:emptyTransport error:&error];
+  LBWAssert(emptyResponse != nil && emptyResponse.statusCode == 204 && emptyResponse.attempts == 0U &&
+                !client.deliveryHealth.inFlight && client.deliveryHealth.queuedEvents == 0U,
+            @"empty flush mutated batch state");
+
+  LBWBlockingOutcomeTransport *blocking = [[LBWBlockingOutcomeTransport alloc] initWithStatusCode:503];
+  LBWAutomaticDeliveryOptions *options = [[LBWAutomaticDeliveryOptions alloc] init];
+  options.interval = 30.0;
+  options.threshold = 1U;
+  options.retryBaseDelay = 30.0;
+  options.maxRetryDelay = 30.0;
+  LBWAssert([client startAutomaticDeliveryWithTransport:blocking options:options error:&error],
+            @"batch lifecycle start failed");
+  LBWAssert([client logWithID:@"objc-batch-first"
+                    timestamp:@"2026-07-18T12:00:12Z"
+                   attributes:@{ @"message": @"first", @"level": @"info" }
+                        error:&error],
+            @"batch first capture failed");
+  LBWAssert(dispatch_semaphore_wait(blocking.requestStarted,
+                                    dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) == 0,
+            @"batch request did not start");
+  LBWAssert(client.deliveryHealth.inFlight && client.deliveryHealth.queuedEvents == 1U,
+            @"in-flight batch health was missing");
+  LBWAssert([client logWithID:@"objc-batch-second"
+                    timestamp:@"2026-07-18T12:00:13Z"
+                   attributes:@{ @"message": @"second", @"level": @"info" }
+                        error:&error],
+            @"batch second capture while in flight failed");
+  dispatch_semaphore_signal(blocking.releaseRequest);
+  LBWAssert(LBWWaitForDeliveryState(client, LBWDeliveryStateRetrying, 2.0),
+            @"failed batch did not enter retrying");
+  LBWAssert(!client.deliveryHealth.inFlight && client.deliveryHealth.queuedEvents == 2U &&
+                client.deliveryHealth.nextRetryDelay > 0.0,
+            @"pending frozen batch health was inconsistent");
+
+  [client stopAutomaticDelivery];
+  LBWRecordingTransport *replayTransport = [[LBWRecordingTransport alloc] init];
+  LBWTransportResponse *replayResponse = [client flushWithTransport:replayTransport error:&error];
+  LBWAssert(replayResponse != nil && [replayTransport.sentBodies count] == 2U,
+            @"manual flush did not replay frozen prefix before later events");
+  LBWAssert([replayTransport.sentBodies[0] isEqualToString:blocking.recordedBodies[0]],
+            @"frozen prefix bytes changed on replay");
+  LBWAssert([replayTransport.sentBodies[1] rangeOfString:@"objc-batch-second"].location != NSNotFound &&
+                [replayTransport.sentBodies[1] rangeOfString:@"objc-batch-first"].location == NSNotFound,
+            @"second batch did not contain only post-freeze events");
+  LBWAssert(!client.deliveryHealth.inFlight && client.deliveryHealth.queuedEvents == 0U &&
+                client.deliveryHealth.acceptedEvents == 2U,
+            @"acknowledged batch did not return to idle");
+}
+
 int main(void) {
   @autoreleasepool {
     LBWExerciseAutomaticDelivery();
     LBWExercisePauseProbe();
     LBWExerciseRateLimitedDelivery();
+    LBWExerciseDeliveryLifecycleTransitions();
+    LBWExerciseBatchPrefixLifecycle();
   }
   return 0;
 }

@@ -2,12 +2,12 @@
 # release-versions checks expect. Release preparation updates the versions here.
 
 public_version = "0.1.0"
-rust = "0.2.4"
-rubygems = "0.1.21"
+rust = "0.2.6"
+rubygems = "0.1.22"
 packagist = "0.1.23"
 unity = "0.2.2"
-maven = "0.2.4"
-java_maven = "0.1.16"
+maven = "0.2.5"
+java_maven = "0.1.17"
 
 # [directory, npm package]
 npm = [
@@ -79,12 +79,12 @@ repo_wide = [
 # Each NuGet package lives at dotnet/logbrew-dotnet/src/<id>/<id>.csproj.
 [[nuget]]
 id = "LogBrew"
-version = "0.1.14"
+version = "0.1.15"
 version_output = "core_version"
 
 [[nuget]]
 id = "LogBrew.AspNetCore"
-version = "0.1.5"
+version = "0.1.6"
 version_output = "aspnetcore_version"
 
 [[nuget]]
@@ -94,22 +94,22 @@ version_output = "efcore_version"
 
 [[nuget]]
 id = "LogBrew.Hangfire"
-version = "0.1.1"
+version = "0.1.2"
 version_output = "hangfire_version"
 
 [[nuget]]
 id = "LogBrew.HttpClient"
-version = "0.1.9"
+version = "0.1.10"
 version_output = "httpclient_version"
 
 [[nuget]]
 id = "LogBrew.StackExchangeRedis"
-version = "0.1.1"
+version = "0.1.2"
 version_output = "redis_version"
 
 [[nuget]]
 id = "LogBrew.OpenTelemetry"
-version = "0.1.1"
+version = "0.1.2"
 version_output = "otel_version"
 
 # Each PyPI package's source lives at DIR/src/PACKAGE, with dots as directory
@@ -117,7 +117,7 @@ version_output = "otel_version"
 [[pypi]]
 dir = "python/langchain_logbrew"
 name = "langchain-logbrew"
-version = "0.1.1"
+version = "0.1.2"
 package = "langchain_logbrew"
 description = "LangChain agent middleware"
 requires_python = ">=3.10"
@@ -126,7 +126,7 @@ dependencies = ["langchain", "logbrew-sdk>=0.1.31,<0.2.0", "typing-extensions"]
 [[pypi]]
 dir = "python/llama_index_observability_logbrew"
 name = "llama-index-observability-logbrew"
-version = "0.1.1"
+version = "0.1.2"
 package = "llama_index.observability.logbrew"
 description = "LlamaIndex instrumentation"
 requires_python = ">=3.10"
@@ -141,7 +141,7 @@ dependencies = [
 [[pypi]]
 dir = "python/logbrew_django"
 name = "logbrew-django"
-version = "0.1.15"
+version = "0.1.16"
 package = "logbrew_django"
 examples = true
 description = "Django integration"
@@ -151,7 +151,7 @@ dependencies = ["Django", "logbrew-sdk>=0.1.31,<0.2.0"]
 [[pypi]]
 dir = "python/logbrew_fastapi"
 name = "logbrew-fastapi"
-version = "0.1.18"
+version = "0.1.19"
 package = "logbrew_fastapi"
 examples = true
 description = "FastAPI integration"
@@ -162,7 +162,7 @@ optional_dependencies = { celery = ["logbrew-sdk[celery]>=0.1.31,<0.2.0"] }
 [[pypi]]
 dir = "python/logbrew_flask"
 name = "logbrew-flask"
-version = "0.1.11"
+version = "0.1.12"
 package = "logbrew_flask"
 examples = true
 description = "Flask integration"
@@ -172,7 +172,7 @@ dependencies = ["Flask", "logbrew-sdk>=0.1.31,<0.2.0"]
 [[pypi]]
 dir = "python/logbrew_py"
 name = "logbrew-sdk"
-version = "0.1.33"
+version = "0.1.35"
 package = "logbrew_sdk"
 examples = true
 description = "Public LogBrew Python SDK"
@@ -187,7 +187,7 @@ optional_dependencies = { arq = ["arq"], celery = ["celery"], dramatiq = ["drama
 [[pypi]]
 dir = "python/openai_agents_logbrew"
 name = "openai-agents-logbrew"
-version = "0.1.0"
+version = "0.1.1"
 package = "openai_agents_logbrew"
 description = "OpenAI Agents SDK tracing processor"
 requires_python = ">=3.10"
