@@ -3,6 +3,18 @@
   "description": "Public LogBrew PHP SDK for building, validating, and flushing event batches.",
   "type": "library",
   "license": "MIT",
+  "homepage": "https://logbrew.co",
+  "authors": [
+    {
+      "name": "LogBrew",
+      "homepage": "https://logbrew.co"
+    }
+  ],
+  "support": {
+    "docs": "https://docs.logbrew.co",
+    "issues": "https://github.com/LogBrewCo/sdk/issues",
+    "source": "https://github.com/LogBrewCo/sdk/tree/main/php/logbrew-php"
+  },
   "require": {
     "php": "^8.2",
     "psr/log": "^3.0"

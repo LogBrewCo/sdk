@@ -2,20 +2,23 @@
   "name": "react-native-bundle",
   "private": true,
   "dependencies": {
-    "@babel/core": "8.1.5",
-    "@babel/runtime": "8.1.5",
-    "@react-native-community/cli": "21.1.1",
-    "@react-native-community/cli-platform-android": "21.1.1",
-    "@react-native/babel-preset": "0.88.1",
-    "@react-native/metro-config": "0.88.1",
-    "expo": "58.1.1",
+    "@babel/core": "8.1.7",
+    "@babel/runtime": "8.1.7",
+    "@react-native-community/cli": "21.1.2",
+    "@react-native-community/cli-platform-android": "21.1.2",
+    "@react-native/babel-preset": "0.89.0",
+    "@react-native/metro-config": "0.89.0",
+    "expo": "59.0.1",
     "react": "19.3.1",
-    "react-native": "0.88.1",
+    "react-native": "0.89.0",
     "react-native-worklets": "0.14.1"
   },
   "overrides": {
     "@expo/fingerprint": {
       "minimatch": "11.0.10"
     }
+  },
+  "devDependencies": {
+    "@react-native/community-cli-plugin": "0.89.0"
   }
 }

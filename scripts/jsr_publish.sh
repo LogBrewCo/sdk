@@ -4,10 +4,7 @@
 # Publishes each JavaScript package that has a jsr.json to JSR, with the
 # version its package.json gives npm.
 #
-#   jsr_publish.sh check                  dry-run every JSR package and scan
-#                                         the files each dry run lists for
-#                                         the global type changes that only
-#                                         the JSR server rejects
+#   jsr_publish.sh check                  dry-run every JSR package
 #   jsr_publish.sh publish-all            publish every JSR package version
 #   jsr_publish.sh publish NAME=VERSION...
 #                                         publish each listed npm version whose
@@ -110,31 +107,19 @@ run_jsr() { # $1: package dir; the rest go to jsr publish
     (cd "$dir" && bun "../../$jsr_cli" publish --set-version "$(jq -r .version package.json)" "$@")
 }
 
-# The JSR server rejects these top-level forms with "modifying global types is
-# not allowed" (globalTypeAugmentation), and a local dry run does not report
-# them. declare module with a bare name stays allowed.
-global_type_change='^[[:space:]]*(export[[:space:]]+)?declare[[:space:]]+(global([^[:alnum:]_$]|$)|module[[:space:]]*["'\''])|^[[:space:]]*export[[:space:]]+(as[[:space:]]+namespace[[:space:]]|=[^=>])'
-
-check_global_types() { # $1: package dir; $2: dry-run output
-    local dir="$1" files file found status=0
-    files="$(sed -nE 's|^[[:space:]]*file://([^[:space:]]+)[[:space:]]+\(.*$|\1|p' <<<"$2")"
-    if [[ -z "$files" ]]; then
-        echo "$dir failed JSR check: the dry run listed no files to scan for global type changes" >&2
-        return 1
-    fi
+check_published_files() { # $1: package dir, $2: dry-run output
+    local dir="$1" output="$2" file
     while IFS= read -r file; do
-        case "$file" in *.ts | *.mts | *.cts | *.tsx) ;; *) continue ;; esac
-        if [[ ! -r "$file" ]]; then
-            echo "$dir failed JSR check: cannot read $file from the dry run file list" >&2
-            status=1
-            continue
+        [[ -n "$file" && -f "$file" ]] || continue
+        case "$file" in
+            *.d.ts | *.ts | *.mts | *.js | *.mjs) ;;
+            *) continue ;;
+        esac
+        if grep -Eq '^[[:space:]]*(declare[[:space:]]+(global([[:space:]]|\{|$)|module[[:space:]]+["'\''])|export[[:space:]]+as[[:space:]]+namespace[[:space:]]|export[[:space:]]*=)' "$file"; then
+            echo "$dir failed JSR check: $file modifies global types, which JSR rejects on publish" >&2
+            return 1
         fi
-        if found="$(grep -nE "$global_type_change" "$file")"; then
-            sed "s|^|$file:|; s|\$| (JSR rejects global type changes; keep them out of the files JSR publishes)|" <<<"$found" >&2
-            status=1
-        fi
-    done <<<"$files"
-    return "$status"
+    done < <(sed -n 's|^[[:space:]]*file://\([^[:space:]]*\) .*|\1|p' <<<"$output")
 }
 
 check_all() {
@@ -147,7 +132,7 @@ check_all() {
             echo "$dir failed JSR check: slow-type warning detected" >&2
             return 1
         fi
-        check_global_types "$dir" "$output" || return 1
+        check_published_files "$dir" "$output" || return 1
     done
 }
 

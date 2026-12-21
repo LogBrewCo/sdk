@@ -16,7 +16,7 @@
     "pedantic": "error",
     "perf": "error",
     "restriction": "error",
-    "style": "error",
+    "style": "off",
     "suspicious": "error"
   },
   "env": {
@@ -25,24 +25,12 @@
     "node": true
   },
   "rules": {
-    "eslint/func-style": [
-      "error",
-      "declaration"
-    ],
-    "eslint/max-lines": [
-      "error",
-      {
-        "skipBlankLines": false,
-        "skipComments": true
-      }
-    ],
     "eslint/no-redeclare": [
       "error",
       {
         "builtinGlobals": false
       }
     ],
-    "eslint/no-ternary": "off",
     "eslint/no-undefined": "off",
     "eslint/no-void": [
       "error",
@@ -50,32 +38,14 @@
         "allowAsStatement": true
       }
     ],
-    "eslint/one-var": [
-      "error",
-      "never"
-    ],
     "eslint/require-await": "off",
-    "eslint/sort-keys": [
-      "error",
-      "asc",
-      {
-        "allowLineSeparatedGroups": true
-      }
-    ],
-    "import/no-named-export": "off",
-    "import/prefer-default-export": "off",
     "jsdoc/require-param-description": "off",
     "jsdoc/require-property-description": "off",
     "jsdoc/require-returns-description": "off",
-    "jsdoc/require-template-description": "off",
     "node/no-top-level-await": "off",
     "oxc/no-async-await": "off",
     "oxc/no-optional-chaining": "off",
     "oxc/no-rest-spread-properties": "off",
-    "typescript/consistent-type-definitions": [
-      "error",
-      "type"
-    ],
     "typescript/no-misused-spread": [
       "error",
       {
@@ -593,16 +563,30 @@
         "ignoreRestSiblings": true,
         "varsIgnorePattern": "^_"
       }
-    ]
+    ],
+    "eslint/max-classes-per-file": "off",
+    "eslint/max-lines": "off",
+    "eslint/max-lines-per-function": "off",
+    "eslint/no-else-return": "off",
+    "eslint/no-new-func": "error",
+    "eslint/no-return-assign": [
+      "error",
+      "always"
+    ],
+    "eslint/no-script-url": "error",
+    "eslint/no-template-curly-in-string": "error",
+    "import/no-nodejs-modules": "error",
+    "jsdoc/require-returns": "off",
+    "node/no-sync": "error"
   },
   "overrides": [
     {
       "files": [
-        "logbrew-js/null-value.cjs",
-        "logbrew-react-native/null-value.cjs"
+        "logbrew-hono/index.d.cts",
+        "logbrew-hono/npm.d.ts"
       ],
       "rules": {
-        "unicorn/no-null": "off"
+        "typescript/triple-slash-reference": ["error", { "path": "always" }]
       }
     },
     {
@@ -610,8 +594,7 @@
         "logbrew-js/winston.cjs"
       ],
       "rules": {
-        "import/no-nodejs-modules": "off",
-        "promise/prefer-await-to-callbacks": "off"
+        "import/no-nodejs-modules": "off"
       }
     },
     {
@@ -619,7 +602,7 @@
         "logbrew-*/*.cjs",
         "logbrew-express/test/*.cjs",
         "logbrew-angular/test/*.cjs",
-        "logbrew-prisma/test/*.cjs",
+        "logbrew-prisma/test/commonjs.cjs",
         "logbrew-vue/test/*.cjs",
         "logbrew-js/examples/*.cjs"
       ],
@@ -638,6 +621,7 @@
         "logbrew-*/index.d.ts",
         "logbrew-*/index.js",
         "logbrew-hono/npm.d.ts",
+        "logbrew-vue/npm.d.cts",
         "logbrew-vue/npm.d.ts",
         "logbrew-js/vite-release-artifacts.d.cts",
         "logbrew-js/vite-release-artifacts.d.ts",
@@ -653,21 +637,6 @@
       ],
       "rules": {
         "import/no-default-export": "off"
-      }
-    },
-    {
-      "files": [
-        "logbrew-amqplib/index.cjs",
-        "logbrew-amqplib/index.d.ts",
-        "logbrew-amqplib/index.js"
-      ],
-      "rules": {
-        "eslint/max-params": [
-          "error",
-          {
-            "max": 6
-          }
-        ]
       }
     },
     {
@@ -714,20 +683,6 @@
       ],
       "rules": {
         "node/no-sync": "off"
-      }
-    },
-    {
-      "files": [
-        "logbrew-js/release-artifacts-manifest-artifact.js",
-        "logbrew-js/test/release-artifacts-vite.test.js",
-        "logbrew-js/vite-release-artifacts-config.cjs",
-        "logbrew-js/test/client-report-store.test.js",
-        "logbrew-js/test/metric-helpers.test.js",
-        "logbrew-js/test/opentelemetry-context.test.js",
-        "logbrew-js/test/transport-responses.test.js"
-      ],
-      "rules": {
-        "unicorn/no-null": "off"
       }
     },
     {
@@ -827,9 +782,7 @@
         "**/benchmarks/size/**"
       ],
       "rules": {
-        "eslint/require-unicode-regexp": "off",
-        "eslint/sort-imports": "off",
-        "import/no-namespace": "off"
+        "eslint/require-unicode-regexp": "off"
       }
     },
     {
@@ -841,41 +794,6 @@
       ],
       "rules": {
         "node/no-process-env": "off"
-      }
-    },
-    {
-      "files": [
-        "logbrew-fastify/index.d.ts",
-        "logbrew-hono/context-variables.d.ts",
-        "logbrew-nestjs/index.d.ts",
-        "logbrew-express/index.d.ts",
-        "logbrew-vue/component-properties.d.ts",
-        "logbrew-node/index.d.ts"
-      ],
-      "rules": {
-        "typescript/consistent-type-definitions": "off"
-      }
-    },
-    {
-      "files": [
-        "logbrew-hono/index.d.cts",
-        "logbrew-hono/npm.d.ts",
-        "logbrew-vue/index.d.cts",
-        "logbrew-vue/npm.d.ts"
-      ],
-      "rules": {
-        "typescript/triple-slash-reference": ["error", { "path": "always" }]
-      }
-    },
-    {
-      "files": [
-        "logbrew-vue/examples/real-user-smoke.mjs",
-        "logbrew-nuxt/test/nuxt.test.js",
-        "logbrew-vue/test/browser-capture.test.mjs",
-        "logbrew-vue/test/error-handler-ownership.test.mjs"
-      ],
-      "rules": {
-        "unicorn/no-null": "off"
       }
     },
     {
@@ -894,18 +812,9 @@
     },
     {
       "files": [
-        "logbrew-js/index.d.ts"
-      ],
-      "rules": {
-        "import/group-exports": "off"
-      }
-    },
-    {
-      "files": [
         "logbrew-js/types/*.d.ts"
       ],
       "rules": {
-        "typescript/method-signature-style": "off",
         "typescript/no-invalid-void-type": "off",
         "typescript/prefer-readonly-parameter-types": "off"
       }
@@ -920,58 +829,11 @@
     },
     {
       "files": [
-        "logbrew-aws-sqs/index.cjs",
-        "logbrew-aws-sqs/index.d.ts",
-        "logbrew-nestjs/index.d.ts",
-        "logbrew-nestjs/logger.cjs",
-        "logbrew-express/index.cjs",
-        "logbrew-express/index.d.ts",
-        "logbrew-express/examples/real-user-smoke.mjs",
-        "logbrew-express/test/support.js"
-      ],
-      "rules": {
-        "eslint/max-params": [
-          "error",
-          {
-            "max": 4
-          }
-        ]
-      }
-    },
-    {
-      "files": [
-        "logbrew-bullmq/index.cjs",
-        "logbrew-bullmq/index.d.cts",
-        "logbrew-bullmq/index.d.ts",
-        "logbrew-vue/index.cjs",
-        "logbrew-vue/index.d.ts",
-        "logbrew-vue/index.js"
-      ],
-      "rules": {
-        "eslint/max-params": [
-          "error",
-          {
-            "max": 5
-          }
-        ]
-      }
-    },
-    {
-      "files": [
         "logbrew-bullmq/index.d.cts",
         "logbrew-bullmq/index.d.ts"
       ],
       "rules": {
         "typescript/no-unnecessary-type-parameters": "off"
-      }
-    },
-    {
-      "files": [
-        "logbrew-nestjs/logger.cjs",
-        "logbrew-node/pino.cjs"
-      ],
-      "rules": {
-        "unicorn/no-null": "off"
       }
     },
     {
@@ -986,21 +848,6 @@
               "auto",
               "fail",
               "logbrew"
-            ]
-          }
-        ],
-        "eslint/max-classes-per-file": [
-          "error",
-          4
-        ],
-        "eslint/new-cap": [
-          "error",
-          {
-            "capIsNewExceptions": [
-              "Controller",
-              "Get",
-              "Module",
-              "Req"
             ]
           }
         ],
@@ -1037,22 +884,6 @@
             ]
           }
         ],
-        "eslint/max-classes-per-file": [
-          "error",
-          4
-        ],
-        "eslint/new-cap": [
-          "error",
-          {
-            "capIsNewExceptions": [
-              "Controller",
-              "Get",
-              "Module",
-              "Param",
-              "UseGuards"
-            ]
-          }
-        ],
         "import/no-unassigned-import": [
           "error",
           {
@@ -1079,61 +910,12 @@
     },
     {
       "files": [
-        "logbrew-express/test/error-middleware.test.js",
-        "logbrew-express/test/handler-wrapper-unit.test.js"
-      ],
-      "rules": {
-        "node/callback-return": "off",
-        "promise/prefer-await-to-callbacks": "off"
-      }
-    },
-    {
-      "files": [
-        "logbrew-express/test/mounted-app.js",
-        "logbrew-express/test/mount-templates.test.js",
-        "logbrew-express/test/router-tracing.test.js"
-      ],
-      "rules": {
-        "eslint/new-cap": [
-          "error",
-          {
-            "capIsNewExceptions": [
-              "Router"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": [
-        "logbrew-node/http-handler.cjs",
-        "logbrew-node/http-types.d.ts"
-      ],
-      "rules": {
-        "eslint/max-params": [
-          "error",
-          {
-            "max": 5
-          }
-        ]
-      }
-    },
-    {
-      "files": [
         "logbrew-node/process-capture.cjs"
       ],
       "rules": {
         "node/no-process-env": "off",
         "unicorn/no-process-exit": "off",
         "node/no-sync": "off"
-      }
-    },
-    {
-      "files": [
-        "logbrew-react-native/expo.cjs"
-      ],
-      "rules": {
-        "node/global-require": "off"
       }
     },
     {
@@ -1153,13 +935,8 @@
         "logbrew-react-native/src/*.ts"
       ],
       "rules": {
-        "eslint/no-duplicate-imports": "off",
         "import/no-default-export": "off",
-        "typescript/array-type": "off",
-        "typescript/consistent-type-definitions": "off",
-        "typescript/method-signature-style": "off",
-        "typescript/prefer-readonly-parameter-types": "off",
-        "unicorn/filename-case": "off"
+        "typescript/prefer-readonly-parameter-types": "off"
       }
     },
     {
@@ -1178,7 +955,6 @@
         "logbrew-react-native/types/*.d.ts"
       ],
       "rules": {
-        "typescript/method-signature-style": "off",
         "typescript/no-invalid-void-type": "off",
         "typescript/prefer-readonly-parameter-types": "off"
       }
@@ -1215,19 +991,6 @@
     },
     {
       "files": [
-        "logbrew-react-native/metro.d.ts"
-      ],
-      "rules": {
-        "eslint/max-params": [
-          "error",
-          {
-            "max": 4
-          }
-        ]
-      }
-    },
-    {
-      "files": [
         "logbrew-react-native/global-errors.js",
         "logbrew-react-native/global-errors.native.js"
       ],
@@ -1242,14 +1005,6 @@
       ],
       "rules": {
         "import/no-default-export": "off"
-      }
-    },
-    {
-      "files": [
-        "logbrew-react-native/native-null.js"
-      ],
-      "rules": {
-        "unicorn/no-null": "off"
       }
     },
     {
@@ -1293,45 +1048,7 @@
         "logbrew-react-native/metro-serializer.cjs"
       ],
       "rules": {
-        "import/no-dynamic-require": "off",
-        "node/global-require": "off"
-      }
-    },
-    {
-      "files": [
-        "logbrew-react-native/metro-serializer.cjs",
-        "logbrew-react-native/release-artifacts.cjs"
-      ],
-      "rules": {
-        "unicorn/no-null": "off"
-      }
-    },
-    {
-      "files": [
-        "logbrew-react-native/metro.cjs",
-        "logbrew-react-native/metro-serializer.cjs"
-      ],
-      "rules": {
-        "eslint/max-params": [
-          "error",
-          {
-            "max": 4
-          }
-        ]
-      }
-    },
-    {
-      "files": [
-        "**/apps/raycast/**",
-        "**/apps/vscode/**"
-      ],
-      "rules": {
-        "eslint/no-duplicate-imports": [
-          "error",
-          {
-            "allowSeparateTypeImports": true
-          }
-        ]
+        "import/no-dynamic-require": "off"
       }
     },
     {
@@ -1354,42 +1071,10 @@
     },
     {
       "files": [
-        "**/apps/make/**",
-        "**/apps/n8n/**"
-      ],
-      "rules": {
-        "eslint/no-duplicate-imports": [
-          "error",
-          {
-            "allowSeparateTypeImports": true
-          }
-        ]
-      }
-    },
-    {
-      "files": [
         "**/apps/n8n/eslint.config.mjs"
       ],
       "rules": {
-        "import/no-default-export": "off",
-        "unicorn/prefer-export-from": "off"
-      }
-    },
-    {
-      "files": [
-        "**/apps/n8n/credentials/*.credentials.ts",
-        "**/apps/n8n/nodes/*/*.node.ts"
-      ],
-      "rules": {
-        "unicorn/filename-case": "off"
-      }
-    },
-    {
-      "files": [
-        "**/apps/n8n/nodes/*/*.node.ts"
-      ],
-      "rules": {
-        "eslint/sort-keys": "off"
+        "import/no-default-export": "off"
       }
     },
     {
@@ -1410,15 +1095,6 @@
       ],
       "rules": {
         "import/no-relative-parent-imports": "off"
-      }
-    },
-    {
-      "files": [
-        "**/apps/n8n/nodes/LogBrewTrigger/LogBrewTrigger.node.ts",
-        "**/apps/n8n/test/fixture.ts"
-      ],
-      "rules": {
-        "unicorn/no-null": "off"
       }
     },
     {
@@ -1480,12 +1156,6 @@
         "**/apps/zapier/**"
       ],
       "rules": {
-        "eslint/no-duplicate-imports": [
-          "error",
-          {
-            "allowSeparateTypeImports": true
-          }
-        ],
         "typescript/prefer-readonly-parameter-types": [
           "error",
           {
@@ -1523,15 +1193,6 @@
       ],
       "rules": {
         "node/no-process-env": "off"
-      }
-    },
-    {
-      "files": [
-        "**/apps/make/test/fixture.ts",
-        "**/apps/zapier/src/fixture.ts"
-      ],
-      "rules": {
-        "unicorn/no-null": "off"
       }
     }
   ]

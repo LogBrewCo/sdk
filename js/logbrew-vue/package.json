@@ -12,7 +12,7 @@
         "default": "./index.js"
       },
       "require": {
-        "types": "./index.d.cts",
+        "types": "./npm.d.cts",
         "default": "./index.cjs"
       },
       "default": "./index.js"
@@ -23,8 +23,8 @@
     "index.js",
     "index.d.ts",
     "index.d.cts",
-    "component-properties.d.ts",
     "npm.d.ts",
+    "npm.d.cts",
     "browser-capture.cjs",
     "browser-capture.js",
     "trace-fetch.cjs",

@@ -432,6 +432,144 @@ async fn tracing_error_issues_carry_only_their_own_request_breadcrumbs() {
     assert!(issues[2].get("breadcrumbs").is_none());
 }
 
+/// An Axum router whose telemetry layer, with error issues on, wraps a middleware that scopes a
+/// user. The middleware and the handler each log 1 breadcrumb, and the handler answers with the
+/// status in its path. The layer clock returns 10:00:00, then 10:00:01, one second per call.
+#[cfg(feature = "tracing")]
+fn checkout_router(client: &Arc<Mutex<LogBrewClient>>) -> axum::Router {
+    use axum::extract::{MatchedPath, Path};
+    use axum::middleware::{self, Next};
+    use axum::routing::get;
+    use core::sync::atomic::{AtomicUsize, Ordering};
+    use logbrew::{TelemetrySubjectContext, with_telemetry_context_async};
+
+    async fn identify(request: Request<Body>, next: Next) -> Response<Body> {
+        tracing::info!(target: "auth", "user identified");
+        let user = TelemetryContext::new().with_subject(TelemetrySubjectContext::user("user_123"));
+        with_telemetry_context_async(user, next.run(request))
+            .unwrap()
+            .await
+            .unwrap()
+    }
+
+    async fn checkout(Path(status): Path<u16>) -> StatusCode {
+        tracing::warn!(target: "checkout::payment", "payment retried");
+        StatusCode::from_u16(status).unwrap()
+    }
+
+    let ticks = Arc::new(AtomicUsize::new(0));
+    let layer = TowerRequestTelemetryLayer::new(
+        Arc::clone(client),
+        |request: &Request<Body>| {
+            request
+                .extensions()
+                .get::<MatchedPath>()
+                .map_or_else(|| "/unmatched".to_owned(), |path| path.as_str().to_owned())
+        },
+        || TowerRequestIds::new("11111111111111111111111111111111", "b7ad6b7169203331"),
+        move || {
+            format!(
+                "2026-06-02T10:00:0{}Z",
+                ticks.fetch_add(1, Ordering::Relaxed)
+            )
+        },
+    )
+    .with_error_issues();
+    axum::Router::new()
+        .route("/checkout/{cart_id}", get(checkout))
+        .route_layer(middleware::from_fn(identify))
+        .route_layer(layer)
+}
+
+#[cfg(feature = "tracing")]
+#[tokio::test]
+async fn axum_5xx_response_queues_one_issue_with_the_request_breadcrumbs_and_user() {
+    use tracing::subscriber::set_default;
+    use tracing_subscriber::prelude::*;
+
+    let client = Arc::new(Mutex::new(sample_client()));
+    let _subscriber = set_default(tracing_subscriber::registry().with(
+        logbrew::LogBrewTracingLayer::new(Arc::clone(&client), || {
+            "2026-06-02T10:00:01Z".to_owned()
+        }),
+    ));
+    let app = checkout_router(&client);
+    for status in [200_u16, 404, 503] {
+        let request = Request::builder()
+            .uri(format!("/checkout/{status}?coupon=private-value"))
+            .body(Body::empty())
+            .unwrap();
+        drop(app.clone().oneshot(request).await.unwrap());
+    }
+
+    let payload = preview(&client);
+    let events = payload["events"].as_array().unwrap();
+    let issues = events
+        .iter()
+        .filter(|event| event["type"] == "issue")
+        .collect::<Vec<_>>();
+    assert_eq!(issues.len(), 1, "only the 503 response queues an issue");
+    let span_event = events
+        .iter()
+        .find(|event| {
+            event["type"] == "span" && event["attributes"]["metadata"]["statusCode"] == 503_i32
+        })
+        .unwrap();
+    let span = &span_event["attributes"];
+    assert_eq!(span_event["timestamp"], "2026-06-02T10:00:02Z");
+    assert_eq!(
+        issues[0]["timestamp"], "2026-06-02T10:00:03Z",
+        "the issue takes the completion time"
+    );
+    let issue = &issues[0]["attributes"];
+    assert_eq!(issue["title"], "GET /checkout/{cart_id} returned 503");
+    assert_eq!(issue["level"], "error");
+    assert!(issue.get("exception").is_none());
+    let metadata = &issue["metadata"];
+    assert_eq!(metadata["mechanism"], "tower.response");
+    assert_eq!(metadata["statusCode"], 503_i32);
+    assert_eq!(
+        metadata["issueGroupingKey"],
+        "rust.tower.response:503:GET /checkout/{cart_id}"
+    );
+    assert_eq!(metadata["issueMissingEvidence"], "exception,stackFrames");
+    assert_eq!(metadata["spanId"], span["spanId"]);
+    assert_eq!(issue["context"]["trace"]["traceId"], span["traceId"]);
+    assert_eq!(issue["context"]["trace"]["spanId"], span["spanId"]);
+    assert_eq!(
+        issue["context"]["subject"],
+        serde_json::json!({"id": "user_123", "kind": "user"}),
+        "the issue keeps the user that the inner middleware scoped"
+    );
+    assert_eq!(
+        issue["breadcrumbs"],
+        serde_json::json!([
+            {
+                "timestamp": "2026-06-02T10:00:01Z",
+                "category": "auth",
+                "type": "log",
+                "level": "info",
+                "message": "user identified",
+            },
+            {
+                "timestamp": "2026-06-02T10:00:01Z",
+                "category": "checkout::payment",
+                "type": "log",
+                "level": "warning",
+                "message": "payment retried",
+            },
+            {
+                "timestamp": "2026-06-02T10:00:03Z",
+                "category": "http.request",
+                "type": "http",
+                "level": "error",
+                "data": {"routeTemplate": "/checkout/{cart_id}", "method": "GET", "statusCode": 503_i32},
+            },
+        ])
+    );
+    assert_omits(&payload, &["private-value", "/checkout/503"]);
+}
+
 #[tokio::test]
 async fn tower_request_events_carry_the_visit_source_only() {
     let client = Arc::new(Mutex::new(sample_client()));

@@ -108,7 +108,7 @@ func NewHTTPHandlerFunc(next http.HandlerFunc, config HTTPHandlerConfig) (http.H
 	if next == nil {
 		return nil, &SdkError{Code: "configuration_error", Message: "HTTP handler must be non-nil"}
 	}
-	return NewHTTPHandler(http.HandlerFunc(next), config)
+	return NewHTTPHandler(next, config)
 }
 
 // NewHTTPHandlerFuncWithOptions wraps an app-owned handler function with
@@ -121,7 +121,7 @@ func NewHTTPHandlerFuncWithOptions(
 	if next == nil {
 		return nil, &SdkError{Code: "configuration_error", Message: "HTTP handler must be non-nil"}
 	}
-	return NewHTTPHandlerWithOptions(http.HandlerFunc(next), config, options...)
+	return NewHTTPHandlerWithOptions(next, config, options...)
 }
 
 type httpTraceHandler struct {

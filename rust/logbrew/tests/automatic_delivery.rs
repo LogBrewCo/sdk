@@ -394,19 +394,32 @@ fn disabled_automatic_mode_only_delivers_on_explicit_flush_without_scheduling_re
 }
 
 #[test]
-fn failed_owned_shutdown_reopens_and_successful_retry_closes() {
-    let transport =
-        SharedTransport::scripted(vec![Err(TransportError::network("unavailable")), Ok(202)]);
-    let mut client = automatic_client(transport, config(Duration::from_secs(10), 100));
-    queue_log(&mut client, "evt_before_shutdown");
+fn owned_shutdown_stops_a_paused_worker_reopens_on_failure_and_closes_once() {
+    let transport = SharedTransport::scripted(vec![Ok(401), Ok(401), Ok(202), Ok(202)]);
+    let mut paused_config = config(Duration::from_secs(10), 1);
+    paused_config.retry_max_delay = Duration::from_secs(10);
+    let mut client = automatic_client(transport.clone(), paused_config);
+    let idle = client.delivery_health();
+    assert!(idle.automatic_enabled && !idle.automatic_running);
 
-    assert_eq!(client.shutdown_owned().unwrap_err().code, "network_failure");
-    assert!(!client.delivery_health().closed);
-    assert!(!client.delivery_health().automatic_running);
+    queue_log(&mut client, "evt_before_shutdown");
+    wait_until(Duration::from_secs(1), || {
+        client.delivery_health().pause_reason == DeliveryPauseReason::Authentication
+    });
+    let paused = client.delivery_health();
+    assert!(paused.automatic_enabled && paused.automatic_running);
+    assert!(paused.next_retry_delay > Duration::ZERO);
+
+    assert_eq!(client.shutdown_owned().unwrap_err().code, "unauthenticated");
+    let stopped = client.delivery_health();
+    assert!(!stopped.closed && !stopped.automatic_enabled && !stopped.automatic_running);
+    assert_eq!(stopped.pause_reason, DeliveryPauseReason::Authentication);
+    assert_eq!(stopped.next_retry_delay, Duration::ZERO);
     queue_log(&mut client, "evt_after_failure");
 
     assert_eq!(client.shutdown_owned().unwrap().accepted_events, 2);
     assert!(client.delivery_health().closed);
+    assert_eq!(client.shutdown_owned().unwrap_err().code, "shutdown_error");
     assert_eq!(
         client
             .log("evt_closed", TIMESTAMP, LogEvent::new("closed", "info"))
@@ -414,6 +427,7 @@ fn failed_owned_shutdown_reopens_and_successful_retry_closes() {
             .code,
         "shutdown_error"
     );
+    assert_eq!(transport.bodies().len(), 4);
 }
 
 #[test]

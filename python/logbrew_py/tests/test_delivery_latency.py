@@ -13,7 +13,8 @@ class TimedTransport:
         self.sends: list[tuple[float, int]] = []
         self.first_send = threading.Event()
 
-    def send(self, _api_key: str, body: str) -> TransportResponse:
+    def send(self, api_key: str, body: str) -> TransportResponse:
+        del api_key
         self.sends.append((time.monotonic(), len(json.loads(body)["events"])))
         self.first_send.set()
         return TransportResponse(status_code=202, attempts=1)

@@ -1,6 +1,7 @@
 package logbrew
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -197,7 +198,7 @@ func TestReportHelperProcess(t *testing.T) {
 func TestUnreportedDropCountsSurviveARestartInAnotherProcess(t *testing.T) {
 	t.Parallel()
 	directory := filepath.Join(t.TempDir(), "delivery")
-	command := exec.Command(os.Args[0], "-test.run=^TestReportHelperProcess$")
+	command := exec.CommandContext(context.Background(), os.Args[0], "-test.run=^TestReportHelperProcess$")
 	command.Env = append(os.Environ(), reportHelperEnv+"="+directory)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("helper process failed: %v\n%s", err, output)

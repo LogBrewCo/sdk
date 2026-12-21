@@ -148,7 +148,8 @@ class ClientReportTests(unittest.TestCase):
         release = threading.Event()
 
         class BlockingTransport:
-            def send(self, _api_key: str, body: str) -> TransportResponse:
+            def send(self, api_key: str, body: str) -> TransportResponse:
+                del api_key
                 sent.append(without_id(json.loads(body).get("client_report")))
                 if len(sent) == 1:
                     in_flight.set()

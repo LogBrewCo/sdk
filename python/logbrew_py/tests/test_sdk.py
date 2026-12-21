@@ -14,7 +14,6 @@ from urllib.request import Request
 import http_span_contract as http_contract
 from logbrew_sdk import (
     HttpTransport,
-    IssueAttributes,
     IssueBreadcrumb,
     IssueBreadcrumbDataValue,
     IssueDiagnosticEvidence,
@@ -347,10 +346,7 @@ class LogBrewSdkTests(unittest.TestCase):
         client.issue(
             "evt_issue_evidence",
             "2026-07-17T12:00:00Z",
-            cast(
-                IssueAttributes,
-                {"title": "Checkout failed", "level": "error", "evidence": evidence},
-            ),
+            {"title": "Checkout failed", "level": "error", "evidence": evidence},
         )
         evidence["likelyFixArea"]["file"] = "mutated.py"
         evidence["capturedFields"].append("mutated")
@@ -419,14 +415,11 @@ class LogBrewSdkTests(unittest.TestCase):
                     client.issue(
                         "evt_invalid_diagnostics",
                         "2026-07-17T12:00:00Z",
-                        cast(
-                            IssueAttributes,
-                            {
-                                "title": "Invalid diagnostics",
-                                "level": "error",
-                                **diagnostics,
-                            },
-                        ),
+                        {
+                            "title": "Invalid diagnostics",
+                            "level": "error",
+                            **diagnostics,
+                        },
                     )
 
     def test_create_issue_attributes_from_exception_sanitizes_traceback(self) -> None:

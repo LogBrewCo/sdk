@@ -845,9 +845,9 @@ redis==5.3.1 \
     #   arq
     #   fakeredis
     #   rq
-rq==3.0.1 \
-    --hash=sha256:2a030c133ccbe71908d04f1df10e97ac2a3d482d5e0f382a0c12deb30e5ba3ec \
-    --hash=sha256:e56109f4354ab4ae035d20fe1c2c5769c60bf39873f426de509e82c01f64ef44
+rq==3.1.0 \
+    --hash=sha256:34c72fd08421a4271bc64257041ec1de3a82f0522e3b9434a1aa370e3910b71c \
+    --hash=sha256:ba5c2411ea868d9c080207a89d6cd85f4d7a1e1daaf5e2941777a48c8df92a8c
     # via -r requirements-ci-tests.in
 six==1.17.0 \
     --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274 \

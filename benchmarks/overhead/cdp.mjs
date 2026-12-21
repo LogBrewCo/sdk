@@ -1,6 +1,4 @@
 import { access, mkdtemp, rm } from "node:fs/promises";
-import { createInterface } from "node:readline";
-import { once } from "node:events";
 import path from "node:path";
 import { readField } from "./fields.js";
 import { rmSync } from "node:fs";
@@ -13,9 +11,21 @@ import { tmpdir } from "node:os";
  * @typedef {{ readonly close: () => Promise<void>, readonly send: Send, readonly waitFor: WaitFor }} Chrome
  * @typedef {(message: unknown) => void} Listener
  * @typedef {{ readonly reject: (error: Readonly<Error>) => void, readonly resolve: (result: unknown) => void }} Waiter
+ * @typedef {{ readonly code: number | undefined, readonly signal: NodeJS.Signals | undefined }} ExitStatus
+ * @typedef {{ readonly exitDrainMs?: number, readonly exited?: Readonly<Promise<ExitStatus>>, readonly timeoutMs?: number }} ReadDebuggerUrlOptions
+ * @typedef {{
+ *   readonly off: ((event: "data", listener: (chunk: unknown) => void) => unknown) & ((event: "end", listener: () => void) => unknown) & ((event: "error", listener: (error: unknown) => void) => unknown),
+ *   readonly on: ((event: "data", listener: (chunk: unknown) => void) => unknown) & ((event: "end", listener: () => void) => unknown) & ((event: "error", listener: (error: unknown) => void) => unknown),
+ *   readonly readableEnded?: boolean
+ * }} StderrStream
+ * @typedef {{ readonly onData: (chunk: unknown) => void, readonly onEnd: () => void, readonly onError: (error: unknown) => void }} StderrHandlers
  */
 
+const EMPTY = 0;
+const EXIT_DRAIN_MS = 200;
 const LAUNCH_TIMEOUT_MS = 60_000;
+const MAX_STDERR_LINES = 40;
+const LINE_BREAK = /\r?\n/u;
 const LISTENING = /DevTools listening on (?<url>ws:\/\/\S+)/u;
 const ID_STEP = 1;
 /** @type {readonly NodeJS.Signals[]} */
@@ -56,17 +66,188 @@ async function findChrome() {
 }
 
 /**
- * @param {Readonly<AsyncIterable<string>>} lines
- * @returns {Promise<string>}
+ * @param {string} headline
+ * @param {readonly string[]} lines
+ * @returns {Error}
  */
-async function readDebuggerUrl(lines) {
-  for await (const line of lines) {
+function formatFailure(headline, lines) {
+  return new Error(lines.length === EMPTY ? headline : `${headline}\nChrome stderr:\n${lines.join("\n")}`);
+}
+
+/**
+ * @param {ExitStatus | undefined} status
+ * @returns {string}
+ */
+function formatExitHeadline(status) {
+  if (status?.code !== undefined) {
+    return `Chrome exited with code ${String(status.code)} before it opened DevTools.`;
+  }
+  if (status?.signal !== undefined) {
+    return `Chrome exited with signal ${status.signal} before it opened DevTools.`;
+  }
+  return "Chrome exited before it opened DevTools.";
+}
+
+/**
+ * @returns {{ readonly flush: () => string | undefined, readonly push: (chunk: unknown) => string | undefined, readonly tail: () => readonly string[] }}
+ */
+function createLineBuffer() {
+  /** @type {string[]} */
+  const recent = [];
+  let pending = "";
+  /** @param {string} line */
+  function consume(line) {
     const url = LISTENING.exec(line)?.groups?.["url"];
     if (url !== undefined) {
       return url;
     }
+    const trimmed = line.trim();
+    if (trimmed !== "") {
+      if (recent.length >= MAX_STDERR_LINES) {
+        recent.shift();
+      }
+      recent.push(trimmed);
+    }
+    return undefined;
   }
-  throw new Error("Chrome exited before it opened DevTools.");
+  return {
+    flush() {
+      const line = pending;
+      pending = "";
+      return line === "" ? undefined : consume(line);
+    },
+    push(chunk) {
+      pending += String(chunk);
+      const parts = pending.split(LINE_BREAK);
+      pending = parts.pop() ?? "";
+      for (const line of parts) {
+        const url = consume(line);
+        if (url !== undefined) {
+          return url;
+        }
+      }
+      return undefined;
+    },
+    tail() {
+      const trimmed = pending.trim();
+      return trimmed === "" ? recent : [...recent, trimmed].slice(-MAX_STDERR_LINES);
+    }
+  };
+}
+
+/**
+ * @param {StderrStream} stderr
+ * @param {StderrHandlers} handlers
+ * @returns {() => void}
+ */
+function bindStderr(stderr, { onData, onEnd, onError }) {
+  stderr.on("data", onData);
+  stderr.on("end", onEnd);
+  stderr.on("error", onError);
+  return () => {
+    stderr.off("data", onData);
+    stderr.off("end", onEnd);
+    stderr.off("error", onError);
+  };
+}
+
+/**
+ * @param {StderrStream} stderr
+ * @param {ReadDebuggerUrlOptions} [options]
+ * @returns {Promise<string>}
+ */
+async function readDebuggerUrl(stderr, options = {}) {
+  const { exitDrainMs = EXIT_DRAIN_MS, exited, timeoutMs = LAUNCH_TIMEOUT_MS } = options;
+  const buffer = createLineBuffer();
+  /** @type {PromiseWithResolvers<string>} */
+  const result = Promise.withResolvers();
+  /** @type {{ detach: (() => void) | undefined, drain: ReturnType<typeof setTimeout> | undefined, ended: boolean, exit: ExitStatus | undefined, launch: ReturnType<typeof setTimeout> | undefined, settled: boolean }} */
+  const state = { detach: undefined, drain: undefined, ended: false, exit: undefined, launch: undefined, settled: false };
+  /** @param {() => void} action */
+  function finish(action) {
+    if (!state.settled) {
+      state.settled = true;
+      clearTimeout(state.launch);
+      clearTimeout(state.drain);
+      state.detach?.();
+      action();
+    }
+  }
+  /** @returns {void} */
+  function rejectExit() {
+    finish(() => {
+      result.reject(formatFailure(formatExitHeadline(state.exit), buffer.tail()));
+    });
+  }
+  /** @param {unknown} error */
+  function onError(error) {
+    finish(() => {
+      result.reject(error instanceof Error ? error : new Error(String(error)));
+    });
+  }
+  /** @returns {void} */
+  function onEnd() {
+    const url = buffer.flush();
+    if (url !== undefined) {
+      finish(() => {
+        result.resolve(url);
+      });
+      return;
+    }
+    state.ended = true;
+    if (state.exit !== undefined || exited === undefined) {
+      rejectExit();
+    } else {
+      state.drain = setTimeout(rejectExit, exitDrainMs);
+    }
+  }
+  state.detach = bindStderr(stderr, {
+    onData(chunk) {
+      const url = buffer.push(chunk);
+      if (url !== undefined) {
+        finish(() => {
+          result.resolve(url);
+        });
+      }
+    },
+    onEnd,
+    onError
+  });
+  state.launch = setTimeout(() => {
+    if (state.exit !== undefined) {
+      rejectExit();
+      return;
+    }
+    finish(() => {
+      result.reject(formatFailure(`Chrome did not open DevTools within ${String(timeoutMs)} ms.`, buffer.tail()));
+    });
+  }, timeoutMs);
+  /** @returns {Promise<void>} */
+  async function watchExit() {
+    if (exited === undefined) {
+      return;
+    }
+    try {
+      const status = await exited;
+      if (!state.settled) {
+        state.exit = status;
+        if (state.ended) {
+          rejectExit();
+        } else {
+          state.drain = setTimeout(rejectExit, exitDrainMs);
+        }
+      }
+    } catch (error) {
+      onError(error);
+    }
+  }
+  if (exited !== undefined) {
+    void watchExit();
+  }
+  if (stderr.readableEnded === true) {
+    onEnd();
+  }
+  return result.promise;
 }
 
 /**
@@ -163,7 +344,39 @@ async function connect(url) {
 }
 
 /**
- * @returns {Promise<{ readonly stderr: import("node:stream").Readable, readonly stop: () => Promise<void> }>}
+ * @param {{ readonly exitCode: number | null, readonly pid?: number | undefined, readonly signalCode: NodeJS.Signals | null }} child
+ * @param {string} profile
+ * @returns {() => void}
+ */
+function registerTeardown(child, profile) {
+  /** @returns {void} */
+  function stopNow() {
+    if (child.exitCode === null && child.signalCode === null && child.pid !== undefined) {
+      process.kill(-child.pid, "SIGKILL");
+    }
+    rmSync(profile, PROFILE_REMOVAL);
+  }
+  /** @type {readonly [NodeJS.Signals, () => void][]} */
+  const signalHandlers = SIGNALS.map((signal) => {
+    /** @returns {void} */
+    function onSignal() {
+      stopNow();
+      process.kill(process.pid, signal);
+    }
+    process.once(signal, onSignal);
+    return [signal, onSignal];
+  });
+  process.once("exit", stopNow);
+  return () => {
+    process.off("exit", stopNow);
+    for (const [signal, onSignal] of signalHandlers) {
+      process.off(signal, onSignal);
+    }
+  };
+}
+
+/**
+ * @returns {Promise<{ readonly exited: Promise<ExitStatus>, readonly stderr: import("node:stream").Readable, readonly stop: () => Promise<void> }>}
  */
 async function startChrome() {
   const executable = await findChrome();
@@ -181,44 +394,36 @@ async function startChrome() {
     ],
     { detached: true, stdio: ["ignore", "ignore", "pipe"] }
   );
-  /**
-   * @returns {void}
-   */
-  function stopNow() {
-    if (child.exitCode === null && child.signalCode === null && child.pid !== undefined) {
-      process.kill(-child.pid, "SIGKILL");
+  /** @type {PromiseWithResolvers<ExitStatus>} */
+  const exited = Promise.withResolvers();
+  child.once("exit", (code, signal) => {
+    exited.resolve({ code: code ?? undefined, signal: signal ?? undefined });
+  });
+  child.once("error", (error) => {
+    exited.reject(error);
+  });
+  const removeTeardown = registerTeardown(child, profile);
+  return {
+    exited: exited.promise,
+    stderr: child.stderr,
+    async stop() {
+      if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+        child.kill();
+        await exited.promise;
+      }
+      await rm(profile, PROFILE_REMOVAL);
+      removeTeardown();
     }
-    rmSync(profile, PROFILE_REMOVAL);
-  }
-  /**
-   * @returns {Promise<void>}
-   */
-  async function stop() {
-    if (child.exitCode === null && child.signalCode === null) {
-      const exited = once(child, "exit");
-      child.kill();
-      await exited;
-    }
-    await rm(profile, PROFILE_REMOVAL);
-  }
-  process.once("exit", stopNow);
-  for (const signal of SIGNALS) {
-    process.once(signal, () => {
-      stopNow();
-      process.kill(process.pid, signal);
-    });
-  }
-  return { stderr: child.stderr, stop };
+  };
 }
 
 /**
  * @returns {Promise<Chrome>}
  */
 async function launchChrome() {
-  const { stderr, stop } = await startChrome();
-  const lines = createInterface({ input: stderr, signal: AbortSignal.timeout(LAUNCH_TIMEOUT_MS) });
+  const { exited, stderr, stop } = await startChrome();
   try {
-    const { close, send, waitFor } = await connect(await readDebuggerUrl(lines));
+    const { close, send, waitFor } = await connect(await readDebuggerUrl(stderr, { exited }));
     return {
       async close() {
         close();
@@ -231,9 +436,8 @@ async function launchChrome() {
     await stop();
     throw error;
   } finally {
-    lines.close();
     stderr.resume();
   }
 }
 
-export { launchChrome };
+export { launchChrome, readDebuggerUrl };

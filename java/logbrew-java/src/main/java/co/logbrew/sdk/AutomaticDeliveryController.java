@@ -13,11 +13,10 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
     private final AutomaticDeliveryScheduler.Jitter jitter;
     private final BooleanSupplier processOwnership;
     private AutomaticDeliveryScheduler.Scheduler scheduler;
-    private AutomaticDeliveryScheduler.ScheduledTask wake;
+    private Wake wake = Wake.NONE;
     private LogBrewClient.DeliverySession retrySession;
     private long generation;
     private boolean stopping;
-    private boolean inFlight;
     private int activeOperations;
     private boolean wakeCoalesced;
     private int retryAttempts;
@@ -25,13 +24,11 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
     private DeliveryHealth.Outcome lastOutcome = DeliveryHealth.Outcome.NONE;
     private DeliveryHealth.PauseReason pauseReason = DeliveryHealth.PauseReason.NONE;
     private DeliveryHealth.DropReason lastDropReason = DeliveryHealth.DropReason.NONE;
-    private DeliveryHealth.RetryDelaySource retryDelaySource = DeliveryHealth.RetryDelaySource.NONE;
     private long automaticAttempts;
     private long transportAttempts;
     private long acceptedBatches;
     private long acceptedEvents;
     private int consecutiveFailures;
-    private long scheduledDelayMillis;
     private long acceptedServerRetryHints;
     private long rejectedServerRetryHints;
 
@@ -71,21 +68,21 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
             if (!ownsProcessLocked() || stopping || isPausedLocked() || queuedEvents <= 0) {
                 return;
             }
-            if (inFlight) {
+            if (activeOperations > 0) {
                 wakeCoalesced = true;
                 return;
             }
-            if (retrySession != null && wake != null && !wake.isDone()) {
+            if (retrySession != null && wake.pending()) {
                 wakeCoalesced = true;
                 return;
             }
             long delayMillis = queuedEvents >= options.queueThreshold()
                 ? 0L
                 : options.flushIntervalMillis();
-            if (wake != null && !wake.isDone() && delayMillis > 0L) {
+            if (wake.pending() && delayMillis > 0L) {
                 return;
             }
-            scheduleSafelyLocked(delayMillis, DeliveryHealth.Activity.SCHEDULED);
+            scheduleSafelyLocked(delayMillis, DeliveryHealth.Activity.SCHEDULED, DeliveryHealth.RetryDelaySource.NONE);
         }
     }
 
@@ -105,8 +102,6 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
             retrySession = null;
             retryAttempts = 0;
             wakeCoalesced = false;
-            scheduledDelayMillis = 0L;
-            retryDelaySource = DeliveryHealth.RetryDelaySource.NONE;
             if (!isPausedLocked()) {
                 activity = DeliveryHealth.Activity.IDLE;
             }
@@ -122,7 +117,6 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
             pauseReason = DeliveryHealth.PauseReason.NONE;
             consecutiveFailures = 0;
             retryAttempts = 0;
-            retryDelaySource = DeliveryHealth.RetryDelaySource.NONE;
             generation++;
             cancelWakeLocked();
             activity = DeliveryHealth.Activity.IDLE;
@@ -134,7 +128,7 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
                 return;
             }
             if (queuedEvents > 0) {
-                scheduleSafelyLocked(0L, DeliveryHealth.Activity.SCHEDULED);
+                scheduleSafelyLocked(0L, DeliveryHealth.Activity.SCHEDULED, DeliveryHealth.RetryDelaySource.NONE);
             }
         }
     }
@@ -147,16 +141,16 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
                 lastOutcome,
                 pauseReason,
                 lastDropReason,
-                retryDelaySource,
+                wake.source,
                 stopping,
-                inFlight,
+                activeOperations > 0,
                 wakeCoalesced,
                 automaticAttempts,
                 transportAttempts,
                 acceptedBatches,
                 acceptedEvents,
                 consecutiveFailures,
-                scheduledDelayMillis,
+                wake.delayMillis,
                 acceptedServerRetryHints,
                 rejectedServerRetryHints
             );
@@ -182,8 +176,6 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
             beginOperationLocked();
             activity = DeliveryHealth.Activity.IN_FLIGHT;
             wakeCoalesced = false;
-            scheduledDelayMillis = 0L;
-            retryDelaySource = DeliveryHealth.RetryDelaySource.NONE;
             automaticAttempts = saturatedAdd(automaticAttempts, 1L);
             session = retrySession;
             operationGeneration = generation;
@@ -230,7 +222,8 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
                 if (completedCurrent && !stopping && !isPausedLocked() && queuedEvents > 0) {
                     scheduleSafelyLocked(
                         queuedEvents >= options.queueThreshold() ? 0L : options.flushIntervalMillis(),
-                        DeliveryHealth.Activity.SCHEDULED
+                        DeliveryHealth.Activity.SCHEDULED,
+                        DeliveryHealth.RetryDelaySource.NONE
                     );
                 } else if (completedCurrent && !stopping) {
                     activity = DeliveryHealth.Activity.IDLE;
@@ -251,8 +244,6 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
             activity = DeliveryHealth.Activity.IN_FLIGHT;
             beginOperationLocked();
             wakeCoalesced = false;
-            scheduledDelayMillis = 0L;
-            retryDelaySource = DeliveryHealth.RetryDelaySource.NONE;
             current = scheduler;
             automaticAttempts = saturatedAdd(automaticAttempts, 1L);
         }
@@ -305,9 +296,7 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
             if (!ownsProcessLocked() || stopping || scheduledGeneration != generation) {
                 return;
             }
-            wake = null;
-            scheduledDelayMillis = 0L;
-            retryDelaySource = DeliveryHealth.RetryDelaySource.NONE;
+            wake = Wake.NONE;
             beginOperationLocked();
             activity = DeliveryHealth.Activity.IN_FLIGHT;
             automaticAttempts = saturatedAdd(automaticAttempts, 1L);
@@ -357,12 +346,12 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
                         ? 0L
                         : options.flushIntervalMillis();
                     wakeCoalesced = false;
-                    scheduleSafelyLocked(delayMillis, DeliveryHealth.Activity.SCHEDULED);
+                    scheduleSafelyLocked(delayMillis, DeliveryHealth.Activity.SCHEDULED, DeliveryHealth.RetryDelaySource.NONE);
                 } else if (succeeded && !stopping) {
                     wakeCoalesced = false;
                     activity = DeliveryHealth.Activity.IDLE;
                 }
-                if (inFlight) {
+                if (activeOperations > 0) {
                     activity = DeliveryHealth.Activity.IN_FLIGHT;
                 }
             }
@@ -384,7 +373,7 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
             pauseReason = DeliveryHealth.PauseReason.NONE;
             long clientDelayMillis = retryDelayLocked(retryAttempts);
             long delayMillis = clientDelayMillis;
-            retryDelaySource = DeliveryHealth.RetryDelaySource.CLIENT;
+            DeliveryHealth.RetryDelaySource source = DeliveryHealth.RetryDelaySource.CLIENT;
             if (retryAfterDirective.outcome() == RetryAfterDirective.Outcome.ACCEPTED) {
                 acceptedServerRetryHints = saturatedAdd(acceptedServerRetryHints, 1L);
                 long serverDelayMillis = Math.min(
@@ -393,12 +382,12 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
                 );
                 if (serverDelayMillis >= clientDelayMillis) {
                     delayMillis = serverDelayMillis;
-                    retryDelaySource = DeliveryHealth.RetryDelaySource.SERVER;
+                    source = DeliveryHealth.RetryDelaySource.SERVER;
                 }
             } else if (retryAfterDirective.outcome() == RetryAfterDirective.Outcome.REJECTED) {
                 rejectedServerRetryHints = saturatedAdd(rejectedServerRetryHints, 1L);
             }
-            scheduleSafelyLocked(delayMillis, DeliveryHealth.Activity.RETRYING);
+            scheduleSafelyLocked(delayMillis, DeliveryHealth.Activity.RETRYING, source);
             return;
         }
         pauseTerminalLocked(failureKind);
@@ -410,9 +399,7 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
     /** Resends the paused batch later, so delivery resumes on its own once ingest accepts it again. */
     private void schedulePauseProbeLocked() {
         long delayMillis = pauseProbeDelayMillis(options.maxRetryDelayMillis(), consecutiveFailures, jitter);
-        if (scheduleSafelyLocked(delayMillis, DeliveryHealth.Activity.PAUSED)) {
-            retryDelaySource = DeliveryHealth.RetryDelaySource.CLIENT;
-        }
+        scheduleSafelyLocked(delayMillis, DeliveryHealth.Activity.PAUSED, DeliveryHealth.RetryDelaySource.CLIENT);
     }
 
     /**
@@ -444,10 +431,11 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
         }
         lastOutcome = DeliveryHealth.Outcome.RETRYABLE_FAILURE;
         pauseReason = DeliveryHealth.PauseReason.NONE;
-        retryDelaySource = server
-            ? DeliveryHealth.RetryDelaySource.SERVER
-            : DeliveryHealth.RetryDelaySource.CLIENT;
-        scheduleSafelyLocked(Math.min(Math.max(jittered, delayMillis), maximum), DeliveryHealth.Activity.RETRYING);
+        scheduleSafelyLocked(
+            Math.min(Math.max(jittered, delayMillis), maximum),
+            DeliveryHealth.Activity.RETRYING,
+            server ? DeliveryHealth.RetryDelaySource.SERVER : DeliveryHealth.RetryDelaySource.CLIENT
+        );
     }
 
     private void recordTerminalLocked(AutomaticDeliveryTransport.FailureKind failureKind) {
@@ -460,7 +448,6 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
         lastOutcome = failureKind == AutomaticDeliveryTransport.FailureKind.RETRYABLE
             ? DeliveryHealth.Outcome.RETRYABLE_FAILURE
             : DeliveryHealth.Outcome.TERMINAL_FAILURE;
-        retryDelaySource = DeliveryHealth.RetryDelaySource.NONE;
         activity = DeliveryHealth.Activity.IN_FLIGHT;
     }
 
@@ -478,8 +465,6 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
         }
         activity = DeliveryHealth.Activity.PAUSED;
         wakeCoalesced = false;
-        scheduledDelayMillis = 0L;
-        retryDelaySource = DeliveryHealth.RetryDelaySource.NONE;
         cancelWakeLocked();
     }
 
@@ -490,7 +475,6 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
             lastOutcome = DeliveryHealth.Outcome.EMPTY;
         }
         consecutiveFailures = 0;
-        retryDelaySource = DeliveryHealth.RetryDelaySource.NONE;
     }
 
     private long retryDelayLocked(int attempts) {
@@ -511,24 +495,22 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
         return selected < minimum || selected > cap ? cap : selected;
     }
 
-    private void scheduleLocked(long delayMillis, DeliveryHealth.Activity scheduledActivity) {
-        cancelWakeLocked();
-        long scheduledGeneration = ++generation;
-        wake = schedulerLocked().schedule(() -> runScheduled(scheduledGeneration), delayMillis);
-        activity = scheduledActivity;
-        scheduledDelayMillis = delayMillis;
-    }
-
-    private boolean scheduleSafelyLocked(
+    private void scheduleSafelyLocked(
         long delayMillis,
-        DeliveryHealth.Activity scheduledActivity
+        DeliveryHealth.Activity scheduledActivity,
+        DeliveryHealth.RetryDelaySource source
     ) {
         try {
-            scheduleLocked(delayMillis, scheduledActivity);
-            return true;
+            cancelWakeLocked();
+            long scheduledGeneration = ++generation;
+            wake = Wake.scheduled(
+                schedulerLocked().schedule(() -> runScheduled(scheduledGeneration), delayMillis),
+                delayMillis,
+                source
+            );
+            activity = scheduledActivity;
         } catch (RuntimeException error) {
             recordTerminalLocked(AutomaticDeliveryTransport.FailureKind.NON_RETRYABLE);
-            return false;
         }
     }
 
@@ -543,10 +525,8 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
     }
 
     private void cancelWakeLocked() {
-        if (wake != null) {
-            wake.cancel();
-            wake = null;
-        }
+        wake.cancel();
+        wake = Wake.NONE;
     }
 
     private boolean ownsProcessLocked() {
@@ -559,8 +539,6 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
         pauseReason = DeliveryHealth.PauseReason.PROCESS_OWNERSHIP;
         lastOutcome = DeliveryHealth.Outcome.TERMINAL_FAILURE;
         activity = DeliveryHealth.Activity.PAUSED;
-        scheduledDelayMillis = 0L;
-        retryDelaySource = DeliveryHealth.RetryDelaySource.NONE;
         return false;
     }
 
@@ -581,14 +559,12 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
         if (activeOperations < Integer.MAX_VALUE) {
             activeOperations++;
         }
-        inFlight = true;
     }
 
     private void endOperationLocked() {
         if (activeOperations > 0) {
             activeOperations--;
         }
-        inFlight = activeOperations > 0;
     }
 
     private static void stopScheduler(AutomaticDeliveryScheduler.Scheduler current) {
@@ -635,6 +611,43 @@ final class AutomaticDeliveryController implements LogBrewClient.DeliveryObserve
             return (SdkException) error;
         }
         return new SdkException("transport_error", "automatic transport callback failed");
+    }
+
+    /** The one pending wake; its delay and delay source end when it fires or is cancelled. */
+    private static final class Wake {
+        static final Wake NONE = new Wake(null, 0L, DeliveryHealth.RetryDelaySource.NONE);
+
+        final AutomaticDeliveryScheduler.ScheduledTask task;
+        final long delayMillis;
+        final DeliveryHealth.RetryDelaySource source;
+
+        private Wake(
+            AutomaticDeliveryScheduler.ScheduledTask task,
+            long delayMillis,
+            DeliveryHealth.RetryDelaySource source
+        ) {
+            this.task = task;
+            this.delayMillis = delayMillis;
+            this.source = source;
+        }
+
+        static Wake scheduled(
+            AutomaticDeliveryScheduler.ScheduledTask task,
+            long delayMillis,
+            DeliveryHealth.RetryDelaySource source
+        ) {
+            return new Wake(Objects.requireNonNull(task, "task"), delayMillis, source);
+        }
+
+        boolean pending() {
+            return task != null && !task.isDone();
+        }
+
+        void cancel() {
+            if (task != null) {
+                task.cancel();
+            }
+        }
     }
 
     static final class State {

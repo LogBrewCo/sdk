@@ -59,16 +59,16 @@ func openPersistentFiles(directory string, fail persistenceFailure, recover bool
 		fail:              fail,
 	}
 	if err := files.acquireLock(); err != nil {
-		directoryHandle.Close()
+		_ = directoryHandle.Close()
 		return nil, err
 	}
 	if err := files.validateLayout(); err != nil {
-		files.close()
+		_ = files.close()
 		return nil, err
 	}
 	if recover {
 		if err := files.recoverTransaction(); err != nil {
-			files.close()
+			_ = files.close()
 			return nil, err
 		}
 	}
@@ -131,7 +131,7 @@ func syncPersistentDirectory(path string) error {
 	if err != nil {
 		return persistenceSDKError("persistence_io_error")
 	}
-	defer handle.Close()
+	defer func() { _ = handle.Close() }()
 	if err := handle.Sync(); err != nil {
 		return persistenceSDKError("persistence_io_error")
 	}
@@ -146,12 +146,12 @@ func openPinnedDirectory(path string) (*os.File, persistenceFileIdentity, error)
 	handle := os.NewFile(uintptr(fd), filepath.Base(path))
 	info, err := handle.Stat()
 	if err != nil {
-		handle.Close()
+		_ = handle.Close()
 		return nil, persistenceFileIdentity{}, persistenceSDKError("persistence_io_error")
 	}
 	identity, err := verifyDirectoryInfo(info)
 	if err != nil {
-		handle.Close()
+		_ = handle.Close()
 		return nil, persistenceFileIdentity{}, err
 	}
 	return handle, identity, nil
@@ -191,13 +191,13 @@ func (f *unixPersistentFiles) acquireLock() error {
 	}
 	if created {
 		if err := syscall.Fchmod(fd, 0o600); err != nil {
-			syscall.Close(fd)
+			_ = syscall.Close(fd)
 			return persistenceSDKError("persistence_unsupported")
 		}
 	}
 	handle := os.NewFile(uintptr(fd), persistentLockFile)
 	if err := syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		handle.Close()
+		_ = handle.Close()
 		return persistenceSDKError("persistence_in_use")
 	}
 	acquired := false
@@ -362,7 +362,7 @@ func (f *unixPersistentFiles) read(name string, maxBytes int64) ([]byte, error) 
 		return nil, persistenceSDKError("persistence_integrity_error")
 	}
 	handle := os.NewFile(uintptr(fd), name)
-	defer handle.Close()
+	defer func() { _ = handle.Close() }()
 	identity, err := f.verifyOpenFile(path, handle, false)
 	if err != nil {
 		return nil, err
