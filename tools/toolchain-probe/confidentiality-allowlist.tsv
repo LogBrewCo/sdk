@@ -521,6 +521,7 @@ quality/tool-matrix.toml	<=secret,token	has	CancellationToken, ConfigurationChan
 # (credential-provider, js-tokens, restore-cursor) and base64 checksums trip the
 # word scan; each rule accepts only the lockfile's own line shape.
 scripts/lockfiles/npm/*/package-lock.json	*	re	^ *"integrity": "sha(512|384|256|1)-[A-Za-z0-9+/]+=*",?$
+scripts/lockfiles/nuget/*/packages.lock.json	*	re	^ *"contentHash": "[A-Za-z0-9+/]{86}==",?$
 scripts/lockfiles/npm/*/package-lock.json	*	re	^ *"resolved": "https://registry\.npmjs\.org/[@a-z0-9/._-]+/-/[a-z0-9._-]+\.tgz",?$
 scripts/lockfiles/npm/*/package-lock.json	*	re	^ *"node_modules/[@a-z0-9._-]+(/[a-z0-9._-]+)?(/node_modules/[@a-z0-9._-]+(/[a-z0-9._-]+)?)*": \{$
 scripts/lockfiles/npm/*/package-lock.json	*	re	^ *"[@a-z0-9/._-]+": \{$

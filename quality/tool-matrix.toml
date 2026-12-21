@@ -158,7 +158,7 @@ config = "the phpstan.neon the script writes"
 conflicts = "none known"
 exceptions = "none"
 runtime = "2026-10-19 to 2026-11-19: the CI step was skipped in 198 runs and failed in 2; local run 35 s with a cold Composer cache"
-findings = "2026-11-19: the 2 CI failures were Composer refusing symfony/framework-bundle 8.1.9 (advisory PKSA-jvt1-tggb-8w72). 2026-11-27: Composer refused 8.1.11 (advisories PKSA-npfz-gx1q-56m6, PKSA-y4cd-vht6-nc2m, PKSA-6hr5-x8r3-djyd). 2026-12-10: Composer refused guzzlehttp/guzzle 7.16.3 (advisories PKSA-3rbx-zm6m-g9fw, PKSA-qbjw-g7cw-56zd, PKSA-3vmw-783p-b41f); the script now installs Symfony 8.1.12, Guzzle 7.18.0, and Monolog 3.13.0, and PHPStan 2.3.6 at level max finds 0 errors"
+findings = "2026-11-19: the 2 CI failures were Composer refusing symfony/framework-bundle 8.1.9 (advisory PKSA-jvt1-tggb-8w72). 2026-11-27: Composer refused 8.1.11 (advisories PKSA-npfz-gx1q-56m6, PKSA-y4cd-vht6-nc2m, PKSA-6hr5-x8r3-djyd). 2026-12-10: Composer refused guzzlehttp/guzzle 7.16.3 (advisories PKSA-3rbx-zm6m-g9fw, PKSA-qbjw-g7cw-56zd, PKSA-3vmw-783p-b41f). 2026-12-18: Composer refused guzzlehttp/guzzle 7.18.0 (advisory PKSA-m2sm-vwsc-j9wy) and symfony/framework-bundle 8.1.12 (advisory PKSA-j2sq-j6vb-cymm); the script now installs Symfony 8.1.15, Guzzle 7.19.1, and Monolog 3.13.0, and PHPStan 2.3.6 at level max finds 0 errors"
 replaces = "none"
 checked = 2026-11-27
 
@@ -500,9 +500,9 @@ config = "each package's jsr.json: name, version from package.json, npm: import 
 conflicts = "none known"
 exceptions = "none"
 runtime = "local 2026-12-13: 1.9 s for 8 packages with warm caches"
-findings = "2026-12-13: @logbrew/vue joins with zero slow-type warnings after its $logbrew component property augmentation moved to component-properties.d.ts, which index.d.ts references for npm users; Deno 2.6.7 fails with Remote CJS modules are not supported when a remote ES module imports a .cjs file, so the CommonJS packages below need ES module source before they can join; 2026-12-12: @logbrew/amqplib, @logbrew/angular, @logbrew/astro, @logbrew/browser, @logbrew/kafkajs, @logbrew/react, and @logbrew/svelte dry-run with zero slow-type warnings and clean ESM tarballs; @logbrew/sdk, @logbrew/node, @logbrew/aws-sqs, @logbrew/bullmq, @logbrew/express, @logbrew/fastify, @logbrew/hono, @logbrew/nestjs, @logbrew/next, @logbrew/prisma, and @logbrew/react-native stay off JSR because their ESM entry files import CommonJS (and express, fastify, hono, nestjs, and node declare global or ambient module augmentations); @logbrew/nuxt stays off JSR because its runtime plugins import Nuxt virtual #imports"
+findings = "2026-12-17: @logbrew/vue keeps its $logbrew module augmentation in npm.d.ts and npm.d.cts (excluded from JSR), leaving index.d.ts and index.d.cts identical and free of global type augmentations for JSR publish, and scripts/jsr_publish.sh check now fails when any file selected for JSR publish modifies global types; 2026-12-13: @logbrew/vue joins with zero slow-type warnings; Deno 2.6.7 fails with Remote CJS modules are not supported when a remote ES module imports a .cjs file, so the CommonJS packages below need ES module source before they can join; 2026-12-12: @logbrew/amqplib, @logbrew/angular, @logbrew/astro, @logbrew/browser, @logbrew/kafkajs, @logbrew/react, and @logbrew/svelte dry-run with zero slow-type warnings and clean ESM tarballs; @logbrew/sdk, @logbrew/node, @logbrew/aws-sqs, @logbrew/bullmq, @logbrew/express, @logbrew/fastify, @logbrew/hono, @logbrew/nestjs, @logbrew/next, @logbrew/prisma, and @logbrew/react-native stay off JSR because their ESM entry files import CommonJS (and express, fastify, hono, nestjs, and node declare global or ambient module augmentations); @logbrew/nuxt stays off JSR because its runtime plugins import Nuxt virtual #imports"
 replaces = "none"
-checked = 2026-12-13
+checked = 2026-12-17
 
 [[tool]]
 id = "vsce"
