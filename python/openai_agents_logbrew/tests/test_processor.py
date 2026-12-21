@@ -87,9 +87,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def log_message(self, *args: object) -> None:
-        # Keep the test output to test results.
-        pass
+    def log_message(self, format: str, *args: object) -> None:
+        del format, args
 
 
 def _tool_call(name: str) -> dict[str, Any]:

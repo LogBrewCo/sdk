@@ -215,7 +215,7 @@ func readArtifact(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	return io.ReadAll(io.LimitReader(file, maxPythonArtifactBytes+1))
 }
 
@@ -460,7 +460,7 @@ func replaceFile(path string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(temporary.Name())
+	defer func() { _ = os.Remove(temporary.Name()) }()
 	_, err = temporary.Write(data)
 	if err == nil {
 		err = temporary.Sync()
@@ -523,7 +523,7 @@ func (release pythonRelease) resolvePublic(manifestPath, built, outputDirectory,
 	if err != nil {
 		return pythonFailure(errPythonPublic.Error() + ": cannot create output directory")
 	}
-	defer os.RemoveAll(temporary)
+	defer func() { _ = os.RemoveAll(temporary) }()
 	for index, candidate := range release.catalog {
 		version := versions[candidate.id]
 		files, err := release.publicFiles(candidate, version)
@@ -732,7 +732,7 @@ func fetchPython(transport http.RoundTripper, address string, limit int64, timeo
 	if err != nil {
 		return nil, pythonFailure("no response")
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
 		return nil, pythonFailure("HTTP " + strconv.Itoa(response.StatusCode))
 	}

@@ -18,12 +18,17 @@ typedef struct {
   char *json;
 } LogBrewEvent;
 
+typedef enum {
+  LOGBREW_CLIENT_OPEN = 0,
+  LOGBREW_CLIENT_CLOSED
+} LogBrewClientPhase;
+
 struct LogBrewClient {
   char *api_key;
   char *sdk_name;
   char *sdk_version;
   size_t max_retries;
-  bool closed;
+  LogBrewClientPhase phase;
   LogBrewEvent *events;
   size_t event_count;
   size_t event_capacity;
@@ -77,6 +82,17 @@ const char *logbrew_status_name(LogBrewStatus status) {
     default:
       return "unknown_error";
   }
+}
+
+static LogBrewStatus require_open(const LogBrewClient *client, LogBrewError *error) {
+  switch (client->phase) {
+    case LOGBREW_CLIENT_OPEN:
+      return LOGBREW_OK;
+    case LOGBREW_CLIENT_CLOSED:
+      break;
+  }
+  set_error(error, "shutdown_error", "client is already shut down", false);
+  return LOGBREW_SHUTDOWN_ERROR;
 }
 
 static bool is_blank(const char *value) {
@@ -580,10 +596,10 @@ static LogBrewStatus push_event_with_context(
     set_error(error, "config_error", "client is required", false);
     return LOGBREW_CONFIG_ERROR;
   }
-  if (client->closed) {
+  status = require_open(client, error);
+  if (status != LOGBREW_OK) {
     free(attributes_json);
-    set_error(error, "shutdown_error", "client is already shut down", false);
-    return LOGBREW_SHUTDOWN_ERROR;
+    return status;
   }
   status = inject_context(
       client, attributes_json, event_context, signal_span, &contextual_attributes_json, error);
@@ -762,9 +778,9 @@ LogBrewStatus logbrew_client_add_breadcrumb(
     set_error(error, "config_error", "client is required", false);
     return LOGBREW_CONFIG_ERROR;
   }
-  if (client->closed) {
-    set_error(error, "shutdown_error", "client is already shut down", false);
-    return LOGBREW_SHUTDOWN_ERROR;
+  status = require_open(client, error);
+  if (status != LOGBREW_OK) {
+    return status;
   }
   status = logbrew_evidence_breadcrumb_json(breadcrumb, &breadcrumb_json, error);
   if (status != LOGBREW_OK) {
@@ -856,9 +872,9 @@ LogBrewStatus logbrew_client_flush(
     set_error(error, "config_error", "client is required", false);
     return LOGBREW_CONFIG_ERROR;
   }
-  if (client->closed) {
-    set_error(error, "shutdown_error", "client is already shut down", false);
-    return LOGBREW_SHUTDOWN_ERROR;
+  status = require_open(client, error);
+  if (status != LOGBREW_OK) {
+    return status;
   }
   if (client->event_count == 0U) {
     if (response != NULL) {
@@ -926,15 +942,15 @@ LogBrewStatus logbrew_client_shutdown(
     set_error(error, "config_error", "client is required", false);
     return LOGBREW_CONFIG_ERROR;
   }
-  if (client->closed) {
-    set_error(error, "shutdown_error", "client is already shut down", false);
-    return LOGBREW_SHUTDOWN_ERROR;
+  status = require_open(client, error);
+  if (status != LOGBREW_OK) {
+    return status;
   }
   status = logbrew_client_flush(client, transport, response, error);
   if (status != LOGBREW_OK) {
     return status;
   }
-  client->closed = true;
+  client->phase = LOGBREW_CLIENT_CLOSED;
   return LOGBREW_OK;
 }
 
@@ -1138,9 +1154,9 @@ LogBrewStatus logbrew_client_issue_with_details(
     set_error(error, "config_error", "client is required", false);
     return LOGBREW_CONFIG_ERROR;
   }
-  if (client->closed) {
-    set_error(error, "shutdown_error", "client is already shut down", false);
-    return LOGBREW_SHUTDOWN_ERROR;
+  status = require_open(client, error);
+  if (status != LOGBREW_OK) {
+    return status;
   }
   status = require_non_empty("issue title", attributes.title, error);
   if (status == LOGBREW_OK) {

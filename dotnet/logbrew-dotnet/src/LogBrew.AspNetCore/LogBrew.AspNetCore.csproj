@@ -9,13 +9,14 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
     <PackageId>LogBrew.AspNetCore</PackageId>
-    <Version>0.1.5</Version>
+    <Version>0.1.6</Version>
     <Authors>LogBrew</Authors>
     <Company>LogBrew</Company>
     <Description>Host-managed LogBrew delivery, logging, and privacy-bounded request telemetry for ASP.NET Core.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://logbrew.co</PackageProjectUrl>
     <RepositoryUrl>https://github.com/LogBrewCo/sdk</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>logbrew-logo-espresso-bg-128.png</PackageIcon>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>

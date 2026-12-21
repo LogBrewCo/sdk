@@ -17,6 +17,10 @@ module LogBrew
 
   # Explicit delivery boundaries for serialized prefork worker loops.
   class WorkerLifecycle
+    # A shut down lifecycle keeps the response that later shutdown calls return again.
+    ShutDown = Struct.new(:response)
+    private_constant :ShutDown
+
     SAFE_DELIVERY_CODES = %w[
       delivery_error
       flush_error
@@ -62,8 +66,7 @@ module LogBrew
       @on_delivery_failure = on_delivery_failure
       @owner_process_id = owner_process_id
       @state_mutex = Mutex.new
-      @operation_active = false
-      @shutdown_response = nil
+      @state = :ready
     end
     private_class_method :new
 
@@ -115,7 +118,7 @@ module LogBrew
 
     def begin_run
       @state_mutex.synchronize do
-        raise SdkError.new("shutdown_error", "worker lifecycle is already shut down") unless @shutdown_response.nil?
+        raise SdkError.new("shutdown_error", "worker lifecycle is already shut down") if @state.is_a?(ShutDown)
 
         claim_operation
       end
@@ -123,7 +126,7 @@ module LogBrew
 
     def begin_shutdown
       @state_mutex.synchronize do
-        return @shutdown_response unless @shutdown_response.nil?
+        return @state.response if @state.is_a?(ShutDown)
 
         claim_operation
         nil
@@ -131,26 +134,24 @@ module LogBrew
     end
 
     def claim_operation
-      if @operation_active
+      if @state == :busy
         raise SdkError.new("worker_lifecycle_error", "worker lifecycle operation is already in progress")
       end
 
-      @operation_active = true
+      @state = :busy
     end
 
     def complete_shutdown(response)
-      @state_mutex.synchronize do
-        @shutdown_response = response
-        @operation_active = false
-      end
+      @state_mutex.synchronize { @state = ShutDown.new(response).freeze }
     end
 
     def end_operation
       if current_process_id == @owner_process_id
-        @state_mutex.synchronize { @operation_active = false }
+        @state_mutex.synchronize { @state = :ready }
       else
         # An inherited lifecycle is permanently unusable in the child.
-        @operation_active = false
+        @state = :ready
+
       end
     end
 

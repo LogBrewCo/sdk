@@ -330,7 +330,7 @@ class PersistentEventQueue:
         self._validate_recovery()
         self._validate_entries()
         if hasattr(os, "register_at_fork"):
-            weak_self = weakref.ref(self)
+            weak_self: weakref.ReferenceType[PersistentEventQueue] = weakref.ref(self)
             os.register_at_fork(after_in_child=lambda: _release_inherited_lock(weak_self))
 
     def _connect(self) -> sqlite3.Connection:

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -251,7 +252,7 @@ func nativeArtifactFiles(artifact map[string]any, root string) ([]string, error)
 	}
 	digest := sha256.New()
 	for _, file := range files {
-		fmt.Fprintf(digest, "%s\x00%s\x00%d\x00", pyRelative(file, root), nativeSHA256(file), nativeSize(file))
+		_, _ = fmt.Fprintf(digest, "%s\x00%s\x00%d\x00", pyRelative(file, root), nativeSHA256(file), nativeSize(file))
 	}
 	tree := hex.EncodeToString(digest.Sum(nil))
 	if nativeRegular(path) {
@@ -299,7 +300,7 @@ func uploadWithRetries(options uploadOptions, transport http.RoundTripper, token
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	attempts := []map[string]any{}
 	for attempt := int64(1); ; attempt++ {
-		request, _ := http.NewRequest(http.MethodPost, options.endpoint, bytes.NewReader(body.Bytes()))
+		request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, options.endpoint, bytes.NewReader(body.Bytes()))
 		request.Header.Set("Authorization", "Bearer "+token)
 		request.Header.Set("Content-Type", "multipart/form-data; boundary="+boundary)
 		request.Header.Set("User-Agent", "logbrew-release-artifact-verifier/"+jsArtifactVersion)

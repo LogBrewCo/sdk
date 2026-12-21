@@ -8,6 +8,8 @@ LogBrew SDKs help applications send logs, errors, traces, releases, environments
 
 This repository contains the public SDK packages, framework integrations, event contract, examples, and shared guidance used to keep the developer experience consistent across ecosystems.
 
+[LogBrew](https://logbrew.co) collects errors, logs, traces, metrics, and product analytics for developers and AI agents. Every account starts with a generous free tier, no card needed: 100,000 errors, 50 GB of logs and actions, 50 GB of app metrics, 50 million trace spans per month, 30-day retention, and unlimited team members and projects. See [LogBrew pricing](https://logbrew.co/en/pricing) for current plan limits and the [SDK ingestion guide](https://docs.logbrew.co/guides/sdk-ingestion) for setup walkthroughs.
+
 ## What You Can Capture
 
 - Releases and environments for deployment context.
@@ -65,6 +67,7 @@ npm install @logbrew/sdk @logbrew/node @logbrew/browser @logbrew/vue @logbrew/nu
 | KafkaJS | [`@logbrew/kafkajs`](js/logbrew-kafkajs) | Explicit KafkaJS producer/consumer trace correlation |
 | RabbitMQ / amqplib | [`@logbrew/amqplib`](js/logbrew-amqplib) | Explicit RabbitMQ publish/consume trace correlation |
 | Amazon SQS | [`@logbrew/aws-sqs`](js/logbrew-aws-sqs) | Explicit SQS send/receive/process trace correlation |
+| Prisma | [`@logbrew/prisma`](js/logbrew-prisma) | Prisma Client extension for database operation spans, trace correlation, and failed-query issues |
 | Express | [`@logbrew/express`](js/logbrew-express) | Express request/error middleware |
 | Fastify | [`@logbrew/fastify`](js/logbrew-fastify) | Fastify request/error hooks and opt-in existing application-log capture |
 | Hono | [`@logbrew/hono`](js/logbrew-hono) | Hono v5 request spans, unhandled exception capture, W3C trace propagation, and correlated request logs |
@@ -85,13 +88,20 @@ npm install @logbrew/sdk @logbrew/node @logbrew/browser @logbrew/vue @logbrew/nu
 | FastAPI | [`logbrew-fastapi`](python/logbrew_fastapi) | Request spans plus typed unhandled-exception diagnostics |
 | Flask | [`logbrew-flask`](python/logbrew_flask) | Request spans plus typed unhandled-exception diagnostics |
 | Django | [`logbrew-django`](python/logbrew_django) | Request spans plus typed unhandled-exception diagnostics |
+| Python / LangChain | [`langchain-logbrew`](python/langchain_logbrew) | LangChain agent middleware for agent, model, and tool spans, model usage counts, optional metrics, and linked issues |
+| Python / LlamaIndex | [`llama-index-observability-logbrew`](python/llama_index_observability_logbrew) | LlamaIndex instrumentation for agent, workflow, query, chat, retrieval, model, and tool spans, optional metrics, and linked issues |
+| Python / OpenAI Agents | [`openai-agents-logbrew`](python/openai_agents_logbrew) | OpenAI Agents SDK tracing processor for workflow, agent, model, tool, handoff, and guardrail spans, optional metrics, and linked issues |
 | Go | [`github.com/LogBrewCo/sdk/go/logbrew`](go/logbrew) | Core client, shared runtime/resource/session/subject context, delivery, tracing, and typed exception/stack/breadcrumb diagnostics |
 | Go / Asynq | [`github.com/LogBrewCo/sdk/go/logbrew/asynq`](go/logbrew/asynq) | Producer-to-worker trace propagation, enqueue/process spans, and correlated job issues |
 | Go / Gin | [`github.com/LogBrewCo/sdk/go/logbrew/gin`](go/logbrew/gin) | Gin request spans, typed panic diagnostics, and optional request metrics |
+| Go / OpenTelemetry | [`github.com/LogBrewCo/sdk/go/logbrew/otel`](go/logbrew/otel) | OpenTelemetry Go span and metric exporters, recorded error issues, and active OTel context correlation |
 | Java | [`co.logbrew:logbrew-sdk`](java/logbrew-java) | Core client, shared runtime/resource/session/subject context, typed issue diagnostics, servlet/Spring correlation, HTTP delivery, JUL, and Logback support |
 | .NET | [`LogBrew`](dotnet/logbrew-dotnet) | Core .NET client, typed exception/stack/breadcrumb diagnostics, HTTP delivery, and `ILogger` provider |
 | ASP.NET Core | [`LogBrew.AspNetCore`](dotnet/logbrew-dotnet/src/LogBrew.AspNetCore) | Optional request telemetry and typed unhandled-exception capture middleware |
 | Entity Framework Core | [`LogBrew.EntityFrameworkCore`](dotnet/logbrew-dotnet/src/LogBrew.EntityFrameworkCore) | Optional EF Core command span interceptor |
+| Hangfire | [`LogBrew.Hangfire`](dotnet/logbrew-dotnet/src/LogBrew.Hangfire) | Optional Hangfire server filter for background job spans, duration metrics, correlated logs, and unhandled job issues |
+| HttpClient | [`LogBrew.HttpClient`](dotnet/logbrew-dotnet/src/LogBrew.HttpClient) | Optional `IHttpClientFactory` correlation for named and typed outbound HTTP client spans, duration metrics, and handled issues |
+| OpenTelemetry (.NET) | [`LogBrew.OpenTelemetry`](dotnet/logbrew-dotnet/src/LogBrew.OpenTelemetry) | Optional OpenTelemetry `TracerProvider` processor and span exporter for .NET apps |
 | StackExchange.Redis | [`LogBrew.StackExchangeRedis`](dotnet/logbrew-dotnet/src/LogBrew.StackExchangeRedis) | Optional Redis command spans without key/value capture |
 | PHP | [`logbrew/sdk`](php/logbrew-php) | Core PHP client, typed exception/stack/breadcrumb diagnostics, HTTP delivery, PSR-3/Monolog, Symfony request and Messenger correlation, and Laravel logging with queue-job tracing |
 | Ruby / Rails | [`logbrew-sdk`](ruby/logbrew-ruby) | Shared context, typed exception evidence, automatic request/error/ActiveJob/outbound HTTP correlation and delivery, stdlib `Logger`, and manual Rack helpers |
@@ -409,3 +419,21 @@ LogBrew SDKs favor conservative defaults:
 Every core SDK supports local JSON preview or recording transports so you can inspect the queued batch before sending anything to LogBrew. This is useful while deciding which logs, spans, issues, releases, actions, environments, or explicit metrics your application should send.
 
 The canonical schema is [`spec/event-batch.schema.json`](spec/event-batch.schema.json). Public fixtures live in [`fixtures/`](fixtures/).
+
+## Documentation and related repositories
+
+| Resource | Link |
+| --- | --- |
+| LogBrew website | [logbrew.co](https://logbrew.co) |
+| Pricing and free tier | [logbrew.co/en/pricing](https://logbrew.co/en/pricing) |
+| SDK ingestion guide | [docs.logbrew.co/guides/sdk-ingestion](https://docs.logbrew.co/guides/sdk-ingestion) |
+| OpenTelemetry guide | [docs.logbrew.co/guides/opentelemetry](https://docs.logbrew.co/guides/opentelemetry) |
+| Event readback guide | [Read your events back](https://docs.logbrew.co/guides/verify-setup) |
+| Documentation index for AI agents | [docs.logbrew.co/llms.txt](https://docs.logbrew.co/llms.txt) |
+| Agent skill document | [docs.logbrew.co/skill.md](https://docs.logbrew.co/skill.md) |
+| Tessl registry listing | [tessl.io/registry/logbrew/logbrew](https://tessl.io/registry/logbrew/logbrew) |
+| LogBrew CLI and GitHub Action | [LogBrewCo/cli](https://github.com/LogBrewCo/cli) |
+| Hosted MCP server | [LogBrewCo/mcp](https://github.com/LogBrewCo/mcp) |
+| Product documentation source | [LogBrewCo/docs](https://github.com/LogBrewCo/docs) |
+| Agent skills and plugins | [LogBrewCo/observability](https://github.com/LogBrewCo/observability) |
+| Homebrew tap | [LogBrewCo/homebrew-tap](https://github.com/LogBrewCo/homebrew-tap) |

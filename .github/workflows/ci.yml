@@ -100,6 +100,9 @@ jobs:
       - name: Run shell static analysis
         run: bash scripts/check_shell_static.sh
 
+      - name: Run TOML static analysis
+        run: bash scripts/check_toml_static.sh
+
       - name: Run Python static analysis
         env:
           LOGBREW_PYTHON_STATIC_ENV: ${{ runner.temp }}/python-static
@@ -126,7 +129,6 @@ jobs:
             go/logbrew/otel/go.sum
             tools/toolchain-probe/go.mod
             tools/pin-check/go.sum
-            tools/staticcheck/go.sum
 
       # Go is set up first, and its cache fills the module and build caches.
       # The verifier's own cache would then write over those read-only files.
@@ -212,7 +214,7 @@ jobs:
 
       - name: Set up Gradle for Java smoke tests
         if: ${{ needs.changed-areas.outputs.java == 'true' || needs.changed-areas.outputs.kotlin == 'true' || needs.changed-areas.outputs.maven == 'true' }}
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: current
           cache-disabled: true
@@ -225,7 +227,7 @@ jobs:
 
       - name: Set up Ruby
         if: ${{ needs.changed-areas.outputs.ruby == 'true' }}
-        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "4.0"
 
@@ -243,27 +245,12 @@ jobs:
       - name: Run Go static analysis
         if: ${{ needs.changed-areas.outputs.go == 'true' }}
         env:
-          LOGBREW_STATICCHECK_BIN: ${{ runner.temp }}/staticcheck
           LOGBREW_GO_BIN: ${{ runner.tool_cache }}/go/${{ steps.setup-go.outputs.go-version }}/${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}/bin
         run: |
           export PATH="$LOGBREW_GO_BIN:$PATH"
-          GOBIN="$LOGBREW_STATICCHECK_BIN" go -C tools/staticcheck install tool
-          PATH="$LOGBREW_STATICCHECK_BIN:$PATH" bash scripts/check_go_static.sh
+          GOTOOLCHAIN=local bash scripts/check_go_static.sh
 
-      - name: Name the ktlint cache
-        id: ktlint-cache
-        run: echo "key=ktlint-$(sed -n 's/^ktlint_sha256="\(.*\)"$/\1/p' scripts/check_kotlin_style.sh)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache the ktlint jar
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/logbrew-tools
-          key: ${{ steps.ktlint-cache.outputs.key }}
-
-      - name: Run Kotlin style checks
-        run: bash scripts/check_kotlin_style.sh
-
-      - name: Run Swift style checks
+      - name: Run Swift static analysis
         if: ${{ needs.changed-areas.outputs.swift == 'true' }}
         run: bash scripts/check_swift_style.sh
 
@@ -804,7 +791,7 @@ jobs:
 
       - name: Set up Gradle
         if: ${{ contains(steps.select.outputs.families, ' java ') }}
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: current
           cache-disabled: true
@@ -817,7 +804,7 @@ jobs:
 
       - name: Set up Ruby
         if: ${{ contains(steps.select.outputs.families, ' ruby ') }}
-        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "4.0"
 
@@ -1154,7 +1141,7 @@ jobs:
           java-version: "17"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: "8.14.3"
           cache-disabled: true

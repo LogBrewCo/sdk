@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const jsDir = path.resolve(packageDir, "..");
 
-function runInstalledConsumer(source, { extension = "mjs", linkDependencies = true, linkNode = linkDependencies } = {}) {
+function runInstalledConsumer(source, { executable = process.execPath, extension = "mjs", linkDependencies = true, linkNode = linkDependencies } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "logbrew-next-request-errors-"));
   try {
     const scopeDir = path.join(root, "node_modules", "@logbrew");
@@ -24,7 +24,7 @@ function runInstalledConsumer(source, { extension = "mjs", linkDependencies = tr
 
     const consumerPath = path.join(root, `consumer.${extension}`);
     fs.writeFileSync(consumerPath, source, "utf8");
-    return spawnSync(process.execPath, ["--preserve-symlinks", consumerPath], {
+    return spawnSync(executable, ["--preserve-symlinks", consumerPath], {
       cwd: root,
       encoding: "utf8",
     });
@@ -704,7 +704,7 @@ test("The register hook never throws and loads no module without a key or in the
         await register();
         assert.equal(failures.length, 1);
       })();
-    `, { extension, linkDependencies: false });
+    `, { executable: process.versions.bun ? "node" : process.execPath, extension, linkDependencies: false });
     assert.equal(result.status, 0, result.stderr || result.stdout);
   }
 });

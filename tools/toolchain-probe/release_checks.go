@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"crypto/sha512"
 	"encoding/base64"
 	"errors"
@@ -418,7 +419,7 @@ func pyJoin(parts ...string) string {
 // releaseNotes groups the feat, fix, and perf commit subjects that touched a
 // path into release notes.
 func releaseNotes(path, since, until string) (string, error) {
-	data, err := exec.Command("git", "log", "--no-merges", "--reverse", "--format=%s", since+".."+until, "--", path).Output()
+	data, err := exec.CommandContext(context.Background(), "git", "log", "--no-merges", "--reverse", "--format=%s", since+".."+until, "--", path).Output()
 	if err == nil && !utf8.Valid(data) {
 		err = errUnicodeDecode
 	}

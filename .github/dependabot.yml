@@ -140,7 +140,6 @@ updates:
       - /tools/capture-matrix/probes/go/logbrew/gin
       - /tools/capture-matrix/probes/go/logbrew/otel
       - /tools/pin-check
-      - /tools/staticcheck
       - /tools/toolchain-probe
     schedule:
       interval: daily

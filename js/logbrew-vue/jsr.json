@@ -8,6 +8,6 @@
     "vue": "npm:vue@^3.0.0"
   },
   "publish": {
-    "exclude": ["examples", "test", "*.cjs", "*.d.cts", "tsconfig.json"]
+    "exclude": ["examples", "test", "*.cjs", "*.d.cts", "npm.d.ts", "tsconfig.json"]
   }
 }

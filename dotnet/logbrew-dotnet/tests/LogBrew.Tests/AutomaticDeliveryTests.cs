@@ -31,6 +31,7 @@ internal static class AutomaticDeliveryTests
         QueueBoundsAndDropCallbacksStaySafe();
         RetryExhaustionPausesWithoutLosingWork();
         ShutdownSerializesWithInflightDelivery();
+        FailedShutdownReopensUntilOneShutdownCloses();
         HealthIsStableJsonAndContentFree();
         MalformedTransportFailureDoesNotEscapeCapture();
         DefaultIntervalSendsABurstAsOneRequestWithinAboutOneSecond();
@@ -39,7 +40,7 @@ internal static class AutomaticDeliveryTests
         UsageLimitPausesAndProbesOnItsOwnSchedule();
         RateLimitWaitBounds();
         HttpTransportReadsRateLimitHeaderAndBoundedCode();
-        return 21;
+        return 22;
     }
 
     private static AutomaticDeliveryOptions Options(
@@ -99,11 +100,13 @@ internal static class AutomaticDeliveryTests
 
         client.Log("evt_threshold_1", Timestamp, LogAttributes.Create("threshold one", "info"));
         AssertTrue(transport.Bodies.Length == 0, "sub-threshold event sent before threshold");
+        AssertTrue(client.DeliveryHealth().WakePending, "sub-threshold event did not schedule an interval wake");
         client.Log("evt_threshold_2", Timestamp, LogAttributes.Create("threshold two", "info"));
         AssertTrue(transport.WaitForRequests(1, TimeSpan.FromSeconds(2)), "threshold delivery did not run");
         AssertTrue(transport.Bodies[0].Contains("evt_threshold_1", StringComparison.Ordinal), "missing first threshold event");
         AssertTrue(transport.Bodies[0].Contains("evt_threshold_2", StringComparison.Ordinal), "missing second threshold event");
         AssertTrue(WaitUntil(() => client.PendingEvents() == 0, TimeSpan.FromSeconds(2)), "automatic delivery did not drain queue");
+        AssertTrue(WaitUntil(() => !client.DeliveryHealth().WakePending, TimeSpan.FromSeconds(2)), "drained queue kept a wake");
         AssertTrue(client.Shutdown().StatusCode == 204, "empty automatic shutdown was not a no-op");
     }
 
@@ -371,6 +374,7 @@ internal static class AutomaticDeliveryTests
         var client = AutomaticClient(transport, Options(threshold: 1));
         client.Log("evt_shutdown_inflight", Timestamp, LogAttributes.Create("shutdown inflight", "info"));
         AssertTrue(transport.WaitForRequests(1, TimeSpan.FromSeconds(2)), "shutdown request did not start");
+        AssertTrue(!client.DeliveryHealth().WakePending, "in-flight delivery kept the wake it consumed");
 
         var shutdown = Task.Run(client.Shutdown);
         AssertTrue(WaitUntil(() => client.DeliveryHealth().Lifecycle == DeliveryLifecycleState.Closing, TimeSpan.FromSeconds(1)), "shutdown did not enter closing state");
@@ -379,6 +383,30 @@ internal static class AutomaticDeliveryTests
         AssertTrue(shutdown.Wait(TimeSpan.FromSeconds(2)), "shutdown did not join worker");
         AssertTrue(client.DeliveryHealth().Lifecycle == DeliveryLifecycleState.Closed, "shutdown did not close health");
         AssertTrue(client.DeliveryHealth().Activity == DeliveryActivityState.Idle, "shutdown left delivery active");
+    }
+
+    private static void FailedShutdownReopensUntilOneShutdownCloses()
+    {
+        var transport = new ControlledTransport(202);
+        var client = AutomaticClient(transport, Options(threshold: 100, interval: TimeSpan.FromSeconds(10)));
+        client.Log("evt_failed_shutdown_1", Timestamp, LogAttributes.Create("before failed shutdown", "info"));
+
+        ExpectSdkError("transport_error", () => client.Shutdown(new ControlledTransport(503, 503, 503)));
+        var reopened = client.DeliveryHealth();
+        AssertTrue(reopened.Lifecycle == DeliveryLifecycleState.Paused, "failed shutdown did not reopen as paused");
+        AssertTrue(reopened.PauseReason == DeliveryPauseReason.NonRetryable, "failed shutdown pause reason changed");
+        client.Log("evt_failed_shutdown_2", Timestamp, LogAttributes.Create("after failed shutdown", "info"));
+        AssertTrue(client.PendingEvents() == 2, "failed shutdown lost retained work");
+
+        client.RecoverAutomaticDelivery();
+        AssertTrue(WaitUntil(() => client.PendingEvents() == 1, TimeSpan.FromSeconds(2)), "recovery did not resend the retained batch");
+        AssertTrue(client.Shutdown().StatusCode == 202, "recovered shutdown did not send the later capture");
+        AssertTrue(client.DeliveryHealth().Lifecycle == DeliveryLifecycleState.Closed, "recovered shutdown did not close");
+        ExpectSdkError("shutdown_error", () => client.Shutdown());
+        ExpectSdkError("shutdown_error", client.RecoverAutomaticDelivery);
+        AssertTrue(transport.Bodies.Length == 2, "closed client sent again");
+        AssertTrue(!transport.Bodies[0].Contains("evt_failed_shutdown_2", StringComparison.Ordinal), "retained batch changed");
+        AssertTrue(transport.Bodies[1].Contains("evt_failed_shutdown_2", StringComparison.Ordinal), "later capture was not delivered");
     }
 
     private static void HealthIsStableJsonAndContentFree()

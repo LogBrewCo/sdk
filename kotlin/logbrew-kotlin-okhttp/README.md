@@ -10,7 +10,7 @@ Install from Maven Central with Gradle:
 
 ```kotlin
 dependencies {
-    implementation("co.logbrew:logbrew-kotlin-okhttp:0.2.4")
+    implementation("co.logbrew:logbrew-kotlin-okhttp:0.2.5")
 }
 ```
 
@@ -20,11 +20,11 @@ Or with Maven:
 <dependency>
   <groupId>co.logbrew</groupId>
   <artifactId>logbrew-kotlin-okhttp</artifactId>
-  <version>0.2.4</version>
+  <version>0.2.5</version>
 </dependency>
 ```
 
-The package depends on `co.logbrew:logbrew-kotlin:0.2.4` and OkHttp `5.5.1` (`com.squareup.okhttp3:okhttp-jvm`), so Maven and Gradle builds both get the OkHttp classes.
+The package depends on `co.logbrew:logbrew-kotlin:0.2.5` and OkHttp `5.5.1` (`com.squareup.okhttp3:okhttp-jvm`), so Maven and Gradle builds both get the OkHttp classes.
 
 ## Usage
 
