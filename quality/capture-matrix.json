@@ -1096,7 +1096,7 @@
       },
       "method": "LogBrewAndroid client with the documented service, deployment, and subject context, setVisitSource with the campaign link that opened the app, a W3C trace and session restored by LogBrewCoroutines on Dispatchers.IO, HttpURLConnection request spans against a local API, Android log capture, a breadcrumb, a metric, and an issue from captureThrowable for the failed call; the core has no framework hooks, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin",
-      "inputs": "be4470d9e433fdf2748b69d2e861a751b3dac85d7bc67f91073fd48d14f1ffab"
+      "inputs": "0068ee74ceb4daf0764bb0abd4cf72f0e5d26bfa0d3522f7d17b4184d97bc443"
     },
     "kotlin/logbrew-kotlin-okhttp": {
       "share": 100.0,
@@ -1127,7 +1127,7 @@
       },
       "method": "OkHttp 4 client with LogBrewOkHttpInterceptor, phase timings, and LogBrewOkHttpCallFactory under a W3C trace and session, on a LogBrewAndroid client with the documented service, deployment, and subject context; one call that succeeds against a local API and one that fails to connect, so the interceptor sends a span, a breadcrumb, and a duration metric for each call and an issue for the failed one; Android log capture from the core for each",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin-okhttp",
-      "inputs": "75d5b02157e4a19d44caf886ed47bdd17ec36e577fecb773c957f3c374b72d40"
+      "inputs": "8657f4341cdd816c149ea98e2f390b064f277ce5b77bb906507d58edc5ab1a31"
     },
     "objc/logbrew-objc": {
       "share": 100.0,
@@ -1219,7 +1219,7 @@
       },
       "method": "LangChain create_agent with LogBrewMiddleware (capture_metrics on) first in the middleware list on a LogBrewClient with HttpTransport, a fake tool-calling chat model in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises",
       "probe": "tools/capture-matrix/probes/python/langchain_logbrew",
-      "inputs": "01ae38ab6c0fd686c7a9d4d282ee8c990de4635d61c8bd957976fa044c2e5f59"
+      "inputs": "6d4a2d29ad15932ecb347674576f52dfc23534a0e82db8c218e0415dd9084028"
     },
     "python/llama_index_observability_logbrew": {
       "share": 100.0,
@@ -1251,7 +1251,7 @@
       },
       "method": "LogBrewClient with HttpTransport, instrument_llama_index with capture_metrics, and a LogBrewLoggingHandler on the tool's logger; inside a request trace from an incoming traceparent with set_logbrew_user, a LlamaIndex query engine over a vector index (mock embeddings and model) and a FunctionAgent whose tool raises, which the agent handles",
       "probe": "tools/capture-matrix/probes/python/llama_index_observability_logbrew",
-      "inputs": "8320f9dfcf5f50b5d91cd67e84dc43ec9607580e91b949e4cf613bf7f8bfba5e"
+      "inputs": "af7d04b340d602f456ce87e255e6821a75b01084afcf62126a13f3f00481f797"
     },
     "python/logbrew_django": {
       "share": 100.0,
@@ -1344,7 +1344,7 @@
       },
       "method": "Flask 3 app with init_logbrew, an HttpTransport, capture_request_metrics, LogBrewLoggingHandler on app.logger, and set_logbrew_user in a before_request hook; one request that succeeds and one that raises, through Werkzeug's test client",
       "probe": "tools/capture-matrix/probes/python/logbrew_flask",
-      "inputs": "3c290a47eb6594f304448b102aa01bc363074834581bc3d300e5a76d6056956e"
+      "inputs": "7adda3d835d6135afb5ea6609551b7c8d996323a70055d794192948719e10210"
     },
     "python/logbrew_py": {
       "share": 100.0,
@@ -1407,7 +1407,7 @@
       },
       "method": "LogBrewTracingProcessor (capture_metrics on) in place of the SDK's trace processors on a LogBrewClient with HttpTransport, a real OpenAI Agents Runner with OpenAIChatCompletionsModel against a local scripted Chat Completions server in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises",
       "probe": "tools/capture-matrix/probes/python/openai_agents_logbrew",
-      "inputs": "ba870e1c09ffa154b6aefd9d3b1448b5cde7be83993b1c366c9fd05e8ba7b7f2"
+      "inputs": "82981a8c2266885e21ed8680cb6ee62bc5fb7bcceddb8fb67ea42689c06b99be"
     },
     "ruby/logbrew-ruby": {
       "share": 100.0,
@@ -1440,7 +1440,7 @@
       },
       "method": "Rails 8.1 app with the gem's automatic Railtie (LOGBREW_SERVER_API_KEY, LOGBREW_ENDPOINT, LOGBREW_CAPTURE_RAILS_LOGS, LOGBREW_CAPTURE_REQUEST_METRICS), an ActionController before_action that calls LogBrew.set_user, and Rails.logger calls; one request that succeeds and one that raises, through the full Rails middleware stack with Rack::MockRequest",
       "probe": "tools/capture-matrix/probes/ruby/logbrew-ruby",
-      "inputs": "e11a97742162b3524d5c58c7cabcdb0b6e0964a20652299e42497d21f425ac75"
+      "inputs": "0f40f4285e0699015a1d4b2d378e3de2959b6b91ab2f5b938eb34f44bddadf56"
     },
     "rust/logbrew": {
       "share": 100.0,
@@ -1530,7 +1530,7 @@
       },
       "method": "No Unity editor runs here, so the package's Runtime sources compile into a .NET console player the way scripts/check_unity_package.sh tests them, with a small UnityEngine shim for Debug.Log, Application.logMessageReceived, and Application.absoluteURL; the game calls SetVisitSource with the campaign link that started it, wires the log callback to CaptureLogMessage, adds a breadcrumb, captures a caught exception, sends one request through UnityRequestTracker to a local HttpListener, runs a tracked coroutine, a pause, a scene load, and a frame metric under session, user, and incoming-trace context, then flushes through HttpTransport",
       "probe": "tools/capture-matrix/probes/unity/logbrew-unity",
-      "inputs": "66f3a193d244e509548e0d199528f9f3e73ecbf0906f0c8056985febdd1a48b3"
+      "inputs": "9f3d959a7136f11919797f24fb39097c2c5349ae5b91fe0bb996318c68c9facb"
     }
   }
 }
