@@ -16,6 +16,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "zapier-platform-core@19.4.0": "patches/zapier-platform-core@19.4.0.patch",
+  },
   "overrides": {
     "glob@10": {
       ".": "14.0.6",
