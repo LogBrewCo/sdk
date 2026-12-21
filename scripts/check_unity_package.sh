@@ -53,7 +53,7 @@ from pathlib import Path
 manifest = json.loads(Path(sys.argv[1]).read_text())
 expected = {
     "name": "co.logbrew.unity",
-    "version": "0.2.2",
+    "version": "0.2.3",
     "displayName": "LogBrew Unity SDK",
     "unity": "2021.3",
     "license": "MIT",
@@ -74,7 +74,7 @@ PY
 dotnet run --project "$package_dir/tests/LogBrew.Unity.Tests/LogBrew.Unity.Tests.csproj" --configuration Release
 dotnet build "$package_dir/tests/LogBrew.Unity.Compatibility/LogBrew.Unity.Compatibility.csproj" --configuration Release --nologo
 
-package_tgz="$tmp_dir/co.logbrew.unity-0.2.2.tgz"
+package_tgz="$tmp_dir/co.logbrew.unity-0.2.3.tgz"
 (cd "$package_dir" && tar -czf "$package_tgz" \
   package.json \
   README.md \
