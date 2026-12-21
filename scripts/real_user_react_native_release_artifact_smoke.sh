@@ -100,7 +100,7 @@ JSON
 cat > "$app_dir/index.js" <<'JS'
 import { AppRegistry } from "react-native";
 
-// LOGBREW_RN_LOCAL_SOURCE_SENTINEL_SHOULD_NOT_UPLOAD
+type LOGBREW_RN_LOCAL_SOURCE_SENTINEL_SHOULD_NOT_UPLOAD = number;
 const cart = [7, 11, 29];
 
 function CheckoutProbe() {

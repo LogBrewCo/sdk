@@ -17,5 +17,8 @@
     "@expo/fingerprint": {
       "minimatch": "11.0.10"
     }
+  },
+  "devDependencies": {
+    "@react-native/community-cli-plugin": "0.89.0"
   }
 }
