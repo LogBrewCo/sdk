@@ -109,7 +109,7 @@ func npmPlan(registry string, packages []string, transport http.RoundTripper) (s
 // npmMetadata reads one package's registry document and returns its
 // versions, or nil when the package has no page.
 func npmMetadata(client *http.Client, address, name string) (map[string]any, error) {
-	request, err := http.NewRequest(http.MethodGet, address, nil)
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, address, nil)
 	var response *http.Response
 	if err == nil {
 		request.Header.Set("Accept", "application/vnd.npm.install-v1+json, application/json")
@@ -119,7 +119,7 @@ func npmMetadata(client *http.Client, address, name string) (map[string]any, err
 	if err != nil {
 		return nil, errors.New("npm registry lookup failed for " + name)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	switch {
 	case response.StatusCode == http.StatusNotFound:
 		return nil, nil
@@ -303,7 +303,7 @@ func bunPackSHA1(peer workspacePackage) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer os.RemoveAll(directory)
+	defer func() { _ = os.RemoveAll(directory) }()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	artifact := filepath.Join(directory, "package.tgz")
@@ -323,12 +323,16 @@ func bunPackSHA1(peer workspacePackage) (string, error) {
 func npmShasum(peer workspacePackage, registry string, transport http.RoundTripper) (string, error) {
 	failure := errors.New("cannot verify " + peer.name + "@" + peer.version)
 	client := &http.Client{Transport: transport, Timeout: time.Minute}
-	response, err := client.Get(strings.TrimRight(registry, "/") + "/" + pyQuote(peer.name, "@") + "/" +
-		pyQuote(peer.version, ""))
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet,
+		strings.TrimRight(registry, "/")+"/"+pyQuote(peer.name, "@")+"/"+pyQuote(peer.version, ""), nil)
 	if err != nil {
 		return "", failure
 	}
-	defer response.Body.Close()
+	response, err := client.Do(request)
+	if err != nil {
+		return "", failure
+	}
+	defer func() { _ = response.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(response.Body, 16<<20+1))
 	var payload any
 	if err == nil && len(data) <= 16<<20 {
@@ -392,7 +396,7 @@ func verifyPublicationRun(values map[string]string, runID int64, token string, t
 }
 
 func githubJSON(client *http.Client, address, token string) (map[string]any, bool) {
-	request, _ := http.NewRequest(http.MethodGet, address, nil)
+	request, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, address, nil)
 	request.Header.Set("Accept", "application/vnd.github+json")
 	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
@@ -400,7 +404,7 @@ func githubJSON(client *http.Client, address, token string) (map[string]any, boo
 	if err != nil {
 		return nil, false
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(response.Body, 2<<20+1))
 	var payload any
 	if err == nil && response.StatusCode == http.StatusOK && len(data) <= 2<<20 {
@@ -500,7 +504,7 @@ func readDeploymentID(path string) (string, string) {
 	if err != nil {
 		return "", "Maven Central deployment identifier is unavailable."
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	var status syscall.Stat_t
 	if syscall.Fstat(int(file.Fd()), &status) != nil || status.Mode&syscall.S_IFMT != syscall.S_IFREG ||
 		status.Mode&0o7777 != 0o600 || int(status.Uid) != os.Getuid() || status.Size > 128 {
@@ -551,7 +555,7 @@ func deploymentState(id string, timeout int64, transport http.RoundTripper) (str
 	if name == "" || value == "" || timeout < 1 || timeout > 60 {
 		return "", centralUnusable
 	}
-	request, _ := http.NewRequest(http.MethodPost, centralStatusURL+"?id="+id, http.NoBody)
+	request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, centralStatusURL+"?id="+id, http.NoBody)
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("Authorization", "Bearer "+base64.StdEncoding.EncodeToString([]byte(name+":"+value)))
@@ -561,7 +565,7 @@ func deploymentState(id string, timeout int64, transport http.RoundTripper) (str
 	if err != nil {
 		return "", ""
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(response.Body, 65_537))
 	switch {
 	case response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= 500 ||

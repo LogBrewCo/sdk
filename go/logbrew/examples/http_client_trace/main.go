@@ -70,7 +70,7 @@ func main() {
 	httpClient := &http.Client{Transport: transport}
 	response, err := httpClient.Do(request)
 	must(err)
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	_, _ = io.Copy(io.Discard, response.Body)
 
 	payload, err := client.PreviewJSON()

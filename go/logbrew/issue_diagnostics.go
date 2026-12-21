@@ -449,7 +449,7 @@ func seenGoError(seen []error, candidate error) bool {
 			continue
 		}
 		if candidateType != nil && candidateType.Comparable() {
-			if existing == candidate {
+			if any(existing) == any(candidate) {
 				return true
 			}
 			continue
@@ -461,6 +461,7 @@ func seenGoError(seen []error, candidate error) bool {
 			if existingValue.Pointer() == candidateValue.Pointer() {
 				return true
 			}
+		default:
 		}
 	}
 	return false

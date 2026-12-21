@@ -6,7 +6,7 @@ import logging
 import os
 import re
 import unittest
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 from unittest.mock import Mock, patch
@@ -412,7 +412,7 @@ class FastAPIIntegrationTests(unittest.TestCase):
         logger = isolated_logger("fastapi.custom-lifespan")
 
         @asynccontextmanager
-        async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
             yield
             logger.info("custom lifespan stopped")
 
@@ -492,7 +492,7 @@ class FastAPIIntegrationTests(unittest.TestCase):
                 return {"resource": resource}
         else:
             @asynccontextmanager
-            async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+            async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
                 if phase == "startup":
                     logger.info("startup step")
                     raise RuntimeError(failure_message)
@@ -620,7 +620,7 @@ class FastAPIIntegrationTests(unittest.TestCase):
         opt_out_transport = RecordingTransport.always_accept()
 
         @asynccontextmanager
-        async def failing_lifespan(_: FastAPI) -> AsyncIterator[None]:
+        async def failing_lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
             yield
             raise RuntimeError("private opt-out failure")
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -49,7 +49,7 @@ def get_active_logbrew_trace() -> LogBrewTraceContext | None:
 
 
 @contextmanager
-def use_logbrew_trace(trace: LogBrewTraceContext | None) -> Iterator[LogBrewTraceContext | None]:
+def use_logbrew_trace(trace: LogBrewTraceContext | None) -> Generator[LogBrewTraceContext | None, None, None]:
     """Temporarily make a trace context active for synchronous and async framework work."""
 
     reset_handle = _active_trace_context.set(trace)

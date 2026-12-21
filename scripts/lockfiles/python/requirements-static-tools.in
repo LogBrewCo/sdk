@@ -1,5 +1,5 @@
-ruff==0.17.5
-mypy==2.4.1
+ruff==0.17.7
+ty==1.4.0
 certifi==2026.11.20
 truststore==0.10.5
 arq==0.28.0

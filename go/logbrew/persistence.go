@@ -150,13 +150,13 @@ func openPersistentStoreWithFailure(
 	key := append([]byte(nil), config.EncryptionKey...)
 	block, err := aes.NewCipher(key)
 	if err != nil {
-		files.close()
+		_ = files.close()
 		clear(key)
 		return nil, nil, nil, 0, persistenceSDKError("persistence_configuration_error")
 	}
 	aead, err := cipher.NewGCM(block)
 	if err != nil {
-		files.close()
+		_ = files.close()
 		clear(key)
 		return nil, nil, nil, 0, persistenceSDKError("persistence_configuration_error")
 	}
@@ -169,12 +169,12 @@ func openPersistentStoreWithFailure(
 		ownerPID:       os.Getpid(),
 	}
 	if err := store.initialize(); err != nil {
-		store.closeIgnoringOwner()
+		_ = store.closeIgnoringOwner()
 		return nil, nil, nil, 0, err
 	}
 	events, err := store.decodeEvents()
 	if err != nil {
-		store.closeIgnoringOwner()
+		_ = store.closeIgnoringOwner()
 		return nil, nil, nil, 0, err
 	}
 	return store,

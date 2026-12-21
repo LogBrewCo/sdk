@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -434,13 +435,13 @@ func (run *registryRun) fetch(check registryCheck) (any, int, string, error) {
 		return nil, 0, "", errors.New("timed out")
 	}
 	client := &http.Client{Transport: run.transport, Timeout: time.Duration(run.timeout * float64(time.Second))}
-	request, _ := http.NewRequest(http.MethodGet, check.url, nil)
+	request, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, check.url, nil)
 	request.Header.Set("User-Agent", "LogBrew public registry verifier")
 	request.Header.Set("Accept-Encoding", "identity")
 	response, err := client.Do(request)
 	var body []byte
 	if err == nil {
-		defer response.Body.Close()
+		defer func() { _ = response.Body.Close() }()
 		if response.StatusCode < 200 || response.StatusCode > 299 {
 			return nil, response.StatusCode, response.Header.Get("Retry-After"), nil
 		}
@@ -478,11 +479,11 @@ func registryGoModule(version string) []string {
 	if err != nil {
 		panic(nativeStop{exitFailure, "cannot create a temporary directory"})
 	}
-	defer os.RemoveAll(directory)
+	defer func() { _ = os.RemoveAll(directory) }()
 	module := "github.com/LogBrewCo/sdk/go/logbrew@v" + strings.TrimPrefix(version, "v")
 	for _, step := range [][]string{{"go mod init", "mod", "init", "logbrew.registry.verify"},
 		{"go get " + module, "get", module}} {
-		command := exec.Command("go", step[1:]...)
+		command := exec.CommandContext(context.Background(), "go", step[1:]...)
 		command.Dir = directory
 		if output, err := command.CombinedOutput(); err != nil {
 			return []string{step[0] + " failed: " + pyStrip(string(output))}

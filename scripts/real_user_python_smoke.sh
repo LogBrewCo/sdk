@@ -324,7 +324,7 @@ run_sdist_install_checks() {
     deactivate
 }
 
-smoke_seed="${LOGBREW_PYTHON_SMOKE_SEED:-${LOGBREW_PYTHON_STATIC_ENV:-${XDG_DATA_HOME:-$HOME/.local/share}/logbrew-tools/python-static/ruff-0.17.5-mypy-2.4.1}}"
+smoke_seed="${LOGBREW_PYTHON_SMOKE_SEED:-${LOGBREW_PYTHON_STATIC_ENV:-${XDG_DATA_HOME:-$HOME/.local/share}/logbrew-tools/python-static/ruff-0.17.7-ty-1.4.0}}"
 if [[ "$(uname -s)" == "Darwin" && -x "$smoke_seed/bin/python" ]]; then
     LOGBREW_PYTHON_STATIC_ENV="$smoke_seed" bash "$repo_root/scripts/check_python_static.sh" >/dev/null
     export PIP_NO_INDEX=1 PIP_FIND_LINKS="$smoke_seed/wheelhouse"
@@ -337,7 +337,7 @@ else
     "$tmp_dir/venv/bin/python" -m pip install \
         build \
         "setuptools>=80" \
-        mypy \
+        ty \
         aiohttp \
         "SQLAlchemy>=2,<3" \
         "Django>=5,<7" \
@@ -1229,11 +1229,10 @@ record = logging.LogRecord(
 handler.emit(record)
 EOF
 
-cat > "$tmp_dir/pyproject.toml" <<'EOF'
-[tool.mypy]
-python_version = "3.13"
-strict = true
-files = ["typecheck.py"]
+cat > "$tmp_dir/ty.toml" <<'EOF'
+[rules]
+missing-type-argument = "error"
+redundant-cast = "error"
 EOF
 
 cat > "$tmp_dir/installed_user_test.py" <<'EOF'
@@ -2013,7 +2012,7 @@ help:
 		'smoke-run (real-user-smoke) -> make smoke-run'
 
 smoke-types:
-	@python -m mypy --config-file pyproject.toml typecheck.py
+	@ty check --config-file ty.toml --python-version 3.13 --error-on-warning typecheck.py
 
 smoke-test:
 	@python -m unittest discover -s . -p 'installed_user_test.py'
