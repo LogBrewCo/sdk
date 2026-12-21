@@ -700,7 +700,7 @@ func writePlanJSON(path string, value any, indent string) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(temporary.Name())
+	defer func() { _ = os.Remove(temporary.Name()) }()
 	_, err = temporary.WriteString(text)
 	return errors.Join(err, temporary.Sync(), temporary.Close(), os.Rename(temporary.Name(), path))
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -67,7 +68,7 @@ func main() {
 	must(err)
 
 	traceparent := "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
-	request := httptest.NewRequest(http.MethodGet, "/checkout/cart_123?coupon=sale", nil)
+	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/checkout/cart_123?coupon=sale", nil)
 	request.Header.Set("traceparent", traceparent)
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)

@@ -175,7 +175,7 @@ func copyReceiptArtifact(source, destination string) (string, error) {
 	if err != nil {
 		return "", errReceipt
 	}
-	defer input.Close()
+	defer func() { _ = input.Close() }()
 	opened, err := input.Stat()
 	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(info, opened) || opened.Size() <= 0 ||
 		opened.Size() > receiptMaxArtifact {

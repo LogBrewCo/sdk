@@ -4,9 +4,11 @@ package logbrew
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -223,7 +225,7 @@ func (t *HTTPTransport) sendWithRetryAfter(apiKey string, body []byte, maximum t
 	if strings.TrimSpace(endpoint) == "" {
 		endpoint = DefaultHTTPEndpoint
 	}
-	request, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return nil, retryAfterDirective{}, &SdkError{Code: "configuration_error", Message: fmt.Sprintf("invalid HTTP transport endpoint: %v", err)}
 	}
@@ -244,7 +246,7 @@ func (t *HTTPTransport) sendWithRetryAfter(apiKey string, body []byte, maximum t
 	if err != nil {
 		return nil, retryAfterDirective{}, NetworkError(fmt.Sprintf("http transport failed: %v", err))
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	var directive retryAfterDirective
 	if response.StatusCode == http.StatusTooManyRequests {
 		directive = parseRateLimitRetryAfter(response.Header.Values("Retry-After"), time.Now())
@@ -827,11 +829,7 @@ func notifyEventDropped(handler func(EventDrop), drop EventDrop) {
 
 // AsTransportError extracts a public transport failure for retry-aware callers.
 func AsTransportError(err error, target **TransportError) bool {
-	typed, ok := err.(*TransportError)
-	if ok {
-		*target = typed
-	}
-	return ok
+	return errors.As(err, target)
 }
 
 // ParseTraceparent validates and normalizes a W3C traceparent header.

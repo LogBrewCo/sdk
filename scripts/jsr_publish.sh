@@ -107,6 +107,21 @@ run_jsr() { # $1: package dir; the rest go to jsr publish
     (cd "$dir" && bun "../../$jsr_cli" publish --set-version "$(jq -r .version package.json)" "$@")
 }
 
+check_published_files() { # $1: package dir, $2: dry-run output
+    local dir="$1" output="$2" file
+    while IFS= read -r file; do
+        [[ -n "$file" && -f "$file" ]] || continue
+        case "$file" in
+            *.d.ts | *.ts | *.mts | *.js | *.mjs) ;;
+            *) continue ;;
+        esac
+        if grep -Eq '^[[:space:]]*(declare[[:space:]]+(global([[:space:]]|\{|$)|module[[:space:]]+["'\''])|export[[:space:]]+as[[:space:]]+namespace[[:space:]]|export[[:space:]]*=)' "$file"; then
+            echo "$dir failed JSR check: $file modifies global types, which JSR rejects on publish" >&2
+            return 1
+        fi
+    done < <(sed -n 's|^[[:space:]]*file://\([^[:space:]]*\) .*|\1|p' <<<"$output")
+}
+
 check_all() {
     local manifest dir output
     for manifest in js/*/jsr.json; do
@@ -117,6 +132,7 @@ check_all() {
             echo "$dir failed JSR check: slow-type warning detected" >&2
             return 1
         fi
+        check_published_files "$dir" "$output" || return 1
     done
 }
 

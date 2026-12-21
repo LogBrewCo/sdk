@@ -248,7 +248,7 @@ def _operation_from_statement(statement: Any) -> str:
 
 def _strip_leading_sql_comments(statement: str) -> str:
     remaining = statement.lstrip()
-    while remaining.startswith("--") or remaining.startswith("/*"):
+    while remaining.startswith(("--", "/*")):
         if remaining.startswith("--"):
             _, separator, tail = remaining.partition("\n")
             remaining = tail.lstrip() if separator else ""

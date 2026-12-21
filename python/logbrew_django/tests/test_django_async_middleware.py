@@ -5,34 +5,37 @@ import json
 import unittest
 from collections.abc import Awaitable, Callable
 
-from asgiref.sync import markcoroutinefunction
 from django.http import HttpRequest, HttpResponse
 from django.test import AsyncClient, override_settings
+from django.utils.decorators import async_only_middleware
 from logbrew_django import configure_logbrew, get_active_logbrew_trace
 from logbrew_sdk import RecordingTransport
 from test_django_integration import make_client, setup_django
 
 
-class AsyncFailingMiddleware:
-    sync_capable = False
-    async_capable = True
-
-    def __init__(self, get_response: Callable[[HttpRequest], Awaitable[HttpResponse]]) -> None:
-        self.get_response = get_response
-        markcoroutinefunction(self)
-
-    async def __call__(self, request: HttpRequest) -> HttpResponse:
-        await self.get_response(request)
+@async_only_middleware
+def async_failing_middleware(
+    get_response: Callable[[HttpRequest], Awaitable[HttpResponse]],
+) -> Callable[[HttpRequest], Awaitable[HttpResponse]]:
+    async def middleware(request: HttpRequest) -> HttpResponse:
+        await get_response(request)
         raise RuntimeError("private asynchronous middleware failure")
 
+    return middleware
 
-class AsyncSelectiveMiddleware(AsyncFailingMiddleware):
-    async def __call__(self, request: HttpRequest) -> HttpResponse:
-        response = await self.get_response(request)
+
+@async_only_middleware
+def async_selective_middleware(
+    get_response: Callable[[HttpRequest], Awaitable[HttpResponse]],
+) -> Callable[[HttpRequest], Awaitable[HttpResponse]]:
+    async def middleware(request: HttpRequest) -> HttpResponse:
+        response = await get_response(request)
         await asyncio.sleep(0)
         if request.path == "/orders/1/":
             raise RuntimeError("private asynchronous middleware failure")
         return response
+
+    return middleware
 
 
 class DjangoAsyncMiddlewareTests(unittest.IsolatedAsyncioTestCase):
@@ -45,7 +48,7 @@ class DjangoAsyncMiddlewareTests(unittest.IsolatedAsyncioTestCase):
         transport = RecordingTransport.always_accept()
         configure_logbrew(client=sdk_client, transport=transport, capture_request_metrics=True)
         with override_settings(MIDDLEWARE=[
-            "logbrew_django.LogBrewDjangoMiddleware", f"{__name__}.AsyncFailingMiddleware",
+            "logbrew_django.LogBrewDjangoMiddleware", f"{__name__}.async_failing_middleware",
         ]):
             response = await AsyncClient(raise_request_exception=False).get("/health/")
         self.assertEqual(response.status_code, 500)
@@ -66,7 +69,7 @@ class DjangoAsyncMiddlewareTests(unittest.IsolatedAsyncioTestCase):
         failed_trace = "4bf92f3577b34da6a3ce929d0e0e4736"
         successful_trace = "2bf92f3577b34da6a3ce929d0e0e4736"
         with override_settings(MIDDLEWARE=[
-            "logbrew_django.LogBrewDjangoMiddleware", f"{__name__}.AsyncSelectiveMiddleware",
+            "logbrew_django.LogBrewDjangoMiddleware", f"{__name__}.async_selective_middleware",
         ]):
             failed, successful = await asyncio.gather(
                 AsyncClient(raise_request_exception=False).get(

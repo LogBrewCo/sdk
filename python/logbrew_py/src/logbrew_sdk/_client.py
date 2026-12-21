@@ -1340,7 +1340,7 @@ def metadata_from_log_record(
     }
     metadata.update(extra_metadata_from_log_record(record))
     metadata.update(trace_metadata())
-    if record.exc_info is not None:
+    if isinstance(record.exc_info, tuple):
         exception = record.exc_info[1]
         if exception is not None:
             metadata["exceptionName"] = type(exception).__name__

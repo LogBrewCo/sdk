@@ -3,6 +3,7 @@ package logbrew
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -53,7 +54,7 @@ func TestHTTPHandlerUsesMatchedRouteAndContinuesOneTraceparent(t *testing.T) {
 			return httpServerTestSpanID
 		},
 	})
-	request := httptest.NewRequest(http.MethodGet, "/orders/opaque-order?marker=opaque-query", nil)
+	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/orders/opaque-order?marker=opaque-query", nil)
 	request.Header.Set("authorization", "Bearer opaque-auth")
 	request.Header.Set("cookie", "session=opaque-cookie")
 	request.Header.Set("traceparent", "00-"+httpServerTestTraceID+"-"+httpServerTestParentSpanID+"-01")
@@ -134,7 +135,7 @@ func TestHTTPHandlerUsesStrictW3CWireTraceparentValidation(t *testing.T) {
 					reported = append(reported, err.Error())
 				},
 			})
-			request := httptest.NewRequest(http.MethodGet, "/opaque-path", nil)
+			request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/opaque-path", nil)
 			for _, value := range test.headers {
 				request.Header.Add("traceparent", value)
 			}
@@ -205,7 +206,7 @@ func TestHTTPHandlerCapturesCorrelatedPanicIssueAndRepanics(t *testing.T) {
 				},
 				Now: testNow(17 * time.Millisecond),
 			})
-			request := httptest.NewRequest(http.MethodGet, "/panic/opaque-id?marker=value", nil)
+			request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/panic/opaque-id?marker=value", nil)
 			request.Header.Set("traceparent", "00-"+httpServerTestTraceID+"-"+httpServerTestParentSpanID+"-01")
 			recovered := capturePanic(func() {
 				handler.ServeHTTP(httptest.NewRecorder(), request)
@@ -306,7 +307,7 @@ func TestHTTPHandlerKeepsOriginalPanicWhenTelemetryCallbackPanics(t *testing.T) 
 		},
 	})
 	if recovered := capturePanic(func() {
-		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil))
 	}); recovered != "original application panic" {
 		t.Fatalf("telemetry callback replaced app panic: %#v", recovered)
 	}
@@ -333,7 +334,7 @@ func TestHTTPHandlerServesRequestWhenTelemetryInitializationPanics(t *testing.T)
 		},
 	})
 	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(recorder, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil))
 	if recorder.Code != http.StatusNoContent || diagnostics.Load() != 1 {
 		t.Fatalf("telemetry initialization changed serving: status=%d diagnostics=%d", recorder.Code, diagnostics.Load())
 	}
@@ -360,7 +361,7 @@ func TestHTTPHandlerOrdinary5xxIssueRequiresExplicitOption(t *testing.T) {
 			}), HTTPHandlerConfig{
 				Client: client,
 			}, httpServerErrorIssueOption(test.captureIssue)...)
-			handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/opaque-resource", nil))
+			handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/opaque-resource", nil))
 			events, payload := previewHTTPServerEvents(t, client)
 			if got := eventTypes(events); !reflect.DeepEqual(got, test.expectedTypes) {
 				t.Fatalf("unexpected event types: got %#v want %#v", got, test.expectedTypes)
@@ -391,7 +392,7 @@ func TestHTTPHandlerOrdinary5xxIssueRequiresExplicitOption(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create handler func with options: %v", err)
 	}
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil))
 }
 
 func TestHTTPHandlerOutermostWrapperOwnsNestedInstrumentation(t *testing.T) {
@@ -412,7 +413,7 @@ func TestHTTPHandlerOutermostWrapperOwnsNestedInstrumentation(t *testing.T) {
 		EventIDPrefix: "outer",
 		SpanIDFactory: func() string { return "aaaaaaaaaaaaaaaa" },
 	})
-	outer.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	outer.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil))
 
 	events, _ := previewHTTPServerEvents(t, client)
 	if len(events) != 1 || events[0].Type != "span" || events[0].Attributes["spanId"] != "aaaaaaaaaaaaaaaa" {
@@ -432,7 +433,7 @@ func TestHTTPHandlerSnapshotsConfigurationAndNeverUsesRawPathFallback(t *testing
 	metadata["component"] = "mutated-opaque-component"
 	metadata["marker"] = "mutated-opaque-marker"
 
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("OPAQUE-METHOD", "/members/opaque-member?marker=opaque-query", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), "OPAQUE-METHOD", "/members/opaque-member?marker=opaque-query", nil))
 	events, payload := previewHTTPServerEvents(t, client)
 	span := events[0].Attributes
 	spanMetadata := span["metadata"].(map[string]any)
@@ -469,7 +470,7 @@ func TestHTTPHandlerPreservesOptionalResponseWriterInterfaces(t *testing.T) {
 			t.Fatal(err)
 		}
 	}), HTTPHandlerConfig{Client: client})
-	handler.ServeHTTP(full, httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(full, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil))
 	if !full.flushed || !full.hijacked || !full.pushed || !full.readFrom || full.status != http.StatusOK || full.body.String() != "stream" {
 		t.Fatalf("optional interface semantics changed: %#v", full)
 	}
@@ -499,7 +500,7 @@ func TestHTTPHandlerPreservesOptionalResponseWriterInterfaces(t *testing.T) {
 			}
 			wrapped.WriteHeader(http.StatusNoContent)
 		}), HTTPHandlerConfig{Client: sampleClient(t)})
-		matrixHandler.ServeHTTP(underlying, httptest.NewRequest(http.MethodGet, "/", nil))
+		matrixHandler.ServeHTTP(underlying, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil))
 	}
 }
 
@@ -509,7 +510,7 @@ func TestHTTPHandlerPreservesImplicitWriteAndFlushErrorSemantics(t *testing.T) {
 	handler := mustHTTPServerHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "<html><body>ok</body></html>")
 	}), HTTPHandlerConfig{Client: client})
-	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(recorder, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil))
 	if contentType := recorder.Header().Get("Content-Type"); !strings.HasPrefix(contentType, "text/html") {
 		t.Fatalf("implicit content type detection changed: %q", contentType)
 	}
@@ -521,7 +522,7 @@ func TestHTTPHandlerPreservesImplicitWriteAndFlushErrorSemantics(t *testing.T) {
 			t.Fatalf("flush error was lost: %v", err)
 		}
 	}), HTTPHandlerConfig{Client: sampleClient(t)})
-	flushHandler.ServeHTTP(writer, httptest.NewRequest(http.MethodGet, "/", nil))
+	flushHandler.ServeHTTP(writer, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil))
 }
 
 func TestHTTPHandlerRecordsFinalStatusAfterInformationalResponse(t *testing.T) {
@@ -531,7 +532,7 @@ func TestHTTPHandlerRecordsFinalStatusAfterInformationalResponse(t *testing.T) {
 		w.WriteHeader(http.StatusEarlyHints)
 		w.WriteHeader(http.StatusNoContent)
 	}), HTTPHandlerConfig{Client: client})
-	handler.ServeHTTP(writer, httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(writer, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil))
 
 	if !reflect.DeepEqual(writer.statuses, []int{http.StatusEarlyHints, http.StatusNoContent}) {
 		t.Fatalf("informational response semantics changed: %#v", writer.statuses)
@@ -563,7 +564,7 @@ func TestHTTPHandlerHandlesConcurrentRequestsWithoutSharedTraceState(t *testing.
 	for index := 0; index < requests; index++ {
 		go func() {
 			defer wait.Done()
-			handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+			handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil))
 		}()
 	}
 	wait.Wait()

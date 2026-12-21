@@ -505,7 +505,13 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 	if manifest["module"] != nil {
 		check.equal(location, "module", manifest["module"], "./index.js")
 	}
-	check.equal(location, "types", manifest["types"], "./index.d.ts")
+	importTypes := "./index.d.ts"
+	requireTypes := "./index.d.cts"
+	if name == "@logbrew/vue" {
+		importTypes = "./npm.d.ts"
+		requireTypes = "./npm.d.cts"
+	}
+	check.equal(location, "types", manifest["types"], importTypes)
 	files := stringSet(manifest["files"])
 	required := []string{"README.md", "examples", "index.js", "index.cjs", "index.d.ts", "index.d.cts"}
 	exports := []string{}
@@ -526,6 +532,8 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 			"ios/GeneratedAppleDiagnostics", "scripts/sync-apple-native-sources.mjs", "release-artifacts.cjs",
 			"release-artifacts.js", "release-artifacts.d.ts", "release-artifacts.d.cts")
 		exports = []string{"release-artifacts"}
+	case "@logbrew/vue":
+		required = append(required, "npm.d.ts", "npm.d.cts")
 	}
 	for _, file := range required {
 		check.require(slices.Contains(files, file), location+": files must include "+pyRepr(file))
@@ -535,7 +543,7 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 			"./release-artifacts.js")
 	}
 	for _, export := range exports {
-		check.jsExport(location, manifest, "./"+export, export, ".d.cts")
+		check.jsExport(location, manifest, "./"+export, export, "./"+export+".d.ts", "./"+export+".d.cts")
 	}
 	if name == "@logbrew/react-native" {
 		const diagnostics = "./apple-native-diagnostics"
@@ -544,7 +552,7 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 				field(manifest, "exports", diagnostics, "react-native", member),
 				diagnostics+map[string]string{"types": ".d.ts", "default": ".js"}[member])
 		}
-		check.jsExport(location, manifest, "./expo", "expo", ".d.ts")
+		check.jsExport(location, manifest, "./expo", "expo", "./expo.d.ts", "./expo.d.ts")
 		check.equal(location, "peerDependencies.expo", field(manifest, "peerDependencies", "expo"), ">=49")
 		check.equal(location, "peerDependenciesMeta.expo.optional",
 			field(manifest, "peerDependenciesMeta", "expo", "optional"), true)
@@ -557,12 +565,12 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 		core, _ := check.readJSON("js/logbrew-js/package.json")["version"].(string)
 		check.require(caretAllows(peer, core), location+": peerDependencies.@logbrew/sdk must allow @logbrew/sdk "+core)
 	}
-	check.jsExport(location, manifest, ".", "index", ".d.cts")
+	check.jsExport(location, manifest, ".", "index", importTypes, requireTypes)
 }
 
 // jsExport requires the import and require conditions of one export to point
-// at ./<base>.d.ts, ./<base>.js, ./<base><requireTypes>, and ./<base>.cjs.
-func (check *metadataCheck) jsExport(location string, manifest map[string]any, name, base, requireTypes string) {
+// at importTypes, ./<base>.js, requireTypes, and ./<base>.cjs.
+func (check *metadataCheck) jsExport(location string, manifest map[string]any, name, base, importTypes, requireTypes string) {
 	entry, ok := field(manifest, "exports", name).(map[string]any)
 	label := "exports[" + pyRepr(name) + "]"
 	check.require(ok, location+": "+label+" must be an object")
@@ -570,11 +578,11 @@ func (check *metadataCheck) jsExport(location string, manifest map[string]any, n
 		return
 	}
 	for _, condition := range [][3]string{
-		{"import", "types", ".d.ts"}, {"import", "default", ".js"},
-		{"require", "types", requireTypes}, {"require", "default", ".cjs"},
+		{"import", "types", importTypes}, {"import", "default", "./" + base + ".js"},
+		{"require", "types", requireTypes}, {"require", "default", "./" + base + ".cjs"},
 	} {
 		check.equal(location, label+"."+condition[0]+"."+condition[1], field(entry, condition[0], condition[1]),
-			"./"+base+condition[2])
+			condition[2])
 	}
 }
 
@@ -670,8 +678,8 @@ func (check *metadataCheck) goModules() {
 		"go/logbrew/go.mod: unexpected module path")
 	check.require(regexp.MustCompile(goVersion).MatchString(content), "go/logbrew/go.mod: expected go 1.26.0")
 	for _, module := range []struct{ name, parentVersion, framework, minVersion string }{
-		{"otel", "v0.2.5", "go.opentelemetry.io/otel/sdk", "1.48.0"},
-		{"gin", "v0.2.5", "github.com/gin-gonic/gin", "1.12.0"},
+		{"otel", "v0.2.6", "go.opentelemetry.io/otel/sdk", "1.48.0"},
+		{"gin", "v0.2.6", "github.com/gin-gonic/gin", "1.12.0"},
 		{"asynq", "v0.2.4", "github.com/hibiken/asynq", "0.26.0"},
 	} {
 		location := "go/logbrew/" + module.name
@@ -1089,11 +1097,16 @@ func boundName(name xml.Name, scopes [][]string) bool {
 		slices.ContainsFunc(scopes, func(declared []string) bool { return slices.Contains(declared, name.Space) })
 }
 
+const maxManifestXMLBytes = 4 << 20
+
 // parseXML reads text as UTF-8 whatever encoding the declaration names, and
 // rejects an XML declaration after the start of the document, like
 // ElementTree.fromstring on decoded text.
 func parseXML(data []byte) (*xmlElement, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	if len(data) > maxManifestXMLBytes {
+		return nil, errors.New("XML document exceeds size limit")
+	}
+	decoder := xml.NewDecoder(io.LimitReader(bytes.NewReader(data), maxManifestXMLBytes))
 	decoder.CharsetReader = func(_ string, input io.Reader) (io.Reader, error) { return input, nil }
 	start := int64(len(data) - len(bytes.TrimPrefix(data, []byte("\ufeff"))))
 	var root *xmlElement
