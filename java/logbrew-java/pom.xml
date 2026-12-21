@@ -40,7 +40,7 @@
       <dependency>
         <groupId>at.yawk.lz4</groupId>
         <artifactId>lz4-java</artifactId>
-        <version>1.15.0</version>
+        <version>1.16.0</version>
       </dependency>
       <!-- Kafka clients also pull an older Snappy release; keep it on a fixed one. -->
       <dependency>
@@ -66,25 +66,25 @@
     <dependency>
       <groupId>io.opentelemetry</groupId>
       <artifactId>opentelemetry-api</artifactId>
-      <version>1.68.0</version>
+      <version>1.69.0</version>
       <optional>true</optional>
     </dependency>
     <dependency>
       <groupId>io.opentelemetry</groupId>
       <artifactId>opentelemetry-context</artifactId>
-      <version>1.68.0</version>
+      <version>1.69.0</version>
       <optional>true</optional>
     </dependency>
     <dependency>
       <groupId>io.opentelemetry</groupId>
       <artifactId>opentelemetry-common</artifactId>
-      <version>1.68.0</version>
+      <version>1.69.0</version>
       <optional>true</optional>
     </dependency>
     <dependency>
       <groupId>io.opentelemetry</groupId>
       <artifactId>opentelemetry-sdk-trace</artifactId>
-      <version>1.68.0</version>
+      <version>1.69.0</version>
       <optional>true</optional>
     </dependency>
     <dependency>
