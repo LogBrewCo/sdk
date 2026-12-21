@@ -680,9 +680,9 @@ fakeredis==2.41.0 \
     --hash=sha256:9a2bb58889e8bf646b991324ac4d226a3ae74a3bdde7b6e533c7072c853f236e \
     --hash=sha256:a10d97197e6c6e9e98affc10abba9fb0efa9bc5671bbc425dca7f47063c2c577
     # via -r requirements-static-tools.in
-fastapi==0.166.0 \
-    --hash=sha256:187beb3fa5a749e0644fe90fd4b4cd9f0569e67dc04901b04da9a941a19c2db7 \
-    --hash=sha256:1fe7c83e328de6931066ac4c46eb442a5591ea4aa7232373d61cc61e606b0011
+fastapi==0.168.0 \
+    --hash=sha256:7f7f382445916c61eea70106ba4929099f661c17caf63f4e1d05e8013ec4e78d \
+    --hash=sha256:9f16e57ab409c564c4e344bc40630150a37777f68166e83cac170ec23617bc98
     # via -r requirements-static-tools.in
 filetype==1.2.0 \
     --hash=sha256:66b56cd6474bf41d8c54660347d37afcc3f7d1970648de365c102ef77548aadb \
@@ -1251,13 +1251,13 @@ kombu==5.7.0 \
     --hash=sha256:31e62fdfd2381caa3422f8e02b84a491d9a2180ddda74507b57f4cb1e1c2c2c9 \
     --hash=sha256:dede73bff4c89175be382c4203d2f167cf7017c384396ec75c36a1b5678f1587
     # via celery
-langchain==1.5.3 \
-    --hash=sha256:1667761cabba66ec08550bf18bf748c06a06bbe0a99dea4aeb056a784a0495ab \
-    --hash=sha256:2d72f59277c82b83a679bf4f3f9929e9e20600cfd7362fd81eea3d644f134077
+langchain==1.6.0 \
+    --hash=sha256:adf42e8cd619311b518ca8a1a588ad39d2fa89e05bad9187b3a9cb06d84d97b1 \
+    --hash=sha256:efbdc7889c4b30a81da02bbc8387cf54b4c98b0abbecccebaa8f2f6a5815bcdc
     # via -r requirements-static-tools.in
-langchain-core==1.9.1 \
-    --hash=sha256:7b830cf7df69d154789e3b478d1218499fe13d330962121bbe8401551ddebc77 \
-    --hash=sha256:e23990cb49cc5c0a608e635b69c9580f6a8f99dfe3d27e2722fac3e1afe65ff5
+langchain-core==1.9.6 \
+    --hash=sha256:d9ea6c5c1740cebb045b0f9d7bf05108d751ffcc97864ace27de62507048d275 \
+    --hash=sha256:da9ae579615a3b4fc03f98d8df7be08d5889efad06a08eb9fc96ab2020fb62ec
     # via
     #   langchain
     #   langgraph
@@ -1270,19 +1270,19 @@ langchain-protocol==0.0.22 \
     # via
     #   langchain-core
     #   langgraph-sdk
-langgraph==1.2.25 \
-    --hash=sha256:0a715309a4b379e5006f0bd0226f8c11cf7d8a18e09c5dbaed82d153d639965c \
-    --hash=sha256:7bc29df1258c46fb4d55dcfa0f9fb5aae4753741569ba8843ac74c1d21e1b119
+langgraph==1.3.5 \
+    --hash=sha256:13bd5c5a47b3a16b0b5b7eb8d760517f16033bd2d8af1a04377b0a0c03651636 \
+    --hash=sha256:4648dbd433761e0a38049e470225ad17c9163808beb1c8fabc7019f166a2dd14
     # via langchain
-langgraph-checkpoint==4.3.2 \
-    --hash=sha256:60e02eb2c2eefc4c22fb1549f1c90b85ce9617377604596c5f34fbd6af0bd6e9 \
-    --hash=sha256:fcab8468c7e965d7055e2a35c253d73a145624ef4728b150ca7c361f4afca286
+langgraph-checkpoint==4.4.1 \
+    --hash=sha256:87a9431529b9d4ff65f5bbbf95bed9174a44ff392175931a263d584eda1af482 \
+    --hash=sha256:d9c837ba72357cb366d83de03fd3418826b45541e4347dcad3b0f6b4e14b8a23
     # via
     #   langgraph
     #   langgraph-prebuilt
-langgraph-prebuilt==1.1.3 \
-    --hash=sha256:7b55eb1c2004348b73b9af9e2f81e5f3eda47dcf13d885ccb4195538426c55ce \
-    --hash=sha256:7ee72332e925000e3d24d2d491dd0ebb9d3a44dbffe650185943b730a832cf6d
+langgraph-prebuilt==1.2.0 \
+    --hash=sha256:a79f2561fe4731c71b406a68be92d6379e8937a7946e3c4f19b146d58ba6179e \
+    --hash=sha256:be81b0cc2784ab3d67be52e3c1d63bcaceaff96d8545f67891b80ed4e90cf601
     # via langgraph
 langgraph-sdk==0.4.16 \
     --hash=sha256:6b91b1b40d31391d1a2308e7654260f44debd8c749582c45498711f291f3e9a3 \

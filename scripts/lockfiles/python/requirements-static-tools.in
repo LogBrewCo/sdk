@@ -8,11 +8,11 @@ celery-types==0.26.0
 dramatiq==2.2.1
 django==6.1.4
 django-stubs==6.1.3
-fastapi==0.166.0
+fastapi==0.168.0
 Flask==3.1.3
 llama-index-core==0.14.26
 llama-index-workflows==2.26.1
-langchain==1.5.3
+langchain==1.6.0
 openai-agents==0.27.0
 httpx==0.29.0
 httpx2==2.16.2
