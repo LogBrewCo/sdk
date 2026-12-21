@@ -1033,8 +1033,7 @@ module LogBrew
       end
       @state_mutex = Mutex.new
       @flush_mutex = Mutex.new
-      @closed = false
-      @closing = false
+      @lifecycle = :open
       @retry_batch = nil
       @automatic_delivery = nil
     end
@@ -1059,7 +1058,7 @@ module LogBrew
       end
 
       metrics = queue_metrics
-      state = @state_mutex.synchronize { @closed ? "closed" : "manual" }
+      state = @state_mutex.synchronize { @lifecycle == :closed ? "closed" : "manual" }
       DeliveryHealth.new(
         state: state,
         queued_events: metrics.fetch(:queued_events),
@@ -1160,7 +1159,7 @@ module LogBrew
       @flush_mutex.synchronize do
         @state_mutex.synchronize do
           ensure_open
-          @closing = true
+          @lifecycle = :closing
         end
 
         succeeded = false
@@ -1175,10 +1174,7 @@ module LogBrew
           failure = error
           raise
         ensure
-          @state_mutex.synchronize do
-            @closed = true if succeeded
-            @closing = false
-          end
+          @state_mutex.synchronize { @lifecycle = succeeded ? :closed : :open }
           controller&.resume_after_failed_shutdown(failure) unless succeeded
         end
       end
@@ -1351,9 +1347,12 @@ module LogBrew
     end
 
     def ensure_open
-      raise SdkError.new("shutdown_error", "client is already shut down") if @closed
-      raise SdkError.new("shutdown_error", "client is shutting down") if @closing
+      case @lifecycle
+      when :closed then raise SdkError.new("shutdown_error", "client is already shut down")
+      when :closing then raise SdkError.new("shutdown_error", "client is shutting down")
+      end
     end
+
 
     def validate_release(attributes)
       version = Validation.read(attributes, "version")

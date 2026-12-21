@@ -104,60 +104,73 @@ static BOOL LBWStoreUnsignedInteger(id value, unsigned long long *result) {
   return YES;
 }
 
-@interface LBWDurableRecovery ()
+@implementation LBWDurableFrozenPrefix
 
-@property(nonatomic, copy) NSArray<NSDictionary<NSString *, id> *> *events;
-@property(nonatomic, copy) NSArray<NSNumber *> *eventBytes;
-@property(nonatomic, copy) NSArray<NSString *> *eventRecordNames;
-@property(nonatomic, copy, nullable) NSString *frozenBody;
-@property(nonatomic, copy) NSArray<NSString *> *frozenRecordNames;
-@property(nonatomic) NSUInteger frozenBytes;
-
-- (instancetype)initWithEvents:(NSArray<NSDictionary<NSString *, id> *> *)events
-                     eventBytes:(NSArray<NSNumber *> *)eventBytes
-               eventRecordNames:(NSArray<NSString *> *)eventRecordNames
-                     frozenBody:(nullable NSString *)frozenBody
-              frozenRecordNames:(NSArray<NSString *> *)frozenRecordNames
-                    frozenBytes:(NSUInteger)frozenBytes;
-
-@end
-
-@implementation LBWDurableRecovery
-
-- (instancetype)initWithEvents:(NSArray<NSDictionary<NSString *, id> *> *)events
-                     eventBytes:(NSArray<NSNumber *> *)eventBytes
-               eventRecordNames:(NSArray<NSString *> *)eventRecordNames
-                     frozenBody:(NSString *)frozenBody
-              frozenRecordNames:(NSArray<NSString *> *)frozenRecordNames
-                    frozenBytes:(NSUInteger)frozenBytes {
+- (instancetype)initWithBody:(NSString *)body
+                 recordNames:(NSArray<NSString *> *)recordNames
+                encodedBytes:(NSUInteger)encodedBytes {
+  NSParameterAssert(body != nil && recordNames.count > 0U);
   self = [super init];
   if (self != nil) {
-    _events = [events copy];
-    _eventBytes = [eventBytes copy];
-    _eventRecordNames = [eventRecordNames copy];
-    _frozenBody = [frozenBody copy];
-    _frozenRecordNames = [frozenRecordNames copy];
-    _frozenBytes = frozenBytes;
+    _body = [body copy];
+    _recordNames = [recordNames copy];
+    _encodedBytes = encodedBytes;
   }
   return self;
 }
 
 @end
 
+@interface LBWDurableRecovery ()
+
+@property(nonatomic, copy) NSArray<NSDictionary<NSString *, id> *> *events;
+@property(nonatomic, copy) NSArray<NSNumber *> *eventBytes;
+@property(nonatomic, copy) NSArray<NSString *> *eventRecordNames;
+@property(nonatomic, strong, nullable) LBWDurableFrozenPrefix *frozenPrefix;
+
+- (instancetype)initWithEvents:(NSArray<NSDictionary<NSString *, id> *> *)events
+                    eventBytes:(NSArray<NSNumber *> *)eventBytes
+              eventRecordNames:(NSArray<NSString *> *)eventRecordNames
+                  frozenPrefix:(nullable LBWDurableFrozenPrefix *)frozenPrefix;
+
+@end
+
+@implementation LBWDurableRecovery
+
+- (instancetype)initWithEvents:(NSArray<NSDictionary<NSString *, id> *> *)events
+                    eventBytes:(NSArray<NSNumber *> *)eventBytes
+              eventRecordNames:(NSArray<NSString *> *)eventRecordNames
+                  frozenPrefix:(LBWDurableFrozenPrefix *)frozenPrefix {
+  self = [super init];
+  if (self != nil) {
+    _events = [events copy];
+    _eventBytes = [eventBytes copy];
+    _eventRecordNames = [eventRecordNames copy];
+    _frozenPrefix = frozenPrefix;
+  }
+  return self;
+}
+
+@end
+
+typedef NS_ENUM(NSInteger, LBWDurableStoreLifecycleState) {
+  LBWDurableStoreLifecycleStateHealthy = 0,
+  LBWDurableStoreLifecycleStateFailed = 1,
+  LBWDurableStoreLifecycleStateClosed = 2
+};
+
 @interface LBWDurableDeliveryStore ()
 
 @property(nonatomic) NSFileManager *fileManager;
 @property(nonatomic) NSURL *directoryURL;
 @property(nonatomic, copy) NSDictionary<NSString *, NSString *> *sdk;
-@property(nonatomic) NSFileHandle *lockHandle;
+@property(nonatomic, nullable) NSFileHandle *lockHandle;
 @property(nonatomic) NSMutableArray<NSDictionary<NSString *, id> *> *events;
 @property(nonatomic) NSMutableArray<NSNumber *> *eventBytes;
 @property(nonatomic) NSMutableArray<NSString *> *eventRecordNames;
-@property(nonatomic, copy, nullable) NSString *frozenBody;
-@property(nonatomic) NSMutableArray<NSString *> *frozenRecordNames;
-@property(nonatomic) NSUInteger frozenBytes;
+@property(nonatomic, strong, nullable) LBWDurableFrozenPrefix *frozenPrefix;
 @property(nonatomic) unsigned long long nextSequence;
-@property(nonatomic) BOOL failed;
+@property(nonatomic) LBWDurableStoreLifecycleState lifecycleState;
 
 @end
 
@@ -176,8 +189,8 @@ static BOOL LBWStoreUnsignedInteger(id value, unsigned long long *result) {
   _events = [NSMutableArray array];
   _eventBytes = [NSMutableArray array];
   _eventRecordNames = [NSMutableArray array];
-  _frozenRecordNames = [NSMutableArray array];
   _nextSequence = 1U;
+  _lifecycleState = LBWDurableStoreLifecycleStateHealthy;
 
   if (![[self class] validateParentURL:parentURL fileManager:_fileManager error:error] ||
       ![[self class] prepareDirectoryURL:_directoryURL fileManager:_fileManager error:error]) {
@@ -188,26 +201,32 @@ static BOOL LBWStoreUnsignedInteger(id value, unsigned long long *result) {
     return nil;
   }
   if (![self loadRecoveryWithError:error]) {
-    [[self class] releaseLock:_lockHandle];
-    _lockHandle = nil;
+    [self close];
     return nil;
   }
   return self;
 }
 
-- (void)dealloc {
+- (void)close {
+  if (self.lifecycleState == LBWDurableStoreLifecycleStateClosed) {
+    return;
+  }
+  self.lifecycleState = LBWDurableStoreLifecycleStateClosed;
   if (self.lockHandle != nil) {
     [[self class] releaseLock:self.lockHandle];
+    self.lockHandle = nil;
   }
+}
+
+- (void)dealloc {
+  [self close];
 }
 
 - (LBWDurableRecovery *)recovery {
   return [[LBWDurableRecovery alloc] initWithEvents:self.events
                                          eventBytes:self.eventBytes
                                    eventRecordNames:self.eventRecordNames
-                                         frozenBody:self.frozenBody
-                                  frozenRecordNames:self.frozenRecordNames
-                                        frozenBytes:self.frozenBytes];
+                                       frozenPrefix:self.frozenPrefix];
 }
 
 - (NSString *)appendEvent:(NSDictionary<NSString *, id> *)event
@@ -252,7 +271,7 @@ static BOOL LBWStoreUnsignedInteger(id value, unsigned long long *result) {
     return nil;
   }
   if (![self writeData:recordData name:name error:error]) {
-    self.failed = YES;
+    self.lifecycleState = LBWDurableStoreLifecycleStateFailed;
     return nil;
   }
   [self.events addObject:[event copy]];
@@ -265,7 +284,7 @@ static BOOL LBWStoreUnsignedInteger(id value, unsigned long long *result) {
 - (NSArray<NSString *> *)appendExistingEvents:(NSArray<NSDictionary<NSString *, id> *> *)events
                                      eventBytes:(NSArray<NSNumber *> *)eventBytes
                                           error:(NSError **)error {
-  if (self.events.count != 0U || self.frozenBody != nil || events.count != eventBytes.count) {
+  if (self.events.count != 0U || self.frozenPrefix != nil || events.count != eventBytes.count) {
     LBWStoreSetError(error, LBWDurableStoreErrorOwned);
     return nil;
   }
@@ -304,9 +323,10 @@ static BOOL LBWStoreUnsignedInteger(id value, unsigned long long *result) {
     LBWStoreSetError(error, LBWDurableStoreErrorCorrupt);
     return NO;
   }
-  if (self.frozenBody != nil) {
-    if ([self.frozenBody isEqualToString:body] && [self.frozenRecordNames isEqualToArray:eventRecordNames] &&
-        self.frozenBytes == encodedBytes) {
+  if (self.frozenPrefix != nil) {
+    if ([self.frozenPrefix.body isEqualToString:body] &&
+        [self.frozenPrefix.recordNames isEqualToArray:eventRecordNames] &&
+        self.frozenPrefix.encodedBytes == encodedBytes) {
       return YES;
     }
     LBWStoreSetError(error, LBWDurableStoreErrorCorrupt);
@@ -327,12 +347,12 @@ static BOOL LBWStoreUnsignedInteger(id value, unsigned long long *result) {
     return NO;
   }
   if (![self writeData:recordData name:LBWStorePrefixName error:error]) {
-    self.failed = YES;
+    self.lifecycleState = LBWDurableStoreLifecycleStateFailed;
     return NO;
   }
-  self.frozenBody = [body copy];
-  self.frozenRecordNames = [eventRecordNames mutableCopy];
-  self.frozenBytes = encodedBytes;
+  self.frozenPrefix = [[LBWDurableFrozenPrefix alloc] initWithBody:body
+                                                       recordNames:eventRecordNames
+                                                      encodedBytes:encodedBytes];
   return YES;
 }
 
@@ -342,8 +362,8 @@ static BOOL LBWStoreUnsignedInteger(id value, unsigned long long *result) {
   if (![self requireHealthy:error]) {
     return NO;
   }
-  if (self.frozenBody == nil || ![self.frozenBody isEqualToString:body] ||
-      ![self.frozenRecordNames isEqualToArray:eventRecordNames] ||
+  if (self.frozenPrefix == nil || ![self.frozenPrefix.body isEqualToString:body] ||
+      ![self.frozenPrefix.recordNames isEqualToArray:eventRecordNames] ||
       eventRecordNames.count > self.eventRecordNames.count ||
       ![[self.eventRecordNames subarrayWithRange:NSMakeRange(0U, eventRecordNames.count)]
           isEqualToArray:eventRecordNames]) {
@@ -352,13 +372,13 @@ static BOOL LBWStoreUnsignedInteger(id value, unsigned long long *result) {
   }
   if (![self.fileManager removeItemAtURL:[self.directoryURL URLByAppendingPathComponent:LBWStorePrefixName]
                                    error:error]) {
-    self.failed = YES;
+    self.lifecycleState = LBWDurableStoreLifecycleStateFailed;
     LBWStoreSetError(error, LBWDurableStoreErrorIO);
     return NO;
   }
   for (NSString *name in eventRecordNames) {
     if (![self.fileManager removeItemAtURL:[self.directoryURL URLByAppendingPathComponent:name] error:error]) {
-      self.failed = YES;
+      self.lifecycleState = LBWDurableStoreLifecycleStateFailed;
       LBWStoreSetError(error, LBWDurableStoreErrorIO);
       return NO;
     }
@@ -367,9 +387,7 @@ static BOOL LBWStoreUnsignedInteger(id value, unsigned long long *result) {
   [self.events removeObjectsInRange:acknowledged];
   [self.eventBytes removeObjectsInRange:acknowledged];
   [self.eventRecordNames removeObjectsInRange:acknowledged];
-  self.frozenBody = nil;
-  [self.frozenRecordNames removeAllObjects];
-  self.frozenBytes = 0U;
+  self.frozenPrefix = nil;
   return YES;
 }
 
@@ -491,9 +509,9 @@ static BOOL LBWStoreUnsignedInteger(id value, unsigned long long *result) {
       LBWStoreSetError(error, LBWDurableStoreErrorCorrupt);
       return NO;
     }
-    self.frozenBody = prefix[@"body"];
-    self.frozenRecordNames = [names mutableCopy];
-    self.frozenBytes = prefixBytes;
+    self.frozenPrefix = [[LBWDurableFrozenPrefix alloc] initWithBody:prefix[@"body"]
+                                                         recordNames:names
+                                                        encodedBytes:prefixBytes];
   }
   if (recovered.count != 0U) {
     self.nextSequence = [recovered.lastObject[@"sequence"] unsignedLongLongValue] + 1U;
@@ -544,11 +562,14 @@ static BOOL LBWStoreUnsignedInteger(id value, unsigned long long *result) {
 }
 
 - (BOOL)requireHealthy:(NSError **)error {
-  if (!self.failed) {
-    return YES;
+  switch (self.lifecycleState) {
+    case LBWDurableStoreLifecycleStateHealthy:
+      return YES;
+    case LBWDurableStoreLifecycleStateFailed:
+    case LBWDurableStoreLifecycleStateClosed:
+      LBWStoreSetError(error, LBWDurableStoreErrorCorrupt);
+      return NO;
   }
-  LBWStoreSetError(error, LBWDurableStoreErrorCorrupt);
-  return NO;
 }
 
 - (BOOL)writeData:(NSData *)data name:(NSString *)name error:(NSError **)error {

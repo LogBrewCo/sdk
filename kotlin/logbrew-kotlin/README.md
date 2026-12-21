@@ -13,7 +13,7 @@ The package is dependency-light, uses the Kotlin standard library only, and keep
 For Maven or Gradle publishing, use the package coordinates:
 
 ```text
-co.logbrew:logbrew-kotlin:0.2.4
+co.logbrew:logbrew-kotlin:0.2.5
 ```
 
 Your app needs Kotlin 2.2 or later. The built-in Kotlin of Android Gradle Plugin 9.5 meets this, so an Android app needs no extra Kotlin plugin.

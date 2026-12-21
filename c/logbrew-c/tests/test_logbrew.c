@@ -722,7 +722,7 @@ static void retry_recovery_and_retry_budget_are_observable(void) {
 
 static void non_retryable_status_and_shutdown_are_stable(void) {
   LogBrewClient *client = new_client();
-  LogBrewRecordingStep status_steps[] = {LOGBREW_RECORD_STATUS_CODE(422)};
+  LogBrewRecordingStep status_steps[] = {LOGBREW_RECORD_STATUS_CODE(422), LOGBREW_RECORD_STATUS_CODE(422)};
   LogBrewRecordingTransport recorder;
   LogBrewTransportResponse response;
   LogBrewError error;
@@ -731,17 +731,23 @@ static void non_retryable_status_and_shutdown_are_stable(void) {
   logbrew_error_clear(&error);
   EXPECT_TRUE(logbrew_client_flush(client, logbrew_recording_transport_as_transport(&recorder), &response, &error) == LOGBREW_TRANSPORT_ERROR);
   EXPECT_TRUE(strcmp(error.code, "transport_error") == 0);
+  EXPECT_TRUE(logbrew_client_shutdown(client, logbrew_recording_transport_as_transport(&recorder), &response, &error) == LOGBREW_TRANSPORT_ERROR);
+  EXPECT_TRUE(logbrew_client_action(client, "evt_after_failed_shutdown", "2026-06-02T10:00:05Z",
+      (LogBrewActionAttributes){"deploy", "success"}, &error) == LOGBREW_OK);
   logbrew_recording_transport_free(&recorder);
-  logbrew_client_free(client);
 
-  client = new_client();
-  queue_fixture_events(client);
   logbrew_recording_transport_init(&recorder, NULL, 0U);
   logbrew_error_clear(&error);
   EXPECT_TRUE(logbrew_client_shutdown(client, logbrew_recording_transport_as_transport(&recorder), &response, &error) == LOGBREW_OK);
+  EXPECT_TRUE(strstr(logbrew_recording_transport_last_body(&recorder), "evt_after_failed_shutdown") != NULL);
   EXPECT_TRUE(logbrew_client_action(client, "evt_after_shutdown", "2026-06-02T10:00:05Z",
       (LogBrewActionAttributes){"deploy", "success"}, &error) == LOGBREW_SHUTDOWN_ERROR);
   EXPECT_TRUE(strcmp(error.code, "shutdown_error") == 0);
+  EXPECT_TRUE(logbrew_client_add_breadcrumb(client, (LogBrewIssueBreadcrumb){0}, &error) == LOGBREW_SHUTDOWN_ERROR);
+  EXPECT_TRUE(logbrew_client_flush(client, logbrew_recording_transport_as_transport(&recorder), &response, &error) == LOGBREW_SHUTDOWN_ERROR);
+  EXPECT_TRUE(logbrew_client_shutdown(client, logbrew_recording_transport_as_transport(&recorder), &response, &error) == LOGBREW_SHUTDOWN_ERROR);
+  EXPECT_TRUE(strcmp(error.code, "shutdown_error") == 0);
+  EXPECT_TRUE(logbrew_recording_transport_sent_count(&recorder) == 1U);
   logbrew_recording_transport_free(&recorder);
   logbrew_client_free(client);
 }

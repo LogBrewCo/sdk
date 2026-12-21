@@ -2,14 +2,18 @@
 use crate::OpenTelemetrySpanContext;
 use crate::breadcrumb_scope;
 use crate::http_fields::duration_millis;
-use crate::issue_diagnostics::{MAX_BREADCRUMB_MESSAGE, sanitize_filename};
+use crate::issue_diagnostics::{
+    MAX_BREADCRUMB_MESSAGE, MAX_STACK_FRAMES, error_type_name, sanitize_filename,
+};
 use crate::telemetry_context::merge_captured_contexts;
 use crate::{
-    IssueBreadcrumb, IssueEvent, IssueStackFrame, LogEvent, Metadata, MetadataValue,
-    SharedLogBrewClient, SpanEvent, TelemetryContext, TelemetryNamedVersion, TelemetryResource,
-    TelemetryTraceContext, Traceparent, TraceparentContext, http_fields::sanitize_route_template,
+    IssueBreadcrumb, IssueEvent, IssueException, IssueExceptionChain, IssueExceptionMechanism,
+    IssueStackFrame, LogEvent, Metadata, MetadataValue, SharedLogBrewClient, SpanEvent,
+    TelemetryContext, TelemetryNamedVersion, TelemetryResource, TelemetryTraceContext, Traceparent,
+    TraceparentContext, http_fields::sanitize_route_template,
 };
 use alloc::sync::Arc;
+use core::error::Error;
 use core::fmt;
 use core::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
@@ -93,7 +97,11 @@ impl<T> LogBrewTracingLayer<T> {
         self
     }
 
-    /// Opt in to a message-based Issue for each error-level `tracing` event.
+    /// Opt in to an Issue for each error-level `tracing` event.
+    ///
+    /// The Issue gets the callsite as its stack frame. An `&dyn Error` field becomes the Issue's
+    /// exception with its `source()` chain, and a `backtrace = %Backtrace::capture()` field
+    /// becomes its stack frames. Error and backtrace text are never sent.
     #[must_use]
     #[inline]
     pub const fn with_error_issues(mut self) -> Self {
@@ -224,7 +232,14 @@ where
         };
         let error_issue =
             (self.capture_error_issues && *metadata.level() == Level::ERROR).then(|| {
-                tracing_error_issue(&message, metadata, log_metadata.clone(), context.clone())
+                tracing_error_issue(
+                    &message,
+                    metadata,
+                    visitor.error,
+                    visitor.backtrace,
+                    log_metadata.clone(),
+                    context.clone(),
+                )
             });
         let level = match *metadata.level() {
             Level::ERROR => "error",
@@ -382,6 +397,8 @@ struct TracingLogVisitor<'fields> {
     message: Option<String>,
     metadata: Metadata,
     traceparent: Option<String>,
+    error: Option<(IssueException, IssueExceptionChain)>,
+    backtrace: Option<(Vec<IssueStackFrame>, bool)>,
 }
 
 impl<'fields> TracingLogVisitor<'fields> {
@@ -397,12 +414,18 @@ impl<'fields> TracingLogVisitor<'fields> {
             message: None,
             metadata: Metadata::new(),
             traceparent: None,
+            error: None,
+            backtrace: None,
         }
     }
 
     fn record_string(&mut self, field: &Field, value: String) {
         if is_traceparent_field(field.name()) {
             self.traceparent = Some(value);
+            return;
+        }
+        if field.name() == "backtrace" {
+            self.backtrace = Some(backtrace_frames(&value));
             return;
         }
         if field.name() == "message" {
@@ -444,8 +467,19 @@ impl Visit for TracingLogVisitor<'_> {
             self.traceparent = Some(format!("{value:?}").trim_matches('"').to_owned());
             return;
         }
-        if field.name() == "message" {
+        if matches!(field.name(), "message" | "backtrace") {
             self.record_string(field, format!("{value:?}"));
+        }
+    }
+
+    fn record_error(&mut self, _field: &Field, value: &(dyn Error + 'static)) {
+        if self.error.is_none() {
+            let exception_type = error_type_name::<dyn Error>();
+            let mechanism = IssueExceptionMechanism::new("tracing.event", true);
+            self.error = Some((
+                IssueException::new(exception_type.clone()).with_mechanism(mechanism.clone()),
+                IssueExceptionChain::from_error(value, exception_type, mechanism),
+            ));
         }
     }
 
@@ -548,6 +582,8 @@ fn tracing_breadcrumb(
 fn tracing_error_issue(
     message: &str,
     callsite: &tracing_core::Metadata<'_>,
+    error: Option<(IssueException, IssueExceptionChain)>,
+    backtrace: Option<(Vec<IssueStackFrame>, bool)>,
     mut metadata: Metadata,
     context: TelemetryContext,
 ) -> IssueEvent {
@@ -559,7 +595,7 @@ fn tracing_error_issue(
         .filter(|value| !value.trim().is_empty())
         .map(|value| value.chars().take(512).collect::<String>());
     // `tracing` records no source column, so the frame points at the start of the callsite line.
-    let frame = filename
+    let callsite_frame = filename
         .clone()
         .zip(callsite.line())
         .map(|(name, line)| {
@@ -581,10 +617,23 @@ fn tracing_error_issue(
     .chars()
     .take(1024)
     .collect::<String>();
-    let missing_evidence = if frame.is_some() {
-        "exception,additionalStackFrames"
+    let parsed_backtrace = backtrace.filter(|captured| !captured.0.is_empty());
+    let missing_evidence = [
+        error.is_none().then_some("exception"),
+        match (parsed_backtrace.is_some(), callsite_frame.is_some()) {
+            (true, _) => None,
+            (false, true) => Some("additionalStackFrames"),
+            (false, false) => Some("stackFrames"),
+        },
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(",");
+    let redacted_evidence = if error.is_some() {
+        "unallowlistedEventFields,exception.message"
     } else {
-        "exception,stackFrames"
+        "unallowlistedEventFields"
     };
     metadata.extend([
         ("mechanism".into(), "tracing.event".into()),
@@ -592,12 +641,11 @@ fn tracing_error_issue(
         ("issueGroupingKey".into(), grouping_key.into()),
         ("issueGroupingSource".into(), "tracing_callsite".into()),
         ("issueEvidenceCompleteness".into(), "partial".into()),
-        ("issueMissingEvidence".into(), missing_evidence.into()),
-        (
-            "issueRedactedEvidence".into(),
-            "unallowlistedEventFields".into(),
-        ),
+        ("issueRedactedEvidence".into(), redacted_evidence.into()),
     ]);
+    if !missing_evidence.is_empty() {
+        drop(metadata.insert("issueMissingEvidence".into(), missing_evidence.into()));
+    }
     if let Some(name) = filename {
         drop(metadata.insert("sourceFileName".into(), name.into()));
     }
@@ -607,14 +655,64 @@ fn tracing_error_issue(
     if let Some(value) = module {
         drop(metadata.insert("sourceModule".into(), value.into()));
     }
-    let issue = IssueEvent::new(message, "error")
+    let (frames, truncated) =
+        parsed_backtrace.unwrap_or_else(|| (callsite_frame.into_iter().collect(), false));
+    let mut issue = IssueEvent::new(message, "error")
         .with_message(message)
         .with_metadata(metadata)
         .with_context(context);
-    match frame {
-        Some(value) => issue.with_stack_frame(value),
+    if !frames.is_empty() {
+        issue = issue
+            .with_stack_frames(frames)
+            .with_stack_frames_truncated(truncated);
+    }
+    match error {
+        Some((exception, chain)) => issue.with_exception(exception).with_exception_chain(chain),
         None => issue,
     }
+}
+
+/// Read `std::backtrace::Backtrace` display text into at most 32 frames, innermost first. Each
+/// frame keeps the function, file basename, line, and column. Frames of the capture itself and
+/// frames without a source location are left out. The bool reports whether frames were cut.
+fn backtrace_frames(text: &str) -> (Vec<IssueStackFrame>, bool) {
+    let mut frames = Vec::new();
+    let mut function = None;
+    for line in text.lines().map(str::trim) {
+        let Some(location) = line.strip_prefix("at ") else {
+            function = Some(
+                line.split_once(": ")
+                    .filter(|&(index, _)| index.bytes().all(|byte| byte.is_ascii_digit()))
+                    .map_or(line, |(_, name)| name),
+            );
+            continue;
+        };
+        let Some(frame) = function
+            .take()
+            .filter(|name: &&str| !name.starts_with("std::backtrace"))
+            .and_then(|name| backtrace_frame(name, location))
+        else {
+            continue;
+        };
+        if frames.len() == MAX_STACK_FRAMES {
+            return (frames, true);
+        }
+        frames.push(frame);
+    }
+    (frames, false)
+}
+
+fn backtrace_frame(function: &str, location: &str) -> Option<IssueStackFrame> {
+    let mut parts = location.rsplitn(3, ':');
+    let last = parts.next()?.parse::<u32>().ok()?;
+    let middle = parts.next()?;
+    let (file, line, column) = match (middle.parse::<u32>(), parts.next()) {
+        (Ok(number), Some(path)) => (path, number, last),
+        _ => (middle, last, 1),
+    };
+    let frame = IssueStackFrame::new(sanitize_filename(file).ok()?, line, column)
+        .with_function(function.chars().take(256).collect::<String>());
+    frame.attributes().is_ok().then_some(frame)
 }
 
 fn tracing_event_context(

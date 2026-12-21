@@ -57,14 +57,12 @@ class HttpxSpanTests(unittest.TestCase):
                     self.assertIn("traceparent", request.call_args.kwargs["headers"])
                     self.assertEqual(len(json.loads(client.preview_json())["events"]), 1)
                     importer.reset_mock()
-                    for explicit in ({"request": request}, {"session": SimpleNamespace(request=request)}):
-                        self.assertIs(
-                            call(**explicit), request.return_value,
-                        )
+                    self.assertIs(call(request=request), request.return_value)
+                    self.assertIs(call(session=SimpleNamespace(request=request)), request.return_value)
                     importer.assert_not_called()
                     prior_events = client.preview_json()
                     missing = ImportError("dependency unavailable")
-                    cases: tuple[tuple[Any, ...], ...] = (
+                    cases: tuple[tuple[Any, Any, dict[str, Any], type[Exception], str], ...] = (
                         (None, missing, {}, ImportError,
                          f"{dependency}_request_with_logbrew_span requires {dependency} to be installed "
                          "or a request callable/session"),

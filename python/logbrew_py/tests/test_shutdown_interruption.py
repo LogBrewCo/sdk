@@ -29,7 +29,7 @@ class ShutdownInterruptionTests(unittest.TestCase):
                 entered.set()
                 if not release.wait(5):
                     raise AssertionError("transport was not released")
-                raise KeyboardInterrupt()
+                raise KeyboardInterrupt
 
         def close() -> None:
             try:

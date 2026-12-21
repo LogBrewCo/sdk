@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, TypeAlias, cast
+from typing import Any, TypeAlias
 
 from logbrew_sdk import _instrumentation
 from logbrew_sdk._errors import SdkError
@@ -516,20 +516,17 @@ def _span_attributes_from_resolved_open_telemetry_readable_span(
         else None
     )
 
-    return cast(
-        SpanAttributes,
-        {
-            "name": _open_telemetry_span_name(span),
-            "traceId": context.trace_id,
-            "spanId": context.span_id,
-            **({"parentSpanId": parent_span_id} if parent_span_id is not None else {}),
-            "status": _open_telemetry_span_status(getattr(span, "status", None), exception_summary),
-            **({"durationMs": duration_ms} if duration_ms is not None else {}),
-            **({"events": span_events} if span_events else {}),
-            **({"links": span_links} if span_links else {}),
-            **({"metadata": metadata} if metadata else {}),
-        },
-    )
+    return {
+        "name": _open_telemetry_span_name(span),
+        "traceId": context.trace_id,
+        "spanId": context.span_id,
+        **({"parentSpanId": parent_span_id} if parent_span_id is not None else {}),
+        "status": _open_telemetry_span_status(getattr(span, "status", None), exception_summary),
+        **({"durationMs": duration_ms} if duration_ms is not None else {}),
+        **({"events": span_events} if span_events else {}),
+        **({"links": span_links} if span_links else {}),
+        **({"metadata": metadata} if metadata else {}),
+    }
 
 
 def _readable_span_options(
@@ -809,17 +806,14 @@ def _open_telemetry_trace_summary_attributes(summary: _TraceSummary) -> SpanAttr
     if summary.root_kind is not None:
         metadata_values["otel.trace.root_kind"] = summary.root_kind
     metadata = _instrumentation.compact_metadata(metadata_values)
-    return cast(
-        SpanAttributes,
-        {
-            "name": f"opentelemetry.trace:{summary.root_name}" if summary.root_name else "opentelemetry.trace",
-            "traceId": summary.trace_id,
-            "spanId": _instrumentation.default_span_id(),
-            "status": "error" if summary.error_span_count > 0 else "ok",
-            **({"durationMs": duration_ms} if duration_ms is not None else {}),
-            "metadata": metadata,
-        },
-    )
+    return {
+        "name": f"opentelemetry.trace:{summary.root_name}" if summary.root_name else "opentelemetry.trace",
+        "traceId": summary.trace_id,
+        "spanId": _instrumentation.default_span_id(),
+        "status": "error" if summary.error_span_count > 0 else "ok",
+        **({"durationMs": duration_ms} if duration_ms is not None else {}),
+        "metadata": metadata,
+    }
 
 
 def _duration_ms_from_open_telemetry_trace_summary(summary: _TraceSummary) -> float | None:

@@ -497,7 +497,7 @@ func TestPythonNormalizeSdist(t *testing.T) {
 	if err := os.Chmod(locked, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	defer os.Chmod(locked, 0o700)
+	defer func() { _ = os.Chmod(locked, 0o700) }()
 	runPython(t, nil, exitFailure, "invalid source archive", "normalize-sdist", "--source-date-epoch", "1",
 		filepath.Join(locked, "a.tar.gz"))
 }
@@ -653,7 +653,7 @@ func TestPythonResolvePublicFailures(t *testing.T) {
 	if err := os.Mkdir(locked, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	defer os.Chmod(locked, 0o700)
+	defer func() { _ = os.Chmod(locked, 0o700) }()
 	arguments[6] = filepath.Join(locked, "public")
 	runPython(t, registry, exitFailure, "public artifact verification failed: cannot create output directory",
 		arguments...)

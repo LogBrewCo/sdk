@@ -12,7 +12,6 @@
  * @module
  */
 
-/// <reference path="./component-properties.d.ts" />
 import type { App, ComponentPublicInstance, InjectionKey } from "vue";
 import type { BrowserTraceContext, LogBrewBrowserOptions } from "@logbrew/browser";
 import type {

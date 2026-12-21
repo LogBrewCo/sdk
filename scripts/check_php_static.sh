@@ -16,13 +16,13 @@ cat > "$tmp_dir/composer.json" <<'EOF'
   "version": "1.0.0",
   "type": "project",
   "require-dev": {
-    "guzzlehttp/guzzle": "7.18.0",
+    "guzzlehttp/guzzle": "7.19.1",
     "phpstan/phpstan": "2.3.6",
     "monolog/monolog": "3.13.0",
     "psr/log": "3.0.2",
-    "symfony/console": "8.1.12",
-    "symfony/framework-bundle": "8.1.12",
-    "symfony/messenger": "8.1.12",
+    "symfony/console": "8.1.15",
+    "symfony/framework-bundle": "8.1.15",
+    "symfony/messenger": "8.1.15",
     "symfony/monolog-bundle": "4.1.0"
   }
 }

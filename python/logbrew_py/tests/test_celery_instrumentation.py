@@ -265,8 +265,12 @@ class CeleryAppInstrumentationTests(unittest.TestCase):
             task = FakeCeleryTask(app, "checkout.send_receipt")
             other_task = FakeCeleryTask(other_app, "billing.charge")
             existing_receiver_calls: list[str] = []
+            def record_existing_receiver(sender: Any = None, **_kwargs: Any) -> None:
+                if sender is not None:
+                    existing_receiver_calls.append(sender.name)
+
             signals.task_prerun.connect(
-                lambda sender=None, **kwargs: existing_receiver_calls.append(sender.name),
+                record_existing_receiver,
                 weak=False,
                 dispatch_uid="app-existing-receiver",
             )

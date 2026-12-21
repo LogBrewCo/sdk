@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openai-agents-logbrew"
-version = "0.1.0"
+version = "0.1.1"
 description = "OpenAI Agents SDK tracing processor that sends agent, model, tool, and handoff spans, token counts, and errors to LogBrew."
 readme = "README.md"
 license = "MIT"
@@ -39,23 +39,13 @@ Repository = "https://github.com/LogBrewCo/sdk"
 Issues = "https://github.com/LogBrewCo/sdk/issues"
 
 [tool.ruff]
-required-version = "==0.17.5"
+required-version = "==0.17.7"
 target-version = "py310"
-line-length = 120
 preview = true
 
 [tool.ruff.lint]
-select = ["ALL"]
-# Ruff declares D203/D211 and D212/D213 mutually exclusive. Keep D211/D212.
-# Its formatter owns trailing commas; Ruff documents COM812 as conflicting.
-ignore = ["COM812", "D203", "D213"]
-
-[tool.ruff.lint.per-file-ignores]
-# The tests run with stdlib unittest, including Python -O, so they keep unittest assertions.
-# PT009/PT027 recommend pytest style, not stronger runtime validation:
-# https://docs.astral.sh/ruff/rules/pytest-unittest-assertion/
-# https://docs.astral.sh/ruff/rules/pytest-unittest-raises-assertion/
-"tests/test_processor.py" = ["PT009", "PT027"]
+# Non-stylistic defect, type-annotation, security, and performance rules only.
+select = ["F", "E4", "E7", "E9", "B", "ANN", "S", "ASYNC", "C4", "DTZ", "EXE", "G", "LOG", "PGH", "PIE", "PLE", "PLW", "PERF", "RSE", "RUF", "T10", "UP"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}

@@ -23,8 +23,7 @@ namespace LogBrew
         private FrozenBatch? frozenBatch;
         private Thread? worker;
         private bool workerStopRequested;
-        private bool wakeRequested;
-        private long nextWakeTimestamp;
+        private DeliveryWake wake;
         private long scheduleGeneration;
         private bool deliveryInFlight;
         private int deliveryOwnerThreadId;
@@ -43,8 +42,6 @@ namespace LogBrew
         private DeliveryRetrySource retrySource;
         private DeliveryStatusClass lastStatusClass;
         private DateTimeOffset? lastOutcomeAt;
-        private bool closing;
-        private bool closed;
 
         internal DeliveryEngine(
             string apiKey,
@@ -138,7 +135,7 @@ namespace LogBrew
                     events.Count + unavailableDurableRecords,
                     unavailableDurableBytes > int.MaxValue - queuedBytes ? int.MaxValue : queuedBytes + (int)unavailableDurableBytes,
                     deliveryInFlight,
-                    wakeRequested || nextWakeTimestamp != 0,
+                    wake.Pending,
                     retryAttempt,
                     retryDelayMilliseconds,
                     consecutiveFailures,
@@ -434,13 +431,11 @@ namespace LogBrew
                         throw new SdkException("reentrancy_error", "delivery cannot shut down from its transport callback");
                     }
 
-                    closing = true;
                     lifecycle = DeliveryLifecycleState.Closing;
                     activity = deliveryInFlight ? DeliveryActivityState.Sending : DeliveryActivityState.Idle;
                     scheduleGeneration = DeliveryRuntimePolicy.SaturatingIncrement(scheduleGeneration);
                     workerStopRequested = true;
-                    wakeRequested = false;
-                    nextWakeTimestamp = 0;
+                    wake = DeliveryWake.None;
                     Monitor.PulseAll(gate);
                     workerToJoin = worker;
                 }
@@ -463,14 +458,11 @@ namespace LogBrew
                 var response = FlushSnapshot(transport, targetEvent, allowClosing: true);
                 lock (gate)
                 {
-                    closed = true;
-                    closing = false;
                     lifecycle = DeliveryLifecycleState.Closed;
                     activity = DeliveryActivityState.Idle;
                     worker = null;
                     workerStopRequested = true;
-                    wakeRequested = false;
-                    nextWakeTimestamp = 0;
+                    wake = DeliveryWake.None;
                 }
 
                 SaveDropCounts(force: true);
@@ -482,7 +474,6 @@ namespace LogBrew
             {
                 lock (gate)
                 {
-                    closing = false;
                     worker = null;
                     workerStopRequested = false;
                     activity = DeliveryActivityState.Idle;
@@ -519,7 +510,7 @@ namespace LogBrew
                     throw new SdkException("configuration_error", "client does not own automatic delivery");
                 }
 
-                if (closed || closing)
+                if (ClosingOrClosedLocked())
                 {
                     throw new SdkException("shutdown_error", "client is already shut down");
                 }
@@ -538,8 +529,7 @@ namespace LogBrew
                 consecutiveFailures = 0;
                 scheduleGeneration = DeliveryRuntimePolicy.SaturatingIncrement(scheduleGeneration);
                 workerStopRequested = false;
-                wakeRequested = events.Count > 0;
-                nextWakeTimestamp = 0;
+                wake = events.Count > 0 ? DeliveryWake.Now : DeliveryWake.None;
                 if (events.Count > 0)
                 {
                     EnsureWorkerStartedLocked();
@@ -560,13 +550,12 @@ namespace LogBrew
             lock (gate)
             {
                 RequireOwnerProcessLocked();
-                if (closed || closing || deliveryInFlight || lifecycle != DeliveryLifecycleState.Paused)
+                if (deliveryInFlight || lifecycle != DeliveryLifecycleState.Paused)
                 {
                     throw new SdkException("state_error", "durable purge requires paused idle delivery");
                 }
                 workerStopRequested = true;
-                wakeRequested = false;
-                nextWakeTimestamp = 0;
+                wake = DeliveryWake.None;
                 Monitor.PulseAll(gate);
                 return worker;
             }
@@ -784,7 +773,7 @@ namespace LogBrew
                     RequireOwnerProcessLocked();
                 }
 
-                if (closed || (closing && !allowClosing))
+                if (lifecycle == DeliveryLifecycleState.Closed || (lifecycle == DeliveryLifecycleState.Closing && !allowClosing))
                 {
                     throw new SdkException("shutdown_error", "client is already shut down");
                 }
@@ -810,8 +799,6 @@ namespace LogBrew
                 }
 
                 if (workerStopRequested
-                    || closing
-                    || closed
                     || !SendsAutomaticallyLocked()
                     || generation != scheduleGeneration)
                 {
@@ -864,12 +851,11 @@ namespace LogBrew
 
             if (events.Count >= automaticSettings.FlushAtQueueSize)
             {
-                wakeRequested = true;
-                nextWakeTimestamp = 0;
+                wake = DeliveryWake.Now;
             }
-            else if (wasEmpty && nextWakeTimestamp == 0)
+            else if (wasEmpty && !wake.Pending)
             {
-                nextWakeTimestamp = DeliveryRuntimePolicy.AddMonotonicDelay(automaticSettings.FlushInterval);
+                wake = DeliveryWake.After(automaticSettings.FlushInterval);
             }
 
             activity = DeliveryActivityState.Scheduled;
@@ -903,19 +889,19 @@ namespace LogBrew
                     {
                         while (true)
                         {
-                            if (workerStopRequested || closing || closed || DeliveryRuntimePolicy.CurrentProcessId() != ownerProcessId)
+                            if (workerStopRequested || ClosingOrClosedLocked() || DeliveryRuntimePolicy.CurrentProcessId() != ownerProcessId)
                             {
                                 return;
                             }
 
-                            if (lifecycle == DeliveryLifecycleState.Paused ? nextWakeTimestamp == 0 : events.Count == 0)
+                            if (lifecycle == DeliveryLifecycleState.Paused ? wake.Deadline == 0 : events.Count == 0)
                             {
                                 activity = DeliveryActivityState.Idle;
                                 Monitor.Wait(gate);
                                 continue;
                             }
 
-                            if (wakeRequested || DeliveryRuntimePolicy.IsMonotonicDue(nextWakeTimestamp))
+                            if (wake.Requested || DeliveryRuntimePolicy.IsMonotonicDue(wake.Deadline))
                             {
                                 break;
                             }
@@ -923,11 +909,10 @@ namespace LogBrew
                             activity = retryAttempt > 0 || retryDelayMilliseconds > 0
                                 ? DeliveryActivityState.Retrying
                                 : DeliveryActivityState.Scheduled;
-                            Monitor.Wait(gate, DeliveryRuntimePolicy.RemainingMonotonicDelay(nextWakeTimestamp));
+                            Monitor.Wait(gate, DeliveryRuntimePolicy.RemainingMonotonicDelay(wake.Deadline));
                         }
 
-                        wakeRequested = false;
-                        nextWakeTimestamp = 0;
+                        wake = DeliveryWake.None;
                         generation = scheduleGeneration;
                     }
 
@@ -938,9 +923,7 @@ namespace LogBrew
             {
                 lock (gate)
                 {
-                    if (!closed
-                        && !closing
-                        && lifecycle == DeliveryLifecycleState.Running
+                    if (lifecycle == DeliveryLifecycleState.Running
                         && DeliveryRuntimePolicy.CurrentProcessId() == ownerProcessId)
                     {
                         consecutiveFailures = DeliveryRuntimePolicy.SaturatingIncrement(consecutiveFailures);
@@ -961,7 +944,7 @@ namespace LogBrew
                         worker = null;
                     }
 
-                    if (!closed && !closing && lifecycle == DeliveryLifecycleState.Running)
+                    if (lifecycle == DeliveryLifecycleState.Running)
                     {
                         activity = events.Count == 0 ? DeliveryActivityState.Idle : DeliveryActivityState.Scheduled;
                     }
@@ -1006,7 +989,7 @@ namespace LogBrew
                     {
                         lock (gate)
                         {
-                            if (generation == scheduleGeneration && SendsAutomaticallyLocked() && !closing)
+                            if (generation == scheduleGeneration && SendsAutomaticallyLocked())
                             {
                                 CompleteAutomaticFailureLocked(response, failure);
                             }
@@ -1020,7 +1003,7 @@ namespace LogBrew
 
                 lock (gate)
                 {
-                    if (generation == scheduleGeneration && SendsAutomaticallyLocked() && !closing)
+                    if (generation == scheduleGeneration && SendsAutomaticallyLocked())
                     {
                         CompleteAutomaticSuccessLocked();
                     }
@@ -1046,9 +1029,7 @@ namespace LogBrew
         private void CompleteExplicitFlushLocked()
         {
             if (automaticSettings == null
-                || lifecycle != DeliveryLifecycleState.Running
-                || closing
-                || closed)
+                || lifecycle != DeliveryLifecycleState.Running)
             {
                 return;
             }
@@ -1066,21 +1047,18 @@ namespace LogBrew
         {
             if (events.Count == 0)
             {
-                wakeRequested = false;
-                nextWakeTimestamp = 0;
+                wake = DeliveryWake.None;
                 activity = DeliveryActivityState.Idle;
                 return;
             }
 
             if (events.Count >= automaticSettings!.FlushAtQueueSize)
             {
-                wakeRequested = true;
-                nextWakeTimestamp = 0;
+                wake = DeliveryWake.Now;
             }
             else
             {
-                wakeRequested = false;
-                nextWakeTimestamp = DeliveryRuntimePolicy.AddMonotonicDelay(automaticSettings.FlushInterval);
+                wake = DeliveryWake.After(automaticSettings.FlushInterval);
             }
 
             activity = DeliveryActivityState.Scheduled;
@@ -1133,8 +1111,7 @@ namespace LogBrew
             retrySource = source;
             lastOutcome = DeliveryOutcome.RetryScheduled;
             activity = DeliveryActivityState.Retrying;
-            wakeRequested = false;
-            nextWakeTimestamp = DeliveryRuntimePolicy.AddMonotonicDelay(delay);
+            wake = DeliveryWake.After(delay);
             Monitor.PulseAll(gate);
         }
 
@@ -1146,8 +1123,7 @@ namespace LogBrew
             retrySource = DeliveryRetrySource.None;
             retryDelayMilliseconds = 0;
             lastOutcome = outcome;
-            wakeRequested = false;
-            nextWakeTimestamp = 0;
+            wake = DeliveryWake.None;
         }
 
         // Resends the failed batch later, so delivery resumes on its own once ingest accepts it again.
@@ -1156,16 +1132,46 @@ namespace LogBrew
             PauseAutomaticLocked(reason, outcome);
             var delay = retryPolicy.PauseProbeDelay(automaticSettings!.MaxRetryDelay, consecutiveFailures);
             retryDelayMilliseconds = DeliveryRetryPolicy.BoundedMilliseconds(delay);
-            nextWakeTimestamp = DeliveryRuntimePolicy.AddMonotonicDelay(delay);
+            wake = DeliveryWake.After(delay);
             Monitor.PulseAll(gate);
         }
 
         private void RequireOpenLocked()
         {
             RequireOwnerProcessLocked();
-            if (closed || closing)
+            if (ClosingOrClosedLocked())
             {
                 throw new SdkException("shutdown_error", "client is already shut down");
+            }
+        }
+
+        private bool ClosingOrClosedLocked()
+        {
+            return lifecycle is DeliveryLifecycleState.Closing or DeliveryLifecycleState.Closed;
+        }
+
+        // No wake, an immediate wake, or one at a monotonic deadline; never both kinds at once.
+        private readonly struct DeliveryWake
+        {
+            internal static readonly DeliveryWake Now = new DeliveryWake(requested: true, deadline: 0);
+
+            private DeliveryWake(bool requested, long deadline)
+            {
+                Requested = requested;
+                Deadline = deadline;
+            }
+
+            internal static DeliveryWake None => default;
+
+            internal bool Requested { get; }
+
+            internal long Deadline { get; }
+
+            internal bool Pending => Requested || Deadline != 0;
+
+            internal static DeliveryWake After(TimeSpan delay)
+            {
+                return new DeliveryWake(requested: false, deadline: DeliveryRuntimePolicy.AddMonotonicDelay(delay));
             }
         }
 

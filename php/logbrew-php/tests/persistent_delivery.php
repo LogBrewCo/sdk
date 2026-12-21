@@ -111,6 +111,61 @@ $reopenedClient->purgePersistedEvents();
 $reopenedStore->close();
 removePersistentDeliveryDirectory($directory);
 
+$lifecycleDirectory = persistentDeliveryDirectory();
+$lifecycleClient = LogBrewClient::create(
+    'LOGBREW_API_KEY',
+    'logbrew-php',
+    '0.1.0',
+    maxRetries: 0,
+    eventStore: EncryptedFileEventStore::open($lifecycleDirectory, random_bytes(32))
+);
+$lifecycleTransport = new class($lifecycleClient) implements Transport {
+    /** @var list<string> */
+    public array $reentrantErrors = [];
+
+    public function __construct(private readonly LogBrewClient $client)
+    {
+    }
+
+    public function send(string $apiKey, string $body): TransportResponse
+    {
+        foreach ([
+            fn () => $this->client->flush($this),
+            fn () => $this->client->shutdown($this),
+            fn () => $this->client->purgePersistedEvents(),
+        ] as $call) {
+            try {
+                $call();
+                $this->reentrantErrors[] = 'accepted';
+            } catch (SdkError $error) {
+                $this->reentrantErrors[] = $error->codeName . ': ' . $error->getMessage();
+            }
+        }
+        return new TransportResponse(202, 1);
+    }
+};
+$lifecycleClient->log('evt_lifecycle_flush', '2026-07-12T10:00:10Z', ['message' => 'flush', 'level' => 'info']);
+$lifecycleClient->flush($lifecycleTransport);
+$lifecycleClient->log('evt_lifecycle_shutdown', '2026-07-12T10:00:11Z', ['message' => 'shutdown', 'level' => 'info']);
+$lifecycleClient->shutdown($lifecycleTransport);
+$purgeRejected = 'shutdown_error: client cannot purge persistent events in its current state';
+assertTrue(
+    $lifecycleTransport->reentrantErrors === [
+        'flush_error: flush is already in progress',
+        'flush_error: flush is already in progress',
+        $purgeRejected,
+        'shutdown_error: client is shutting down',
+        'shutdown_error: client is shutting down',
+        $purgeRejected,
+    ],
+    'reentrant calls must see one flushing state, then one shutting-down state'
+);
+expectSdkError(fn () => $lifecycleClient->flush($lifecycleTransport), 'shutdown_error', 'client is already shut down');
+expectSdkError(fn () => $lifecycleClient->shutdown($lifecycleTransport), 'shutdown_error', 'client is already shut down');
+expectSdkError(fn () => $lifecycleClient->purgePersistedEvents(), 'shutdown_error', 'in its current state');
+removePersistentDeliveryDirectory($lifecycleDirectory);
+
+
 $retryDirectory = persistentDeliveryDirectory();
 $retryKey = random_bytes(32);
 $retryStore = EncryptedFileEventStore::open($retryDirectory, $retryKey);

@@ -111,7 +111,7 @@ func runChildFixture(mode string) int {
 	// Reviewed 2026-09-03: TestProbeReapsChild needs a child to outlive its
 	// parent. The child self-exits in one minute; the probe kills its group.
 	// Owned fixture with an independent lifetime.
-	child := exec.Command(os.Args[fixtureExecutableIndex], "fixture:sleep")
+	child := exec.CommandContext(context.Background(), os.Args[fixtureExecutableIndex], "fixture:sleep")
 	child.Stdout, child.Stderr = os.Stdout, os.Stderr
 
 	err := child.Start()

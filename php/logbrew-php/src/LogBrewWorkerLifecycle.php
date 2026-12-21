@@ -19,9 +19,8 @@ final class LogBrewWorkerLifecycle
         'validation_error',
     ];
 
-    private ?TransportResponse $shutdownResponse = null;
-
-    private bool $operationActive = false;
+    /** Ready, Busy, or the response that later shutdown calls return again. */
+    private WorkerLifecycleState|TransportResponse $state = WorkerLifecycleState::Ready;
 
     private function __construct(
         private readonly LogBrewClient $client,
@@ -59,7 +58,7 @@ final class LogBrewWorkerLifecycle
     public function run(callable $work): mixed
     {
         $this->assertProcessOwnership();
-        if ($this->shutdownResponse !== null) {
+        if ($this->state instanceof TransportResponse) {
             throw new SdkError('shutdown_error', 'worker lifecycle is already shut down');
         }
         $this->beginOperation();
@@ -92,7 +91,7 @@ final class LogBrewWorkerLifecycle
 
             return $result;
         } finally {
-            $this->operationActive = false;
+            $this->state = WorkerLifecycleState::Ready;
         }
     }
 
@@ -102,32 +101,32 @@ final class LogBrewWorkerLifecycle
     public function shutdown(): TransportResponse
     {
         $this->assertProcessOwnership();
-        if ($this->shutdownResponse !== null) {
-            return $this->shutdownResponse;
+        if ($this->state instanceof TransportResponse) {
+            return $this->state;
         }
         $this->beginOperation();
 
+        $response = null;
         try {
-            try {
-                $this->shutdownResponse = $this->client->shutdown($this->transport);
-            } catch (\Throwable $deliveryError) {
-                $this->reportDeliveryFailure('shutdown', $deliveryError);
-                throw $deliveryError;
-            }
-
-            return $this->shutdownResponse;
+            $response = $this->client->shutdown($this->transport);
+        } catch (\Throwable $deliveryError) {
+            $this->reportDeliveryFailure('shutdown', $deliveryError);
+            throw $deliveryError;
         } finally {
-            $this->operationActive = false;
+            $this->state = $response ?? WorkerLifecycleState::Ready;
         }
+
+        return $response;
     }
 
     private function beginOperation(): void
     {
-        if ($this->operationActive) {
+        if ($this->state === WorkerLifecycleState::Busy) {
             throw new SdkError('worker_lifecycle_error', 'worker lifecycle operation is already in progress');
         }
-        $this->operationActive = true;
+        $this->state = WorkerLifecycleState::Busy;
     }
+
 
     private function assertProcessOwnership(): void
     {

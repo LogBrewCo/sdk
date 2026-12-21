@@ -192,5 +192,6 @@ func addSlogAttr(metadata map[string]any, attr slog.Attr) {
 		metadata[attr.Key] = strconv.FormatUint(value.Uint64(), 10)
 	case slog.KindFloat64:
 		metadata[attr.Key] = value.Float64()
+	default:
 	}
 }

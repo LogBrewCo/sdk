@@ -47,9 +47,7 @@ namespace LogBrew
         private readonly Lock gate = new();
         private readonly LogBrewAspNetCoreResolvedOptions options;
         private LogBrewActivitySourceListener? dependencyListener;
-        private string state;
-        private bool started;
-        private bool stopped;
+        private RuntimeState state;
         private bool transportDisposed;
         private int? lastShutdownStatusCode;
         private string? lastLifecycleErrorCode;
@@ -58,7 +56,7 @@ namespace LogBrew
         {
             this.options = options ?? throw new ArgumentNullException(nameof(options));
             Enabled = options.Enabled;
-            state = Enabled ? "configured" : "disabled";
+            state = Enabled ? RuntimeState.Configured : RuntimeState.Disabled;
             if (Enabled)
             {
                 try
@@ -111,13 +109,12 @@ namespace LogBrew
             _ = cancellationToken;
             lock (gate)
             {
-                if (!Enabled || started || stopped)
+                if (state != RuntimeState.Configured)
                 {
                     return Task.CompletedTask;
                 }
 
-                started = true;
-                state = "running";
+                state = RuntimeState.Running;
             }
 
             RunLifecycleAction(RecordApplicationMarkers);
@@ -140,7 +137,7 @@ namespace LogBrew
             string? errorSnapshot;
             lock (gate)
             {
-                stateSnapshot = state;
+                stateSnapshot = StateName(state);
                 statusSnapshot = lastShutdownStatusCode;
                 errorSnapshot = lastLifecycleErrorCode;
             }
@@ -225,7 +222,7 @@ namespace LogBrew
 
             lock (gate)
             {
-                if (stopped)
+                if (state is RuntimeState.Stopping or RuntimeState.Stopped)
                 {
                     listener.Dispose();
                     return;
@@ -240,13 +237,12 @@ namespace LogBrew
             LogBrewActivitySourceListener? listener;
             lock (gate)
             {
-                if (!Enabled || stopped)
+                if (state is not (RuntimeState.Configured or RuntimeState.Running))
                 {
                     return;
                 }
 
-                stopped = true;
-                state = "stopping";
+                state = RuntimeState.Stopping;
                 listener = dependencyListener;
                 dependencyListener = null;
             }
@@ -280,7 +276,7 @@ namespace LogBrew
                 DisposeOwnedTransport();
                 lock (gate)
                 {
-                    state = "stopped";
+                    state = RuntimeState.Stopped;
                 }
             }
         }
@@ -341,6 +337,28 @@ namespace LogBrew
         private string Timestamp()
         {
             return options.TimestampProvider().ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+        }
+
+        private static string StateName(RuntimeState value)
+        {
+            return value switch
+            {
+                RuntimeState.Disabled => "disabled",
+                RuntimeState.Configured => "configured",
+                RuntimeState.Running => "running",
+                RuntimeState.Stopping => "stopping",
+                _ => "stopped",
+            };
+        }
+
+        // Disabled never changes; an enabled runtime only moves forward, from Configured to Stopped.
+        private enum RuntimeState
+        {
+            Disabled,
+            Configured,
+            Running,
+            Stopping,
+            Stopped,
         }
     }
 }

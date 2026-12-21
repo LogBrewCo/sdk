@@ -441,31 +441,88 @@ func TestAutomaticShutdownSerializesInFlightDrainAndRejectsRaceCapture(t *testin
 	}
 }
 
-func TestAutomaticShutdownFailureRejectsCaptureAndCanRetry(t *testing.T) {
-	transport := newLifecycleTransport(503, 503, 202)
+func TestAutomaticClientLifecycleAcceptsOnlyCallsItsStateAllows(t *testing.T) {
+	transport := newLifecycleTransport(202, 503, 503, 202)
 	client := newLifecycleClient(t, &AutomaticDeliveryConfig{
 		Transport:      transport,
 		FlushInterval:  time.Hour,
 		FlushThreshold: 8,
 	})
-	queueLifecycleLog(t, client, "evt_shutdown_001")
+	expectHealth := func(state, outcome string, pending int) {
+		t.Helper()
+		health := client.DeliveryHealth()
+		if health.State != state || health.LastOutcome != outcome || health.PendingEvents != pending {
+			t.Fatalf("health = %s/%s/%d, want %s/%s/%d", health.State, health.LastOutcome, health.PendingEvents, state, outcome, pending)
+		}
+	}
+	expectShutdownError := func(name string, err error) {
+		t.Helper()
+		var sdkErr *SdkError
+		if !errors.As(err, &sdkErr) || sdkErr.Code != "shutdown_error" {
+			t.Fatalf("%s error = %v, want shutdown_error", name, err)
+		}
+	}
+	queueLifecycleLog(t, client, "evt_lifecycle_001")
 
+	if _, err := client.Flush(newLifecycleTransport(401, 401)); err == nil {
+		t.Fatal("expected an authentication pause")
+	}
+	expectHealth(DeliveryStatePaused, DeliveryOutcomeAuthenticationPause, 1)
+	if _, err := client.Flush(newLifecycleTransport(402)); err == nil {
+		t.Fatal("expected a quota pause")
+	}
+	expectHealth(DeliveryStatePaused, DeliveryOutcomeQuotaPause, 1)
+	if err := client.ResumeDelivery(); err != nil {
+		t.Fatal(err)
+	}
+	waitForPendingEvents(t, client, 0)
+	expectHealth(DeliveryStateRunning, DeliveryOutcomeAccepted, 0)
+
+	queueLifecycleLog(t, client, "evt_lifecycle_002")
 	if _, err := client.Shutdown(nil); err == nil {
-		t.Fatal("expected first shutdown to retain failed work")
+		t.Fatal("expected the first shutdown to keep failed work")
 	}
-	if err := client.Log("evt_shutdown_late", "2026-06-02T10:00:04Z", LogAttributes{Message: "late", Level: "info"}); err == nil {
-		t.Fatal("expected post-shutdown mutation to be rejected")
+	expectHealth(DeliveryStateShutdownFailed, DeliveryOutcomeShutdownFailed, 1)
+	expectShutdownError("Log", client.Log("evt_lifecycle_late", "2026-06-02T10:00:04Z", LogAttributes{Message: "late", Level: "info"}))
+	expectShutdownError("ResumeDelivery", client.ResumeDelivery())
+	if _, err := client.Flush(newLifecycleTransport(401, 401)); err == nil {
+		t.Fatal("expected the flush after a failed shutdown to fail")
 	}
-	health := client.DeliveryHealth()
-	if health.State != DeliveryStateShutdownFailed || health.PendingEvents != 1 {
-		t.Fatalf("unexpected failed shutdown health: %#v", health)
-	}
+	expectHealth(DeliveryStateShutdownFailed, DeliveryOutcomeAuthenticationPause, 1)
 
 	if _, err := client.Shutdown(nil); err != nil {
 		t.Fatal(err)
 	}
-	if health := client.DeliveryHealth(); health.State != DeliveryStateShutdown || health.PendingEvents != 0 {
-		t.Fatalf("unexpected recovered shutdown health: %#v", health)
+	expectHealth(DeliveryStateShutdown, DeliveryOutcomeAccepted, 0)
+	_, err := client.Shutdown(nil)
+	expectShutdownError("Shutdown", err)
+	_, err = client.Flush(nil)
+	expectShutdownError("Flush", err)
+	expectShutdownError("ResumeDelivery", client.ResumeDelivery())
+	expectHealth(DeliveryStateShutdown, DeliveryOutcomeAccepted, 0)
+}
+
+func TestAutomaticShutdownBeforeCaptureStopsTheIdleWorker(t *testing.T) {
+	transport := newLifecycleTransport()
+	client := newLifecycleClient(t, &AutomaticDeliveryConfig{Transport: transport})
+	done := make(chan error, 1)
+	go func() {
+		_, err := client.Shutdown(nil)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("shutdown waited for a worker that never started")
+	}
+	if err := client.Log("evt_idle_late", "2026-06-02T10:00:04Z", LogAttributes{Message: "late", Level: "info"}); err == nil {
+		t.Fatal("expected capture after shutdown to be rejected")
+	}
+	if health := client.DeliveryHealth(); health.State != DeliveryStateShutdown || len(transport.bodiesSnapshot()) != 0 {
+		t.Fatalf("unexpected idle shutdown: %#v", health)
 	}
 }
 
