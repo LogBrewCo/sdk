@@ -2,7 +2,7 @@
   "name": "logbrew",
   "displayName": "LogBrew",
   "description": "See the newest errors, issues, and logs of your project in the editor, and open each one in LogBrew.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "logbrew",
   "license": "MIT",
   "icon": "media/icon.png",

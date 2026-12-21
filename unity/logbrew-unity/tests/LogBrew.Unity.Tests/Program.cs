@@ -1185,7 +1185,7 @@ namespace LogBrew.Unity.Tests
             var body = client.PreviewJson();
             AssertEqual(7, CountOccurrences(body, "\"context\""));
             AssertContains(body, "\"name\": \"logbrew-unity\"");
-            AssertContains(body, "\"version\": \"0.2.2\"");
+            AssertContains(body, "\"version\": \"0.2.3\"");
             AssertContains(body, "\"service\"");
             AssertContains(body, "\"name\": \"logbrew-unity-tests\"");
             AssertContains(body, "\"framework\"");

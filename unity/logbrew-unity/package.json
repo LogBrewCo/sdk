@@ -1,6 +1,6 @@
 {
   "name": "co.logbrew.unity",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "displayName": "LogBrew Unity SDK",
   "description": "Unity SDK for building, validating, previewing, and flushing LogBrew event batches.",
   "unity": "2021.3",

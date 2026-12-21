@@ -2,6 +2,10 @@
 
 User-visible changes to the `logbrew` Rust crate.
 
+## 0.2.7
+
+- Add documentation and registry links to the crate README.
+
 ## 0.2.6
 
 - Track delivery and background-worker lifecycles with explicit state enums so overlapping shutdowns, failed shutdown recovery, and post-shutdown flush calls behave consistently.
