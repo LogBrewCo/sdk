@@ -237,7 +237,7 @@ go/logbrew/gin/middleware_test.go	*	line	"https://private.example.test/articles/
 go/logbrew/gin/middleware_test.go	*	line	for _, unsafe := range []string{"private panic value", "private-id", "token=private", "Bearer private", "Authorization"} {
 go/logbrew/gin/middleware_test.go	*	line	for _, unsafe := range append([]string{"private-user", "token=private", "traceparent"}, testCase.headers...) {
 go/logbrew/gin/middleware_test.go	*	line	request := httptest.NewRequest(http.MethodGet, "/panic/private-id?token=private", nil)
-go/logbrew/gin/middleware_test.go	*	line	request := httptest.NewRequest(http.MethodGet, "/profiles/private-user?token=private", nil)
+go/logbrew/gin/middleware_test.go	*	line	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/profiles/private-user?token=private", nil)
 scripts/real_user_go_gin_smoke.sh	*	line	"https://private.example.test/articles/private-article?token=private-query",
 scripts/real_user_go_gin_smoke.sh	*	line	httptest.NewRequest(http.MethodGet, "/panic/private-id?token=private-panic-query", nil),
 scripts/real_user_ruby_rails_smoke.sh	*	line	config.secret_key_base = "installed-rails-smoke-secret-key-base"
@@ -521,6 +521,7 @@ quality/tool-matrix.toml	<=secret,token	has	CancellationToken, ConfigurationChan
 # (credential-provider, js-tokens, restore-cursor) and base64 checksums trip the
 # word scan; each rule accepts only the lockfile's own line shape.
 scripts/lockfiles/npm/*/package-lock.json	*	re	^ *"integrity": "sha(512|384|256|1)-[A-Za-z0-9+/]+=*",?$
+scripts/lockfiles/nuget/*/packages.lock.json	*	re	^ *"contentHash": "[A-Za-z0-9+/]{86}==",?$
 scripts/lockfiles/npm/*/package-lock.json	*	re	^ *"resolved": "https://registry\.npmjs\.org/[@a-z0-9/._-]+/-/[a-z0-9._-]+\.tgz",?$
 scripts/lockfiles/npm/*/package-lock.json	*	re	^ *"node_modules/[@a-z0-9._-]+(/[a-z0-9._-]+)?(/node_modules/[@a-z0-9._-]+(/[a-z0-9._-]+)?)*": \{$
 scripts/lockfiles/npm/*/package-lock.json	*	re	^ *"[@a-z0-9/._-]+": \{$

@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>co.logbrew</groupId>
   <artifactId>logbrew-sdk</artifactId>
-  <version>0.1.16</version>
+  <version>0.1.17</version>
   <packaging>jar</packaging>
   <name>LogBrew Java SDK</name>
   <description>Public LogBrew Java SDK for building, validating, and flushing event batches.</description>
@@ -22,8 +22,14 @@
     </developer>
   </developers>
   <scm>
+    <connection>scm:git:https://github.com/LogBrewCo/sdk.git</connection>
+    <developerConnection>scm:git:https://github.com/LogBrewCo/sdk.git</developerConnection>
     <url>https://github.com/LogBrewCo/sdk</url>
   </scm>
+  <issueManagement>
+    <system>GitHub Issues</system>
+    <url>https://github.com/LogBrewCo/sdk/issues</url>
+  </issueManagement>
   <properties>
     <maven.compiler.release>11</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -34,7 +40,7 @@
       <dependency>
         <groupId>at.yawk.lz4</groupId>
         <artifactId>lz4-java</artifactId>
-        <version>1.15.0</version>
+        <version>1.16.0</version>
       </dependency>
       <!-- Kafka clients also pull an older Snappy release; keep it on a fixed one. -->
       <dependency>
@@ -60,25 +66,25 @@
     <dependency>
       <groupId>io.opentelemetry</groupId>
       <artifactId>opentelemetry-api</artifactId>
-      <version>1.68.0</version>
+      <version>1.69.0</version>
       <optional>true</optional>
     </dependency>
     <dependency>
       <groupId>io.opentelemetry</groupId>
       <artifactId>opentelemetry-context</artifactId>
-      <version>1.68.0</version>
+      <version>1.69.0</version>
       <optional>true</optional>
     </dependency>
     <dependency>
       <groupId>io.opentelemetry</groupId>
       <artifactId>opentelemetry-common</artifactId>
-      <version>1.68.0</version>
+      <version>1.69.0</version>
       <optional>true</optional>
     </dependency>
     <dependency>
       <groupId>io.opentelemetry</groupId>
       <artifactId>opentelemetry-sdk-trace</artifactId>
-      <version>1.68.0</version>
+      <version>1.69.0</version>
       <optional>true</optional>
     </dependency>
     <dependency>

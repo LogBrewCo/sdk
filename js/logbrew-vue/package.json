@@ -1,18 +1,18 @@
 {
   "name": "@logbrew/vue",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Vue plugin and composable helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
-  "types": "./index.d.ts",
+  "types": "./npm.d.ts",
   "exports": {
     ".": {
       "import": {
-        "types": "./index.d.ts",
+        "types": "./npm.d.ts",
         "default": "./index.js"
       },
       "require": {
-        "types": "./index.d.cts",
+        "types": "./npm.d.cts",
         "default": "./index.cjs"
       },
       "default": "./index.js"
@@ -23,7 +23,8 @@
     "index.js",
     "index.d.ts",
     "index.d.cts",
-    "component-properties.d.ts",
+    "npm.d.ts",
+    "npm.d.cts",
     "browser-capture.cjs",
     "browser-capture.js",
     "trace-fetch.cjs",

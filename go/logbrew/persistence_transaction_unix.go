@@ -34,7 +34,7 @@ func (f *unixPersistentFiles) atomicReplace(name string, data []byte, expected *
 	if err != nil {
 		return err
 	}
-	defer temp.Close()
+	defer func() { _ = temp.Close() }()
 	if err := f.writeAndSync(temp, data); err != nil {
 		return err
 	}
@@ -51,7 +51,7 @@ func (f *unixPersistentFiles) atomicReplace(name string, data []byte, expected *
 		return err
 	}
 	if err := f.writeAndSync(intentHandle, intent); err != nil {
-		intentHandle.Close()
+		_ = intentHandle.Close()
 		return err
 	}
 	if err := intentHandle.Close(); err != nil {
@@ -156,13 +156,13 @@ func (f *unixPersistentFiles) createOwnedFile(name string) (*os.File, persistenc
 		return nil, persistenceFileIdentity{}, persistenceSDKError("persistence_io_error")
 	}
 	if err := syscall.Fchmod(fd, 0o600); err != nil {
-		syscall.Close(fd)
+		_ = syscall.Close(fd)
 		return nil, persistenceFileIdentity{}, persistenceSDKError("persistence_unsupported")
 	}
 	handle := os.NewFile(uintptr(fd), name)
 	identity, err := f.verifyOpenFile(path, handle, false)
 	if err != nil {
-		handle.Close()
+		_ = handle.Close()
 		return nil, persistenceFileIdentity{}, err
 	}
 	return handle, identity, nil

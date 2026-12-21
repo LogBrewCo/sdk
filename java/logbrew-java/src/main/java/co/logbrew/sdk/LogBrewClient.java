@@ -51,10 +51,8 @@ public final class LogBrewClient {
     private LongSupplier clientReportClock = System::nanoTime;
     private long clientReportSavedAt;
     private boolean clientReportSaved;
-    private boolean closing;
-    private boolean closed;
+    private State state;
     private Thread deliveryOwner;
-    private boolean persistenceRecovered;
 
     private LogBrewClient(
         String apiKey,
@@ -84,7 +82,7 @@ public final class LogBrewClient {
         sdkValue.put("language", "java");
         sdkValue.put("version", sdkVersion);
         this.sdk = Collections.unmodifiableMap(sdkValue);
-        this.persistenceRecovered = eventStore == null;
+        this.state = eventStore == null ? State.OPEN : State.RECOVERY_REQUIRED;
         if (automaticDeliveryOptions == null) {
             this.automaticDelivery = null;
         } else if (schedulerFactory == null) {
@@ -384,7 +382,7 @@ public final class LogBrewClient {
      */
     public boolean isClosed() {
         synchronized (stateLock) {
-            return closed;
+            return state == State.CLOSED;
         }
     }
 
@@ -394,9 +392,9 @@ public final class LogBrewClient {
             AutomaticDeliveryController.State automatic = automaticDelivery == null
                 ? AutomaticDeliveryController.State.manual()
                 : automaticDelivery.snapshot();
-            DeliveryHealth.Lifecycle lifecycle = closed
+            DeliveryHealth.Lifecycle lifecycle = state == State.CLOSED
                 ? DeliveryHealth.Lifecycle.CLOSED
-                : closing || automatic.stopping
+                : state == State.CLOSING || automatic.stopping
                     ? DeliveryHealth.Lifecycle.CLOSING
                     : DeliveryHealth.Lifecycle.OPEN;
             return new DeliveryHealth(
@@ -457,7 +455,7 @@ public final class LogBrewClient {
                 return store.status(
                     deliveryOptions.maxQueueEvents(),
                     deliveryOptions.maxQueueBytes(),
-                    !persistenceRecovered
+                    state == State.RECOVERY_REQUIRED
                 );
             }
         }
@@ -474,7 +472,7 @@ public final class LogBrewClient {
                 store.purge();
                 events.clear();
                 pendingEventBytes = 0L;
-                persistenceRecovered = true;
+                state = State.OPEN;
                 status = store.status(
                     deliveryOptions.maxQueueEvents(),
                     deliveryOptions.maxQueueBytes(),
@@ -804,7 +802,7 @@ public final class LogBrewClient {
                     pendingEventBytes += event.serializedBytes;
                 }
                 loadSavedClientReport(store.loadClientReport());
-                persistenceRecovered = true;
+                state = State.OPEN;
                 status = snapshot.status(false);
                 recoveredEvents = events.size();
             }
@@ -938,15 +936,15 @@ public final class LogBrewClient {
             try {
                 List<QueuedEvent> snapshot;
                 synchronized (stateLock) {
-                    if (closed && shutdown) {
+                    if (state == State.CLOSED && shutdown) {
                         return emptyResponse();
                     }
-                    if (closed) {
+                    if (state == State.CLOSED) {
                         throw new SdkException("shutdown_error", "client is already shut down");
                     }
                     ensurePersistenceRecovered();
                     if (shutdown) {
-                        closing = true;
+                        state = State.CLOSING;
                     }
                     if (session == null) {
                         deliveryProtectedThrough = events.peekLast();
@@ -961,8 +959,7 @@ public final class LogBrewClient {
                     TransportResponse response = flushSnapshot(transport, snapshot, observer, maxAttempts);
                     if (shutdown) {
                         synchronized (stateLock) {
-                            closing = false;
-                            closed = true;
+                            state = State.CLOSED;
                         }
                     }
                     shutdownCompleted = true;
@@ -972,7 +969,7 @@ public final class LogBrewClient {
                         synchronized (stateLock) {
                             saveClientReport(true);
                             if (!shutdownCompleted) {
-                                closing = false;
+                                state = State.OPEN;
                             }
                         }
                     }
@@ -1168,16 +1165,16 @@ public final class LogBrewClient {
     }
 
     private void ensureNotClosedOrClosing() {
-        if (closed) {
+        if (state == State.CLOSED) {
             throw new SdkException("shutdown_error", "client is already shut down");
         }
-        if (closing) {
+        if (state == State.CLOSING) {
             throw new SdkException("shutdown_error", "client is shutting down");
         }
     }
 
     private void ensurePersistenceRecovered() {
-        if (!persistenceRecovered) {
+        if (state == State.RECOVERY_REQUIRED) {
             throw new SdkException(
                 "persistence_recovery_required",
                 "recover or purge persistence before capture or delivery"
@@ -1284,6 +1281,14 @@ public final class LogBrewClient {
         public long serializedBytes() {
             return serializedBytes;
         }
+    }
+
+    /** Recovery precedes OPEN; CLOSING returns to OPEN on a failed shutdown or ends in CLOSED. */
+    private enum State {
+        RECOVERY_REQUIRED,
+        OPEN,
+        CLOSING,
+        CLOSED
     }
 
     private static final class QueuedEvent {

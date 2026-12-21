@@ -71,7 +71,7 @@ func TestHTTPHandlerIssueCarriesItsRequestUserAndBreadcrumbs(t *testing.T) {
 	}
 	for _, path := range []string{"/signed-in", "/anonymous"} {
 		assertHTTPTestPanic(t, panicValue, func() {
-			handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
+			handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), http.MethodGet, path, nil))
 		})
 	}
 

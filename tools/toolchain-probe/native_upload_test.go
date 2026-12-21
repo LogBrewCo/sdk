@@ -41,7 +41,7 @@ func newUploadFixture(t *testing.T) uploadFixture {
 	writeArtifacts(t, filepath.Join(root, "artifacts"), files)
 	tree := sha256.New()
 	for _, name := range []string{"symbols/lib/a.so", "symbols/lib/b.so"} {
-		fmt.Fprintf(tree, "%s\x00%s\x00%d\x00", name, digestText(files[name]), len(files[name]))
+		_, _ = fmt.Fprintf(tree, "%s\x00%s\x00%d\x00", name, digestText(files[name]), len(files[name]))
 	}
 	ready := map[string]any{"status": "ready"}
 	document := map[string]any{

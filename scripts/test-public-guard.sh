@@ -129,6 +129,8 @@ expect_commit "unlisted Markdown file" 1 "markdown: docs/notes.md" "" docs/notes
 expect_commit "Markdown with another extension" 1 "markdown: notes.markdown" "" notes.markdown "public"
 expect_commit "package README stays allowed" 0 "clean" "" pkg/README.md "public"
 expect_commit "changelog stays allowed" 0 "clean" "" CHANGELOG.md "public"
+expect_commit "root skill.md stays allowed" 0 "clean" "" skill.md "public"
+expect_commit "nested skill.md stays blocked" 1 "markdown: docs/skill.md" "" docs/skill.md "public"
 expect_commit "published skill file stays allowed" 0 "clean" "" plugins/app/skills/use/references/cli.md "public"
 expect_commit "bundled package skill file stays allowed" 0 "clean" "" js/app/.agents/skills/use/SKILL.md "public"
 expect_commit "bundled package skill reference stays allowed" 0 "clean" "" python/pkg/src/pkg/.agents/skills/use/references/cli.md "public"

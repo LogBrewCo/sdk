@@ -1832,25 +1832,29 @@ std::string LogBrewClient::preview_json() const {
 }
 
 TransportResponse LogBrewClient::flush(Transport &transport) {
-  if (closed_) {
-    throw SdkException("shutdown_error", "client is already shut down");
-  }
+  require_open();
   return flush_internal(transport);
 }
 
 TransportResponse LogBrewClient::shutdown(Transport &transport) {
-  if (closed_) {
-    throw SdkException("shutdown_error", "client is already shut down");
-  }
+  require_open();
   TransportResponse response = flush_internal(transport);
-  closed_ = true;
+  phase_ = Phase::closed;
   return response;
 }
 
-void LogBrewClient::add_breadcrumb(IssueBreadcrumb breadcrumb) {
-  if (closed_) {
-    throw SdkException("shutdown_error", "client is already shut down");
+void LogBrewClient::require_open() const {
+  switch (phase_) {
+  case Phase::open:
+    return;
+  case Phase::closed:
+    break;
   }
+  throw SdkException("shutdown_error", "client is already shut down");
+}
+
+void LogBrewClient::add_breadcrumb(IssueBreadcrumb breadcrumb) {
+  require_open();
   static_cast<void>(issue_breadcrumb_json(breadcrumb));
   if (breadcrumbs_.size() == max_breadcrumbs) {
     breadcrumbs_.erase(breadcrumbs_.begin());
@@ -2092,9 +2096,7 @@ std::string LogBrewClient::event_json(const Event &event) {
 void LogBrewClient::push_event(std::string type, std::string id, std::string timestamp, std::string attributes_json,
                                const std::optional<TelemetryContext> &event_context,
                                const SpanAttributes *signal_span) {
-  if (closed_) {
-    throw SdkException("shutdown_error", "client is already shut down");
-  }
+  require_open();
   require_non_empty("id", id);
   require_timestamp(timestamp);
   const auto context = effective_telemetry_context(base_context_, event_context, signal_span);

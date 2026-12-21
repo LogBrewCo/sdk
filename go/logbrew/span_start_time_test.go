@@ -41,8 +41,12 @@ func TestA173MsRequestTraceLasts173MsAndItsSpansSortInRunOrder(t *testing.T) {
 		if requestErr != nil {
 			t.Fatal(requestErr)
 		}
-		if _, roundTripErr := transport.RoundTrip(outgoing); roundTripErr != nil {
+		resp, roundTripErr := transport.RoundTrip(outgoing)
+		if roundTripErr != nil {
 			t.Fatal(roundTripErr)
+		}
+		if resp != nil && resp.Body != nil {
+			_ = resp.Body.Close()
 		}
 		if _, queryErr := DatabaseOperationWithLogBrewSpan(r.Context(), client, "orders.recent", func(context.Context) (struct{}, error) {
 			clock.advance(79 * time.Millisecond)
@@ -54,7 +58,7 @@ func TestA173MsRequestTraceLasts173MsAndItsSpansSortInRunOrder(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}), HTTPHandlerConfig{Client: client, RouteTemplate: "/orders/:id", Now: clock.Now})
 
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/orders/42", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/orders/42", nil))
 
 	spans := previewSpanWindows(t, client)
 	want := []spanTestWindow{

@@ -3,11 +3,12 @@
   "private": true,
   "dependencies": {
     "react": "19.3.1",
-    "react-native": "0.88.1"
+    "react-native": "0.89.0"
   },
   "devDependencies": {
-    "@react-native-community/cli": "21.1.1",
-    "@react-native/metro-config": "0.88.1",
+    "@react-native-community/cli": "21.1.2",
+    "@react-native/community-cli-plugin": "0.89.0",
+    "@react-native/metro-config": "0.89.0",
     "typescript": "7.0.2"
   }
 }

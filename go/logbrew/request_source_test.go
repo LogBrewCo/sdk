@@ -1,6 +1,7 @@
 package logbrew_test
 
 import (
+	"context"
 	"encoding/json"
 	"maps"
 	"net/http"
@@ -26,7 +27,7 @@ func TestHTTPHandlerTagsRequestEventsWithTheVisitSourceOnly(t *testing.T) {
 		{"/signup?utm_source=" + long, "http://example.com/pricing"},
 		{"/signup", "https://" + long + ".example.org/"},
 	} {
-		request := httptest.NewRequest(http.MethodGet, visit[0], nil)
+		request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, visit[0], nil)
 		request.Header.Set("Referer", visit[1])
 		handler.ServeHTTP(httptest.NewRecorder(), request)
 	}

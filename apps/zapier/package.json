@@ -19,17 +19,17 @@
     "validate": "DISABLE_ZAPIER_ANALYTICS=1 zapier-platform validate --skip-build --without-style"
   },
   "dependencies": {
-    "zapier-platform-core": "19.3.0"
+    "zapier-platform-core": "19.4.0"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/node-fetch": "2.6.13",
     "typescript": "7.0.2",
-    "zapier-platform-cli": "19.3.0"
+    "zapier-platform-cli": "19.4.0"
   },
   "patchedDependencies": {
-    "zapier-platform-core@19.3.0": "patches/zapier-platform-core@19.3.0.patch"
+    "zapier-platform-core@19.4.0": "patches/zapier-platform-core@19.4.0.patch"
   },
   "overrides": {
     "yeoman-environment": "6.3.0",
@@ -39,6 +39,7 @@
     "glob@13": "14.0.6",
     "minimatch@9": "11.0.10",
     "minimatch@10": "11.0.10",
+    "semver@7": "7.8.6",
     "tar": "7.5.24"
   }
 }

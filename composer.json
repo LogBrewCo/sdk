@@ -10,6 +10,12 @@
     "psr-3"
   ],
   "homepage": "https://logbrew.co",
+  "authors": [
+    {
+      "name": "LogBrew",
+      "homepage": "https://logbrew.co"
+    }
+  ],
   "readme": "php/logbrew-php/README.md",
   "support": {
     "docs": "https://docs.logbrew.co",

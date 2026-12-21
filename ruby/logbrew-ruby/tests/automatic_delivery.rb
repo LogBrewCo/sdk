@@ -429,6 +429,54 @@ terminal_shutdown_client.recover_automatic_delivery
 terminal_shutdown_client.shutdown
 automatic_tests += 1
 
+transport = AutomaticScriptedTransport.new([401])
+lifecycle_client = automatic_client(transport: transport, flush_threshold: 1, flush_interval: 60, retry_max_delay: 60)
+automatic_log(lifecycle_client, "evt_lifecycle")
+wait_for_automatic("401 did not pause") { lifecycle_client.delivery_health.state == "paused" }
+paused_health = lifecycle_client.delivery_health
+assert(paused_health.pause_reason == "authentication", "pause reason changed")
+assert(paused_health.retry_delay_ms.positive?, "a pause must report its probe delay")
+2.times { lifecycle_client.stop_automatic_delivery }
+stopped_health = lifecycle_client.delivery_health
+assert(
+  [stopped_health.state, stopped_health.pause_reason, stopped_health.retry_delay_ms, stopped_health.last_outcome] ==
+    ["stopped", "authentication", 0, "stopped"],
+  "stopping a paused delivery must keep its reason and drop its probe"
+)
+assert(lifecycle_client.flush.status_code == 202, "manual flush after stop must deliver queued work")
+assert(lifecycle_client.delivery_health.state == "stopped", "manual flush must not restart stopped delivery")
+assert(lifecycle_client.shutdown.status_code == 204, "shutdown after the manual flush has nothing left")
+expect_sdk_error("shutdown_error", "already shutting down") { lifecycle_client.shutdown }
+lifecycle_client.stop_automatic_delivery
+closed_health = lifecycle_client.delivery_health
+assert(
+  [closed_health.state, closed_health.pause_reason, closed_health.retry_delay_ms, closed_health.last_outcome] ==
+    ["closed", nil, 0, "empty"],
+
+  "closed delivery must stay closed and clear the pause"
+)
+assert(transport.sent_bodies.length == 2, "stop and repeated shutdown must not send again")
+automatic_tests += 1
+
+transport = AutomaticScriptedTransport.new([503])
+purged_retry_client = automatic_client(
+  transport: transport,
+  flush_threshold: 1,
+  flush_interval: 60,
+  retry_base_delay: 30,
+  retry_max_delay: 60
+)
+automatic_log(purged_retry_client, "evt_purged_retry")
+wait_for_automatic("503 did not start a retry wait") { purged_retry_client.delivery_health.state == "retrying" }
+assert(purged_retry_client.purge_pending_events == 1, "purge must discard the retried event")
+assert(purged_retry_client.delivery_health.state == "idle", "a purged retry wait must end")
+automatic_log(purged_retry_client, "evt_after_purge")
+wait_for_automatic("capture after a purged retry wait was not delivered") { transport.sent_bodies.length == 2 }
+assert(automatic_ids(transport.sent_bodies.fetch(1)) == ["evt_after_purge"], "purged retry wait resent old work")
+purged_retry_client.shutdown
+automatic_tests += 1
+
+
 if Process.respond_to?(:fork)
   transport = AutomaticScriptedTransport.new
   fork_client = automatic_client(transport: transport, flush_interval: 60, flush_threshold: 2)
