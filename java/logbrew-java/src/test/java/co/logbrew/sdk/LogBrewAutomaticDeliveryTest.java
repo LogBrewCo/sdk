@@ -110,6 +110,7 @@ public final class LogBrewAutomaticDeliveryTest {
         assertEquals(DeliveryHealth.Outcome.ACCEPTED, health.lastOutcome(), "accepted outcome");
         assertEquals(20L, health.acceptedEvents(), "accepted event count");
         assertEquals(0, health.queuedEvents(), "drained queue");
+        assertEquals(0L, health.scheduledDelayMillis(), "fired wake clears its delay");
         client.shutdown();
         testsRun++;
     }
@@ -901,6 +902,7 @@ public final class LogBrewAutomaticDeliveryTest {
         TransportResponse flushed = client.flush(explicit);
         assertEquals(1, flushed.acceptedEvents(), "explicit flush accepted events");
         assertTrue(staleFlushWake.cancelled(), "explicit flush cancels stale wake");
+        assertEquals(0L, client.deliveryHealth().scheduledDelayMillis(), "explicit flush clears the stale wake delay");
         staleFlushWake.runEvenIfCancelled();
         assertEquals(0, owned.sentBodies().size(), "stale wake does not use owned transport");
         assertEquals(1, explicit.sentBodies().size(), "explicit flush transport used once");

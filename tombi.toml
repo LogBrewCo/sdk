@@ -1,0 +1,3 @@
+[lint.rules]
+# Python setuptools src-layout requires package-dir = {"" = "src"} in pyproject.toml.
+key-empty = "off"

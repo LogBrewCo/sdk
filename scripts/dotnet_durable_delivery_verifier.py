@@ -461,6 +461,22 @@ def inspect_recovery_storage(parent_directory: Path) -> str:
     return f"recovery-storage-{kind}-{event_count_label}" if kind else "invalid"
 
 
+def _snapshot_admission_entries(
+    witness_directory: Path,
+) -> tuple[dict[str, Path], dict[str, int]]:
+    entries: dict[str, Path] = {}
+    inodes: dict[str, int] = {}
+    with os.scandir(witness_directory) as directory_entries:
+        for entry in directory_entries:
+            entries[entry.name] = witness_directory / entry.name
+            if os.name != "nt":
+                # Reading entry.inode() on Windows stats the file and can contend with rename.
+                inode = entry.inode()
+                if inode:
+                    inodes[entry.name] = inode
+    return entries, inodes
+
+
 def inspect_admission_witness(
     witness_directory: Path,
     request_path: Path,
@@ -472,7 +488,7 @@ def inspect_admission_witness(
     try:
         if not witness_directory.is_dir():
             return AdmissionOutcome.RUNTIME_VALIDATION_TIMEOUT, None, False
-        entries = {path.name: path for path in witness_directory.iterdir()}
+        entries, entry_inodes = _snapshot_admission_entries(witness_directory)
     except OSError:
         return AdmissionOutcome.WITNESS_INVALID_INVENTORY, None, False
 
@@ -503,6 +519,7 @@ def inspect_admission_witness(
     first_missing: AdmissionOutcome | None = None
     last_stage: str | None = None
     committed_stages = 0
+    committed_names: list[str] = []
     for stage, missing_outcome in APP_WITNESS_STAGES:
         path = entries.get(stage)
         if path is None:
@@ -513,9 +530,44 @@ def inspect_admission_witness(
             return AdmissionOutcome.WITNESS_INVALID_COMMITTED, None, False
         last_stage = stage
         committed_stages += 1
+        committed_names.append(stage)
+
+    if preflight_passed is not None:
+        if committed_stages < 1 or not _is_valid_committed_witness(preflight_passed):
+            return AdmissionOutcome.WITNESS_INVALID_COMMITTED, None, False
+        committed_names.append(LINUX_PREFLIGHT_PASSED_STAGE)
+        if committed_stages == 1:
+            last_stage = LINUX_PREFLIGHT_PASSED_STAGE
+
+    if preflight_failures:
+        failure_stage = preflight_failures[0]
+        if (
+            committed_stages != 1
+            or first_missing != AdmissionOutcome.DURABLE_CLIENT_CREATION_TIMEOUT
+            or not _is_valid_committed_witness(entries[failure_stage])
+        ):
+            return AdmissionOutcome.WITNESS_INVALID_COMMITTED, None, False
+        committed_names.append(failure_stage)
+
+    if creation_failures:
+        failure_stage = creation_failures[0]
+        if (
+            committed_stages != 1
+            or first_missing != AdmissionOutcome.DURABLE_CLIENT_CREATION_TIMEOUT
+            or not _is_valid_committed_witness(entries[failure_stage])
+        ):
+            return AdmissionOutcome.WITNESS_INVALID_COMMITTED, None, False
+        committed_names.append(failure_stage)
+
+    committed_markers = len(committed_names)
+    terminal_committed = (
+        first_missing is None
+        or bool(preflight_failures)
+        or bool(creation_failures)
+    )
 
     temporary = entries.get(WITNESS_TEMPORARY_NAME)
-    if committed_stages < _minimum_committed_stages:
+    if committed_markers < _minimum_committed_stages:
         return _resnapshot_expected_publication(
             witness_directory,
             request_path,
@@ -525,52 +577,31 @@ def inspect_admission_witness(
             allow_new_deadline=False,
         )
 
-    if preflight_failures:
-        if temporary is not None:
-            return AdmissionOutcome.WITNESS_INVALID_PUBLICATION, None, False
-        failure_stage = preflight_failures[0]
-        if (
-            committed_stages != 1
-            or first_missing != AdmissionOutcome.DURABLE_CLIENT_CREATION_TIMEOUT
-            or not _is_valid_committed_witness(entries[failure_stage])
-        ):
-            return AdmissionOutcome.WITNESS_INVALID_COMMITTED, None, False
-        return LINUX_PREFLIGHT_FAILURE_STAGES[failure_stage], last_stage, False
-
-    if preflight_passed is not None:
-        if committed_stages < 1 or not _is_valid_committed_witness(preflight_passed):
-            return AdmissionOutcome.WITNESS_INVALID_COMMITTED, None, False
-        if committed_stages == 1:
-            last_stage = LINUX_PREFLIGHT_PASSED_STAGE
-
-    if creation_failures:
-        if temporary is not None:
-            return AdmissionOutcome.WITNESS_INVALID_PUBLICATION, None, False
-        failure_stage = creation_failures[0]
-        if (
-            committed_stages != 1
-            or first_missing != AdmissionOutcome.DURABLE_CLIENT_CREATION_TIMEOUT
-            or not _is_valid_committed_witness(entries[failure_stage])
-        ):
-            return AdmissionOutcome.WITNESS_INVALID_COMMITTED, None, False
-        return CREATION_FAILURE_STAGES[failure_stage], last_stage, False
-
     if temporary is not None:
         temporary_validity = _temporary_witness_validity(temporary)
         if temporary_validity is None:
             if not _publication_retry_allowed:
                 return AdmissionOutcome.WITNESS_INVALID_PUBLICATION, None, False
+            temporary_inode = entry_inodes.get(WITNESS_TEMPORARY_NAME)
+            published_in_snapshot = temporary_inode is not None and any(
+                entry_inodes.get(name) == temporary_inode for name in committed_names
+            )
+            expected_committed = (
+                committed_markers
+                if terminal_committed or published_in_snapshot
+                else committed_markers + 1
+            )
             return _resnapshot_expected_publication(
                 witness_directory,
                 request_path,
                 None,
-                committed_stages + 1,
+                expected_committed,
                 _publication_deadline,
                 allow_new_deadline=True,
             )
         if not temporary_validity:
             return AdmissionOutcome.WITNESS_INVALID_PUBLICATION, None, False
-        if first_missing is None and _publication_retry_allowed:
+        if terminal_committed and _publication_retry_allowed:
             deadline = _publication_deadline
             if deadline is None:
                 deadline = time.monotonic() + WITNESS_PUBLICATION_DEADLINE_SECONDS
@@ -579,9 +610,19 @@ def inspect_admission_witness(
             return inspect_admission_witness(
                 witness_directory,
                 request_path,
-                _minimum_committed_stages=committed_stages,
+                _minimum_committed_stages=committed_markers,
                 _publication_deadline=deadline,
             )
+
+    if preflight_failures:
+        if temporary is not None:
+            return AdmissionOutcome.WITNESS_INVALID_PUBLICATION, None, False
+        return LINUX_PREFLIGHT_FAILURE_STAGES[preflight_failures[0]], last_stage, False
+
+    if creation_failures:
+        if temporary is not None:
+            return AdmissionOutcome.WITNESS_INVALID_PUBLICATION, None, False
+        return CREATION_FAILURE_STAGES[creation_failures[0]], last_stage, False
 
     if first_missing is not None:
         return first_missing, last_stage, temporary is not None
@@ -639,6 +680,12 @@ def run_until_ready_and_kill(
                 if readiness in TERMINAL_ADMISSION_OUTCOMES:
                     return readiness
                 if process.poll() is not None:
+                    readiness, last_stage, temporary_pending = inspect_admission_witness(
+                        marker_path,
+                        request_path,
+                    )
+                    if readiness in TERMINAL_ADMISSION_OUTCOMES:
+                        return readiness
                     return (
                         AdmissionOutcome.WITNESS_INVALID_PUBLICATION
                         if temporary_pending

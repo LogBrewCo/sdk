@@ -6,14 +6,13 @@ import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 
 /**
- * @import { ChildProcess } from "node:child_process"
  * @typedef {(method: string, params: Readonly<Record<string, unknown>>, sessionId?: string) => Promise<unknown>} Send
  * @typedef {(method: string, sessionId: string) => Promise<unknown>} WaitFor
  * @typedef {{ readonly close: () => Promise<void>, readonly send: Send, readonly waitFor: WaitFor }} Chrome
  * @typedef {(message: unknown) => void} Listener
  * @typedef {{ readonly reject: (error: Readonly<Error>) => void, readonly resolve: (result: unknown) => void }} Waiter
  * @typedef {{ readonly code: number | undefined, readonly signal: NodeJS.Signals | undefined }} ExitStatus
- * @typedef {{ readonly exitDrainMs?: number, readonly exited?: Promise<ExitStatus>, readonly timeoutMs?: number }} ReadDebuggerUrlOptions
+ * @typedef {{ readonly exitDrainMs?: number, readonly exited?: Readonly<Promise<ExitStatus>>, readonly timeoutMs?: number }} ReadDebuggerUrlOptions
  * @typedef {{
  *   readonly off: ((event: "data", listener: (chunk: unknown) => void) => unknown) & ((event: "end", listener: () => void) => unknown) & ((event: "error", listener: (error: unknown) => void) => unknown),
  *   readonly on: ((event: "data", listener: (chunk: unknown) => void) => unknown) & ((event: "end", listener: () => void) => unknown) & ((event: "error", listener: (error: unknown) => void) => unknown),
@@ -162,15 +161,15 @@ async function readDebuggerUrl(stderr, options = {}) {
   const buffer = createLineBuffer();
   /** @type {PromiseWithResolvers<string>} */
   const result = Promise.withResolvers();
-  /** @type {{ detach: () => void, drain: ReturnType<typeof setTimeout> | undefined, ended: boolean, exit: ExitStatus | undefined, launch: ReturnType<typeof setTimeout> | undefined, settled: boolean }} */
-  const state = { detach() {}, drain: undefined, ended: false, exit: undefined, launch: undefined, settled: false };
+  /** @type {{ detach: (() => void) | undefined, drain: ReturnType<typeof setTimeout> | undefined, ended: boolean, exit: ExitStatus | undefined, launch: ReturnType<typeof setTimeout> | undefined, settled: boolean }} */
+  const state = { detach: undefined, drain: undefined, ended: false, exit: undefined, launch: undefined, settled: false };
   /** @param {() => void} action */
   function finish(action) {
     if (!state.settled) {
       state.settled = true;
       clearTimeout(state.launch);
       clearTimeout(state.drain);
-      state.detach();
+      state.detach?.();
       action();
     }
   }
@@ -223,8 +222,13 @@ async function readDebuggerUrl(stderr, options = {}) {
       result.reject(formatFailure(`Chrome did not open DevTools within ${String(timeoutMs)} ms.`, buffer.tail()));
     });
   }, timeoutMs);
-  if (exited !== undefined) {
-    void exited.then((status) => {
+  /** @returns {Promise<void>} */
+  async function watchExit() {
+    if (exited === undefined) {
+      return;
+    }
+    try {
+      const status = await exited;
       if (!state.settled) {
         state.exit = status;
         if (state.ended) {
@@ -233,7 +237,12 @@ async function readDebuggerUrl(stderr, options = {}) {
           state.drain = setTimeout(rejectExit, exitDrainMs);
         }
       }
-    }, onError);
+    } catch (error) {
+      onError(error);
+    }
+  }
+  if (exited !== undefined) {
+    void watchExit();
   }
   if (stderr.readableEnded === true) {
     onEnd();
@@ -335,7 +344,7 @@ async function connect(url) {
 }
 
 /**
- * @param {Readonly<ChildProcess>} child
+ * @param {{ readonly exitCode: number | null, readonly pid?: number | undefined, readonly signalCode: NodeJS.Signals | null }} child
  * @param {string} profile
  * @returns {() => void}
  */

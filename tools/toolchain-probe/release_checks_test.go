@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"crypto/sha1"
 	"crypto/sha512"
 	"encoding/base64"
@@ -327,7 +328,7 @@ func TestPyResolveStrict(t *testing.T) {
 
 func git(t *testing.T, directory string, arguments ...string) {
 	t.Helper()
-	command := exec.Command("git", append([]string{"-C", directory, "-c", "user.name=a", "-c", "user.email=a@b"},
+	command := exec.CommandContext(context.Background(), "git", append([]string{"-C", directory, "-c", "user.name=a", "-c", "user.email=a@b"},
 		arguments...)...)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v %s", arguments, err, output)
@@ -364,9 +365,9 @@ func TestReleaseNotes(t *testing.T) {
 	}
 	writeTestFile(t, filepath.Join(directory, "go", "c"), "c")
 	git(t, directory, "add", "-A")
-	tree, _ := exec.Command("git", "-C", directory, "write-tree").Output()
-	parent, _ := exec.Command("git", "-C", directory, "rev-parse", "HEAD").Output()
-	object := exec.Command("git", "-C", directory, "hash-object", "-t", "commit", "-w", "--stdin")
+	tree, _ := exec.CommandContext(context.Background(), "git", "-C", directory, "write-tree").Output()
+	parent, _ := exec.CommandContext(context.Background(), "git", "-C", directory, "rev-parse", "HEAD").Output()
+	object := exec.CommandContext(context.Background(), "git", "-C", directory, "hash-object", "-t", "commit", "-w", "--stdin")
 	object.Stdin = strings.NewReader("tree " + string(tree) + "parent " + string(parent) +
 		"author a <a@b> 0 +0000\ncommitter a <a@b> 0 +0000\n\nfeat: \xff\n")
 	sha, err := object.Output()

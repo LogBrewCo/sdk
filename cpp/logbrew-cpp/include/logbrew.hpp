@@ -614,7 +614,10 @@ private:
     std::string attributes_json;
   };
 
+  enum class Phase : unsigned char { open, closed };
+
   [[nodiscard]] static std::string event_json(const Event &event);
+  void require_open() const;
   void push_event(std::string type, std::string id, std::string timestamp, std::string attributes_json,
                   const std::optional<TelemetryContext> &event_context, const SpanAttributes *signal_span = nullptr);
   [[nodiscard]] TransportResponse flush_internal(Transport &transport);
@@ -623,7 +626,7 @@ private:
   std::string sdk_name_;
   std::string sdk_version_;
   std::size_t max_retries_;
-  bool closed_ = false;
+  Phase phase_ = Phase::open;
   std::size_t max_queue_events_;
   std::size_t max_queue_bytes_;
   std::function<void(const EventDrop &)> on_event_dropped_;

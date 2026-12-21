@@ -2,6 +2,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests.test_dotnet_durable_delivery_workflow_gates import (
     APP_WITNESS_STAGES,
@@ -105,6 +106,70 @@ class DotnetDurableLinuxPreflightTests(unittest.TestCase):
                 verifier.inspect_admission_readiness(lookalike, request).value,
                 "admission witness invalid: inventory",
             )
+
+    def test_preflight_and_creation_failure_atomic_publications_count_as_progress(self) -> None:
+        self.assertTrue(VERIFIER.is_file(), "durability verifier helper is missing")
+        verifier = load_verifier()
+        original_open = Path.open
+
+        cases = (
+            (
+                "preflight-passed",
+                APP_WITNESS_STAGES[:1],
+                LINUX_PREFLIGHT_PASSED,
+                (
+                    verifier.AdmissionOutcome.DURABLE_CLIENT_CREATION_TIMEOUT,
+                    LINUX_PREFLIGHT_PASSED,
+                    False,
+                ),
+            ),
+            (
+                "preflight-failed",
+                APP_WITNESS_STAGES[:1],
+                LINUX_PREFLIGHT_FAILURE_CASES[0][0],
+                (
+                    verifier.LINUX_PREFLIGHT_FAILURE_STAGES[LINUX_PREFLIGHT_FAILURE_CASES[0][0]],
+                    APP_WITNESS_STAGES[0],
+                    False,
+                ),
+            ),
+            (
+                "creation-failed-after-preflight",
+                (APP_WITNESS_STAGES[0], LINUX_PREFLIGHT_PASSED),
+                CREATION_FAILURE_CASES[2][0],
+                (
+                    verifier.CREATION_FAILURE_STAGES[CREATION_FAILURE_CASES[2][0]],
+                    LINUX_PREFLIGHT_PASSED,
+                    False,
+                ),
+            ),
+        )
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            request = root / "request"
+            for name, initial_stages, published_stage, expected in cases:
+                with self.subTest(case=name):
+                    witness = root / name
+                    write_test_witness(witness, initial_stages)
+                    temporary = witness / verifier.WITNESS_TEMPORARY_NAME
+                    temporary.write_bytes(verifier.WITNESS_VALUE)
+
+                    def publish_before_open(
+                        path: Path,
+                        *args,
+                        _temporary: Path = temporary,
+                        _target: Path = witness / published_stage,
+                        **kwargs,
+                    ):
+                        if path == _temporary and path.exists():
+                            path.replace(_target)
+                        return original_open(path, *args, **kwargs)
+
+                    with mock.patch.object(Path, "open", new=publish_before_open):
+                        self.assertEqual(
+                            verifier.inspect_admission_witness(witness, request),
+                            expected,
+                        )
 
     def test_installed_child_preflight_is_linux_only_separate_and_redacted(self) -> None:
         smoke = SMOKE.read_text(encoding="utf-8")

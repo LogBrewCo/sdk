@@ -100,6 +100,9 @@ repositories {
     maven {
         url = uri('$tmp_dir/maven')
     }
+    maven {
+        url = uri('https://maven-central.storage-download.googleapis.com/maven2')
+    }
     mavenCentral()
 }
 
@@ -553,13 +556,13 @@ run_gradle() {
 }
 
 run_gradle dependencies --configuration runtimeClasspath > "$tmp_dir/gradle-deps.txt"
+run_gradle compileJava
 grep -q "co.logbrew:logbrew-sdk:$java_version" "$tmp_dir/gradle-deps.txt"
 grep -q "org.springframework.boot:spring-boot-starter:$spring_boot_version" "$tmp_dir/gradle-deps.txt"
 grep -q "org.springframework.boot:spring-boot-starter-web:$spring_boot_version" "$tmp_dir/gradle-deps.txt"
 grep -q "org.springframework.kafka:spring-kafka:$spring_kafka_version" "$tmp_dir/gradle-deps.txt"
 grep -q 'ch.qos.logback:logback-classic' "$tmp_dir/gradle-deps.txt"
 
-run_gradle compileJava
 if run_gradle run > "$tmp_dir/spring-boot.stdout.json" 2> "$tmp_dir/spring-boot.stderr.json"; then
   :
 else

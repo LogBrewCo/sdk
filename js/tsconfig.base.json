@@ -39,7 +39,7 @@
       "@logbrew/prisma": ["./logbrew-prisma/index.d.ts"],
       "@logbrew/sdk": ["./logbrew-js/index.d.ts"],
       "@logbrew/svelte": ["./logbrew-svelte/index.d.ts"],
-      "@logbrew/vue": ["./logbrew-vue/index.d.ts"],
+      "@logbrew/vue": ["./logbrew-vue/npm.d.ts"],
       "@nuxt/kit": ["./logbrew-nuxt/nuxt-shims.d.ts"]
     },
     "skipLibCheck": false,

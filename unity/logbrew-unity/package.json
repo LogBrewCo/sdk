@@ -5,13 +5,18 @@
   "description": "Unity SDK for building, validating, previewing, and flushing LogBrew event batches.",
   "unity": "2021.3",
   "license": "MIT",
+  "homepage": "https://logbrew.co",
   "documentationUrl": "https://docs.logbrew.co",
   "author": {
-    "name": "LogBrew"
+    "name": "LogBrew",
+    "url": "https://logbrew.co"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
   },
   "keywords": [
     "logbrew",

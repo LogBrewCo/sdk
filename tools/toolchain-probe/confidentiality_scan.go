@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	_ "embed"
 	"errors"
 	"io"
@@ -161,7 +162,7 @@ func confidentialityFailures(root string, rules []allowRule) []string {
 	var failures []string
 	for _, planning := range planningPaths {
 		if _, err := os.Stat(filepath.Join(root, planning)); err == nil &&
-			exec.Command("git", "-C", root, "check-ignore", "--quiet", "--", planning).Run() != nil {
+			exec.CommandContext(context.Background(), "git", "-C", root, "check-ignore", "--quiet", "--", planning).Run() != nil {
 			failures = append(failures, "./"+planning+": forbidden public planning file; keep assistant-local "+
 				"plans and task state out of public SDK repos")
 		}
@@ -257,7 +258,7 @@ func (rule allowRule) termsMatch(terms []string) bool {
 // Git checkout, in Python path order (directory by directory).
 func scannedFiles(root string) []string {
 	var files []string
-	if listing, err := exec.Command("git", "-C", root, "ls-files", "--cached", "--others", "--exclude-standard",
+	if listing, err := exec.CommandContext(context.Background(), "git", "-C", root, "ls-files", "--cached", "--others", "--exclude-standard",
 		"-z").Output(); err == nil {
 		for _, relative := range strings.Split(string(listing), "\x00") {
 			if info, statError := os.Stat(filepath.Join(root, relative)); relative != "" && statError == nil &&

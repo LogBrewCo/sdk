@@ -14,21 +14,15 @@ import weakref
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Literal, Protocol
+from enum import Enum
+from typing import Any, Literal, Protocol, TypeAlias
 
 from logbrew_sdk._errors import SdkError
 
 DeliveryLifecycle = Literal["idle", "scheduled", "delivering", "paused", "shutting_down", "closed"]
 DeliveryOutcome = Literal["none", "accepted", "no_work", "retry_scheduled", "paused", "failed"]
-DeliveryPauseReason = Literal[
-    "none",
-    "authentication",
-    "quota",
-    "nonretryable",
-    "storage",
-    "ownership",
-    "internal",
-]
+PauseCause = Literal["authentication", "quota", "nonretryable", "storage", "ownership", "internal"]
+DeliveryPauseReason = Literal["none", PauseCause]
 
 MAX_HEALTH_COUNTER = (1 << 63) - 1
 MAX_RETRY_AFTER_MS = 300_000
@@ -41,7 +35,7 @@ MAX_RETRY_DELAY_SECONDS = 300.0
 BASE_RETRY_DELAY_SECONDS = 1.0
 MAX_PAUSE_PROBE_DELAY_SECONDS = 300.0
 # Storage, ownership, and internal pauses are local faults that a resend cannot fix.
-PROBED_PAUSE_REASONS: frozenset[DeliveryPauseReason] = frozenset({"authentication", "quota", "nonretryable"})
+PROBED_PAUSE_REASONS: frozenset[PauseCause] = frozenset({"authentication", "quota", "nonretryable"})
 MIN_DELIVERY_INTERVAL_SECONDS = 0.01
 # One second matches the OpenTelemetry log processor default, so a lone event becomes readable quickly.
 DEFAULT_DELIVERY_INTERVAL_SECONDS = 1.0
@@ -49,6 +43,39 @@ DEFAULT_DELIVERY_QUEUE_THRESHOLD = 50
 MAX_DELIVERY_INTERVAL_SECONDS = 3600.0
 # Matches the process-error flush bound: enough for one intake round trip, short enough to keep exit prompt.
 EXIT_FLUSH_TIMEOUT_SECONDS = 2.0
+
+
+class Lifecycle(Enum):
+    """Shutdown lifecycle shared by a client and its delivery controller."""
+
+    OPEN = "open"
+    SHUTTING_DOWN = "shutting_down"
+    CLOSED = "closed"
+
+
+@dataclass(frozen=True, slots=True)
+class _Waiting:
+    """No failure is pending; the next send is due at ``due_at`` once one is scheduled."""
+
+    due_at: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _RetryScheduled:
+    """A retryable failure resends the same batch at ``due_at``."""
+
+    due_at: float
+
+
+@dataclass(frozen=True, slots=True)
+class _Paused:
+    """Delivery stopped for ``reason``; only a scheduled probe at ``probe_at`` resends."""
+
+    reason: PauseCause
+    probe_at: float | None = None
+
+
+_Schedule: TypeAlias = _Waiting | _RetryScheduled | _Paused
 
 
 class DeliveryResponse(Protocol):
@@ -112,7 +139,7 @@ class DeliverySendError(SdkError):
 
     retryable: bool
     retry_after_ms: int | None
-    pause_reason: DeliveryPauseReason
+    pause_reason: PauseCause
     rate_limited: bool
 
     def __init__(
@@ -122,7 +149,7 @@ class DeliverySendError(SdkError):
         *,
         retryable: bool,
         retry_after_ms: int | None = None,
-        pause_reason: DeliveryPauseReason = "nonretryable",
+        pause_reason: PauseCause = "nonretryable",
         rate_limited: bool = False,
     ) -> None:
         super().__init__(code=code, message=message)
@@ -152,17 +179,12 @@ class AutomaticDeliveryController:
         self._condition = threading.Condition()
         self._thread: threading.Thread | None = None
         self._restart_after_abort = False
-        self._stop_requested = False
-        self._shutting_down = False
-        self._closed = False
+        self._lifecycle = Lifecycle.OPEN
+        self._schedule: _Schedule = _Waiting()
         self._has_pending = False
-        self._due_at: float | None = None
-        self._retry_due_at: float | None = None
-        self._wake_requested = False
         self._delivery_in_flight = False
         self._wake_coalesced = False
         self._last_outcome: DeliveryOutcome = "none"
-        self._pause_reason: DeliveryPauseReason = "none"
         self._consecutive_failures = 0
         self._delivery_attempts = 0
         self._accepted_events = 0
@@ -179,33 +201,31 @@ class AutomaticDeliveryController:
         if not self._enabled:
             return
         with self._condition:
-            if self._closed or self._shutting_down:
+            if self._lifecycle is not Lifecycle.OPEN:
                 return
             self._has_pending = pending_events > 0
             now = time.monotonic()
-            if self._pause_reason != "none" and self._retry_due_at is None:
+            if isinstance(self._schedule, _Paused) and self._schedule.probe_at is None:
                 self._schedule_pause_probe_locked(now)
             self._ensure_worker_locked(now)
-            if self._pause_reason != "none":
+            schedule = self._schedule
+            if isinstance(schedule, _Paused):
                 self._condition.notify_all()
                 return
             if self._delivery_in_flight:
                 self._wake_coalesced = True
-            if self._retry_due_at is None:
-                if self._due_at is None:
-                    self._due_at = now + self._interval_seconds
+            if isinstance(schedule, _Waiting):
                 if pending_events >= self._queue_threshold:
-                    self._wake_requested = True
-                    self._due_at = now
+                    self._schedule = _Waiting(now)
+                elif schedule.due_at is None:
+                    self._schedule = _Waiting(now + self._interval_seconds)
             self._condition.notify_all()
 
     def queue_changed(self, pending_events: int) -> None:
         with self._condition:
             self._has_pending = pending_events > 0
             if not self._has_pending:
-                self._due_at = None
-                self._retry_due_at = None
-                self._wake_requested = False
+                self._cancel_timers_locked()
                 self._wake_coalesced = False
             self._condition.notify_all()
 
@@ -231,13 +251,12 @@ class AutomaticDeliveryController:
             self._has_pending = pending_events > 0
             self._last_outcome = "accepted" if accepted_events else "no_work"
             if owned:
-                self._pause_reason = "none"
                 self._consecutive_failures = 0
-                self._retry_due_at = None
-                self._wake_requested = self._enabled and self._has_pending
-                self._due_at = time.monotonic() if self._wake_requested else None
-                if self._wake_requested:
-                    self._ensure_worker_locked(time.monotonic())
+                wake = self._enabled and self._has_pending
+                now = time.monotonic()
+                self._schedule = _Waiting(now if wake else None)
+                if wake:
+                    self._ensure_worker_locked(now)
             self._condition.notify_all()
 
     def manual_delivery_failed(self, error: BaseException, *, pending_events: int | None, owned: bool) -> None:
@@ -255,32 +274,29 @@ class AutomaticDeliveryController:
         """Wake the worker and wait at most ``timeout_seconds`` until no event is pending."""
         deadline = time.monotonic() + timeout_seconds
         with self._condition:
-            if not self._enabled or self._closed or self._shutting_down:
+            if not self._enabled or self._lifecycle is not Lifecycle.OPEN:
                 return
             self._ensure_worker_locked(time.monotonic())
-            while (self._has_pending or self._delivery_in_flight) and self._pause_reason == "none":
-                remaining = deadline - time.monotonic()
+            while (self._has_pending or self._delivery_in_flight) and not isinstance(self._schedule, _Paused):
+                now = time.monotonic()
+                remaining = deadline - now
                 if remaining <= 0 or self._thread is None:
                     return
-                if self._retry_due_at is None:
-                    self._wake_requested = True
+                if isinstance(self._schedule, _Waiting):
+                    self._schedule = _Waiting(now)
                 self._condition.notify_all()
                 self._condition.wait(timeout=remaining)
 
     def begin_shutdown(self) -> threading.Thread | None:
         with self._condition:
-            self._shutting_down = True
-            self._stop_requested = True
-            self._wake_requested = False
-            self._due_at = None
-            self._retry_due_at = None
+            self._lifecycle = Lifecycle.SHUTTING_DOWN
+            self._cancel_timers_locked()
             self._condition.notify_all()
             return self._thread
 
     def abort_shutdown(self, pending_events: int) -> None:
         with self._condition:
-            self._shutting_down = False
-            self._stop_requested = False
+            self._lifecycle = Lifecycle.OPEN
             if self._thread is not None and self._thread.is_alive():
                 self._restart_after_abort = True
             else:
@@ -288,7 +304,8 @@ class AutomaticDeliveryController:
             self._has_pending = pending_events > 0
             if self._enabled and self._has_pending and self._sends_automatically_locked():
                 now = time.monotonic()
-                self._due_at = now + self._interval_seconds
+                if isinstance(self._schedule, _Waiting):
+                    self._schedule = _Waiting(now + self._interval_seconds)
                 self._ensure_worker_locked(now)
             self._condition.notify_all()
 
@@ -296,14 +313,11 @@ class AutomaticDeliveryController:
         if self._exit_hook is not None:
             atexit.unregister(self._exit_hook)
         with self._condition:
-            self._closed = True
-            self._shutting_down = False
-            self._stop_requested = True
+            self._lifecycle = Lifecycle.CLOSED
             self._has_pending = False
             self._delivery_in_flight = False
             self._wake_coalesced = False
-            self._due_at = None
-            self._retry_due_at = None
+            self._cancel_timers_locked()
             self._condition.notify_all()
 
     def snapshot(
@@ -315,9 +329,15 @@ class AutomaticDeliveryController:
     ) -> DeliveryHealthSnapshot:
         with self._condition:
             now = time.monotonic()
+            schedule = self._schedule
+            retry_due_at: float | None = None
+            if isinstance(schedule, _RetryScheduled):
+                retry_due_at = schedule.due_at
+            elif isinstance(schedule, _Paused):
+                retry_due_at = schedule.probe_at
             retry_delay_ms = 0
-            if self._retry_due_at is not None:
-                retry_delay_ms = min(MAX_RATE_LIMIT_WAIT_MS, max(0, math.ceil((self._retry_due_at - now) * 1000)))
+            if retry_due_at is not None:
+                retry_delay_ms = min(MAX_RATE_LIMIT_WAIT_MS, max(0, math.ceil((retry_due_at - now) * 1000)))
             return DeliveryHealthSnapshot(
                 lifecycle=self._lifecycle_locked(),
                 automatic_delivery=self._enabled,
@@ -327,7 +347,7 @@ class AutomaticDeliveryController:
                 delivery_in_flight=self._delivery_in_flight,
                 wake_coalesced=self._wake_coalesced,
                 last_outcome=self._last_outcome,
-                pause_reason=self._pause_reason,
+                pause_reason=schedule.reason if isinstance(schedule, _Paused) else "none",
                 consecutive_failures=self._consecutive_failures,
                 retry_delay_ms=retry_delay_ms,
                 delivery_attempts=self._delivery_attempts,
@@ -335,13 +355,12 @@ class AutomaticDeliveryController:
             )
 
     def _ensure_worker_locked(self, now: float) -> None:
-        if not self._enabled or self._closed or self._shutting_down or not self._sends_automatically_locked():
+        if not self._enabled or self._lifecycle is not Lifecycle.OPEN or not self._sends_automatically_locked():
             return
         if self._thread is not None and self._thread.is_alive():
             return
-        self._stop_requested = False
-        if self._due_at is None and self._has_pending:
-            self._due_at = now + self._interval_seconds
+        if self._has_pending and self._schedule == _Waiting():
+            self._schedule = _Waiting(now + self._interval_seconds)
         worker = threading.Thread(
             target=self._worker,
             name="logbrew-automatic-delivery",
@@ -352,11 +371,8 @@ class AutomaticDeliveryController:
         except Exception:
             self._thread = None
             self._last_outcome = "paused"
-            self._pause_reason = "internal"
+            self._schedule = _Paused("internal")
             self._consecutive_failures = _saturating_add(self._consecutive_failures, 1)
-            self._due_at = None
-            self._retry_due_at = None
-            self._wake_requested = False
             self._wake_coalesced = False
         else:
             self._thread = worker
@@ -376,22 +392,20 @@ class AutomaticDeliveryController:
         while True:
             with self._condition:
                 while True:
-                    if self._stop_requested:
+                    if self._lifecycle is not Lifecycle.OPEN:
                         return
-                    if not self._has_pending or not self._sends_automatically_locked():
+                    schedule = self._schedule
+                    due_at = schedule.probe_at if isinstance(schedule, _Paused) else schedule.due_at
+                    if not self._has_pending or (due_at is None and isinstance(schedule, _Paused)):
                         self._condition.wait()
                         continue
-                    due_at = self._retry_due_at if self._retry_due_at is not None else self._due_at
-                    if self._wake_requested and self._retry_due_at is None:
-                        due_at = time.monotonic()
                     if due_at is None:
-                        self._due_at = time.monotonic() + self._interval_seconds
-                        due_at = self._due_at
+                        due_at = time.monotonic() + self._interval_seconds
+                        self._schedule = _Waiting(due_at)
                     remaining = due_at - time.monotonic()
                     if remaining > 0:
                         self._condition.wait(timeout=remaining)
                         continue
-                    self._wake_requested = False
                     self._wake_coalesced = False
                     self._delivery_in_flight = True
                     break
@@ -411,15 +425,11 @@ class AutomaticDeliveryController:
                     self._delivery_in_flight = False
                     self._has_pending = pending_events > 0
                     self._last_outcome = "accepted" if accepted_events else "no_work"
-                    self._pause_reason = "none"
                     self._consecutive_failures = 0
-                    self._retry_due_at = None
                     if self._has_pending:
-                        self._due_at = now if self._wake_coalesced else now + self._interval_seconds
-                        self._wake_requested = self._wake_coalesced
+                        self._schedule = _Waiting(now if self._wake_coalesced else now + self._interval_seconds)
                     else:
-                        self._due_at = None
-                        self._wake_requested = False
+                        self._schedule = _Waiting()
                         self._wake_coalesced = False
                     self._condition.notify_all()
 
@@ -430,35 +440,34 @@ class AutomaticDeliveryController:
                 delay = _rate_limit_delay_seconds(self._consecutive_failures, error.retry_after_ms)
             else:
                 delay = _retry_delay_seconds(self._consecutive_failures, error.retry_after_ms)
-            self._retry_due_at = now + delay
-            self._due_at = self._retry_due_at
+            self._schedule = _RetryScheduled(now + delay)
             self._last_outcome = "retry_scheduled"
-            self._pause_reason = "none"
             return
 
-        self._retry_due_at = None
-        self._due_at = None
-        self._wake_requested = False
         self._wake_coalesced = False
         self._last_outcome = "paused"
-        self._pause_reason = _pause_reason(error)
+        self._schedule = _Paused(_pause_reason(error))
         self._schedule_pause_probe_locked(now)
 
     def _schedule_pause_probe_locked(self, now: float) -> None:
-        if self._enabled and self._pause_reason in PROBED_PAUSE_REASONS:
-            self._retry_due_at = now + _pause_probe_delay_seconds(self._consecutive_failures)
-            self._due_at = self._retry_due_at
+        schedule = self._schedule
+        if self._enabled and isinstance(schedule, _Paused) and schedule.reason in PROBED_PAUSE_REASONS:
+            self._schedule = _Paused(schedule.reason, now + _pause_probe_delay_seconds(self._consecutive_failures))
+
+    def _cancel_timers_locked(self) -> None:
+        schedule = self._schedule
+        self._schedule = _Paused(schedule.reason) if isinstance(schedule, _Paused) else _Waiting()
 
     def _sends_automatically_locked(self) -> bool:
         # A paused delivery sends only its scheduled probe of the same batch.
-        return self._pause_reason == "none" or self._retry_due_at is not None
+        return not isinstance(self._schedule, _Paused) or self._schedule.probe_at is not None
 
     def _lifecycle_locked(self) -> DeliveryLifecycle:
-        if self._closed:
+        if self._lifecycle is Lifecycle.CLOSED:
             return "closed"
-        if self._shutting_down:
+        if self._lifecycle is Lifecycle.SHUTTING_DOWN:
             return "shutting_down"
-        if self._pause_reason != "none":
+        if isinstance(self._schedule, _Paused):
             return "paused"
         if self._delivery_in_flight:
             return "delivering"
@@ -681,7 +690,7 @@ def _bounded_retry_after_ms(value: object) -> int | None:
     return value
 
 
-def _pause_reason(error: BaseException) -> DeliveryPauseReason:
+def _pause_reason(error: BaseException) -> PauseCause:
     if isinstance(error, DeliverySendError):
         return error.pause_reason
     if isinstance(error, SdkError):

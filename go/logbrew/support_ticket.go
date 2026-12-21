@@ -247,6 +247,7 @@ func sanitizeSupportDiagnosticValue(value any, depth int) (any, bool) {
 			}
 		case reflect.Slice, reflect.Array:
 			return sanitizeSupportDiagnosticSlice(reflected, depth), true
+		default:
 		}
 	}
 	return nil, false

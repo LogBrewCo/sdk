@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"io"
 	"os"
 	"os/exec"
@@ -146,7 +147,7 @@ func ciChangedPaths(getenv func(string) string, git func(...string) ([]string, e
 }
 
 func runGit(arguments ...string) ([]string, error) {
-	data, err := exec.Command("git", arguments...).Output()
+	data, err := exec.CommandContext(context.Background(), "git", arguments...).Output()
 	if err != nil {
 		return nil, err
 	}

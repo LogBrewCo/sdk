@@ -49,7 +49,7 @@ if TYPE_CHECKING:
 
     from llama_index.core.instrumentation.events import BaseEvent
 
-LLAMA_INDEX_LOGBREW_SDK_VERSION = "0.1.1"
+LLAMA_INDEX_LOGBREW_SDK_VERSION = "0.1.2"
 
 # A streamed model call ends when its stream does, so its span waits for the end event.
 _STREAMING_LIMIT = 1024
