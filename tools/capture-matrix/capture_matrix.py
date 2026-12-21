@@ -433,7 +433,14 @@ def run_probe(probe: Probe, work: Path, collector: Collector, verbose: bool) -> 
     }
     collector.reset()
     result = subprocess.run(
-        command, cwd=run_dir, env=env, capture_output=True, text=True, timeout=PROBE_TIMEOUT_SECONDS, check=False
+        command,
+        cwd=run_dir,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=PROBE_TIMEOUT_SECONDS,
+        check=False,
     )
     threading.Event().wait(SETTLE_SECONDS)
     if verbose or result.returncode != 0:
@@ -470,7 +477,14 @@ def measure(probe: Probe, probes: dict[str, Probe], work: Path, collector: Colle
 
 def setup_family(family: str, work: Path) -> None:
     script = FAMILIES / f"{family}.sh"
-    result = subprocess.run(["bash", str(script), str(work)], cwd=ROOT, capture_output=True, text=True, check=False)
+    result = subprocess.run(
+        ["bash", str(script), str(work)],
+        cwd=ROOT,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     if result.returncode != 0:
         sys.stderr.write(result.stdout[-4000:] + result.stderr[-4000:])
         raise SystemExit(f"family setup {family} failed with {result.returncode}")
