@@ -5,6 +5,7 @@ import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Flow;
 
 /** Observes body terminal signals without replacing the app's response or body. */
@@ -15,12 +16,14 @@ final class LogBrewHttpBodyTracing {
     }
 
     private final Object monitor = new Object();
+    private final CountDownLatch captureFinished = new CountDownLatch(1);
     private final CompletionHandler handler;
     private boolean bodyStarted;
     private boolean bodyFinished;
     private boolean responseFinished;
     private boolean captured;
     private boolean cancelling;
+    private Thread capturingThread;
     private int statusCode;
     private HttpResponse<?> response;
     private Throwable error;
@@ -40,41 +43,96 @@ final class LogBrewHttpBodyTracing {
     }
 
     void responseComplete(HttpResponse<?> value, Throwable failure) {
-        Completion completion;
+        CaptureStep step;
         synchronized (monitor) {
             response = value;
             responseFinished = true;
-            if (failure != null) {
+            if (failure != null && error == null) {
                 error = cancelling ? new CancellationException() : failure;
             }
-            completion = completion();
+            step = captureStepLocked();
         }
-        capture(completion);
+        finishCapture(step);
     }
 
     private void bodyComplete(Throwable failure) {
-        Completion completion;
+        CaptureStep step;
         synchronized (monitor) {
-            bodyFinished = true;
-            if (failure != null) {
-                error = cancelling ? new CancellationException() : failure;
+            if (!bodyFinished) {
+                bodyFinished = true;
+                if (cancelling) {
+                    error = new CancellationException();
+                } else if (failure != null && error == null) {
+                    error = failure;
+                }
             }
-            completion = completion();
+            step = captureStepLocked();
         }
-        capture(completion);
+        finishCapture(step);
     }
 
-    private Completion completion() {
-        if (captured || !responseFinished || bodyStarted && !bodyFinished && error == null) {
-            return null;
+    private CaptureStep captureStepLocked() {
+        if (captured) {
+            return capturingThread == Thread.currentThread() ? CaptureStep.NONE : CaptureStep.WAIT;
+        }
+        if (!responseFinished || bodyStarted && !bodyFinished && error == null) {
+            return CaptureStep.NONE;
         }
         captured = true;
-        return new Completion(response, statusCode, error, cancelling);
+        capturingThread = Thread.currentThread();
+        return new CaptureStep(new Completion(response, statusCode, error, cancelling), false);
     }
 
-    private void capture(Completion completion) {
-        if (completion != null) {
-            handler.finish(completion.response, completion.statusCode, completion.error, completion.cancelled);
+    private void finishCapture(CaptureStep step) {
+        if (step.completion != null) {
+            try {
+                handler.finish(
+                    step.completion.response,
+                    step.completion.statusCode,
+                    step.completion.error,
+                    step.completion.cancelled
+                );
+            } finally {
+                synchronized (monitor) {
+                    capturingThread = null;
+                }
+                captureFinished.countDown();
+            }
+            return;
+        }
+        if (step.waitForCapture) {
+            awaitCapture();
+        }
+    }
+
+    private void awaitCapture() {
+        boolean interrupted = false;
+        try {
+            while (true) {
+                try {
+                    captureFinished.await();
+                    return;
+                } catch (InterruptedException ignored) {
+                    interrupted = true;
+                }
+            }
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private static final class CaptureStep {
+        private static final CaptureStep NONE = new CaptureStep(null, false);
+        private static final CaptureStep WAIT = new CaptureStep(null, true);
+
+        private final Completion completion;
+        private final boolean waitForCapture;
+
+        private CaptureStep(Completion completion, boolean waitForCapture) {
+            this.completion = completion;
+            this.waitForCapture = waitForCapture;
         }
     }
 
@@ -116,7 +174,9 @@ final class LogBrewHttpBodyTracing {
                     @Override
                     public void cancel() {
                         synchronized (monitor) {
-                            cancelling = true;
+                            if (!bodyFinished) {
+                                cancelling = true;
+                            }
                         }
                         try {
                             subscription.cancel();

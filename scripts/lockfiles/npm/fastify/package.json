@@ -2,7 +2,7 @@
   "name": "fastify",
   "private": true,
   "dependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "fastify": "5.12.9",
     "fastify-plugin": "6.0.1",
     "pino": "10.4.0",
