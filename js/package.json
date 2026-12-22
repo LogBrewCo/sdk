@@ -6,6 +6,7 @@
     "@aws-sdk/client-sqs": "3.1189.0",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
+    "@nuxt/kit": "4.7.1",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
     "@types/better-sqlite3": "9.6.0",
