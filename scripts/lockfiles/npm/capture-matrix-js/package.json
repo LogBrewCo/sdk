@@ -6,10 +6,10 @@
     "@angular/compiler": "22.3.3",
     "@angular/core": "22.3.3",
     "@angular/platform-browser": "22.3.3",
-    "@aws-sdk/client-sqs": "3.1189.0",
-    "@nestjs/common": "12.6.3",
-    "@nestjs/core": "12.6.3",
-    "@nestjs/platform-express": "12.6.3",
+    "@aws-sdk/client-sqs": "3.1190.0",
+    "@nestjs/common": "12.7.0",
+    "@nestjs/core": "12.7.0",
+    "@nestjs/platform-express": "12.7.0",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
     "amqplib": "2.4.4",
@@ -30,7 +30,7 @@
     "react-router": "8.5.4",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
-    "svelte": "5.61.0",
+    "svelte": "5.61.1",
     "vue": "3.5.47"
   },
   "overrides": {
