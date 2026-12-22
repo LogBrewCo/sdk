@@ -6,14 +6,14 @@ import {
   instrumentLogBrewBullMqQueue,
   withLogBrewBullMqProcessor
 } from "@logbrew/bullmq";
-import { LogBrewClient } from "@logbrew/sdk";
+import { createLogBrewNodeClient } from "@logbrew/node";
 
 const DEFAULT_REDIS_PORT = 6379;
 
-const client = LogBrewClient.create({
-  apiKey: process.env["LOGBREW_SERVER_API_KEY"] ?? "LOGBREW_SERVER_API_KEY",
+const client = createLogBrewNodeClient({
   sdkName: "logbrew-bullmq-readme-example",
-  sdkVersion: "0.1.0"
+  sdkVersion: "0.1.0",
+  serverApiKey: process.env["LOGBREW_SERVER_API_KEY"] ?? "LOGBREW_SERVER_API_KEY"
 });
 const connection = {
   host: process.env["REDIS_HOST"] ?? "127.0.0.1",

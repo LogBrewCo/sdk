@@ -1,3 +1,19 @@
+/**
+ * Record Prisma queries as LogBrew database spans.
+ *
+ * @example
+ * ```js
+ * import { createLogBrewNodeClient } from "@logbrew/node";
+ * import { instrumentLogBrewPrismaClient } from "@logbrew/prisma";
+ *
+ * const logbrew = createLogBrewNodeClient({ serverApiKey: process.env.LOGBREW_SERVER_API_KEY });
+ * const { client } = instrumentLogBrewPrismaClient(prisma, { client: logbrew, databaseName: "app" });
+ * await client.order.findMany();
+ * ```
+ *
+ * @module
+ */
+
 import type { DatabaseOperationWithLogBrewSpanOptions, LogBrewTraceContext } from "@logbrew/node";
 import type { LogBrewClient, SpanEventSummary, SpanLinkSummary } from "@logbrew/sdk";
 

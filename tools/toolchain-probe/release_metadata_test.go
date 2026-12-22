@@ -165,6 +165,8 @@ func TestReleaseMetadataFindings(t *testing.T) {
 		{replaceOnce(`".": {`, `"./unused": {`), amqplib, []string{amqplib + ": exports['.'] must be an object"}},
 		{replaceOnce(`"default": "./index.cjs"`, `"default": "./index.js"`), amqplib,
 			[]string{amqplib + ": expected exports['.'].require.default './index.cjs', got './index.js'"}},
+		{replaceOnce(`"npm.d.ts",`, ""), "js/logbrew-hono/package.json",
+			[]string{"js/logbrew-hono/package.json: files must include 'npm.d.ts'"}},
 		{replaceOnce(`">=0.10"`, `">=0.9"`), amqplib,
 			[]string{amqplib + ": expected peerDependencies.amqplib '>=0.10', got '>=0.9'"}},
 		{replaceOnce(`"types": "./npm.d.ts"`, `"types": "./index.d.ts"`), express,

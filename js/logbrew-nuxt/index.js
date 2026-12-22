@@ -1,3 +1,4 @@
+/* @ts-self-types="./index.d.ts" */
 import { addImports, addPlugin, addServerPlugin, createResolver, defineNuxtModule } from "@nuxt/kit";
 
 export default defineNuxtModule({

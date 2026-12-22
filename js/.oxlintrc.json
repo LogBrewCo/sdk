@@ -585,7 +585,9 @@
         "logbrew-express/index.d.cts",
         "logbrew-express/npm.d.ts",
         "logbrew-fastify/index.d.cts",
-        "logbrew-fastify/npm.d.ts"
+        "logbrew-fastify/npm.d.ts",
+        "logbrew-hono/index.d.cts",
+        "logbrew-hono/npm.d.ts"
       ],
       "rules": {
         "typescript/triple-slash-reference": ["error", { "path": "always" }]
@@ -605,6 +607,7 @@
         "logbrew-express/test/*.cjs",
         "logbrew-fastify/test/*.cjs",
         "logbrew-angular/test/*.cjs",
+        "logbrew-prisma/test/commonjs.cjs",
         "logbrew-vue/test/*.cjs",
         "logbrew-js/examples/*.cjs"
       ],
@@ -622,6 +625,7 @@
         "logbrew-*/index.d.cts",
         "logbrew-*/index.d.ts",
         "logbrew-*/index.js",
+        "logbrew-hono/npm.d.ts",
         "logbrew-vue/npm.d.cts",
         "logbrew-vue/npm.d.ts",
         "logbrew-express/npm.d.ts",
@@ -716,6 +720,7 @@
     {
       "files": [
         "logbrew-astro/test/preload.js",
+        "logbrew-hono/test/hono.test.js",
         "logbrew-hono/test/preload.js",
         "logbrew-nuxt/test/*.js",
         "logbrew-js/examples/*",
