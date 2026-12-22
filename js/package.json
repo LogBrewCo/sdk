@@ -3,9 +3,9 @@
   "description": "Type declarations the JavaScript type gate checks the packages against.",
   "devDependencies": {
     "@angular/core": "22.3.3",
-    "@aws-sdk/client-sqs": "3.1189.0",
-    "@nestjs/common": "12.6.3",
-    "@nestjs/core": "12.6.3",
+    "@aws-sdk/client-sqs": "3.1190.0",
+    "@nestjs/common": "12.7.0",
+    "@nestjs/core": "12.7.0",
     "@nuxt/kit": "4.7.1",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
@@ -13,7 +13,7 @@
     "@types/bun": "1.4.5",
     "@types/express": "5.0.6",
     "@types/node": "26.6.12",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "amqplib": "2.4.4",
     "bullmq": "6.7.14",
     "expo": "59.0.1",
@@ -27,7 +27,7 @@
     "react-native": "0.89.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
-    "svelte": "5.61.0",
+    "svelte": "5.61.1",
     "vue": "3.5.47"
   },
   "patchedDependencies": {
