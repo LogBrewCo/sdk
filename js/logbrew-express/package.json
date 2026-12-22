@@ -1,14 +1,14 @@
 {
   "name": "@logbrew/express",
-  "version": "0.1.20",
+  "version": "0.1.21",
   "description": "Express middleware helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
-  "types": "./index.d.ts",
+  "types": "./npm.d.ts",
   "exports": {
     ".": {
       "import": {
-        "types": "./index.d.ts",
+        "types": "./npm.d.ts",
         "default": "./index.js"
       },
       "require": {
@@ -23,12 +23,20 @@
     "index.js",
     "index.d.ts",
     "index.d.cts",
+    "npm.d.ts",
+    "request-context.d.ts",
     "events.cjs",
+    "events.js",
     "internal.cjs",
+    "internal.js",
     "lifecycle.cjs",
+    "lifecycle.js",
     "observers.cjs",
+    "observers.js",
     "route-template.cjs",
+    "route-template.js",
     "router-tracing.cjs",
+    "router-tracing.js",
     "README.md",
     "examples"
   ],
@@ -63,6 +71,6 @@
     "express": ">=4"
   },
   "scripts": {
-    "test": "node --check index.js && node --check index.cjs && node --check events.cjs && node --check internal.cjs && node --check lifecycle.cjs && node --check observers.cjs && node --check route-template.cjs && node --check router-tracing.cjs && node --check examples/index.mjs && node --check examples/readme-example.mjs && node --check examples/handler-wrapper.mjs && node --check examples/real-user-smoke.mjs"
+    "test": "node --check index.js && node --check index.cjs && node --check events.js && node --check internal.js && node --check lifecycle.js && node --check observers.js && node --check route-template.js && node --check router-tracing.js && node --check events.cjs && node --check internal.cjs && node --check lifecycle.cjs && node --check observers.cjs && node --check route-template.cjs && node --check router-tracing.cjs && node --check examples/index.mjs && node --check examples/readme-example.mjs && node --check examples/handler-wrapper.mjs && node --check examples/real-user-smoke.mjs"
   }
 }

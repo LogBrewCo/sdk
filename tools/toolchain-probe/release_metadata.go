@@ -507,7 +507,8 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 	}
 	importTypes := "./index.d.ts"
 	requireTypes := "./index.d.cts"
-	if name == "@logbrew/hono" || name == "@logbrew/vue" {
+	switch name {
+	case "@logbrew/express", "@logbrew/fastify", "@logbrew/hono", "@logbrew/vue":
 		importTypes = "./npm.d.ts"
 	}
 	if name == "@logbrew/vue" {
