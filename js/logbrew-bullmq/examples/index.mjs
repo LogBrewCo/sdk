@@ -1,6 +1,6 @@
 import { bullMqQueueAddWithLogBrewSpan, instrumentLogBrewBullMqQueue } from "@logbrew/bullmq";
-import { LogBrewClient } from "@logbrew/sdk";
 import { Queue } from "bullmq";
+import { createLogBrewNodeClient } from "@logbrew/node";
 
 /**
  * @import { Job } from "bullmq"
@@ -8,10 +8,10 @@ import { Queue } from "bullmq";
 
 const DEFAULT_REDIS_PORT = 6379;
 
-const logbrew = LogBrewClient.create({
-  apiKey: process.env["LOGBREW_SERVER_API_KEY"] ?? "LOGBREW_SERVER_API_KEY",
+const logbrew = createLogBrewNodeClient({
   sdkName: "bullmq-example",
-  sdkVersion: "0.1.0"
+  sdkVersion: "0.1.0",
+  serverApiKey: process.env["LOGBREW_SERVER_API_KEY"] ?? "LOGBREW_SERVER_API_KEY"
 });
 
 /** @type {Queue<{ orderId: string }, string, "charge-card">} */
