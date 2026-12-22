@@ -1,3 +1,19 @@
+/**
+ * Trace Hono requests, capture unhandled errors, and correlate request logs
+ * with LogBrew.
+ *
+ * @example
+ * ```js
+ * import { Hono } from "hono";
+ * import { logbrewHonoMiddleware } from "@logbrew/hono";
+ *
+ * const app = new Hono();
+ * app.use("*", logbrewHonoMiddleware({ serverApiKey: process.env.LOGBREW_SERVER_API_KEY }));
+ * ```
+ *
+ * @module
+ */
+
 import type { Context, ErrorHandler, MiddlewareHandler } from "hono";
 import type { IssueAttributes, LogAttributes, LogBrewClient, MetricAttributes, SpanAttributes, TelemetryContext, Transport, TransportResponse } from "@logbrew/sdk";
 import type { LogBrewLogInput, LogBrewTraceContext, LogBrewUserOptions, NodeFetchTransportConfig } from "@logbrew/node";
@@ -106,12 +122,6 @@ declare function createErrorEvent(
   context: LogBrewHonoContextLike,
   options?: { readonly now?: (() => string) | undefined; readonly routeTemplate?: string | undefined; readonly trace?: Readonly<LogBrewTraceContext> | undefined }
 ): LogBrewHonoErrorEvent;
-
-declare module "hono" {
-  interface ContextVariableMap {
-    logbrew?: LogBrewHonoContext;
-  }
-}
 
 declare const defaultExport: {
   createErrorEvent: typeof createErrorEvent;

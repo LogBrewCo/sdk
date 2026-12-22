@@ -152,6 +152,7 @@ if [[ "$seeded" != *"consistent-return"* || "$seeded" != *"TS2683"* || "$seeded"
 fi
 
 cd "$repo_root"
+python3 scripts/generate_js_esm.py check
 "$oxlint_bin" --config "$tmp_dir/oxlintrc.json" --ignore-pattern '**/node_modules/**' --deny-warnings --report-unused-disable-directives js
 
 if [[ -e js/tsconfig.json ]]; then

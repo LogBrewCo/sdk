@@ -669,7 +669,7 @@
       },
       "method": "Express 5 app with the documented middleware (request metrics and handler spans on), error handler, request user, and Pino capture; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-express",
-      "inputs": "fface6646f89245c66b9858230ec78b18c380fa6d721ab88b615499d388d8b1c"
+      "inputs": "4243ca3fc5c7068a4ff59fae378658a10bd3b71dfd5a7717853f5772a1abc78d"
     },
     "js/logbrew-fastify": {
       "share": 100.0,
@@ -700,7 +700,7 @@
       },
       "method": "Fastify 5 app with the documented plugin, application-log capture through Fastify's Pino logger, request metrics, and the Node request user; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-fastify",
-      "inputs": "9553656e6df12398ec3a2fa548242de741468f5265cfc1cb06003471b0371829"
+      "inputs": "ff684a720f4d06e1891183906bc0c8f185602daaff3a48e5f08c502033c60ce8"
     },
     "js/logbrew-hono": {
       "share": 100.0,
@@ -731,7 +731,7 @@
       },
       "method": "Hono 5 app with the documented middleware, correlated request logging, request metrics, and request user; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-hono",
-      "inputs": "9c05f9a24cc3b8ff797747b91e86a3052bd683b9b096a025a9a7ceac7f5cd261"
+      "inputs": "16262793c3a1832946846800ec9b0a4a74a1848177caffd197de77a983f7967c"
     },
     "js/logbrew-js": {
       "share": 100.0,
@@ -950,7 +950,7 @@
       },
       "method": "Prisma 7 client on a local SQLite file through the better-sqlite3 driver adapter, instrumented with instrumentLogBrewPrismaClient inside an active Node trace with a request user and Prisma's info, warn, and error log events; two queries that succeed and one unique-constraint failure",
       "probe": "tools/capture-matrix/probes/js/logbrew-prisma",
-      "inputs": "1a86270ebc336a052645ebbbd6e06eac808e084d8b1ef3a5f259a9d094e22e06"
+      "inputs": "f03427766ea4c20c05e5a19ccaf41566f06b7ed3fc814060f8e028e6f7e16b64"
     },
     "js/logbrew-react": {
       "share": 100.0,

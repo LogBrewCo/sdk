@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
-  "files": ["index.cjs", "index.d.cts", "index.d.ts", "index.js"],
+  "files": ["index.cjs", "index.d.cts", "index.d.ts", "index.js", "npm.d.ts"],
   "include": ["**/*.js", "**/*.cjs", "**/*.mjs"]
 }

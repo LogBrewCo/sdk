@@ -126,6 +126,7 @@ func TestReleaseMetadataFindings(t *testing.T) {
 	t.Parallel()
 	const (
 		amqplib    = "js/logbrew-amqplib/package.json"
+		express    = "js/logbrew-express/package.json"
 		sdkJS      = "js/logbrew-js/package.json"
 		nextJS     = "js/logbrew-next/package.json"
 		native     = "js/logbrew-react-native/package.json"
@@ -164,8 +165,12 @@ func TestReleaseMetadataFindings(t *testing.T) {
 		{replaceOnce(`".": {`, `"./unused": {`), amqplib, []string{amqplib + ": exports['.'] must be an object"}},
 		{replaceOnce(`"default": "./index.cjs"`, `"default": "./index.js"`), amqplib,
 			[]string{amqplib + ": expected exports['.'].require.default './index.cjs', got './index.js'"}},
+		{replaceOnce(`"npm.d.ts",`, ""), "js/logbrew-hono/package.json",
+			[]string{"js/logbrew-hono/package.json: files must include 'npm.d.ts'"}},
 		{replaceOnce(`">=0.10"`, `">=0.9"`), amqplib,
 			[]string{amqplib + ": expected peerDependencies.amqplib '>=0.10', got '>=0.9'"}},
+		{replaceOnce(`"types": "./npm.d.ts"`, `"types": "./index.d.ts"`), express,
+			[]string{express + ": expected types './npm.d.ts', got './index.d.ts'"}},
 		{replaceOnce(`"@logbrew/sdk": "^`, `"@logbrew/sdk": "^9`), "js/logbrew-node/package.json", []string{
 			"js/logbrew-node/package.json: peerDependencies.@logbrew/sdk must allow @logbrew/sdk ",
 		}},

@@ -139,7 +139,7 @@ function slugify(value) {
     value
       .toLowerCase()
       .replaceAll(/[^\da-z]+/gu, "_")
-      .replaceAll(/^_+|_+$/gu, "") || "event"
+      .replaceAll(/^_|_$/gu, "") || "event"
   );
 }
 

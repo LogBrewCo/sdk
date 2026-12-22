@@ -1,14 +1,14 @@
 {
   "name": "@logbrew/fastify",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "description": "Fastify plugin helpers for the public LogBrew JavaScript SDK.",
   "type": "module",
   "main": "./index.cjs",
-  "types": "./index.d.ts",
+  "types": "./npm.d.ts",
   "exports": {
     ".": {
       "import": {
-        "types": "./index.d.ts",
+        "types": "./npm.d.ts",
         "default": "./index.js"
       },
       "require": {
@@ -23,9 +23,14 @@
     "index.js",
     "index.d.ts",
     "index.d.cts",
+    "npm.d.ts",
+    "request-context.d.ts",
     "internal.cjs",
+    "internal.js",
     "events.cjs",
+    "events.js",
     "application-logs.cjs",
+    "application-logs.js",
     "README.md",
     "examples"
   ],
@@ -63,6 +68,6 @@
     "fastify-plugin": "^6.0.1"
   },
   "scripts": {
-    "test": "node --check index.js && node --check index.cjs && node --check internal.cjs && node --check events.cjs && node --check application-logs.cjs && node --check examples/index.mjs && node --check examples/readme-example.mjs && node --check examples/real-user-smoke.mjs"
+    "test": "node --check index.js && node --check index.cjs && node --check application-logs.js && node --check events.js && node --check internal.js && node --check internal.cjs && node --check events.cjs && node --check application-logs.cjs && node --check examples/index.mjs && node --check examples/readme-example.mjs && node --check examples/real-user-smoke.mjs"
   }
 }

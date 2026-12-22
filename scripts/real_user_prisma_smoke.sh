@@ -543,5 +543,5 @@ EOF
 
 node smoke.mjs
 
-cp "$repo_root"/js/logbrew-prisma/test/*.test.mjs "$app_dir/"
+cp "$repo_root"/js/logbrew-prisma/test/*.test.mjs "$repo_root"/js/logbrew-prisma/test/commonjs.cjs "$app_dir/"
 node --test "$app_dir"/*.test.mjs >/dev/null

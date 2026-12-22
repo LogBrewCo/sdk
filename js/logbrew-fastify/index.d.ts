@@ -1,3 +1,18 @@
+/**
+ * Trace Fastify requests, capture errors, and record request metrics and logs with LogBrew.
+ *
+ * @example
+ * ```js
+ * import Fastify from "fastify";
+ * import { logbrewFastifyPlugin } from "@logbrew/fastify";
+ *
+ * const app = Fastify();
+ * await app.register(logbrewFastifyPlugin, { serverApiKey: process.env.LOGBREW_SERVER_API_KEY });
+ * ```
+ *
+ * @module
+ */
+
 import type {
   FastifyInstance,
   FastifyPluginAsync,
@@ -179,12 +194,6 @@ declare function createErrorEvent<Request extends LogBrewFastifyRequestLike = Fa
     readonly trace?: Readonly<LogBrewTraceContext> | undefined;
   }
 ): LogBrewErrorEvent;
-
-declare module "fastify" {
-  interface FastifyRequest {
-    logbrew?: LogBrewFastifyContext;
-  }
-}
 
 declare const defaultExport: {
   createErrorEvent: typeof createErrorEvent;
