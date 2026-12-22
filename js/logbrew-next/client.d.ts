@@ -95,6 +95,8 @@ export type NextNavigationSpanIdFactoryContext = {
 };
 
 export type NextNavigationSpanInput = NextRouteTemplateInput & {
+  /** Mark the route span as a page view of its route template, so LogBrew counts it. Defaults to true. */
+  capturePageViews?: boolean;
   durationMs?: number;
   id?: string;
   idFactory?: (context: NextNavigationSpanIdFactoryContext) => string;
