@@ -507,8 +507,10 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 	}
 	importTypes := "./index.d.ts"
 	requireTypes := "./index.d.cts"
-	if name == "@logbrew/vue" {
+	if name == "@logbrew/hono" || name == "@logbrew/vue" {
 		importTypes = "./npm.d.ts"
+	}
+	if name == "@logbrew/vue" {
 		requireTypes = "./npm.d.cts"
 	}
 	check.equal(location, "types", manifest["types"], importTypes)
@@ -532,6 +534,8 @@ func (check *metadataCheck) jsPackage(directory, name, expectedVersion string) {
 			"ios/GeneratedAppleDiagnostics", "scripts/sync-apple-native-sources.mjs", "release-artifacts.cjs",
 			"release-artifacts.js", "release-artifacts.d.ts", "release-artifacts.d.cts")
 		exports = []string{"release-artifacts"}
+	case "@logbrew/hono":
+		required = append(required, "npm.d.ts", "context-variables.d.ts")
 	case "@logbrew/vue":
 		required = append(required, "npm.d.ts", "npm.d.cts")
 	}

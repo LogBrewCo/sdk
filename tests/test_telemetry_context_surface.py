@@ -20,6 +20,7 @@ CLIENT_ENTRYPOINTS = (
     ("svelte", "index"),
     ("vue", "index"),
 )
+AUGMENTATION_REFERENCE = re.compile(r'\A/// <reference path="\./[\w-]+\.d\.ts" />\n')
 COMMONJS_DECLARATION_REEXPORTS = (
     'export * from "./index";\nexport { default } from "./index";\n',
     'export * from "./index.js";\nexport { default } from "./index.js";\n',
@@ -64,7 +65,9 @@ class TelemetryContextSurfaceTests(unittest.TestCase):
             declaration_path = ROOT / f"js/logbrew-{package}/{entrypoint}.d.ts"
             declaration = declaration_path.read_text(encoding="utf-8")
             surface = client_declaration(declaration_path)
-            commonjs = (ROOT / f"js/logbrew-{package}/{entrypoint}.d.cts").read_text(encoding="utf-8")
+            commonjs = AUGMENTATION_REFERENCE.sub(
+                "", (ROOT / f"js/logbrew-{package}/{entrypoint}.d.cts").read_text(encoding="utf-8")
+            )
             with self.subTest(path=f"js/logbrew-{package}/{entrypoint}.d.ts"):
                 self.assertIn("TelemetryContext", surface)
                 self.assertRegex(surface, r"\bcontext\?: TelemetryContext(?: \| undefined)?;")
