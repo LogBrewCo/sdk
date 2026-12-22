@@ -820,12 +820,12 @@
       "events": {
         "issue": 1,
         "log": 7,
-        "metric": 1,
-        "span": 1
+        "metric": 2,
+        "span": 2
       },
       "method": "NestJS 12 Express app with the documented global interceptor, Nest logger, request metrics, and request user that a guard sets, read by the documented user hook; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-nestjs",
-      "inputs": "2851ffa0cef382521ae98cbceb0f1c63e52d2f83c956093675b27ec33a1bde46"
+      "inputs": "eef3a163724dfcd53ac9c6915213de59ad68227a441a48752232a62686b2e6b3"
     },
     "js/logbrew-next": {
       "share": 100.0,
