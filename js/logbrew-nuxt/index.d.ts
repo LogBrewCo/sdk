@@ -1,3 +1,19 @@
+/**
+ * Nuxt module that sends page views, Vue component errors, server errors, and
+ * request traces to LogBrew.
+ *
+ * @example
+ * ```js
+ * // nuxt.config.js
+ * export default defineNuxtConfig({
+ *   modules: ["@logbrew/nuxt"],
+ *   logbrew: { clientKey: "LOGBREW_CLIENT_KEY" }
+ * });
+ * ```
+ *
+ * @module
+ */
+
 import type { LogBrewNodeContext } from "@logbrew/node";
 
 /** Options for the `logbrew` key in `nuxt.config`. */
