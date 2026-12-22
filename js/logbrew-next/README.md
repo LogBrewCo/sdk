@@ -324,7 +324,7 @@ import {
 const client = createLogBrewNextBrowserClient({
   clientKey: "LOGBREW_CLIENT_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.29"
+  sdkVersion: "0.1.30"
 });
 
 const routePatterns = [
@@ -347,7 +347,7 @@ export function LogBrewNextNavigationSpans({ traceparent }) {
 }
 ```
 
-`useLogBrewNextNavigation` records one `browser.navigation` span named `next.route <routeTemplate>` when `pathname` changes to a route that matches one of your stable `routePatterns`. LogBrew counts each of these spans as a page view of its route template. Use `createNextRouteTemplate` directly when you want to preview how a concrete `pathname` maps to `/projects/[projectId]/settings`, `[...catchAll]`, `[[...optionalCatchAll]]`, or a route-group pattern such as `/(app)/dashboard/[teamId]`.
+`useLogBrewNextNavigation` records one `browser.navigation` span named `next.route <routeTemplate>` when `pathname` changes to a route that matches one of your stable `routePatterns`. LogBrew counts each of these spans as a page view of its route template. Pass `capturePageViews: false` to send the route spans without counting them as page views. Use `createNextRouteTemplate` directly when you want to preview how a concrete `pathname` maps to `/projects/[projectId]/settings`, `[...catchAll]`, `[[...optionalCatchAll]]`, or a route-group pattern such as `/(app)/dashboard/[teamId]`.
 
 Pass W3C trace context through `traceparent`, `traceId`, or `traceId` plus `spanId`. A missing span ID comes from `spanIdFactory`, and a navigation without trace input starts a new trace. The hook never throws into your page: when a capture fails, for example on a malformed `traceparent`, it drops that span and calls `onCaptureError` if you pass one. It does not patch `fetch`, `XMLHttpRequest`, browser history, or the Next router. It never records the concrete pathname, query string, hash, headers, cookies, request body, or raw `traceparent` value. If a pathname cannot be matched to a stable route template, it skips the span instead of emitting a high-cardinality URL. Metadata is primitive-only.
 
@@ -463,7 +463,7 @@ import { createLogBrewNextClient } from "@logbrew/next";
 const client = createLogBrewNextClient({
   serverApiKey: "LOGBREW_SERVER_API_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.29"
+  sdkVersion: "0.1.30"
 });
 ```
 

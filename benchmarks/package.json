@@ -8,15 +8,15 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@logbrew/browser": "0.1.28",
-    "@logbrew/node": "0.1.36",
-    "@logbrew/sdk": "0.1.50",
-    "@sentry/browser": "11.23.0",
-    "@sentry/node": "11.23.0",
+    "@logbrew/browser": "0.1.33",
+    "@logbrew/node": "0.1.39",
+    "@logbrew/sdk": "0.1.59",
+    "@sentry/browser": "11.27.0",
+    "@sentry/node": "11.27.0",
     "esbuild": "0.28.2",
     "web-vitals": "6.2.3"
   },
   "devDependencies": {
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.12"
   }
 }

@@ -44,7 +44,7 @@ function createLogBrewNextBrowserClient({
   endpoint = DEFAULT_ENDPOINT,
   eventFilter,
   sdkName = "logbrew-next-client",
-  sdkVersion = "0.1.29",
+  sdkVersion = "0.1.30",
   maxQueueSize,
   maxRetries = 2,
   onEventDropped,
@@ -489,6 +489,7 @@ function createNextRouteTemplate({
 }
 
 function createNextNavigationSpanEvent({
+  capturePageViews,
   durationMs,
   id,
   idFactory = defaultNextNavigationSpanId,
@@ -524,9 +525,11 @@ function createNextNavigationSpanEvent({
       status,
       traceId: trace.traceId,
       metadata: compactMetadata({
-        analyticsKind: "page_view",
-        analyticsSchemaVersion: 1,
-        analyticsSurface: safeRouteTemplate,
+        ...(capturePageViews === false ? {} : {
+          analyticsKind: "page_view",
+          analyticsSchemaVersion: 1,
+          analyticsSurface: safeRouteTemplate
+        }),
         framework: "nextjs",
         navigationIndex,
         navigationType,
