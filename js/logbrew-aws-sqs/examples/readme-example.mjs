@@ -4,12 +4,11 @@ import {
   sqsSendMessageWithLogBrewSpan,
   withLogBrewSqsMessageProcessor
 } from "@logbrew/aws-sqs";
-import { LogBrewClient } from "@logbrew/sdk";
+import { createLogBrewNodeClient } from "@logbrew/node";
 
 const MAX_MESSAGES = 10;
 
-const logbrew = LogBrewClient.create({
-  apiKey: process.env["LOGBREW_SERVER_API_KEY"] ?? "LOGBREW_SERVER_API_KEY",
+const logbrew = createLogBrewNodeClient({
   context: {
     resource: {
       deployment: {
@@ -20,7 +19,8 @@ const logbrew = LogBrewClient.create({
     schemaVersion: 1
   },
   sdkName: "checkout-worker",
-  sdkVersion: "1.0.0"
+  sdkVersion: "1.0.0",
+  serverApiKey: process.env["LOGBREW_SERVER_API_KEY"] ?? "LOGBREW_SERVER_API_KEY"
 });
 
 const sqs = {

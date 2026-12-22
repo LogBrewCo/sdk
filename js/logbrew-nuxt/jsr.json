@@ -1,0 +1,15 @@
+{
+  "name": "@logbrew/nuxt",
+  "license": "MIT",
+  "exports": "./index.js",
+  "imports": {
+    "@logbrew/browser": "npm:@logbrew/browser@^0.1.29",
+    "@logbrew/node": "npm:@logbrew/node@^0.1.39",
+    "@logbrew/sdk": "npm:@logbrew/sdk@^0.1.55",
+    "@logbrew/vue": "npm:@logbrew/vue@^0.1.5",
+    "@nuxt/kit": "npm:@nuxt/kit@^4.7.1"
+  },
+  "publish": {
+    "exclude": ["examples", "test", "*.cjs", "*.d.cts", "bunfig.toml", "nuxt-shims.d.ts", "tsconfig.json"]
+  }
+}

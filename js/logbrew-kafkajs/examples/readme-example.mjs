@@ -1,19 +1,24 @@
-import { instrumentLogBrewKafkaJsConsumer, instrumentLogBrewKafkaJsProducer } from "@logbrew/kafkajs";
+import {
+  createLogBrewKafkaJsLogCreator,
+  instrumentLogBrewKafkaJsConsumer,
+  instrumentLogBrewKafkaJsProducer
+} from "@logbrew/kafkajs";
 import { Kafka } from "kafkajs";
-import { LogBrewClient } from "@logbrew/sdk";
+import { createLogBrewNodeClient } from "@logbrew/node";
 
 /** @import { EachMessagePayload } from "kafkajs" */
 
-const client = LogBrewClient.create({
-  apiKey: process.env["LOGBREW_SERVER_API_KEY"] ?? "LOGBREW_SERVER_API_KEY",
+const client = createLogBrewNodeClient({
   context: { resource: { deployment: { environment: "production", release: "checkout-worker@1.0.0" } }, schemaVersion: 1 },
   sdkName: "checkout-worker",
-  sdkVersion: "1.0.0"
+  sdkVersion: "1.0.0",
+  serverApiKey: process.env["LOGBREW_SERVER_API_KEY"] ?? "LOGBREW_SERVER_API_KEY"
 });
 
 const kafka = new Kafka({
   brokers: [process.env["KAFKA_BROKER"] ?? "localhost:9092"],
-  clientId: "checkout-worker"
+  clientId: "checkout-worker",
+  logCreator: createLogBrewKafkaJsLogCreator({ client })
 });
 const producer = kafka.producer();
 const consumer = kafka.consumer({ groupId: "checkout-worker" });

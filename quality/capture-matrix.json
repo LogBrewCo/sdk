@@ -487,7 +487,7 @@
       },
       "method": "amqplib publish and consume through the documented amqplibSendToQueueWithLogBrewSpan and withLogBrewAmqplibConsumer, the publisher inside an active Node trace with a request user, and Pino capture from @logbrew/node; no RabbitMQ broker is installed, so the channel is an in-memory stand-in with the amqplib sendToQueue and consume shapes, as in the package's own examples; one message that succeeds and one whose consumer throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-amqplib",
-      "inputs": "2cb810b04d3ca9176e8ca754de25f581d002c6638df3083617e9d31f9a2a10eb"
+      "inputs": "fe908c2df53c6d6741943f257cb81c1b652bff2bff25c30d9bc26eb496d747f7"
     },
     "js/logbrew-angular": {
       "share": 100.0,
@@ -918,7 +918,7 @@
       },
       "method": "Nuxt 4 production build (nuxt build, then the Nitro Node server) with the module in nuxt.config, request metrics, the request user from a server middleware, and Pino capture from @logbrew/node; one page that renders, one API route that succeeds, one that throws, and one page that throws during the server render",
       "probe": "tools/capture-matrix/probes/js/logbrew-nuxt",
-      "inputs": "3cd3f77e8edb2ef723dcceb96a1727f0a1570f4a20fdcb3cc145e78cccbcb17c"
+      "inputs": "76d95eb6c78929d10b617a4a47758d5931c8a5b6445e80aadd3a6835bb1c67f5"
     },
     "js/logbrew-prisma": {
       "share": 100.0,
