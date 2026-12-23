@@ -680,9 +680,9 @@ fakeredis==2.41.0 \
     --hash=sha256:9a2bb58889e8bf646b991324ac4d226a3ae74a3bdde7b6e533c7072c853f236e \
     --hash=sha256:a10d97197e6c6e9e98affc10abba9fb0efa9bc5671bbc425dca7f47063c2c577
     # via -r requirements-static-tools.in
-fastapi==0.168.0 \
-    --hash=sha256:7f7f382445916c61eea70106ba4929099f661c17caf63f4e1d05e8013ec4e78d \
-    --hash=sha256:9f16e57ab409c564c4e344bc40630150a37777f68166e83cac170ec23617bc98
+fastapi==0.168.1 \
+    --hash=sha256:8d1c9698383b146ec270dbe27d117371d899e0976f703e2b4c404eadc0308e3e \
+    --hash=sha256:d1fb01eb0cd91bb28f9363dd7b5f836e51d38df9d03361fe936d968354cb3d28
     # via -r requirements-static-tools.in
 filetype==1.2.0 \
     --hash=sha256:66b56cd6474bf41d8c54660347d37afcc3f7d1970648de365c102ef77548aadb \
@@ -1251,9 +1251,9 @@ kombu==5.7.0 \
     --hash=sha256:31e62fdfd2381caa3422f8e02b84a491d9a2180ddda74507b57f4cb1e1c2c2c9 \
     --hash=sha256:dede73bff4c89175be382c4203d2f167cf7017c384396ec75c36a1b5678f1587
     # via celery
-langchain==1.6.0 \
-    --hash=sha256:adf42e8cd619311b518ca8a1a588ad39d2fa89e05bad9187b3a9cb06d84d97b1 \
-    --hash=sha256:efbdc7889c4b30a81da02bbc8387cf54b4c98b0abbecccebaa8f2f6a5815bcdc
+langchain==1.7.0 \
+    --hash=sha256:3bc542540004ad1af9390593f774e16601068eb6e82e1f36364a3b89ef5d74d4 \
+    --hash=sha256:5ba88989e2d3f06e25f82f71bbf9f62f1a7813a9363ff532416f21d23552c89e
     # via -r requirements-static-tools.in
 langchain-core==1.9.6 \
     --hash=sha256:d9ea6c5c1740cebb045b0f9d7bf05108d751ffcc97864ace27de62507048d275 \
