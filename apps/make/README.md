@@ -14,7 +14,7 @@ Connect [LogBrew](https://logbrew.co) error tracking and logs to your Make scena
 
 ## Connect LogBrew
 
-1. On the [API page](https://logbrew.co/account/api) of your LogBrew account, create a token. Set **Projects** to Read, **Issues, logs & traces** to Read & Write, **Alert rules** to Read, and **Sending logs & events** to Write.
+1. On the [API page](https://logbrew.co/en/account/api) of your LogBrew account, create a token. Set **Projects** to Read, **Issues, logs & traces** to Read & Write, **Alert rules** to Read, and **Sending logs & events** to Write.
 2. If you want Send a Log to use a project ingest key, open **API Keys** in your LogBrew project and create one.
 3. In Make, add a LogBrew module to a scenario and create a connection. Paste the API token, and the ingest key if you made one. Make reads your project list to confirm the connection.
 

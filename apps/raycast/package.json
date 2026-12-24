@@ -8,6 +8,19 @@
   "categories": [
     "Developer Tools"
   ],
+  "keywords": [
+    "logbrew",
+    "observability",
+    "error tracking",
+    "errors",
+    "logs",
+    "issues",
+    "debugging",
+    "monitoring",
+    "traces",
+    "developer tools"
+  ],
+  "homepage": "https://logbrew.co/en",
   "license": "MIT",
   "platforms": [
     "macOS"

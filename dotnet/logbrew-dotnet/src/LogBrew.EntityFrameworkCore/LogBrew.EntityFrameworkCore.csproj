@@ -13,6 +13,7 @@
     <Authors>LogBrew</Authors>
     <Company>LogBrew</Company>
     <Description>Public LogBrew Entity Framework Core integration for privacy-bounded command trace spans.</Description>
+    <PackageTags>logbrew;efcore;entityframeworkcore;database;observability;distributed-tracing;opentelemetry;apm</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://logbrew.co</PackageProjectUrl>
     <RepositoryUrl>https://github.com/LogBrewCo/sdk</RepositoryUrl>

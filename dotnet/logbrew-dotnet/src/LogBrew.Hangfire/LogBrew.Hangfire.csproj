@@ -13,6 +13,7 @@
     <Authors>LogBrew</Authors>
     <Company>LogBrew</Company>
     <Description>Public LogBrew Hangfire integration for correlated background-job traces and failure issues.</Description>
+    <PackageTags>logbrew;hangfire;background-jobs;observability;logging;error-tracking;distributed-tracing;apm</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://logbrew.co</PackageProjectUrl>
     <RepositoryUrl>https://github.com/LogBrewCo/sdk</RepositoryUrl>

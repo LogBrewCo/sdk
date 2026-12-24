@@ -37,7 +37,7 @@ celery = ["logbrew-sdk[celery]>=0.1.31,<0.2.0"]
 
 [project.urls]
 Homepage = "https://logbrew.co"
-Documentation = "https://docs.logbrew.co"
+Documentation = "https://docs.logbrew.co/guides/fastapi"
 Repository = "https://github.com/LogBrewCo/sdk"
 
 [tool.setuptools]

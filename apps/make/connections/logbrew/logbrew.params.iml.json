@@ -3,7 +3,7 @@
 		"name": "apiToken",
 		"type": "password",
 		"label": "API Token",
-		"help": "Create a token on the [API page](https://logbrew.co/account/api) of your LogBrew account. Set **Projects** to Read, **Issues, logs & traces** to Read & Write, **Alert rules** to Read, and **Sending logs & events** to Write.",
+		"help": "Create a token on the [API page](https://logbrew.co/en/account/api) of your LogBrew account. Set **Projects** to Read, **Issues, logs & traces** to Read & Write, **Alert rules** to Read, and **Sending logs & events** to Write.",
 		"required": true
 	},
 	{

@@ -3,6 +3,19 @@
   "description": "Public LogBrew PHP SDK for building, validating, and flushing event batches.",
   "type": "library",
   "license": "MIT",
+  "keywords": [
+    "logbrew",
+    "observability",
+    "logging",
+    "error-tracking",
+    "tracing",
+    "distributed-tracing",
+    "opentelemetry",
+    "laravel",
+    "symfony",
+    "monolog",
+    "psr-3"
+  ],
   "homepage": "https://logbrew.co",
   "authors": [
     {
@@ -11,7 +24,7 @@
     }
   ],
   "support": {
-    "docs": "https://docs.logbrew.co",
+    "docs": "https://docs.logbrew.co/guides/php",
     "issues": "https://github.com/LogBrewCo/sdk/issues",
     "source": "https://github.com/LogBrewCo/sdk/tree/main/php/logbrew-php"
   },

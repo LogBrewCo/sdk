@@ -40,5 +40,5 @@ Each call has a 30 second timeout.
 The plugin sends the read key and the tool arguments only to
 `https://logbrew.co/mcp`. It stores and logs nothing. To stop access, revoke
 the read key: `logbrew projects keys revoke <project_id> <key_id> --yes`. The
-[LogBrew privacy policy](https://logbrew.co/privacy) covers the data that
+[LogBrew privacy policy](https://logbrew.co/en/privacy-policy) covers the data that
 LogBrew keeps.

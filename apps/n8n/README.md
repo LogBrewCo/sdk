@@ -24,7 +24,7 @@ The LogBrew node also works as a tool for the n8n AI Agent node.
 
 ## Credentials
 
-1. In LogBrew, go to **Settings** and then [API Tokens](https://logbrew.co/account/api). Under **Purpose**, choose **Automation**. Under **Project access**, keep **All projects** or choose the projects your workflows use. Select **Create Token**. Copy the token now, because LogBrew shows it only once.
+1. In LogBrew, go to **Settings** and then [API Tokens](https://logbrew.co/en/account/api). Under **Purpose**, choose **Automation**. Under **Project access**, keep **All projects** or choose the projects your workflows use. Select **Create Token**. Copy the token now, because LogBrew shows it only once.
 2. To send logs, open **API Keys** in your LogBrew project and create an ingest key.
 3. In n8n, create a **LogBrew API** credential. Paste the token into **API Token**, and the ingest key into **Ingest Key** if you send logs. Save it. n8n shows **Connection tested successfully**.
 

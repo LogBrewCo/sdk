@@ -120,6 +120,7 @@ name = "langchain-logbrew"
 version = "0.1.3"
 package = "langchain_logbrew"
 description = "LangChain agent middleware"
+docs_url = "https://docs.logbrew.co/guides/langchain"
 requires_python = ">=3.10"
 dependencies = ["langchain", "logbrew-sdk>=0.1.31,<0.2.0", "typing-extensions"]
 
@@ -129,6 +130,7 @@ name = "llama-index-observability-logbrew"
 version = "0.1.3"
 package = "llama_index.observability.logbrew"
 description = "LlamaIndex instrumentation"
+docs_url = "https://docs.logbrew.co/guides/llamaindex"
 requires_python = ">=3.10"
 dependencies = [
   "llama-index-core",
@@ -145,6 +147,7 @@ version = "0.1.17"
 package = "logbrew_django"
 examples = true
 description = "Django integration"
+docs_url = "https://docs.logbrew.co/guides/django"
 requires_python = ">=3.10"
 dependencies = ["Django", "logbrew-sdk>=0.1.31,<0.2.0"]
 
@@ -155,6 +158,7 @@ version = "0.1.20"
 package = "logbrew_fastapi"
 examples = true
 description = "FastAPI integration"
+docs_url = "https://docs.logbrew.co/guides/fastapi"
 requires_python = ">=3.10"
 dependencies = ["fastapi", "logbrew-sdk>=0.1.31,<0.2.0"]
 optional_dependencies = { celery = ["logbrew-sdk[celery]>=0.1.31,<0.2.0"] }
@@ -166,6 +170,7 @@ version = "0.1.13"
 package = "logbrew_flask"
 examples = true
 description = "Flask integration"
+docs_url = "https://docs.logbrew.co/guides/flask"
 requires_python = ">=3.10"
 dependencies = ["Flask", "logbrew-sdk>=0.1.31,<0.2.0"]
 
@@ -176,6 +181,7 @@ version = "0.1.36"
 package = "logbrew_sdk"
 examples = true
 description = "Public LogBrew Python SDK"
+docs_url = "https://docs.logbrew.co/guides/python-logging"
 requires_python = ">=3.10"
 dependencies = [
   "certifi",
@@ -190,5 +196,6 @@ name = "openai-agents-logbrew"
 version = "0.1.2"
 package = "openai_agents_logbrew"
 description = "OpenAI Agents SDK tracing processor"
+docs_url = "https://docs.logbrew.co/guides/openai-agents"
 requires_python = ">=3.10"
 dependencies = ["logbrew-sdk>=0.1.31,<0.2.0", "openai-agents", "typing-extensions"]
