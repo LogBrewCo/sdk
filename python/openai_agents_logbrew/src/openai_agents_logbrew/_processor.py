@@ -44,7 +44,7 @@ if TYPE_CHECKING:
     from agents.tracing import Span, SpanData, Trace
     from logbrew_sdk import IssueAttributes, SpanAttributes, Transport
 
-OPENAI_AGENTS_LOGBREW_SDK_VERSION = "0.1.2"
+OPENAI_AGENTS_LOGBREW_SDK_VERSION = "0.1.3"
 
 # A trace that never ends must not hold memory forever; the oldest open trace goes first.
 _OPEN_TRACE_LIMIT = 1024

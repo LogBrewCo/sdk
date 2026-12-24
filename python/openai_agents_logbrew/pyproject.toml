@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openai-agents-logbrew"
-version = "0.1.2"
+version = "0.1.3"
 description = "OpenAI Agents SDK tracing processor that sends agent, model, tool, and handoff spans, token counts, and errors to LogBrew."
 readme = "README.md"
 license = "MIT"

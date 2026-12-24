@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from langgraph.runtime import Runtime
     from langgraph.types import Command
 
-LANGCHAIN_LOGBREW_SDK_VERSION = "0.1.3"
+LANGCHAIN_LOGBREW_SDK_VERSION = "0.1.4"
 
 _RUN_STATE_KEY = "logbrew_run"
 _FAILED_RUN_LIMIT = 1024
