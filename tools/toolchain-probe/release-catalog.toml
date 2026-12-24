@@ -117,7 +117,7 @@ version_output = "otel_version"
 [[pypi]]
 dir = "python/langchain_logbrew"
 name = "langchain-logbrew"
-version = "0.1.3"
+version = "0.1.4"
 package = "langchain_logbrew"
 description = "LangChain agent middleware"
 docs_url = "https://docs.logbrew.co/guides/langchain"
@@ -127,7 +127,7 @@ dependencies = ["langchain", "logbrew-sdk>=0.1.31,<0.2.0", "typing-extensions"]
 [[pypi]]
 dir = "python/llama_index_observability_logbrew"
 name = "llama-index-observability-logbrew"
-version = "0.1.3"
+version = "0.1.4"
 package = "llama_index.observability.logbrew"
 description = "LlamaIndex instrumentation"
 docs_url = "https://docs.logbrew.co/guides/llamaindex"
@@ -143,7 +143,7 @@ dependencies = [
 [[pypi]]
 dir = "python/logbrew_django"
 name = "logbrew-django"
-version = "0.1.17"
+version = "0.1.18"
 package = "logbrew_django"
 examples = true
 description = "Django integration"
@@ -154,7 +154,7 @@ dependencies = ["Django", "logbrew-sdk>=0.1.31,<0.2.0"]
 [[pypi]]
 dir = "python/logbrew_fastapi"
 name = "logbrew-fastapi"
-version = "0.1.20"
+version = "0.1.21"
 package = "logbrew_fastapi"
 examples = true
 description = "FastAPI integration"
@@ -166,7 +166,7 @@ optional_dependencies = { celery = ["logbrew-sdk[celery]>=0.1.31,<0.2.0"] }
 [[pypi]]
 dir = "python/logbrew_flask"
 name = "logbrew-flask"
-version = "0.1.13"
+version = "0.1.14"
 package = "logbrew_flask"
 examples = true
 description = "Flask integration"
@@ -177,7 +177,7 @@ dependencies = ["Flask", "logbrew-sdk>=0.1.31,<0.2.0"]
 [[pypi]]
 dir = "python/logbrew_py"
 name = "logbrew-sdk"
-version = "0.1.36"
+version = "0.1.37"
 package = "logbrew_sdk"
 examples = true
 description = "Public LogBrew Python SDK"
@@ -193,7 +193,7 @@ optional_dependencies = { arq = ["arq"], celery = ["celery"], dramatiq = ["drama
 [[pypi]]
 dir = "python/openai_agents_logbrew"
 name = "openai-agents-logbrew"
-version = "0.1.2"
+version = "0.1.3"
 package = "openai_agents_logbrew"
 description = "OpenAI Agents SDK tracing processor"
 docs_url = "https://docs.logbrew.co/guides/openai-agents"
