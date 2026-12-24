@@ -5,8 +5,15 @@
   "license": "MIT",
   "keywords": [
     "logbrew",
-    "logging",
     "observability",
+    "logging",
+    "error-tracking",
+    "tracing",
+    "distributed-tracing",
+    "opentelemetry",
+    "laravel",
+    "symfony",
+    "monolog",
     "psr-3"
   ],
   "homepage": "https://logbrew.co",
@@ -18,7 +25,7 @@
   ],
   "readme": "php/logbrew-php/README.md",
   "support": {
-    "docs": "https://docs.logbrew.co",
+    "docs": "https://docs.logbrew.co/guides/php",
     "issues": "https://github.com/LogBrewCo/sdk/issues",
     "source": "https://github.com/LogBrewCo/sdk/tree/main/php/logbrew-php"
   },

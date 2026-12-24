@@ -36,7 +36,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://logbrew.co"
-Documentation = "https://docs.logbrew.co"
+Documentation = "https://docs.logbrew.co/guides/llamaindex"
 Repository = "https://github.com/LogBrewCo/sdk"
 Issues = "https://github.com/LogBrewCo/sdk/issues"
 

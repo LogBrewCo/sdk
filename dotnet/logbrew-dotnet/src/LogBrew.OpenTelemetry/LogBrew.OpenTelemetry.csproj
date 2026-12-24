@@ -13,6 +13,7 @@
     <Authors>LogBrew</Authors>
     <Company>LogBrew</Company>
     <Description>Public LogBrew OpenTelemetry integration for opt-in Activity span processor and exporter telemetry.</Description>
+    <PackageTags>logbrew;opentelemetry;otel;observability;distributed-tracing;activity;exporter;apm</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://logbrew.co</PackageProjectUrl>
     <RepositoryUrl>https://github.com/LogBrewCo/sdk</RepositoryUrl>

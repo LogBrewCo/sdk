@@ -18,6 +18,7 @@
     <Authors>LogBrew</Authors>
     <Company>LogBrew</Company>
     <Description>Explicit LogBrew IHttpClientFactory integration for privacy-bounded outbound HTTP correlation.</Description>
+    <PackageTags>logbrew;httpclient;observability;distributed-tracing;opentelemetry;correlation;apm;dotnet</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://logbrew.co</PackageProjectUrl>
     <RepositoryUrl>https://github.com/LogBrewCo/sdk</RepositoryUrl>

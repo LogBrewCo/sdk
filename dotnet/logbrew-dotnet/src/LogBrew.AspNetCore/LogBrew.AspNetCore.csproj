@@ -13,6 +13,7 @@
     <Authors>LogBrew</Authors>
     <Company>LogBrew</Company>
     <Description>Host-managed LogBrew delivery, logging, and privacy-bounded request telemetry for ASP.NET Core.</Description>
+    <PackageTags>logbrew;aspnetcore;observability;logging;error-tracking;distributed-tracing;opentelemetry;apm;middleware</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://logbrew.co</PackageProjectUrl>
     <RepositoryUrl>https://github.com/LogBrewCo/sdk</RepositoryUrl>

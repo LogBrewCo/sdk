@@ -80,6 +80,7 @@ type pypiRelease struct {
 	Version              string              `toml:"version"`
 	Package              string              `toml:"package"`
 	Description          string              `toml:"description"`
+	DocsURL              string              `toml:"docs_url"`
 	RequiresPython       string              `toml:"requires_python"`
 	Dependencies         []string            `toml:"dependencies"`
 	Examples             bool                `toml:"examples"`
@@ -601,7 +602,7 @@ func (check *metadataCheck) rust() {
 	cargo := field(check.readTOML(location), "package")
 	for _, pair := range [][2]string{
 		{"name", "logbrew"}, {"version", check.catalog.Rust}, {"license", publicLicense},
-		{"homepage", websiteURL}, {"documentation", docsURL}, {"repository", sdkRepoURL}, {"readme", "README.md"},
+		{"homepage", websiteURL}, {"documentation", docsURL + "/guides/rust"}, {"repository", sdkRepoURL}, {"readme", "README.md"},
 	} {
 		check.equal(location, "package."+pair[0], field(cargo, pair[0]), pair[1])
 	}
@@ -661,7 +662,7 @@ func (check *metadataCheck) pythonPackage(release pypiRelease) {
 		}
 		check.equal(location, "project.optional-dependencies", actual, expected)
 	}
-	for _, pair := range [][2]string{{"Homepage", websiteURL}, {"Documentation", docsURL}, {"Repository", sdkRepoURL}} {
+	for _, pair := range [][2]string{{"Homepage", websiteURL}, {"Documentation", release.DocsURL}, {"Repository", sdkRepoURL}} {
 		check.equal(location, "project.urls."+pair[0], field(project, "urls", pair[0]), pair[1])
 	}
 	source := release.Dir + "/src/" + strings.ReplaceAll(release.Package, ".", "/")
@@ -883,7 +884,7 @@ func (check *metadataCheck) unity() {
 	check.equal(location, "author.name", field(manifest, "author", "name"), "LogBrew")
 	check.equal(location, "repository.type", field(manifest, "repository", "type"), "git")
 	check.equal(location, "repository.url", field(manifest, "repository", "url"), npmRepoURL)
-	check.equal(location, "documentationUrl", manifest["documentationUrl"], docsURL)
+	check.equal(location, "documentationUrl", manifest["documentationUrl"], docsURL+"/guides/unity")
 	check.require(listHas(manifest["keywords"], "logbrew"), location+": keywords must include 'logbrew'")
 	samples, _ := manifest["samples"].([]any)
 	paths := []any{}
@@ -988,7 +989,7 @@ func (check *metadataCheck) ruby() {
 		{"author", `spec\.authors\s*=\s*\["LogBrew"\]`},
 		{"homepage", `spec\.homepage\s*=\s*"` + regexp.QuoteMeta(websiteURL) + `"`},
 		{"source_code_uri", `"source_code_uri"\s*=>\s*"` + repository + `"`},
-		{"documentation_uri", `"documentation_uri"\s*=>\s*"` + regexp.QuoteMeta(docsURL) + `"`},
+		{"documentation_uri", `"documentation_uri"\s*=>\s*"` + regexp.QuoteMeta(docsURL+"/guides/ruby") + `"`},
 		{"required_ruby_version", `spec\.required_ruby_version\s*=\s*">= 2\.6"`},
 	} {
 		check.require(regexp.MustCompile(rule[1]).MatchString(text), location+": missing "+rule[0]+" metadata")
@@ -1033,7 +1034,7 @@ func (check *metadataCheck) php() {
 	for _, pair := range [][3]any{
 		{"readme", manifest["readme"], readme},
 		{"homepage", manifest["homepage"], websiteURL},
-		{"support.docs", field(manifest, "support", "docs"), docsURL},
+		{"support.docs", field(manifest, "support", "docs"), docsURL + "/guides/php"},
 		{"support.issues", field(manifest, "support", "issues"), sdkRepoURL + "/issues"},
 		{"support.source", field(manifest, "support", "source"), source},
 	} {

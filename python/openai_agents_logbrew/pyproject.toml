@@ -34,7 +34,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://logbrew.co"
-Documentation = "https://docs.logbrew.co"
+Documentation = "https://docs.logbrew.co/guides/openai-agents"
 Repository = "https://github.com/LogBrewCo/sdk"
 Issues = "https://github.com/LogBrewCo/sdk/issues"
 
