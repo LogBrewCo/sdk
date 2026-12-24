@@ -13,26 +13,6 @@ effectiveUntil = 2027-02-26T00:00:00Z
 reason = "zod 3 has no fixed release (the fix is in zod 4.6.6). n8n-workflow requires zod 3.25.76 in every release and fails to load with zod 4. zod runs only in tests and lint, on this repository's own input."
 
 [[IgnoredVulns]]
-id = "GHSA-6pq8-jhm2-2vcw"
-effectiveUntil = 2027-02-26T00:00:00Z
-reason = "qs 6.16.0 comes only through @n8n/ai-node-sdk, which @n8n/node-cli installs for its project templates. n8n-node lint never loads it."
-
-[[IgnoredVulns]]
-id = "GHSA-528h-pc64-c93x"
-effectiveUntil = 2027-02-26T00:00:00Z
-reason = "stream-json 1.9.1 comes only through @n8n/ai-node-sdk, which @n8n/node-cli installs for its project templates. n8n-node lint never loads it."
-
-[[IgnoredVulns]]
-id = "GHSA-hqr4-qq8f-hg3x"
-effectiveUntil = 2027-02-26T00:00:00Z
-reason = "stream-json 1.9.1 comes only through @n8n/ai-node-sdk, which @n8n/node-cli installs for its project templates. n8n-node lint never loads it."
-
-[[IgnoredVulns]]
-id = "GHSA-mjw6-4jj6-33hc"
-effectiveUntil = 2027-02-26T00:00:00Z
-reason = "stream-json 1.9.1 comes only through @n8n/ai-node-sdk, which @n8n/node-cli installs for its project templates. n8n-node lint never loads it."
-
-[[IgnoredVulns]]
 id = "GHSA-w5hq-g745-h8pq"
 effectiveUntil = 2027-02-26T00:00:00Z
 reason = "uuid 10.0.0 comes only through @n8n/ai-node-sdk (LangChain), which @n8n/node-cli installs for its project templates. n8n-node lint never loads it. n8n-workflow uses the fixed uuid 11.1.1."
@@ -41,11 +21,6 @@ reason = "uuid 10.0.0 comes only through @n8n/ai-node-sdk (LangChain), which @n8
 id = "GHSA-3g3m-2fjr-6pw4"
 effectiveUntil = 2027-02-26T00:00:00Z
 reason = "glob 11.1.0 comes only through rimraf, which only the n8n-node build command loads. This package builds with tsc and runs only n8n-node lint."
-
-[[IgnoredVulns]]
-id = "GHSA-c6wh-w8c3-cv3g"
-effectiveUntil = 2027-02-26T00:00:00Z
-reason = "glob 11.1.0 comes only through rimraf 6.0.1, which @n8n/node-cli pins and only the n8n-node build command loads. This package builds with tsc and runs only n8n-node lint. The advisory needs an absolute ignore pattern under a root path with braces."
 
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
@@ -76,3 +51,33 @@ reason = "css-what 7.0.0 comes only through @n8n/eslint-plugin-community-nodes a
 id = "GHSA-rfgr-cjwv-66j6"
 effectiveUntil = 2027-02-26T00:00:00Z
 reason = "semver 7.7.3 is pinned by @n8n/utils (through n8n-workflow), and @n8n/community-nodes/no-overrides-field rejects an overrides field in package.json. @n8n/utils calls only semver.coerce() on package.json API level values, never range parsing, and every other consumer in this lockfile uses semver 7.8.6."
+
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+effectiveUntil = 2027-02-25T00:00:00Z
+reason = "domutils 3.2.2 comes only through @n8n/eslint-plugin-community-nodes and css-select 6.0.0, and the fix is in ESM-only domutils 4.1.0 (which needs css-select 7). @n8n/community-nodes/no-overrides-field rejects an overrides field in package.json. The icon-contrast lint rule parses only this package's static SVG icons."
+
+[[IgnoredVulns]]
+id = "GHSA-5pwf-qwq7-cwxj"
+effectiveUntil = 2027-02-25T00:00:00Z
+reason = "domutils 3.2.2 comes only through @n8n/eslint-plugin-community-nodes and css-select 6.0.0, and the fix is in ESM-only domutils 4.1.0 (which needs css-select 7). @n8n/community-nodes/no-overrides-field rejects an overrides field in package.json. The icon-contrast lint rule parses only this package's static SVG icons."
+
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+effectiveUntil = 2027-02-25T00:00:00Z
+reason = "domutils 3.2.2 comes only through @n8n/eslint-plugin-community-nodes and css-select 6.0.0, and the fix is in ESM-only domutils 4.1.0 (which needs css-select 7). @n8n/community-nodes/no-overrides-field rejects an overrides field in package.json. css-select never calls getFeed(), and lint runs only on this package's static SVG icons."
+
+[[IgnoredVulns]]
+id = "GHSA-f3vc-4w2g-4762"
+effectiveUntil = 2027-02-25T00:00:00Z
+reason = "domutils 3.2.2 comes only through @n8n/eslint-plugin-community-nodes and css-select 6.0.0, and the fix is in ESM-only domutils 4.1.0 (which needs css-select 7). @n8n/community-nodes/no-overrides-field rejects an overrides field in package.json. The icon-contrast lint rule parses only this package's static SVG icons."
+
+[[IgnoredVulns]]
+id = "GHSA-pvqx-4ghw-x6gp"
+effectiveUntil = 2027-02-25T00:00:00Z
+reason = "domutils 3.2.2 comes only through @n8n/eslint-plugin-community-nodes and css-select 6.0.0, and the fix is in ESM-only domutils 4.1.0 (which needs css-select 7). @n8n/community-nodes/no-overrides-field rejects an overrides field in package.json. The icon-contrast lint rule parses only this package's static SVG icons."
+
+[[IgnoredVulns]]
+id = "GHSA-qx47-vpjg-465w"
+effectiveUntil = 2027-02-25T00:00:00Z
+reason = "domutils 3.2.2 comes only through @n8n/eslint-plugin-community-nodes and css-select 6.0.0, and the fix is in ESM-only domutils 4.1.0 (which needs css-select 7). @n8n/community-nodes/no-overrides-field rejects an overrides field in package.json. The icon-contrast lint rule parses only this package's static SVG icons."

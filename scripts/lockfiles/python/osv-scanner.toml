@@ -1,0 +1,14 @@
+# Reviewed exceptions for unpatched advisories in Python static-analysis tools.
+#
+# llama-index-core==0.14.26 (the newest PyPI release) requires pillow>=9.0.0,
+# and pillow 13.0.0 is the newest PyPI release with no upstream fix for
+# GHSA-rr9w-vmjp-9cg9 yet. requirements-static-tools.txt provisions only the
+# static-analysis environment for ruff and ty type checking; nothing in that
+# environment executes PIL.ImageMath or decodes untrusted TIFFs. Remove this
+# entry when pillow ships a fixed release, and review it again before it
+# expires.
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+effectiveUntil = 2027-02-25T00:00:00Z
+reason = "pillow 13.0.0 is the newest PyPI release and has no upstream fix yet. llama-index-core==0.14.26 requires pillow>=9.0.0, and requirements-static-tools.txt is used only to run ruff and ty static checks, never PIL.ImageMath."
