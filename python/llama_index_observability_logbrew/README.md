@@ -18,7 +18,9 @@ not the legacy callback manager.
 
 LogBrew has a generous free tier, no card needed.
 
-- Documentation: [LlamaIndex guide](https://docs.logbrew.co/guides/llamaindex)
+- Documentation: [LlamaIndex guide](https://docs.logbrew.co/guides/llamaindex), [Docs home](https://docs.logbrew.co/introduction), [setup guide](https://docs.logbrew.co/guides/verify-setup)
+- Website: [logbrew.co](https://logbrew.co)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
 - Package: [PyPI (llama-index-observability-logbrew)](https://pypi.org/project/llama-index-observability-logbrew/)
 
 ## Install
@@ -146,3 +148,13 @@ logbrew read issues --project '<project_id>' --service '<service_name>' --json
 ```
 
 Any AI agent can read them through the LogBrew MCP server at `https://logbrew.co/mcp`.
+
+## Check delivery with the LogBrew CLI
+
+After your app sends events to LogBrew, check your CLI session and project setup with:
+
+```bash
+logbrew doctor --project <project_id>
+```
+
+See the [setup guide](https://docs.logbrew.co/guides/verify-setup) for reading events back with a project read key and checking empty results.

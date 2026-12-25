@@ -4,10 +4,11 @@
   <img src="https://raw.githubusercontent.com/LogBrewCo/sdk/main/assets/brand/logbrew-logo-transparent-512.png" alt="LogBrew logo" width="96" height="96">
 </p>
 
-FastAPI integration for capturing LogBrew request spans and exceptions with the public Python SDK.
+FastAPI integration for LogBrew error tracking, ASGI request tracing, structured logs, Celery jobs, and duration metrics.
 
-- Documentation: [FastAPI guide](https://docs.logbrew.co/guides/fastapi)
-- Website: [logbrew.co](https://logbrew.co)
+- Documentation: [FastAPI guide](https://docs.logbrew.co/guides/fastapi), [Docs home](https://docs.logbrew.co/introduction), [setup guide](https://docs.logbrew.co/guides/verify-setup)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
 - Package: [PyPI (logbrew-fastapi)](https://pypi.org/project/logbrew-fastapi/)
 
 ## Install
@@ -240,3 +241,13 @@ logbrew = init_logbrew(
 The metric includes primitive, low-cardinality metadata: `service`, `framework`, `method`, `routeTemplate`, `statusCode`, and `statusCodeClass`. Query strings and URL hashes are omitted. Set `capture_successful_requests=False` with `capture_request_metrics=True` when you only want duration metrics and not successful request spans. Avoid user IDs, request payloads, headers, or free-form text in custom metric metadata.
 
 Use a clearly fake placeholder like `LOGBREW_API_KEY` in examples.
+
+## Check delivery with the LogBrew CLI
+
+After your app sends events to LogBrew, check your CLI session and project setup with:
+
+```bash
+logbrew doctor --project <project_id>
+```
+
+See the [setup guide](https://docs.logbrew.co/guides/verify-setup) for reading events back with a project read key and checking empty results.

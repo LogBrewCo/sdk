@@ -4,17 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "logbrew-django"
-version = "0.1.18"
-description = "Django integration for capturing LogBrew request spans and exceptions."
+version = "0.1.19"
+description = "Django integration for LogBrew error tracking, request tracing, 5xx view capture, structured logs, and duration metrics."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
   { name = "LogBrew" }
 ]
-keywords = ["logbrew", "observability", "django", "middleware", "logs", "error-tracking", "monitoring", "logging", "tracing", "apm"]
+keywords = ["logbrew", "observability", "django", "middleware", "error-tracking", "logging", "logs", "tracing", "distributed-tracing", "metrics", "opentelemetry", "mcp", "monitoring", "apm"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Framework :: Django",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
@@ -37,6 +37,7 @@ Homepage = "https://logbrew.co"
 Documentation = "https://docs.logbrew.co/guides/django"
 Repository = "https://github.com/LogBrewCo/sdk"
 Issues = "https://github.com/LogBrewCo/sdk/issues"
+Changelog = "https://github.com/LogBrewCo/sdk/releases"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
