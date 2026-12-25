@@ -149,7 +149,7 @@ checked = 2026-12-13
 id = "phpstan"
 risk = "PHP type and logic errors"
 tool = "PHPStan"
-version = "2.3.6"
+version = "2.4.0"
 pins = ["scripts/check_php_static.sh::\"phpstan/phpstan\": \"@VERSION@\""]
 uses = ["shivammathur/setup-php"]
 commands = ["scripts/check_php_static.sh", "composer", "php"]
@@ -157,10 +157,10 @@ runs_in = "CI Contract checks: Run PHP static analysis; PHP jobs"
 config = "the phpstan.neon the script writes"
 conflicts = "none known"
 exceptions = "none"
-runtime = "2026-10-19 to 2026-11-19: the CI step was skipped in 198 runs and failed in 2; local run 35 s with a cold Composer cache"
-findings = "2026-11-19: the 2 CI failures were Composer refusing symfony/framework-bundle 8.1.9 (advisory PKSA-jvt1-tggb-8w72). 2026-11-27: Composer refused 8.1.11 (advisories PKSA-npfz-gx1q-56m6, PKSA-y4cd-vht6-nc2m, PKSA-6hr5-x8r3-djyd). 2026-12-10: Composer refused guzzlehttp/guzzle 7.16.3 (advisories PKSA-3rbx-zm6m-g9fw, PKSA-qbjw-g7cw-56zd, PKSA-3vmw-783p-b41f). 2026-12-18: Composer refused guzzlehttp/guzzle 7.18.0 (advisory PKSA-m2sm-vwsc-j9wy) and symfony/framework-bundle 8.1.12 (advisory PKSA-j2sq-j6vb-cymm); the script now installs Symfony 8.1.15, Guzzle 7.19.1, and Monolog 3.13.0, and PHPStan 2.3.6 at level max finds 0 errors"
+runtime = "2026-10-19 to 2026-11-19: the CI step was skipped in 198 runs and failed in 2; local 2026-12-25: 42 s with a cold Composer cache"
+findings = "2026-11-19: the 2 CI failures were Composer refusing symfony/framework-bundle 8.1.9 (advisory PKSA-jvt1-tggb-8w72). 2026-11-27: Composer refused 8.1.11 (advisories PKSA-npfz-gx1q-56m6, PKSA-y4cd-vht6-nc2m, PKSA-6hr5-x8r3-djyd). 2026-12-10: Composer refused guzzlehttp/guzzle 7.16.3 (advisories PKSA-3rbx-zm6m-g9fw, PKSA-qbjw-g7cw-56zd, PKSA-3vmw-783p-b41f). 2026-12-18: Composer refused guzzlehttp/guzzle 7.18.0 (advisory PKSA-m2sm-vwsc-j9wy) and symfony/framework-bundle 8.1.12 (advisory PKSA-j2sq-j6vb-cymm); the script now installs Symfony 8.1.15, Guzzle 7.19.1, and Monolog 3.13.0, and PHPStan 2.3.6 at level max finds 0 errors. 2026-12-25: upgraded PHPStan 2.3.6 -> 2.4.0 (2026-12-04, newest release at least 7 days old; 2.4.1 on 2026-12-21 is less than 7 days old and its GitHub codeload archive returned HTTP 429); 0 advisories on PHPStan 2.4.0 and its pinned Symfony 8.1.15, Guzzle 7.19.1, and Monolog 3.13.0 dependencies; shivammathur/setup-php 2.41.0 (2026-12-17) is proposed separately by Dependabot; PHPStan 2.4.0 at level max finds 0 errors"
 replaces = "none"
-checked = 2026-11-27
+checked = 2026-12-25
 
 [[tool]]
 id = "swift-style"
@@ -515,10 +515,10 @@ runs_in = "Publish Packages workflow: the vscode job packages apps/vscode, publi
 config = "apps/vscode/package.json: publisher, name, version, and the files list that bun run package bundles into logbrew.vsix"
 conflicts = "none known"
 exceptions = "none"
-runtime = "unmeasured; added 2026-11-28"
-findings = "2026-11-28: vsce 4.1.1 has the --oidc flag for Microsoft Entra trusted publishing; bun run package builds a 10-file, 47.7 KB logbrew.vsix with no src or node_modules"
+runtime = "Publish Packages vscode job on 2026-12-22 (run 50961933919, n=1): package <1 s, publish 2 s, listing verification 304 s; p99 unsupported"
+findings = "2026-11-28: vsce 4.1.1 has the --oidc flag for Microsoft Entra trusted publishing; bun run package builds a 10-file, 47.7 KB logbrew.vsix with no src or node_modules. 2026-12-25: @vscode/vsce 4.1.1 (2026-11-12) is still the latest stable release (4.1.2-15 is a next prerelease); 0 advisories; Publish Packages run 50961933919 on 2026-12-22 packaged, published with --oidc, and verified version 0.1.1"
 replaces = "none"
-checked = 2026-11-28
+checked = 2026-12-25
 [[tool]]
 id = "ovsx"
 risk = "a VS Code extension release that never reaches Open VSX, so Cursor, Windsurf, and VSCodium users cannot install it"
@@ -530,10 +530,10 @@ runs_in = "Publish Packages workflow: the vscode job checks OVSX_PAT with ovsx v
 config = "apps/vscode/package.json: publisher logbrew, name, version, and license; OVSX_PAT in the release environment for the first version, then the Open VSX trusted publisher"
 conflicts = "none known"
 exceptions = "none"
-runtime = "unmeasured; added 2026-11-30"
-findings = "2026-11-30: the Open VSX wiki requires OVSX_PAT for an extension's first version; a trusted publisher can be registered only after the extension exists"
+runtime = "Publish Packages vscode job on 2026-12-22 (run 50961933919, n=1): verify-pat 1 s, publish 3 s, listing verification <1 s; p99 unsupported"
+findings = "2026-11-30: the Open VSX wiki requires OVSX_PAT for an extension's first version; a trusted publisher can be registered only after the extension exists. 2026-12-25: ovsx 1.5.0 (2026-12-10) is the latest stable release (adds non-interactive login, per-registry token storage, path validation on get, exit status 1 on conflicting publish flags, and cross-spawn 7.1.2); 0 advisories; Publish Packages run 50961933919 on 2026-12-22 published and verified version 0.1.1"
 replaces = "none"
-checked = 2026-11-30
+checked = 2026-12-25
 [[tool]]
 id = "osv-scanner"
 risk = "a security advisory published against a locked dependency after the change that locked it merged"
