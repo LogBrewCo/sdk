@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { Controller, Get, Module } from "@nestjs/common";
 import { LogBrewInterceptor } from "@logbrew/nestjs";
+import { NestApplicationContextOptions } from "@nestjs/common/interfaces/nest-application-context-options.interface.js";
 import { NestFactory } from "@nestjs/core";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -87,7 +88,9 @@ async function createApp() {
   const bodies = [];
   const flushes = new EventTarget();
   const flushed = once(flushes, FLUSHED);
-  const app = await NestFactory.create(SignupModule, { logger: false });
+  const appOptions = new NestApplicationContextOptions();
+  appOptions.logger = false;
+  const app = await NestFactory.create(SignupModule, appOptions);
   app.useGlobalInterceptors(new LogBrewInterceptor({
     onFlush: () => {
       flushes.dispatchEvent(new Event(FLUSHED));

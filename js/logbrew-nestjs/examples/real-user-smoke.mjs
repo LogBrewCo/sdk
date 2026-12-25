@@ -7,6 +7,7 @@ import {
   createLogBrewNestLogger,
   createRequestEvent
 } from "@logbrew/nestjs";
+import { NestApplicationContextOptions } from "@nestjs/common/interfaces/nest-application-context-options.interface.js";
 import { NestFactory } from "@nestjs/core";
 import { RecordingTransport } from "@logbrew/sdk";
 import assert from "node:assert/strict";
@@ -191,7 +192,9 @@ decorateGet(ManualController, "logbrew", "/logbrew");
 class ManualModule {}
 Module({ controllers: [ManualController] })(ManualModule);
 
-const manualApp = await NestFactory.create(ManualModule, { logger: false });
+const manualAppOptions = new NestApplicationContextOptions();
+manualAppOptions.logger = false;
+const manualApp = await NestFactory.create(ManualModule, manualAppOptions);
 manualApp.useGlobalInterceptors(
   new LogBrewInterceptor({
     serverApiKey: "LOGBREW_SERVER_API_KEY",
@@ -231,7 +234,9 @@ decorateGet(AutoController, "fail", "/fail");
 class AutoModule {}
 Module({ controllers: [AutoController] })(AutoModule);
 
-const autoApp = await NestFactory.create(AutoModule, { logger: false });
+const autoAppOptions = new NestApplicationContextOptions();
+autoAppOptions.logger = false;
+const autoApp = await NestFactory.create(AutoModule, autoAppOptions);
 autoApp.useGlobalInterceptors(
   new LogBrewInterceptor({
     client: autoClient,

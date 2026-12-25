@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { Controller, Get, Logger, Module, NotFoundException, Param, ParseIntPipe, UseGuards } from "@nestjs/common";
 import { LogBrewInterceptor, createLogBrewNestClient, createLogBrewNestLogger } from "@logbrew/nestjs";
+import { NestApplicationContextOptions } from "@nestjs/common/interfaces/nest-application-context-options.interface.js";
 import { NestFactory } from "@nestjs/core";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -168,7 +169,9 @@ function eventsOfType(delivery, type) {
  * @returns {Promise<INestApplication>}
  */
 async function createApp(interceptor, logger, middleware) {
-  const app = await NestFactory.create(ItemsModule, { logger: false });
+  const appOptions = new NestApplicationContextOptions();
+  appOptions.logger = false;
+  const app = await NestFactory.create(ItemsModule, appOptions);
   if (logger !== undefined) {
     app.useLogger(logger);
   }
