@@ -2,7 +2,11 @@
 
 Read the issues, logs, and traces of 1 LogBrew project from an Open WebUI
 chat. The tool uses your own project read key, so it only reads. It never
-changes your project.
+changes your project. Start on LogBrew's generous free tier, no card needed.
+
+- Documentation: [MCP guide](https://docs.logbrew.co/guides/mcp), [Docs home](https://docs.logbrew.co/introduction)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server), [MCP server card](https://logbrew.co/.well-known/mcp/server-card.json), [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Source: [LogBrewCo/sdk](https://github.com/LogBrewCo/sdk/tree/main/apps/open-webui)
 
 ## Tools
 
@@ -29,6 +33,12 @@ changes your project.
 
 The tool needs Open WebUI 0.6.0 or later and outbound HTTPS access to
 `logbrew.co`.
+
+To confirm your project receives events before querying from Open WebUI, run:
+
+```sh
+logbrew doctor --project <project_id>
+```
 
 ## Data
 

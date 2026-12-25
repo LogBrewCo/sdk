@@ -18,7 +18,7 @@ class LogBrewApi implements ICredentialType {
     {
       default: "",
       description:
-        "Create one at logbrew.co/account/api with the scopes projects:read, telemetry:read, issues:write, and alerts:read",
+        "Create one at logbrew.co/en/account/api with the scopes projects:read, telemetry:read, issues:write, and alerts:read",
       displayName: "API Token",
       name: "apiToken",
       required: true,

@@ -1,8 +1,8 @@
 {
   "name": "logbrew",
   "displayName": "LogBrew",
-  "description": "See the newest errors, issues, and logs of your project in the editor, and open each one in LogBrew.",
-  "version": "0.1.1",
+  "description": "Track production errors, issues, stack traces, and logs right inside VS Code, Cursor, or Windsurf with LogBrew.",
+  "version": "0.1.2",
   "publisher": "logbrew",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -16,6 +16,7 @@
     "url": "https://github.com/LogBrewCo/sdk/issues"
   },
   "categories": [
+    "Debuggers",
     "Other"
   ],
   "keywords": [
@@ -28,6 +29,12 @@
     "debugging",
     "production errors",
     "stack trace",
+    "tracing",
+    "metrics",
+    "mcp",
+    "vscode",
+    "cursor",
+    "windsurf",
     "logbrew"
   ],
   "galleryBanner": {

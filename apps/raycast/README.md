@@ -1,8 +1,9 @@
 # LogBrew for Raycast
 
-See your LogBrew issues and errors without leaving Raycast. [LogBrew](https://logbrew.co) groups the errors, logs, and traces your apps send into issues you can act on, and you can start on the free plan.
+See your LogBrew issues and errors without leaving Raycast. [LogBrew](https://logbrew.co) groups the errors, logs, and traces your apps send into issues you can act on, and you can start on the generous free tier, no card needed.
 
-- Documentation: [CLI guide](https://docs.logbrew.co/guides/cli), [MCP guide](https://docs.logbrew.co/guides/mcp)
+- Documentation: [CLI guide](https://docs.logbrew.co/guides/cli), [MCP guide](https://docs.logbrew.co/guides/mcp), [Docs home](https://docs.logbrew.co/introduction)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server), [Agent skills](https://www.skills.sh/logbrewco/observability)
 
 ## Commands
 
@@ -21,6 +22,14 @@ You need a LogBrew account. Create one at [logbrew.co](https://logbrew.co).
 3. Make sure the browser shows the same code, then approve the sign-in.
 
 You don't copy or paste anything. To sign out, open the actions of any issue or error and choose Sign out of LogBrew.
+
+## Check your project setup
+
+Run the LogBrew CLI to confirm your project receives events:
+
+```sh
+logbrew doctor --project <project_id>
+```
 
 ## Preferences
 
