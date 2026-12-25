@@ -51,7 +51,7 @@ import fp from "fastify-plugin";
  */
 
 const DEFAULT_SDK_NAME = "logbrew-fastify";
-const DEFAULT_SDK_VERSION = "0.1.20";
+const DEFAULT_SDK_VERSION = "0.1.21";
 const DEFAULT_MAX_RETRIES = 2;
 const MIN_DURATION_MS = 0;
 

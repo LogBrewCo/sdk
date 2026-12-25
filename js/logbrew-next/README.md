@@ -8,6 +8,11 @@ Next.js App Router helpers for the public LogBrew JavaScript SDK.
 
 This package is intentionally thin. It creates server-side LogBrew clients, observes App Router request errors, server logs, and process crashes through Next.js instrumentation, wraps Route Handlers, captures successful route requests and thrown route errors, and still keeps manual event creation available through the route helpers.
 
+- Documentation: [Next.js guide](https://docs.logbrew.co/guides/nextjs), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/next)](https://www.npmjs.com/package/@logbrew/next)
+
 ## Install
 
 ```bash
@@ -324,7 +329,7 @@ import {
 const client = createLogBrewNextBrowserClient({
   clientKey: "LOGBREW_CLIENT_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.30"
+  sdkVersion: "0.1.31"
 });
 
 const routePatterns = [
@@ -463,7 +468,7 @@ import { createLogBrewNextClient } from "@logbrew/next";
 const client = createLogBrewNextClient({
   serverApiKey: "LOGBREW_SERVER_API_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.30"
+  sdkVersion: "0.1.31"
 });
 ```
 

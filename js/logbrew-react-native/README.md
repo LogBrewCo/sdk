@@ -8,6 +8,11 @@ React Native helpers for the public LogBrew JavaScript SDK.
 
 This package keeps event validation, retry, flush, and shutdown behavior in `@logbrew/sdk`. It adds mobile helpers for screen views, app-state changes, product actions, API milestones, bounded issue breadcrumbs, typed handled and unhandled JavaScript errors, Promise rejection tracking, provider and hook usage, W3C trace correlation and propagation, lifecycle spans, resource spans, reversible instrumentation, and opt-in native crash and app-hang diagnostics.
 
+- Documentation: [React Native guide](https://docs.logbrew.co/guides/react-native), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/react-native)](https://www.npmjs.com/package/@logbrew/react-native)
+
 ## Install
 
 ```bash
@@ -1128,4 +1133,12 @@ node node_modules/@logbrew/react-native/examples/index.mjs native-bridge-scope
 node node_modules/@logbrew/react-native/examples/index.mjs navigation-resource-spans
 node node_modules/@logbrew/react-native/examples/index.mjs resource-fetch-spans
 node node_modules/@logbrew/react-native/examples/index.mjs trace-correlation
+```
+
+## Verify with the LogBrew CLI
+
+Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+
+```bash
+logbrew doctor --project <project_id>
 ```

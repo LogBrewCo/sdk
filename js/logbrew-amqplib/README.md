@@ -2,6 +2,11 @@
 
 Explicit RabbitMQ `amqplib` tracing helpers for the public LogBrew JavaScript SDK.
 
+- Documentation: [RabbitMQ guide](https://docs.logbrew.co/guides/rabbitmq), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/amqplib)](https://www.npmjs.com/package/@logbrew/amqplib)
+
 ```bash
 npm install @logbrew/sdk @logbrew/node @logbrew/amqplib amqplib
 pnpm add @logbrew/sdk @logbrew/node @logbrew/amqplib amqplib
@@ -79,3 +84,11 @@ await amqplibPublishWithLogBrewSpan(
 The helpers do not patch `amqplib` globally, do not capture message bodies, arbitrary headers, broker URLs, host names, ports, consumer tags, message IDs, correlation IDs, payload sizes, baggage, tracestate, exception messages, or support tickets. Issues from failed operations carry the exception type and stack frames.
 
 Use `@logbrew/amqplib` when you want explicit trace correlation for selected RabbitMQ calls. Use lower-level `@logbrew/node` queue helpers when your app needs a custom queue abstraction.
+
+## Verify with the LogBrew CLI
+
+Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+
+```bash
+logbrew doctor --project <project_id>
+```

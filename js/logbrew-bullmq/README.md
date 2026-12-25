@@ -4,6 +4,11 @@ BullMQ tracing helpers for the public LogBrew JavaScript SDK.
 
 Use this package when your Node.js service already uses BullMQ and you want producer and worker spans correlated by W3C `traceparent` without global patching.
 
+- Documentation: [BullMQ guide](https://docs.logbrew.co/guides/bullmq), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/bullmq)](https://www.npmjs.com/package/@logbrew/bullmq)
+
 ## Install
 
 ```bash
@@ -126,3 +131,11 @@ back on `uninstall()`.
 - Each operation sends one `messaging.process.duration` or `messaging.client.operation.duration` histogram in milliseconds.
 - `job.log()` calls inside an instrumented processor also become LogBrew logs and breadcrumbs. The original `job.log()` still runs.
 - The package does not patch BullMQ globally, patch NestJS decorators, create queues or FlowProducers, own Redis connections, or open support tickets.
+
+## Verify with the LogBrew CLI
+
+Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+
+```bash
+logbrew doctor --project <project_id>
+```

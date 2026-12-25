@@ -17,7 +17,7 @@ const installed = { logbrew: undefined };
  * @returns {LogBrewBrowserContext}
  */
 function install({ consoleLevels, fetchSpans = false, ...browserOptions }) {
-  const logbrew = installLogBrewBrowser({ sdkName: "logbrew-astro", sdkVersion: "0.1.1", ...browserOptions });
+  const logbrew = installLogBrewBrowser({ sdkName: "logbrew-astro", sdkVersion: "0.1.2", ...browserOptions });
   installLogBrewBrowserNavigationInstrumentation(logbrew);
   if (fetchSpans) {
     installLogBrewBrowserFetchInstrumentation(logbrew, { tracePropagationTargets: [SITE_RELATIVE_URL] });

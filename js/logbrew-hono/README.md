@@ -4,6 +4,11 @@
 
 Hono v5 middleware helpers for the public LogBrew JavaScript SDK. This package adds Hono v5 route-template request spans, unhandled exception capture, W3C `traceparent` and `tracestate` propagation, and correlated request logs while keeping validation, retry, flush, and shutdown behavior in `@logbrew/sdk`. LogBrew starts with a generous free tier, no card needed, at [logbrew.co](https://logbrew.co).
 
+- Documentation: [Hono guide](https://docs.logbrew.co/guides/hono), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/hono)](https://www.npmjs.com/package/@logbrew/hono)
+
 ## Install
 
 ```bash

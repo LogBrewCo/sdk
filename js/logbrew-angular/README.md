@@ -8,6 +8,11 @@ Angular providers and DI helpers for the public LogBrew JavaScript SDK.
 
 This package is intentionally thin. It adds Angular `providers`, an injection token, `injectLogBrew()`, view helper events, and optional `ErrorHandler` capture. In the browser it runs on `@logbrew/browser`, which sends events, records breadcrumbs, and times requests. `@logbrew/sdk` keeps event validation, retry, flush, and shutdown.
 
+- Documentation: [Angular guide](https://docs.logbrew.co/guides/angular), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/angular)](https://www.npmjs.com/package/@logbrew/angular)
+
 ## Install
 
 ```bash
@@ -111,3 +116,11 @@ await tracedFetch("/api/cart");
 ## Example Source
 
 The package includes example source for the provider, DI helper, view events, error capture, and trace propagation setup. Use the snippets above as the starting point for wiring LogBrew into your Angular application.
+
+## Verify with the LogBrew CLI
+
+Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+
+```bash
+logbrew doctor --project <project_id>
+```

@@ -25,7 +25,7 @@ const SERVER_ERROR = 500;
 function createDelivery(options) {
   const { flushOnRequest = false, transport = createNodeFetchTransport(options), ...clientOptions } = options;
   try {
-    const client = createLogBrewNodeClient({ sdkName: "logbrew-astro", sdkVersion: "0.1.1", ...clientOptions, transport });
+    const client = createLogBrewNodeClient({ sdkName: "logbrew-astro", sdkVersion: "0.1.2", ...clientOptions, transport });
     return { client, flushOnRequest, transport };
   } catch {
     return undefined;

@@ -1,7 +1,7 @@
 {
   "name": "@logbrew/next",
-  "version": "0.1.30",
-  "description": "Next.js App Router helpers for the public LogBrew JavaScript SDK.",
+  "version": "0.1.31",
+  "description": "LogBrew Next.js SDK for App Router and Pages Router error tracking, server request tracing, page views, source maps, and logs.",
   "type": "module",
   "main": "./index.cjs",
   "types": "./index.d.ts",
@@ -91,7 +91,12 @@
     "logging",
     "tracing",
     "apm",
-    "tanstack-intent"
+    "tanstack-intent",
+    "app-router",
+    "distributed-tracing",
+    "opentelemetry",
+    "source-maps",
+    "metrics"
   ],
   "sideEffects": false,
   "engines": {
@@ -99,6 +104,9 @@
   },
   "license": "MIT",
   "homepage": "https://logbrew.co",
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

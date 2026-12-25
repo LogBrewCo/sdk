@@ -6,6 +6,11 @@
 
 Public JavaScript SDK for creating LogBrew event batches, validating them locally, and flushing them through a transport.
 
+- Documentation: [JavaScript SDK guide](https://docs.logbrew.co/guides/sdk-ingestion), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/sdk)](https://www.npmjs.com/package/@logbrew/sdk)
+
 ## Install
 
 ```bash
@@ -728,3 +733,11 @@ Each Winston message is also kept as an issue breadcrumb (category `log.winston`
 Use the same `traceProvider: getActiveLogBrewTrace` option with LogBrew Node/framework helpers when you want Winston logs to carry the active request trace. The adapter only copies normalized W3C-shaped IDs and sampled state; it does not patch Winston globally or serialize arbitrary active context.
 
 Use a clearly fake placeholder like `LOGBREW_API_KEY` in examples. Call `flush` or `shutdown` to send queued events through a transport, and use `previewJson()` when you want a stable local JSON preview before sending anything.
+
+## Verify with the LogBrew CLI
+
+Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+
+```bash
+logbrew doctor --project <project_id>
+```

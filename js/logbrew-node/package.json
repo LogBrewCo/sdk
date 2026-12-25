@@ -1,7 +1,7 @@
 {
   "name": "@logbrew/node",
-  "version": "0.1.39",
-  "description": "Node.js runtime helpers for the public LogBrew JavaScript SDK.",
+  "version": "0.1.40",
+  "description": "LogBrew Node.js SDK for error tracking, HTTP request tracing, Pino and Winston logging, metrics, and durable delivery.",
   "type": "module",
   "main": "./index.cjs",
   "types": "./index.d.ts",
@@ -100,7 +100,14 @@
     "logging",
     "tracing",
     "apm",
-    "tanstack-intent"
+    "tanstack-intent",
+    "opentelemetry",
+    "otlp",
+    "metrics",
+    "distributed-tracing",
+    "typescript",
+    "pino",
+    "winston"
   ],
   "sideEffects": false,
   "engines": {
@@ -108,6 +115,9 @@
   },
   "license": "MIT",
   "homepage": "https://logbrew.co",
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

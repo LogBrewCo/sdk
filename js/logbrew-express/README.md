@@ -8,6 +8,11 @@ Express middleware helpers for the public LogBrew JavaScript SDK.
 
 This package is intentionally thin. It adds request and error middleware UX while keeping event validation, retry, flush, and shutdown behavior in `@logbrew/sdk`.
 
+- Documentation: [Express guide](https://docs.logbrew.co/guides/express-logging), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/express)](https://www.npmjs.com/package/@logbrew/express)
+
 ## Install
 
 ```bash

@@ -1,7 +1,7 @@
 {
   "name": "@logbrew/sdk",
-  "version": "0.1.59",
-  "description": "Public LogBrew JavaScript SDK for building, validating, and flushing event batches.",
+  "version": "0.1.60",
+  "description": "LogBrew JavaScript and TypeScript SDK for error tracking, logs, distributed tracing, metrics, product analytics, and OpenTelemetry (OTLP).",
   "type": "module",
   "main": "./index.cjs",
   "react-native": "./react-native.js",
@@ -151,7 +151,15 @@
     "logging",
     "tracing",
     "apm",
-    "tanstack-intent"
+    "tanstack-intent",
+    "opentelemetry",
+    "otlp",
+    "metrics",
+    "distributed-tracing",
+    "product-analytics",
+    "typescript",
+    "javascript",
+    "sentry-alternative"
   ],
   "sideEffects": false,
   "engines": {
@@ -159,6 +167,9 @@
   },
   "license": "MIT",
   "homepage": "https://logbrew.co",
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

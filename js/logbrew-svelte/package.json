@@ -1,7 +1,7 @@
 {
   "name": "@logbrew/svelte",
-  "version": "0.1.13",
-  "description": "Svelte and SvelteKit delivery, request tracing, context, and error helpers for LogBrew.",
+  "version": "0.1.14",
+  "description": "LogBrew Svelte 5 and SvelteKit SDK for error tracking, server request tracing, page views, and W3C traceparent.",
   "type": "module",
   "main": "./index.cjs",
   "types": "./index.d.ts",
@@ -42,7 +42,10 @@
     "monitoring",
     "logging",
     "tracing",
-    "apm"
+    "apm",
+    "sveltekit",
+    "distributed-tracing",
+    "rum"
   ],
   "sideEffects": false,
   "engines": {
@@ -50,6 +53,9 @@
   },
   "license": "MIT",
   "homepage": "https://logbrew.co",
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"
