@@ -13,6 +13,7 @@
     <Authors>LogBrew</Authors>
     <Company>LogBrew</Company>
     <Description>Public LogBrew StackExchange.Redis integration for privacy-bounded Redis command trace spans.</Description>
+    <PackageTags>logbrew;redis;stackexchange-redis;cache;observability;distributed-tracing;opentelemetry;apm</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://logbrew.co</PackageProjectUrl>
     <RepositoryUrl>https://github.com/LogBrewCo/sdk</RepositoryUrl>

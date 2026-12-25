@@ -15,7 +15,7 @@ Connect [LogBrew](https://logbrew.co) error tracking and logs to your Zaps. Star
 
 ## Connect LogBrew
 
-1. On the [API page](https://logbrew.co/account/api) of your LogBrew account, create a token. Set **Projects** to Read, **Issues, logs & traces** to Read & Write, **Alert rules** to Read, and **Sending logs & events** to Write.
+1. On the [API page](https://logbrew.co/en/account/api) of your LogBrew account, create a token. Set **Projects** to Read, **Issues, logs & traces** to Read & Write, **Alert rules** to Read, and **Sending logs & events** to Write.
 2. In Zapier, add LogBrew to a Zap and connect a new account. Paste the API token.
 
 ## Example Zaps

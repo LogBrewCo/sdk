@@ -122,7 +122,7 @@ const app = defineApp({
     fields: [
       {
         helpText:
-          "Create a token on the [API page](https://logbrew.co/account/api) of your LogBrew account. Set **Projects** to Read, **Issues, logs & traces** to Read & Write, **Alert rules** to Read, and **Sending logs & events** to Write.",
+          "Create a token on the [API page](https://logbrew.co/en/account/api) of your LogBrew account. Set **Projects** to Read, **Issues, logs & traces** to Read & Write, **Alert rules** to Read, and **Sending logs & events** to Write.",
         key: "apiToken",
         label: "API Token",
         required: true,

@@ -17,7 +17,7 @@ cat > "$tmp_dir/composer.json" <<'EOF'
   "type": "project",
   "require-dev": {
     "guzzlehttp/guzzle": "7.19.1",
-    "phpstan/phpstan": "2.3.6",
+    "phpstan/phpstan": "2.4.0",
     "monolog/monolog": "3.13.0",
     "psr/log": "3.0.2",
     "symfony/console": "8.1.15",

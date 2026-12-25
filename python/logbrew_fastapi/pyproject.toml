@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "logbrew-fastapi"
-version = "0.1.20"
+version = "0.1.21"
 description = "FastAPI integration for capturing LogBrew request spans and exceptions."
 readme = "README.md"
 license = "MIT"
@@ -37,8 +37,9 @@ celery = ["logbrew-sdk[celery]>=0.1.31,<0.2.0"]
 
 [project.urls]
 Homepage = "https://logbrew.co"
-Documentation = "https://docs.logbrew.co"
+Documentation = "https://docs.logbrew.co/guides/fastapi"
 Repository = "https://github.com/LogBrewCo/sdk"
+Issues = "https://github.com/LogBrewCo/sdk/issues"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

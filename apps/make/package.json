@@ -4,6 +4,17 @@
   "private": true,
   "description": "LogBrew for Make. Start scenarios on new issues and fired alerts, send logs, and resolve issues.",
   "license": "MIT",
+  "keywords": [
+    "logbrew",
+    "make",
+    "observability",
+    "error-tracking",
+    "logging",
+    "monitoring",
+    "alerts",
+    "issues",
+    "automation"
+  ],
   "homepage": "https://logbrew.co",
   "repository": {
     "type": "git",

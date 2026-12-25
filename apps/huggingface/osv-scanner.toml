@@ -28,3 +28,8 @@ reason = "orjson 3.13.0 is the newest PyPI release and has no upstream fix yet. 
 id = "PYSEC-2026-4406"
 effectiveUntil = 2027-02-11T00:00:00Z
 reason = "orjson 3.13.0 is the newest PyPI release and has no upstream fix yet. gradio[mcp]==6.33.0 requires orjson~=3.0, while app.py and logbrew_mcp.py serialize tool outputs with standard library json."
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+effectiveUntil = 2027-02-25T00:00:00Z
+reason = "pillow 13.0.0 is the newest PyPI release and has no upstream fix yet. gradio[mcp]==6.33.0 requires pillow<14.0,>=8.0, while app.py and logbrew_mcp.py never import PIL or call ImageMath and expose only text JSON MCP read tools."
