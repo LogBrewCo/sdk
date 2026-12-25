@@ -5,6 +5,7 @@
 - Documentation: [OpenTelemetry guide](https://docs.logbrew.co/guides/opentelemetry), [ASP.NET Core guide](https://docs.logbrew.co/guides/aspnetcore)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [NuGet (LogBrew.OpenTelemetry)](https://www.nuget.org/packages/LogBrew.OpenTelemetry)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 ```bash
 dotnet add package LogBrew
@@ -90,3 +91,11 @@ ASP.NET Core instrumentation writes `Redacted` in place of each query value by d
 ```
 
 The packaged `examples/OpenTelemetrySpanProcessorTelemetry.cs` file shows copyable processor and exporter Activity-to-LogBrew span correlation setup with service context.
+
+## Check Setup with the LogBrew CLI
+
+After your app sends events to LogBrew, check your project setup with the CLI:
+
+```bash
+logbrew doctor --project <project_id>
+```

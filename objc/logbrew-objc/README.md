@@ -9,6 +9,7 @@ Public Objective-C SDK for Apple and mixed Swift/Objective-C apps. It ships as a
 - Documentation: [Objective-C guide](https://docs.logbrew.co/guides/objc), [Apple crashes and hangs guide](https://docs.logbrew.co/guides/apple-crashes-and-hangs)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [Swift Package Index](https://swiftpackageindex.com/LogBrewCo/sdk)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 Start new Apple setup flows with the Swift/SwiftPM SDK in [`swift/logbrew-swift`](../../swift/logbrew-swift) when your app can use SwiftPM. Use this Objective-C package for Objective-C-only targets, mixed legacy apps, or apps that vendor SDK source. Add it through SwiftPM or copy the source.
 
@@ -272,6 +273,12 @@ logbrew issues --since 1h --json
 A read key reads 1 project and cannot send telemetry. Run `unset LOGBREW_TOKEN`
 when you finish. [Read your events back](https://docs.logbrew.co/guides/verify-setup)
 covers key kinds, empty results, and how to revoke the key.
+
+To check your project setup and CLI connection before or after sending events, run:
+
+```bash
+logbrew doctor --project <project_id>
+```
 
 ## Automatic Delivery (Opt-In)
 

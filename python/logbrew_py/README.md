@@ -9,6 +9,7 @@ Public Python SDK for creating LogBrew event batches, validating them locally, a
 - Documentation: [Python guide](https://docs.logbrew.co/guides/python-logging), [Django guide](https://docs.logbrew.co/guides/django), [FastAPI guide](https://docs.logbrew.co/guides/fastapi)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [PyPI (logbrew-sdk)](https://pypi.org/project/logbrew-sdk/)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 ## Install
 
@@ -123,6 +124,12 @@ the `keys create` step. A read key reads 1 project and cannot send telemetry.
 Run `unset LOGBREW_TOKEN` when you finish.
 [Read your events back](https://docs.logbrew.co/guides/verify-setup) covers key
 kinds, empty results, and how to revoke the key.
+
+To check your project setup and CLI connection before or after sending events, run:
+
+```bash
+logbrew doctor --project <project_id>
+```
 
 ## Shared Telemetry Context
 

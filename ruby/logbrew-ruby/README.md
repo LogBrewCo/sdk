@@ -9,6 +9,7 @@ Public Ruby SDK for building, validating, previewing, and flushing LogBrew event
 - Documentation: [Ruby guide](https://docs.logbrew.co/guides/ruby), [Rails guide](https://docs.logbrew.co/guides/rails)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [RubyGems (logbrew-sdk)](https://rubygems.org/gems/logbrew-sdk)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 The core package depends only on the `logger` gem, which Ruby 4.0 no longer
 loads by default. Its automatic integration activates only inside an

@@ -5,6 +5,7 @@ Optional OpenTelemetry bridge for the LogBrew Go SDK.
 - Documentation: [OpenTelemetry guide](https://docs.logbrew.co/guides/opentelemetry), [Go guide](https://docs.logbrew.co/guides/go)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [pkg.go.dev](https://pkg.go.dev/github.com/LogBrewCo/sdk/go/logbrew/otel)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 Use this module only when your app already has OpenTelemetry Go installed and you want ended OTel spans, recorded errors, metrics, or active OTel contexts to correlate with LogBrew events.
 
@@ -127,3 +128,11 @@ The bridge copies only valid OTel trace ID, span ID, and sampled flags into LogB
 ## Privacy Boundary
 
 The exporters keep method, route, status, database system/operation, messaging system/operation, RPC system/service/method, exception type, semantic operation, span kind, instrumentation scope, span-link summaries, code function and namespace, source line, and only the source filename. Issue stack frames keep the function, package, line, and only the file name. The exporters drop full source paths, full URLs, query strings other than the 3 campaign values, headers other than the referrer host, cookies, payloads, SQL statements, exception messages, raw stack text, span event attributes, baggage, tracestate, and raw propagation values. The exporter reads the database, RPC, and messaging system names from the current keys (`db.system.name`, `rpc.system.name`, `messaging.system.name`) and from the older keys (`db.system`, `rpc.system`, `messaging.system`).
+
+## Check Setup with the LogBrew CLI
+
+After your app sends events to LogBrew, check your project setup with the CLI:
+
+```bash
+logbrew doctor --project <project_id>
+```

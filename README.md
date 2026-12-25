@@ -418,6 +418,12 @@ LogBrew SDKs favor conservative defaults:
 
 Every core SDK supports local JSON preview or recording transports so you can inspect the queued batch before sending anything to LogBrew. This is useful while deciding which logs, spans, issues, releases, actions, environments, or explicit metrics your application should send.
 
+After configuring your project, check your CLI session and project setup with:
+
+```bash
+logbrew doctor --project <project_id>
+```
+
 The canonical schema is [`spec/event-batch.schema.json`](spec/event-batch.schema.json). Public fixtures live in [`fixtures/`](fixtures/).
 
 ## Documentation and related repositories
@@ -426,9 +432,13 @@ The canonical schema is [`spec/event-batch.schema.json`](spec/event-batch.schema
 | --- | --- |
 | LogBrew website | [logbrew.co](https://logbrew.co) |
 | Pricing and free tier | [logbrew.co/en/pricing](https://logbrew.co/en/pricing) |
+| Documentation home | [docs.logbrew.co/introduction](https://docs.logbrew.co/introduction) |
 | SDK ingestion guide | [docs.logbrew.co/guides/sdk-ingestion](https://docs.logbrew.co/guides/sdk-ingestion) |
 | OpenTelemetry guide | [docs.logbrew.co/guides/opentelemetry](https://docs.logbrew.co/guides/opentelemetry) |
 | Event readback guide | [Read your events back](https://docs.logbrew.co/guides/verify-setup) |
+| Hosted MCP server for AI coding agents | [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) |
+| MCP server card (machine discovery) | [logbrew.co/.well-known/mcp/server-card.json](https://logbrew.co/.well-known/mcp/server-card.json) |
+| Agent skills (Claude Code, Codex, Cursor, Windsurf, Gemini CLI, OpenCode) | [skills.sh/logbrewco/observability](https://www.skills.sh/logbrewco/observability) |
 | Documentation index for AI agents | [docs.logbrew.co/llms.txt](https://docs.logbrew.co/llms.txt) |
 | Agent skill document | [docs.logbrew.co/skill.md](https://docs.logbrew.co/skill.md) |
 | Tessl registry listing | [tessl.io/registry/logbrew/logbrew](https://tessl.io/registry/logbrew/logbrew) |

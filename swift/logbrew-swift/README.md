@@ -9,6 +9,7 @@ Public Swift SDK for sending logs, errors, spans, actions, releases, environment
 - Documentation: [Swift guide](https://docs.logbrew.co/guides/swift), [Apple crashes and hangs guide](https://docs.logbrew.co/guides/apple-crashes-and-hangs)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [Swift Package Index](https://swiftpackageindex.com/LogBrewCo/sdk)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 For Apple app setup flows, choose the Swift path first. Use this SDK for iOS, macOS, tvOS, and watchOS Swift apps through SwiftPM. Objective-C and mixed Swift/Objective-C apps that cannot consume the Swift package can use the advanced source/header variant in [`objc/logbrew-objc`](../../objc/logbrew-objc).
 
@@ -102,6 +103,12 @@ logbrew issues --since 1h --json
 A read key reads 1 project and cannot send telemetry. Run `unset LOGBREW_TOKEN`
 when you finish. [Read your events back](https://docs.logbrew.co/guides/verify-setup)
 covers key kinds, empty results, and how to revoke the key.
+
+To check your project setup and CLI connection before or after sending events, run:
+
+```bash
+logbrew doctor --project <project_id>
+```
 
 ## Rich Investigation Context
 

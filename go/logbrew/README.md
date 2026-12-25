@@ -9,6 +9,7 @@ Public Go SDK for creating LogBrew event batches, validating them locally, and f
 - Documentation: [Go guide](https://docs.logbrew.co/guides/go)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [pkg.go.dev](https://pkg.go.dev/github.com/LogBrewCo/sdk/go/logbrew)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 ## Install
 

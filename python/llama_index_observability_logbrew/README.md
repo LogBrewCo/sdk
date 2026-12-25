@@ -20,6 +20,7 @@ LogBrew has a generous free tier, no card needed.
 
 - Documentation: [LlamaIndex guide](https://docs.logbrew.co/guides/llamaindex)
 - Package: [PyPI (llama-index-observability-logbrew)](https://pypi.org/project/llama-index-observability-logbrew/)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 ## Install
 
@@ -143,6 +144,12 @@ Read the traces and issues in the LogBrew dashboard, or with the CLI:
 ```bash
 logbrew read traces --project '<project_id>' --service '<service_name>' --json
 logbrew read issues --project '<project_id>' --service '<service_name>' --json
+```
+
+Check your project setup with the CLI:
+
+```bash
+logbrew doctor --project <project_id>
 ```
 
 Any AI agent can read them through the LogBrew MCP server at `https://logbrew.co/mcp`.
