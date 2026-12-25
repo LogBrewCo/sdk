@@ -531,7 +531,7 @@ config = "apps/vscode/package.json: publisher logbrew, name, version, and licens
 conflicts = "none known"
 exceptions = "none"
 runtime = "Publish Packages vscode job on 2026-12-22 (run 50961933919, n=1): verify-pat 1 s, publish 3 s, listing verification <1 s; p99 unsupported"
-findings = "2026-11-30: the Open VSX wiki requires OVSX_PAT for an extension's first version; a trusted publisher can be registered only after the extension exists. 2026-12-25: ovsx 1.5.0 (2026-12-10) is the latest stable release (adds non-interactive login, per-registry token storage, path validation on get, exit status 1 on conflicting publish flags, and cross-spawn 7.1.2); 0 advisories; Publish Packages run 50961933919 on 2026-12-22 published and verified version 0.1.1"
+findings = "2026-11-30: the Open VSX wiki requires OVSX_PAT for an extension's first version; a trusted publisher can be registered only after the extension exists. 2026-12-25: ovsx 1.5.0 (2026-12-10) is the latest stable release (adds non-interactive auth, per-registry auth config, path validation on get, exit status 1 on conflicting publish flags, and cross-spawn 7.1.2); 0 advisories; Publish Packages run 50961933919 on 2026-12-22 published and verified version 0.1.1"
 replaces = "none"
 checked = 2026-12-25
 [[tool]]
