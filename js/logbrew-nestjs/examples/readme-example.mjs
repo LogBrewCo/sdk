@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { Controller, Get, Module, Req } from "@nestjs/common";
 import { LogBrewInterceptor } from "@logbrew/nestjs";
+import { NestApplicationContextOptions } from "@nestjs/common/interfaces/nest-application-context-options.interface.js";
 import { NestFactory } from "@nestjs/core";
 import { RecordingTransport } from "@logbrew/sdk";
 
@@ -89,7 +90,9 @@ class AppModule {}
 Module({ controllers: [AppController] })(AppModule);
 
 const transport = RecordingTransport.alwaysAccept();
-const app = await NestFactory.create(AppModule, { logger: false });
+const appOptions = new NestApplicationContextOptions();
+appOptions.logger = false;
+const app = await NestFactory.create(AppModule, appOptions);
 app.useGlobalInterceptors(
   new LogBrewInterceptor({
     captureRequests: false,
