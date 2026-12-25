@@ -2,8 +2,8 @@
   "name": "js-opentelemetry",
   "private": true,
   "dependencies": {
-    "@opentelemetry/context-async-hooks": "3.1.2",
-    "@opentelemetry/sdk-trace": "3.1.2",
-    "typescript": "7.0.2"
+    "@opentelemetry/context-async-hooks": "3.2.0",
+    "@opentelemetry/sdk-trace": "3.2.0",
+    "typescript": "7.1.2"
   }
 }

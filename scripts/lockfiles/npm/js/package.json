@@ -3,7 +3,7 @@
   "private": true,
   "dependencies": {
     "pino": "10.4.0",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "winston": "3.19.0"
   }
 }

@@ -4,6 +4,6 @@
   "dependencies": {
     "@types/node": "26.6.12",
     "axios": "1.22.0",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }

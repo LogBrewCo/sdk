@@ -7,13 +7,13 @@
     "@angular/core": "22.3.4",
     "@angular/platform-browser": "22.3.4",
     "@aws-sdk/client-sqs": "3.1193.0",
-    "@nestjs/common": "12.7.2",
-    "@nestjs/core": "12.7.2",
-    "@nestjs/platform-express": "12.7.2",
+    "@nestjs/common": "12.7.3",
+    "@nestjs/core": "12.7.3",
+    "@nestjs/platform-express": "12.7.3",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
     "amqplib": "2.4.4",
-    "bullmq": "6.7.15",
+    "bullmq": "6.7.16",
     "express": "5.3.0",
     "fastify": "5.12.10",
     "fastify-plugin": "6.0.1",
@@ -31,7 +31,7 @@
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
     "svelte": "5.61.1",
-    "vue": "3.5.47"
+    "vue": "3.5.48"
   },
   "overrides": {
     "effect": "3.22.5",
