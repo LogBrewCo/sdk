@@ -105,9 +105,9 @@ The helpers do not patch KafkaJS globally, do not capture message keys or values
 
 Use `@logbrew/kafkajs` when you want explicit trace correlation for the KafkaJS calls you choose. Use lower-level `@logbrew/node` queue helpers when your app needs a custom queue abstraction.
 
-## Verify with the LogBrew CLI
+## Check delivery with the LogBrew CLI
 
-Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+Confirm delivery and read events back with the LogBrew CLI ([setup guide](https://docs.logbrew.co/guides/verify-setup)):
 
 ```bash
 logbrew doctor --project <project_id>

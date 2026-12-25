@@ -96,9 +96,9 @@ await prismaOperationWithLogBrewSpan({
 
 Some tools use deeper Prisma runtime instrumentation to capture engine spans automatically. LogBrew starts with explicit, reversible Prisma Client extensions because that keeps setup simple, works from installed package artifacts, and avoids SQL or connection-detail capture by default.
 
-## Verify with the LogBrew CLI
+## Check delivery with the LogBrew CLI
 
-Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+Confirm delivery and read events back with the LogBrew CLI ([setup guide](https://docs.logbrew.co/guides/verify-setup)):
 
 ```bash
 logbrew doctor --project <project_id>
