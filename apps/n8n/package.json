@@ -1,15 +1,22 @@
 {
   "name": "n8n-nodes-logbrew",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "description": "LogBrew nodes for n8n. Start workflows on new issues and fired alerts, send logs, and resolve issues.",
   "license": "MIT",
   "homepage": "https://logbrew.co",
   "keywords": [
     "n8n-community-node-package",
     "logbrew",
-    "error tracking",
+    "n8n",
+    "observability",
+    "error-tracking",
     "logging",
-    "monitoring"
+    "monitoring",
+    "alerts",
+    "issues",
+    "webhooks",
+    "automation",
+    "ai-agents"
   ],
   "author": {
     "name": "LogBrew",
@@ -19,6 +26,9 @@
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git",
     "directory": "apps/n8n"
+  },
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
   },
   "scripts": {
     "build": "tsc --project tsconfig.build.json && mkdir -p dist/icons && cp icons/*.svg dist/icons/ && cp nodes/LogBrew/LogBrew.node.json dist/nodes/LogBrew/ && cp nodes/LogBrewTrigger/LogBrewTrigger.node.json dist/nodes/LogBrewTrigger/",

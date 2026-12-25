@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- Add the Debuggers category and update the marketplace description and keywords.
+- Add documentation, MCP server, agent skills, and CLI verification links to the extension README.
+
 ## 0.1.1
 
 - Add documentation and marketplace links to the extension README.
