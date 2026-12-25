@@ -231,13 +231,13 @@ if package.get("version") != os.environ["LOGBREW_RUST_CRATE_VERSION"]:
     raise SystemExit(f"unexpected packaged crate version: {package.get('version')!r}")
 if package.get("license") != "MIT":
     raise SystemExit(f"unexpected packaged crate license: {package.get('license')!r}")
-if package.get("description") != "Public LogBrew Rust SDK for event batches, typed issue diagnostics, and delivery.":
+if package.get("description") != "LogBrew Rust SDK for error tracking, structured logs, distributed tracing, metrics, and OpenTelemetry (OTLP).":
     raise SystemExit(f"unexpected packaged crate description: {package.get('description')!r}")
 if package.get("repository") != "https://github.com/LogBrewCo/sdk":
     raise SystemExit(f"unexpected packaged crate repository: {package.get('repository')!r}")
 if package.get("readme") != "README.md":
     raise SystemExit(f"unexpected packaged crate readme path: {package.get('readme')!r}")
-if package.get("keywords") != ["logbrew", "observability", "logs", "traces", "events"]:
+if package.get("keywords") != ["logbrew", "observability", "error-tracking", "logs", "tracing"]:
     raise SystemExit(f"unexpected packaged crate keywords: {package.get('keywords')!r}")
 if package.get("categories") != ["api-bindings", "development-tools"]:
     raise SystemExit(f"unexpected packaged crate categories: {package.get('categories')!r}")

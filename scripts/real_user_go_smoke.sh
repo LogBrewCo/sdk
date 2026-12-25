@@ -1778,7 +1778,7 @@ grep -q '"durationMs":8.5' traceparent.stdout.json
 grep -q '"hasNested":false' traceparent.stdout.json
 GOFLAGS=-mod=readonly go doc github.com/LogBrewCo/sdk/go/logbrew > package-doc.txt
 grep -q '^package logbrew' package-doc.txt
-grep -q 'provides a small public client for building, validating,' package-doc.txt
+grep -q 'provides the LogBrew Go SDK for error tracking, structured' package-doc.txt
 GOFLAGS=-mod=readonly go doc github.com/LogBrewCo/sdk/go/logbrew.NewClient > constructor-doc.txt
 grep -q '^func NewClient(config Config) (\*Client, error)$' constructor-doc.txt
 grep -q 'creates a public LogBrew client from API key, optional SDK' constructor-doc.txt

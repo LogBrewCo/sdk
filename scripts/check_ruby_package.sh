@@ -33,7 +33,7 @@ test -f "$tmp_dir/logbrew-sdk-${package_version}.gem"
 gem specification "$tmp_dir/logbrew-sdk-${package_version}.gem" --yaml > "$tmp_dir/spec.yaml"
 grep -q '^name: logbrew-sdk$' "$tmp_dir/spec.yaml"
 grep -q '^version: !ruby/object:Gem::Version$' "$tmp_dir/spec.yaml"
-grep -q '^summary: Public LogBrew Ruby SDK$' "$tmp_dir/spec.yaml"
+grep -Eq '^summary: "?LogBrew Ruby and Rails SDK for error tracking, logs, traces, and metrics"?$' "$tmp_dir/spec.yaml"
 
 gem unpack "$tmp_dir/logbrew-sdk-${package_version}.gem" --target "$tmp_dir/unpacked" >/dev/null
 unpacked_dir="$tmp_dir/unpacked/logbrew-sdk-${package_version}"

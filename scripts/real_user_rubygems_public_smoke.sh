@@ -87,7 +87,7 @@ gem list --local logbrew-sdk > "$tmp_dir/gem-list.txt"
 grep -qx "logbrew-sdk ($version)" "$tmp_dir/gem-list.txt"
 gem specification logbrew-sdk -v "$version" --yaml > "$tmp_dir/spec.yaml"
 grep -q '^name: logbrew-sdk$' "$tmp_dir/spec.yaml"
-grep -q '^summary: Public LogBrew Ruby SDK$' "$tmp_dir/spec.yaml"
+grep -Eq '^summary: "?(Public LogBrew Ruby SDK|LogBrew Ruby and Rails SDK for error tracking, logs, traces, and metrics)"?$' "$tmp_dir/spec.yaml"
 
 export EXPECTED_LOGBREW_RUBYGEMS_VERSION="$version"
 

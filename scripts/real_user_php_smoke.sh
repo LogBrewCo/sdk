@@ -263,7 +263,7 @@ composer validate --no-check-publish --no-check-version --strict >/dev/null
 test -f composer.lock
 composer show logbrew/sdk > composer-show-plain.txt
 grep -q '^name     : logbrew/sdk$' composer-show-plain.txt
-grep -q '^descrip\. : Public LogBrew PHP SDK for building, validating, and flushing event batches\.$' composer-show-plain.txt
+grep -q '^descrip\. : LogBrew PHP SDK for Laravel, Symfony, and PSR-3 error tracking, structured logs, distributed tracing, and metrics\.$' composer-show-plain.txt
 grep -q '^versions : \* 0\.1\.0$' composer-show-plain.txt
 grep -q '^type     : library$' composer-show-plain.txt
 grep -q '^license  : MIT License (MIT) (OSI approved) https://spdx\.org/licenses/MIT\.html#licenseText$' composer-show-plain.txt
@@ -318,7 +318,7 @@ if (($data["name"] ?? null) !== "logbrew/sdk") {
     fwrite(STDERR, "unexpected composer package name\n");
     exit(1);
 }
-if (($data["description"] ?? null) !== "Public LogBrew PHP SDK for building, validating, and flushing event batches.") {
+if (($data["description"] ?? null) !== "LogBrew PHP SDK for Laravel, Symfony, and PSR-3 error tracking, structured logs, distributed tracing, and metrics.") {
     fwrite(STDERR, "unexpected composer package description\n");
     exit(1);
 }
@@ -1736,7 +1736,7 @@ if (($data["suggest"]["monolog/monolog"] ?? null) !== "Required for Monolog and 
 ' vendor/logbrew/sdk/composer.json
 composer show logbrew/sdk > composer-show-plain-reinstall.txt
 grep -q '^name     : logbrew/sdk$' composer-show-plain-reinstall.txt
-grep -q '^descrip\. : Public LogBrew PHP SDK for building, validating, and flushing event batches\.$' composer-show-plain-reinstall.txt
+grep -q '^descrip\. : LogBrew PHP SDK for Laravel, Symfony, and PSR-3 error tracking, structured logs, distributed tracing, and metrics\.$' composer-show-plain-reinstall.txt
 grep -q '^versions : \* 0\.1\.0$' composer-show-plain-reinstall.txt
 grep -q '^type     : library$' composer-show-plain-reinstall.txt
 grep -q '^license  : MIT License (MIT) (OSI approved) https://spdx\.org/licenses/MIT\.html#licenseText$' composer-show-plain-reinstall.txt
@@ -1758,7 +1758,7 @@ if (($data["name"] ?? null) !== "logbrew/sdk") {
     fwrite(STDERR, "unexpected reinstall composer package name\n");
     exit(1);
 }
-if (($data["description"] ?? null) !== "Public LogBrew PHP SDK for building, validating, and flushing event batches.") {
+if (($data["description"] ?? null) !== "LogBrew PHP SDK for Laravel, Symfony, and PSR-3 error tracking, structured logs, distributed tracing, and metrics.") {
     fwrite(STDERR, "unexpected reinstall composer package description\n");
     exit(1);
 }

@@ -38,7 +38,7 @@ test -f "$gem_path"
 
 gem specification "$gem_path" --yaml > "$tmp_dir/spec.yaml"
 grep -q '^name: logbrew-sdk$' "$tmp_dir/spec.yaml"
-grep -q '^summary: Public LogBrew Ruby SDK$' "$tmp_dir/spec.yaml"
+grep -Eq '^summary: "?LogBrew Ruby and Rails SDK for error tracking, logs, traces, and metrics"?$' "$tmp_dir/spec.yaml"
 grep -q '^required_ruby_version: !ruby/object:Gem::Requirement$' "$tmp_dir/spec.yaml"
 
 gem unpack "$gem_path" --target "$tmp_dir/unpacked" >/dev/null
