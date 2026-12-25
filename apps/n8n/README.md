@@ -1,8 +1,9 @@
 # n8n-nodes-logbrew
 
-Connect [LogBrew](https://logbrew.co) error tracking and logs to your n8n workflows. Start a workflow when LogBrew finds a new issue or an alert fires, send logs from any workflow, and resolve issues when a fix ships. You can start on the LogBrew free plan.
+Connect [LogBrew](https://logbrew.co) error tracking and logs to your n8n workflows. Start a workflow when LogBrew finds a new issue or an alert fires, send logs from any workflow, and resolve issues when a fix ships. Start on LogBrew's generous free tier, no card needed.
 
-- Documentation: [n8n guide](https://docs.logbrew.co/guides/n8n)
+- Documentation: [n8n guide](https://docs.logbrew.co/guides/n8n), [Docs home](https://docs.logbrew.co/introduction)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server), [Agent skills](https://www.skills.sh/logbrewco/observability)
 - Package: [npm (n8n-nodes-logbrew)](https://www.npmjs.com/package/n8n-nodes-logbrew)
 
 ## Installation
@@ -24,7 +25,7 @@ The LogBrew node also works as a tool for the n8n AI Agent node.
 
 ## Credentials
 
-1. In LogBrew, go to **Settings** and then [API Tokens](https://logbrew.co/en/account/api). Under **Purpose**, choose **Automation**. Under **Project access**, keep **All projects** or choose the projects your workflows use. Select **Create Token**. Copy the token now, because LogBrew shows it only once.
+1. In LogBrew, open **Settings**, then **API Tokens** (`logbrew.co/en/account/api`). Under **Purpose**, choose **Automation**. Under **Project access**, keep **All projects** or choose the projects your workflows use. Select **Create Token**. Copy the token now, because LogBrew shows it only once. See the [n8n guide](https://docs.logbrew.co/guides/n8n) for screenshots and scope details.
 2. To send logs, open **API Keys** in your LogBrew project and create an ingest key.
 3. In n8n, create a **LogBrew API** credential. Paste the token into **API Token**, and the ingest key into **Ingest Key** if you send logs. Save it. n8n shows **Connection tested successfully**.
 
@@ -37,6 +38,14 @@ Keep the API URL `https://api.logbrew.co`. Change it only when your team runs Lo
 - **New issue to Slack.** LogBrew Trigger (New Issue) followed by a Slack node that posts the title, severity, and link.
 - **Alert to a ticket.** LogBrew Trigger (Alert Fired) followed by a Linear or Jira node that opens a ticket.
 - **Log each run.** Add LogBrew (Send a log) at the end of a workflow, with the order ID or account ID as attributes.
+
+## Check your project setup
+
+Run the LogBrew CLI to confirm your project accepts events and queries:
+
+```sh
+logbrew doctor --project <project_id>
+```
 
 ## Errors
 

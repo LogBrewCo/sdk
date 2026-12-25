@@ -2,9 +2,11 @@
 
 Read the issues, logs, and traces of 1 LogBrew project in your Dify agents and
 workflows. The plugin uses a project read key, so it only reads. It never
-changes your project.
+changes your project. Start on LogBrew's generous free tier, no card needed.
 
-Source: [LogBrewCo/sdk](https://github.com/LogBrewCo/sdk/tree/main/apps/dify)
+- Documentation: [MCP guide](https://docs.logbrew.co/guides/mcp), [Docs home](https://docs.logbrew.co/introduction)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server), [MCP server card](https://logbrew.co/.well-known/mcp/server-card.json), [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Source: [LogBrewCo/sdk](https://github.com/LogBrewCo/sdk/tree/main/apps/dify)
 
 ## Tools
 
@@ -28,6 +30,12 @@ Source: [LogBrewCo/sdk](https://github.com/LogBrewCo/sdk/tree/main/apps/dify)
 4. Add a LogBrew tool to an agent or a workflow.
 
 Ask the agent: "What are the newest unresolved LogBrew issues?"
+
+To confirm your project receives events before querying from Dify, run:
+
+```sh
+logbrew doctor --project <project_id>
+```
 
 ## Connection
 
