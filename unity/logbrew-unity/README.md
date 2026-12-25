@@ -33,7 +33,7 @@ Or add the OpenUPM scoped registry and the package to `Packages/manifest.json`:
     }
   ],
   "dependencies": {
-    "co.logbrew.unity": "0.2.2"
+    "co.logbrew.unity": "0.2.3"
   }
 }
 ```
