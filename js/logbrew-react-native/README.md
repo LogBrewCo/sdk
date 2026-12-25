@@ -1135,9 +1135,9 @@ node node_modules/@logbrew/react-native/examples/index.mjs resource-fetch-spans
 node node_modules/@logbrew/react-native/examples/index.mjs trace-correlation
 ```
 
-## Verify with the LogBrew CLI
+## Check delivery with the LogBrew CLI
 
-Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+Confirm delivery and read events back with the LogBrew CLI ([setup guide](https://docs.logbrew.co/guides/verify-setup)):
 
 ```bash
 logbrew doctor --project <project_id>

@@ -223,9 +223,9 @@ SNS publish helpers use the same ten-message-attribute guard. EventBridge
 helpers leave entries unchanged when `Detail` is not JSON or trace injection
 would exceed the bounded `PutEvents` request size.
 
-## Verify with the LogBrew CLI
+## Check delivery with the LogBrew CLI
 
-Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+Confirm delivery and read events back with the LogBrew CLI ([setup guide](https://docs.logbrew.co/guides/verify-setup)):
 
 ```bash
 logbrew doctor --project <project_id>

@@ -734,9 +734,9 @@ Use the same `traceProvider: getActiveLogBrewTrace` option with LogBrew Node/fra
 
 Use a clearly fake placeholder like `LOGBREW_API_KEY` in examples. Call `flush` or `shutdown` to send queued events through a transport, and use `previewJson()` when you want a stable local JSON preview before sending anything.
 
-## Verify with the LogBrew CLI
+## Check delivery with the LogBrew CLI
 
-Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+Confirm delivery and read events back with the LogBrew CLI ([setup guide](https://docs.logbrew.co/guides/verify-setup)):
 
 ```bash
 logbrew doctor --project <project_id>

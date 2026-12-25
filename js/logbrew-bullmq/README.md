@@ -132,9 +132,9 @@ back on `uninstall()`.
 - `job.log()` calls inside an instrumented processor also become LogBrew logs and breadcrumbs. The original `job.log()` still runs.
 - The package does not patch BullMQ globally, patch NestJS decorators, create queues or FlowProducers, own Redis connections, or open support tickets.
 
-## Verify with the LogBrew CLI
+## Check delivery with the LogBrew CLI
 
-Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+Confirm delivery and read events back with the LogBrew CLI ([setup guide](https://docs.logbrew.co/guides/verify-setup)):
 
 ```bash
 logbrew doctor --project <project_id>
