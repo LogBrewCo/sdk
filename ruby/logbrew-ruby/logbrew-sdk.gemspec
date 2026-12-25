@@ -1,8 +1,8 @@
 require_relative "lib/logbrew/version"
 
 Gem::Specification.new("logbrew-sdk", LogBrew::VERSION) do |spec|
-  spec.summary = "Public LogBrew Ruby SDK"
-  spec.description = "Public LogBrew Ruby SDK with typed issue diagnostics, automatic Rails request/error capture, and standard-library delivery."
+  spec.summary = "LogBrew Ruby and Rails SDK for error tracking, logs, traces, and metrics"
+  spec.description = "LogBrew Ruby and Rails SDK for error tracking, structured logs, distributed tracing, metrics, Sidekiq jobs, and standard-library delivery."
   spec.authors = ["LogBrew"]
   spec.license = "MIT"
   spec.required_ruby_version = ">= 2.6"

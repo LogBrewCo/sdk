@@ -1,5 +1,5 @@
-// Package logbrewgin provides privacy-bounded Gin request telemetry for the
-// LogBrew Go SDK.
+// Package logbrewgin provides LogBrew Go middleware for Gin error tracking,
+// distributed tracing, request metrics, and W3C traceparent correlation.
 package logbrewgin
 
 import (

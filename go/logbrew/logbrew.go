@@ -1,5 +1,5 @@
-// Package logbrew provides a small public client for building, validating,
-// previewing, and flushing LogBrew event batches from Go applications.
+// Package logbrew provides the LogBrew Go SDK for error tracking, structured
+// logging, distributed tracing, metrics, and OpenTelemetry correlation.
 package logbrew
 
 import (

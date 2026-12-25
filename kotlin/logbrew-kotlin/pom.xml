@@ -4,10 +4,10 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>co.logbrew</groupId>
   <artifactId>logbrew-kotlin</artifactId>
-  <version>0.2.6</version>
+  <version>0.2.7</version>
   <packaging>jar</packaging>
   <name>LogBrew Kotlin SDK</name>
-  <description>Public LogBrew Kotlin SDK for building, validating, and flushing event batches.</description>
+  <description>LogBrew Kotlin and Android SDK for error tracking, crash and ANR reporting, structured logs, distributed tracing, and metrics.</description>
   <url>https://logbrew.co</url>
   <licenses>
     <license>

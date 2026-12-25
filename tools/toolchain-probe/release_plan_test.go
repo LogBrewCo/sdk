@@ -336,7 +336,7 @@ func TestReleasePlanNuGet(t *testing.T) {
 		{map[string]string{"P": " LogBrew.Hangfire\x1c"}, "nuget release plan ok\n", "", create, exitOK},
 	})
 	const hangfire = `{"schemaVersion":1,"selected":[{"packageId":"LogBrew.Hangfire","projectPath":` +
-		`"dotnet/logbrew-dotnet/src/LogBrew.Hangfire/LogBrew.Hangfire.csproj","version":"0.1.3",` +
+		`"dotnet/logbrew-dotnet/src/LogBrew.Hangfire/LogBrew.Hangfire.csproj","version":"0.1.4",` +
 		`"versionOutput":"hangfire_version"}],"selectionMode":"selected"}` + "\n"
 	if readText(t, plan) != hangfire {
 		t.Errorf("plan: %s", readText(t, plan))
@@ -372,9 +372,9 @@ func TestReleasePlanNuGet(t *testing.T) {
 		{nil, "nuget release plan ok\n", "", validate("plan.json"), exitOK},
 		{nil, "nuget release plan ok\n", "", validate("float.json"), exitOK},
 		{nil, "LogBrew.Hangfire\n", "", entries("plan.json", "ids"), exitOK},
-		{nil, "LogBrew=0.1.16\nLogBrew.HttpClient=0.1.11\n", "", entries("core.json", "versions"), exitOK},
-		{nil, "LogBrew\tdotnet/logbrew-dotnet/src/LogBrew/LogBrew.csproj\t0.1.16\nLogBrew.HttpClient\t" +
-			"dotnet/logbrew-dotnet/src/LogBrew.HttpClient/LogBrew.HttpClient.csproj\t0.1.11\n", "",
+		{nil, "LogBrew=0.1.17\nLogBrew.HttpClient=0.1.12\n", "", entries("core.json", "versions"), exitOK},
+		{nil, "LogBrew\tdotnet/logbrew-dotnet/src/LogBrew/LogBrew.csproj\t0.1.17\nLogBrew.HttpClient\t" +
+			"dotnet/logbrew-dotnet/src/LogBrew.HttpClient/LogBrew.HttpClient.csproj\t0.1.12\n", "",
 			entries("core.json", "projects"), exitOK},
 		{nil, "selected\n", "", entries("core.json", "mode"), exitOK},
 		{nil, "", invalidPlan, validate("extra.json"), exitFailure},

@@ -1,15 +1,15 @@
 [package]
 name = "logbrew"
-version = "0.2.7"
+version = "0.2.8"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
-description = "Public LogBrew Rust SDK for event batches, typed issue diagnostics, and delivery."
+description = "LogBrew Rust SDK for error tracking, structured logs, distributed tracing, metrics, and OpenTelemetry (OTLP)."
 homepage = "https://logbrew.co"
 documentation = "https://docs.logbrew.co/guides/rust"
 repository = "https://github.com/LogBrewCo/sdk"
 readme = "README.md"
-keywords = ["logbrew", "observability", "logs", "traces", "events"]
+keywords = ["logbrew", "observability", "error-tracking", "logs", "tracing"]
 categories = ["api-bindings", "development-tools"]
 
 [package.metadata.docs.rs]

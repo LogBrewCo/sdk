@@ -2,6 +2,10 @@
 
 User-visible changes to the `logbrew` Rust crate.
 
+## 0.2.8
+
+- Update crate description, `error-tracking` and `tracing` keywords, and `/guides/rust` documentation metadata.
+
 ## 0.2.7
 
 - Add documentation and registry links to the crate README.
