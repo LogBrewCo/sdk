@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openai-agents-logbrew"
-version = "0.1.3"
+version = "0.1.4"
 description = "OpenAI Agents SDK tracing processor that sends agent, model, tool, and handoff spans, token counts, and errors to LogBrew."
 readme = "README.md"
 license = "MIT"
@@ -12,9 +12,9 @@ requires-python = ">=3.10"
 authors = [
   { name = "LogBrew" }
 ]
-keywords = ["openai", "openai-agents", "agents-sdk", "logbrew", "tracing", "agents", "llm", "observability", "error-tracking", "monitoring"]
+keywords = ["openai", "openai-agents", "agents-sdk", "logbrew", "agents", "llm", "observability", "error-tracking", "logging", "tracing", "metrics", "opentelemetry", "mcp", "monitoring"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
@@ -37,6 +37,7 @@ Homepage = "https://logbrew.co"
 Documentation = "https://docs.logbrew.co/guides/openai-agents"
 Repository = "https://github.com/LogBrewCo/sdk"
 Issues = "https://github.com/LogBrewCo/sdk/issues"
+Changelog = "https://github.com/LogBrewCo/sdk/releases"
 
 [tool.ruff]
 required-version = "==0.17.7"

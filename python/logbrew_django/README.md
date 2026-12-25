@@ -4,10 +4,11 @@
   <img src="https://raw.githubusercontent.com/LogBrewCo/sdk/main/assets/brand/logbrew-logo-transparent-512.png" alt="LogBrew logo" width="96" height="96">
 </p>
 
-Django integration for capturing LogBrew request spans and exceptions with the public Python SDK.
+Django integration for LogBrew error tracking, request tracing, 5xx view capture, structured logs, and duration metrics.
 
-- Documentation: [Django guide](https://docs.logbrew.co/guides/django)
-- Website: [logbrew.co](https://logbrew.co)
+- Documentation: [Django guide](https://docs.logbrew.co/guides/django), [Docs home](https://docs.logbrew.co/introduction), [setup guide](https://docs.logbrew.co/guides/verify-setup)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
 - Package: [PyPI (logbrew-django)](https://pypi.org/project/logbrew-django/)
 
 ## Install
@@ -193,3 +194,13 @@ The metric includes primitive, low-cardinality metadata: `framework`, `method`, 
 By default, transport failures do not break the Django response path. Set `raise_flush_errors=True` only when your project wants delivery failures to surface as request errors.
 
 Use a clearly fake placeholder like `LOGBREW_API_KEY` in examples.
+
+## Check delivery with the LogBrew CLI
+
+After your app sends events to LogBrew, check your CLI session and project setup with:
+
+```bash
+logbrew doctor --project <project_id>
+```
+
+See the [setup guide](https://docs.logbrew.co/guides/verify-setup) for reading events back with a project read key and checking empty results.

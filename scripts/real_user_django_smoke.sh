@@ -38,7 +38,7 @@ python3 -m venv "$tmp_dir/app"
 "$tmp_dir/app/bin/python" -m pip show logbrew-django > "$tmp_dir/pip-show-django.txt"
 grep -q '^Name: logbrew-django$' "$tmp_dir/pip-show-django.txt"
 grep -q "^Version: ${django_package_version}$" "$tmp_dir/pip-show-django.txt"
-grep -q '^Summary: Django integration for capturing LogBrew request spans and exceptions\.$' "$tmp_dir/pip-show-django.txt"
+grep -q '^Summary: Django integration for LogBrew error tracking, request tracing, 5xx view capture, structured logs, and duration metrics\.$' "$tmp_dir/pip-show-django.txt"
 "$tmp_dir/app/bin/python" -m pip list --format=json > "$tmp_dir/pip-list.json"
 python3 - "$tmp_dir/pip-list.json" <<'PY'
 import json

@@ -1,9 +1,10 @@
 # logbrew-flask
 
-Flask integration for capturing LogBrew request spans and exceptions with the public Python SDK.
+Flask integration for LogBrew error tracking, WSGI request tracing, exception capture, structured logs, and metrics.
 
-- Documentation: [Flask guide](https://docs.logbrew.co/guides/flask)
-- Website: [logbrew.co](https://logbrew.co)
+- Documentation: [Flask guide](https://docs.logbrew.co/guides/flask), [Docs home](https://docs.logbrew.co/introduction), [setup guide](https://docs.logbrew.co/guides/verify-setup)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
 - Package: [PyPI (logbrew-flask)](https://pypi.org/project/logbrew-flask/)
 
 ```bash
@@ -230,3 +231,13 @@ By default, transport failures do not break the Flask response path. Set `raise_
 ## Tradeoff
 
 Other tools, including OpenTelemetry instrumentation, provide broader automatic Flask, outbound HTTP, and dependency instrumentation, including global patching and deeper view/template/client hooks. LogBrew starts with explicit app-owned Flask and dependency helpers because that keeps setup reversible, simple to reason about, and safer for privacy-sensitive services.
+
+## Check delivery with the LogBrew CLI
+
+After your app sends events to LogBrew, check your CLI session and project setup with:
+
+```bash
+logbrew doctor --project <project_id>
+```
+
+See the [setup guide](https://docs.logbrew.co/guides/verify-setup) for reading events back with a project read key and checking empty results.

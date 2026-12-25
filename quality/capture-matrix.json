@@ -1219,7 +1219,7 @@
       },
       "method": "LangChain create_agent with LogBrewMiddleware (capture_metrics on) first in the middleware list on a LogBrewClient with HttpTransport, a fake tool-calling chat model in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises",
       "probe": "tools/capture-matrix/probes/python/langchain_logbrew",
-      "inputs": "643aa2f3cb7ba7c073b8a43eb0be233855ae108e177e99f84b646ea2a74a7b68"
+      "inputs": "e42728a585d270a70e8ba4ffc9939ed221e07252dbe8f0e603b33f9f3189f3a3"
     },
     "python/llama_index_observability_logbrew": {
       "share": 100.0,
@@ -1251,7 +1251,7 @@
       },
       "method": "LogBrewClient with HttpTransport, instrument_llama_index with capture_metrics, and a LogBrewLoggingHandler on the tool's logger; inside a request trace from an incoming traceparent with set_logbrew_user, a LlamaIndex query engine over a vector index (mock embeddings and model) and a FunctionAgent whose tool raises, which the agent handles",
       "probe": "tools/capture-matrix/probes/python/llama_index_observability_logbrew",
-      "inputs": "b7644044fe327ee4858a4deec5b137db8aef0d528b3014777b5375e3978b34d5"
+      "inputs": "3fb4b75049fa9f3e7f82337187b3aa1e1d1f6c48ed7e6d83e7694f0d77b193a3"
     },
     "python/logbrew_django": {
       "share": 100.0,
@@ -1282,7 +1282,7 @@
       },
       "method": "Django 5.2 project with LogBrewDjangoMiddleware first, configure_logbrew with an HttpTransport and capture_request_metrics, LogBrewLoggingHandler on the app logger, and a later middleware that calls set_logbrew_user; one request that succeeds and one that raises, through Django's test client and WSGI handler",
       "probe": "tools/capture-matrix/probes/python/logbrew_django",
-      "inputs": "cc841829f0fd303626919d8b627acbe3010432f35c628022fb232b355963dfe8"
+      "inputs": "b31d54554ac0ca853f446cb1a2377932f9fbb93a1a91d43440c4d6814cdc4256"
     },
     "python/logbrew_fastapi": {
       "share": 100.0,
@@ -1313,7 +1313,7 @@
       },
       "method": "FastAPI app with init_logbrew, an HttpTransport, capture_request_metrics, the returned logging handler on the app logger, and set_logbrew_user in a dependency; one request that succeeds and one that raises, through Starlette's TestClient with the app lifespan",
       "probe": "tools/capture-matrix/probes/python/logbrew_fastapi",
-      "inputs": "c9bd84bdd7e1700949ab24cea5105b2b0d0eedc9a231ec86540c6f9dbe462723"
+      "inputs": "a6c12985dd78163eeff21f8d697af26fe9030e2d21bb8204af6084d3e22daf05"
     },
     "python/logbrew_flask": {
       "share": 100.0,
@@ -1344,7 +1344,7 @@
       },
       "method": "Flask 3 app with init_logbrew, an HttpTransport, capture_request_metrics, LogBrewLoggingHandler on app.logger, and set_logbrew_user in a before_request hook; one request that succeeds and one that raises, through Werkzeug's test client",
       "probe": "tools/capture-matrix/probes/python/logbrew_flask",
-      "inputs": "bbc4e9c24da4d02826a266211833d37255dd5f11d93369b3df05f8f3e7b348d8"
+      "inputs": "4c7026b829b4f05f341758f97f82b30d8fbd4ff6dd712cd96926b80de1ee8cc2"
     },
     "python/logbrew_py": {
       "share": 100.0,
@@ -1375,7 +1375,7 @@
       },
       "method": "LogBrewClient with HttpTransport and a documented session context, LogBrewLoggingHandler on a stdlib logger, use_logbrew_trace from an incoming traceparent with set_logbrew_user, a span from span_attributes_from_trace_context, an explicit metric, and an issue from create_issue_attributes_from_exception for a raised error; the core has no framework hooks, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/python/logbrew_py",
-      "inputs": "2f3b798bd6707a2d2abfec249f3567078d3720d38b33ac72b681db672c3d837b"
+      "inputs": "f961b1687cba3ca0ce92c80567a6bb6c3048e0d37dd9ddb6c9387ffa3e4424f8"
     },
     "python/openai_agents_logbrew": {
       "share": 100.0,
@@ -1407,7 +1407,7 @@
       },
       "method": "LogBrewTracingProcessor (capture_metrics on) in place of the SDK's trace processors on a LogBrewClient with HttpTransport, a real OpenAI Agents Runner with OpenAIChatCompletionsModel against a local scripted Chat Completions server in place of a provider, a LogBrewLoggingHandler on the tools' logger, and each run inside a request trace with set_logbrew_user; one run whose tool succeeds and one whose tool raises",
       "probe": "tools/capture-matrix/probes/python/openai_agents_logbrew",
-      "inputs": "29fa3c91a26901fdf8939b79f74e214a8184c7d987ea3f4238d1b734811fe8fa"
+      "inputs": "e7076d625490e962ffb9a13473cc07fe61b64d4bda4d6db1a81fae1477aeee67"
     },
     "ruby/logbrew-ruby": {
       "share": 100.0,

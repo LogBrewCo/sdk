@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llama-index-observability-logbrew"
-version = "0.1.4"
+version = "0.1.5"
 description = "LlamaIndex instrumentation that sends agent, query, model, and tool traces, token counts, and errors to LogBrew."
 readme = "README.md"
 license = "MIT"
@@ -12,9 +12,9 @@ requires-python = ">=3.10"
 authors = [
   { name = "LogBrew" }
 ]
-keywords = ["llama-index", "llamaindex", "logbrew", "instrumentation", "agents", "rag", "llm", "observability", "error-tracking", "monitoring", "tracing"]
+keywords = ["llama-index", "llamaindex", "logbrew", "instrumentation", "agents", "rag", "llm", "observability", "error-tracking", "logging", "tracing", "metrics", "opentelemetry", "mcp", "monitoring"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
@@ -39,6 +39,7 @@ Homepage = "https://logbrew.co"
 Documentation = "https://docs.logbrew.co/guides/llamaindex"
 Repository = "https://github.com/LogBrewCo/sdk"
 Issues = "https://github.com/LogBrewCo/sdk/issues"
+Changelog = "https://github.com/LogBrewCo/sdk/releases"
 
 [tool.llamahub]
 contains_example = false

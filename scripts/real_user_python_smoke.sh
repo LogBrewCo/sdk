@@ -1694,7 +1694,7 @@ for line in show_lines:
         continue
     key, value = line.split(": ", 1)
     show_pairs[key] = value
-expected_summary = "Public LogBrew Python SDK for building, validating, and flushing event batches."
+expected_summary = "LogBrew Python SDK for error tracking, structured logging, distributed tracing, metrics, product analytics, and OpenTelemetry."
 if show_pairs.get("Name") != "logbrew-sdk":
     raise SystemExit(f"unexpected pip show package name: {show_pairs.get('Name')!r}")
 if show_pairs.get("Version") != package_version:
