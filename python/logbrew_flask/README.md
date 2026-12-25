@@ -6,7 +6,6 @@ Flask integration for LogBrew error tracking, WSGI request tracing, exception ca
 - Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
 - AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
 - Package: [PyPI (logbrew-flask)](https://pypi.org/project/logbrew-flask/)
-- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 ```bash
 python3 -m pip install logbrew-sdk logbrew-flask
@@ -117,12 +116,6 @@ logbrew issues --since 1h --json
 A read key reads 1 project and cannot send telemetry. Run `unset LOGBREW_TOKEN`
 when you finish. [Read your events back](https://docs.logbrew.co/guides/verify-setup)
 covers key kinds, empty results, and how to revoke the key.
-
-To check your project setup and CLI connection before or after sending events, run:
-
-```bash
-logbrew doctor --project <project_id>
-```
 
 ## What It Captures
 
