@@ -2,7 +2,8 @@
 
 See the newest errors of your project next to your code. [LogBrew](https://logbrew.co) groups the errors, logs, and traces your apps send into issues you can act on, and you can start on the generous free tier, no card needed.
 
-- Documentation: [VS Code guide](https://docs.logbrew.co/guides/vscode)
+- Documentation: [VS Code guide](https://docs.logbrew.co/guides/vscode), [Docs home](https://docs.logbrew.co/introduction)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server), [Agent skills](https://www.skills.sh/logbrewco/observability)
 - Marketplace: [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=logbrew.logbrew)
 
 The extension works in VS Code, Cursor, Windsurf, VSCodium, and other editors that install extensions from the VS Code Marketplace or Open VSX.
@@ -22,6 +23,14 @@ The extension works in VS Code, Cursor, Windsurf, VSCodium, and other editors th
 5. The extension picks the project whose name matches the workspace folder. If none matches, select **Choose Project**.
 
 You don't copy or paste a key. The extension keeps the session in the editor's encrypted storage. To sign out, open the **...** menu of the Issues view and select **Sign Out**.
+
+## Check your project setup
+
+Run the LogBrew CLI to confirm your project receives events before checking the editor view:
+
+```sh
+logbrew doctor --project <project_id>
+```
 
 ## Settings
 

@@ -14,15 +14,20 @@ tags:
   - observability
   - error-tracking
   - logs
+  - tracing
+  - metrics
+  - ai-agents
 ---
 
 # LogBrew MCP Space
 
 This Space is an MCP server that reads the issues, logs, and traces of 1
 LogBrew project. It uses your own project read key, so it only reads. It never
-changes your project.
+changes your project. Start on LogBrew's generous free tier, no card needed.
 
-The source is in [LogBrewCo/sdk](https://github.com/LogBrewCo/sdk/tree/main/apps/huggingface).
+- Documentation: [MCP guide](https://docs.logbrew.co/guides/mcp), [Docs home](https://docs.logbrew.co/introduction)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server), [MCP server card](https://logbrew.co/.well-known/mcp/server-card.json), [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Source: [LogBrewCo/sdk](https://github.com/LogBrewCo/sdk/tree/main/apps/huggingface)
 
 ## Tools
 
@@ -54,6 +59,12 @@ claude mcp add --transport http logbrew-space https://furkkann1-logbrew.hf.space
 
 If your client cannot send a header, duplicate this Space as a private Space
 and add the read key as the `LOGBREW_TOKEN` secret.
+
+To confirm your project receives events before querying from an MCP client, run:
+
+```sh
+logbrew doctor --project <project_id>
+```
 
 ## Data
 
