@@ -8,6 +8,11 @@ Vue plugin and composable helpers for the public LogBrew JavaScript SDK.
 
 This package is intentionally thin. It adds Vue 3 `app.use(...)`, app-level provide/inject, a `useLogBrew()` composable, `$logbrew`, view helper events, and Vue error-handler capture. In the browser it runs on `@logbrew/browser`, which sends events, records breadcrumbs, and times requests. `@logbrew/sdk` keeps event validation, retry, flush, and shutdown.
 
+- Documentation: [Vue guide](https://docs.logbrew.co/guides/vue), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/vue)](https://www.npmjs.com/package/@logbrew/vue)
+
 ## Install
 
 ```bash
@@ -110,3 +115,11 @@ await tracedFetch("/api/cart");
 ## Example Source
 
 The package includes example source for plugin setup, composables, view events, Vue error capture, and target-scoped trace propagation. Use the snippets above as the starting point for wiring LogBrew into your Vue application.
+
+## Verify with the LogBrew CLI
+
+Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+
+```bash
+logbrew doctor --project <project_id>
+```

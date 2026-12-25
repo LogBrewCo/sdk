@@ -1,7 +1,7 @@
 {
   "name": "@logbrew/fastify",
-  "version": "0.1.20",
-  "description": "Fastify plugin helpers for the public LogBrew JavaScript SDK.",
+  "version": "0.1.21",
+  "description": "LogBrew Fastify plugin for Node.js error tracking, route-template request tracing, W3C traceparent, and correlated logs.",
   "type": "module",
   "main": "./index.cjs",
   "types": "./npm.d.ts",
@@ -47,7 +47,10 @@
     "monitoring",
     "logging",
     "tracing",
-    "apm"
+    "apm",
+    "distributed-tracing",
+    "opentelemetry",
+    "metrics"
   ],
   "sideEffects": false,
   "engines": {
@@ -55,6 +58,9 @@
   },
   "license": "MIT",
   "homepage": "https://logbrew.co",
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

@@ -1,7 +1,7 @@
 {
   "name": "@logbrew/react-native",
-  "version": "0.1.58",
-  "description": "React Native offline delivery, native diagnostics, screen, error, trace, action, and network timeline helpers for LogBrew.",
+  "version": "0.1.59",
+  "description": "LogBrew React Native and Expo SDK for iOS and Android crash reporting, app hangs, offline delivery, distributed tracing, and logs.",
   "type": "module",
   "main": "./index.cjs",
   "module": "./index.js",
@@ -283,7 +283,11 @@
     "monitoring",
     "logging",
     "tracing",
-    "apm"
+    "apm",
+    "expo",
+    "ios",
+    "android",
+    "distributed-tracing"
   ],
   "sideEffects": false,
   "codegenConfig": {
@@ -299,6 +303,9 @@
   },
   "license": "MIT",
   "homepage": "https://logbrew.co",
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

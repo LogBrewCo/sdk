@@ -1,7 +1,7 @@
 {
   "name": "@logbrew/browser",
-  "version": "0.1.33",
-  "description": "Browser error, page-view, action, network, and fetch transport helpers for the public LogBrew JavaScript SDK.",
+  "version": "0.1.34",
+  "description": "LogBrew Browser SDK for frontend error tracking, real user monitoring (RUM), Web Vitals, page views, actions, and fetch tracing.",
   "type": "module",
   "main": "./index.cjs",
   "types": "./index.d.ts",
@@ -83,7 +83,12 @@
     "monitoring",
     "logging",
     "tracing",
-    "apm"
+    "apm",
+    "rum",
+    "web-vitals",
+    "product-analytics",
+    "distributed-tracing",
+    "typescript"
   ],
   "sideEffects": false,
   "engines": {
@@ -91,6 +96,9 @@
   },
   "license": "MIT",
   "homepage": "https://logbrew.co",
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

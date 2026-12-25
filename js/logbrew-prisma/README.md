@@ -2,6 +2,11 @@
 
 Prisma Client tracing helpers for Node.js services using the public LogBrew JavaScript SDK.
 
+- Documentation: [Prisma guide](https://docs.logbrew.co/guides/prisma), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/prisma)](https://www.npmjs.com/package/@logbrew/prisma)
+
 Install the core, Node, Prisma integration, and Prisma client packages:
 
 ```bash
@@ -90,3 +95,11 @@ await prismaOperationWithLogBrewSpan({
 ## Tradeoff
 
 Some tools use deeper Prisma runtime instrumentation to capture engine spans automatically. LogBrew starts with explicit, reversible Prisma Client extensions because that keeps setup simple, works from installed package artifacts, and avoids SQL or connection-detail capture by default.
+
+## Verify with the LogBrew CLI
+
+Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+
+```bash
+logbrew doctor --project <project_id>
+```

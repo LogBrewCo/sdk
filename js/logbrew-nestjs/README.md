@@ -8,6 +8,11 @@ NestJS interceptor helpers for the public LogBrew JavaScript SDK.
 
 This package is intentionally thin. It adds NestJS HTTP interceptor UX while keeping event validation, retry, flush, and shutdown behavior in `@logbrew/sdk`.
 
+- Documentation: [NestJS guide](https://docs.logbrew.co/guides/nestjs), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/nestjs)](https://www.npmjs.com/package/@logbrew/nestjs)
+
 ## Install
 
 ```bash

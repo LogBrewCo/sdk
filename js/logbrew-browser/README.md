@@ -8,6 +8,11 @@ Browser helpers for the public LogBrew JavaScript SDK.
 
 This package captures page views, synchronous browser errors, unhandled Promise rejections, product actions, app-owned network milestones, and opt-in browser timing spans while keeping validation, buffering, retry, flush, and shutdown behavior in `@logbrew/sdk`.
 
+- Documentation: [Browser guide](https://docs.logbrew.co/guides/browser), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/browser)](https://www.npmjs.com/package/@logbrew/browser)
+
 ## Install
 
 ```bash
@@ -698,3 +703,11 @@ The helper captures only path changes by default. Query strings, hash fragments,
 ## Example Source
 
 The package includes example source for browser setup, page-view capture, error listeners, visibility flushing, and target-scoped trace propagation. Use the snippets above as the starting point for wiring LogBrew into your browser application.
+
+## Verify with the LogBrew CLI
+
+Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+
+```bash
+logbrew doctor --project <project_id>
+```

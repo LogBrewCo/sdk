@@ -1,7 +1,7 @@
 {
   "name": "@logbrew/vue",
-  "version": "0.1.8",
-  "description": "Vue plugin and composable helpers for the public LogBrew JavaScript SDK.",
+  "version": "0.1.9",
+  "description": "LogBrew Vue 3 SDK for component error tracking, page views, fetch and XHR tracing, breadcrumbs, and product actions.",
   "type": "module",
   "main": "./index.cjs",
   "types": "./npm.d.ts",
@@ -45,7 +45,10 @@
     "monitoring",
     "logging",
     "tracing",
-    "apm"
+    "apm",
+    "vue3",
+    "distributed-tracing",
+    "rum"
   ],
   "sideEffects": false,
   "engines": {
@@ -53,6 +56,9 @@
   },
   "license": "MIT",
   "homepage": "https://logbrew.co",
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

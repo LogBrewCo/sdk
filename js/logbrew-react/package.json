@@ -1,7 +1,7 @@
 {
   "name": "@logbrew/react",
-  "version": "0.1.11",
-  "description": "React provider, error boundary, trace, action, and network timeline helpers for LogBrew.",
+  "version": "0.1.12",
+  "description": "LogBrew React SDK for ErrorBoundary crash capture, distributed tracing, product actions, and browser network timelines.",
   "type": "module",
   "main": "./index.cjs",
   "types": "./index.d.ts",
@@ -52,7 +52,11 @@
     "monitoring",
     "logging",
     "tracing",
-    "apm"
+    "apm",
+    "error-boundary",
+    "rum",
+    "distributed-tracing",
+    "product-analytics"
   ],
   "sideEffects": false,
   "engines": {
@@ -60,6 +64,9 @@
   },
   "license": "MIT",
   "homepage": "https://logbrew.co",
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

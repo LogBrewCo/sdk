@@ -1,7 +1,7 @@
 {
   "name": "@logbrew/angular",
-  "version": "0.1.9",
-  "description": "Angular providers and DI helpers for the public LogBrew JavaScript SDK.",
+  "version": "0.1.10",
+  "description": "LogBrew Angular SDK for ErrorHandler crash tracking, page views, HttpClient and fetch tracing, and W3C traceparent.",
   "type": "module",
   "main": "./index.cjs",
   "types": "./index.d.ts",
@@ -43,7 +43,10 @@
     "monitoring",
     "logging",
     "tracing",
-    "apm"
+    "apm",
+    "distributed-tracing",
+    "rum",
+    "httpclient"
   ],
   "sideEffects": false,
   "engines": {
@@ -51,6 +54,9 @@
   },
   "license": "MIT",
   "homepage": "https://logbrew.co",
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

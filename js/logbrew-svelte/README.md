@@ -8,6 +8,11 @@ Svelte context and SvelteKit request/error helpers for the public LogBrew JavaSc
 
 This package stays thin over `@logbrew/sdk` and `@logbrew/browser`. It adds Svelte 5 context helpers plus correlated SvelteKit server request/error hooks while the shared packages own event validation, delivery, browser errors, page views, breadcrumbs, tracing, retry, flush, and shutdown.
 
+- Documentation: [Svelte guide](https://docs.logbrew.co/guides/svelte), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/svelte)](https://www.npmjs.com/package/@logbrew/svelte)
+
 ## Install
 
 ```bash
@@ -157,3 +162,11 @@ await tracedFetch("/api/cart");
 ## Example Source
 
 The package includes example source for context setup, view events, Svelte error capture, and target-scoped trace propagation. Use the snippets above as the starting point for wiring LogBrew into your Svelte application.
+
+## Verify with the LogBrew CLI
+
+Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+
+```bash
+logbrew doctor --project <project_id>
+```

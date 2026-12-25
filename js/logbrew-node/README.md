@@ -8,6 +8,11 @@ Node.js runtime helpers for the public LogBrew JavaScript SDK.
 
 This package is intentionally thin. It adds a wrapper for standard `node:http` handlers, outbound `fetch`, opt-in reversible global fetch and existing-Pino instrumentation, optional crash-safe delivery storage, database/cache/queue operation span capture, request/error event helpers, and request-local `req.logbrew` context while keeping event validation, retry, flush, and shutdown behavior in `@logbrew/sdk`.
 
+- Documentation: [Node.js guide](https://docs.logbrew.co/guides/node-logging), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/node)](https://www.npmjs.com/package/@logbrew/node)
+
 ## Install
 
 ```bash
@@ -848,3 +853,11 @@ const transport = createNodeFetchTransport({
 ## Example Source
 
 The package includes example source for standard `node:http` handlers, first useful telemetry, request/error capture, and fetch-based delivery. Use the snippets above as the starting point for wiring LogBrew into your Node.js service.
+
+## Verify with the LogBrew CLI
+
+Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+
+```bash
+logbrew doctor --project <project_id>
+```

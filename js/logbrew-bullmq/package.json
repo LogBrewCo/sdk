@@ -1,7 +1,7 @@
 {
   "name": "@logbrew/bullmq",
-  "version": "0.1.6",
-  "description": "BullMQ tracing helpers for the public LogBrew JavaScript SDK.",
+  "version": "0.1.7",
+  "description": "LogBrew BullMQ integration for Redis job queue tracing, FlowProducer spans, worker logs, and failure error tracking.",
   "type": "module",
   "main": "./index.cjs",
   "types": "./index.d.ts",
@@ -44,7 +44,11 @@
     "monitoring",
     "logging",
     "tracing",
-    "apm"
+    "apm",
+    "redis",
+    "background-jobs",
+    "distributed-tracing",
+    "metrics"
   ],
   "sideEffects": false,
   "engines": {
@@ -52,6 +56,9 @@
   },
   "license": "MIT",
   "homepage": "https://logbrew.co",
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

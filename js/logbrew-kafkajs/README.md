@@ -2,6 +2,11 @@
 
 Explicit KafkaJS tracing helpers for the public LogBrew JavaScript SDK.
 
+- Documentation: [Kafka guide](https://docs.logbrew.co/guides/kafka), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/kafkajs)](https://www.npmjs.com/package/@logbrew/kafkajs)
+
 ```bash
 npm install @logbrew/sdk @logbrew/node @logbrew/kafkajs kafkajs
 pnpm add @logbrew/sdk @logbrew/node @logbrew/kafkajs kafkajs
@@ -99,3 +104,11 @@ await consumer.run({
 The helpers do not patch KafkaJS globally, do not capture message keys or values, do not capture arbitrary headers, do not store broker URLs, partitions, offsets, auth material, baggage, tracestate, payloads, or exception messages, and do not open support tickets. Issues from failed operations carry the exception type and stack frames.
 
 Use `@logbrew/kafkajs` when you want explicit trace correlation for the KafkaJS calls you choose. Use lower-level `@logbrew/node` queue helpers when your app needs a custom queue abstraction.
+
+## Verify with the LogBrew CLI
+
+Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+
+```bash
+logbrew doctor --project <project_id>
+```

@@ -4,6 +4,11 @@
 
 Nuxt module for LogBrew error tracking and monitoring. Add it to `modules` and your Nuxt app sends page views, Vue component errors, server errors, and request traces to LogBrew. LogBrew starts with a generous free tier, no card needed, at [logbrew.co](https://logbrew.co).
 
+- Documentation: [Nuxt guide](https://docs.logbrew.co/guides/nuxt), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/nuxt)](https://www.npmjs.com/package/@logbrew/nuxt)
+
 ## Install
 
 ```bash
@@ -76,4 +81,4 @@ A small app that uses the module is in [`examples`](https://github.com/LogBrewCo
 
 ## Read events back
 
-After your app sends an event, read it back with the LogBrew CLI (`logbrew read logs` and `logbrew issues`), as described in [Read your events back](https://docs.logbrew.co/guides/verify-setup).
+After your app sends an event, confirm delivery and read it back with the LogBrew CLI (`logbrew doctor --project <project_id>`, `logbrew read logs`, and `logbrew issues`), as described in [Read your events back](https://docs.logbrew.co/guides/verify-setup).

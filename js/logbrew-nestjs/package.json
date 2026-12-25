@@ -1,7 +1,7 @@
 {
   "name": "@logbrew/nestjs",
-  "version": "0.1.19",
-  "description": "NestJS interceptor helpers for the public LogBrew JavaScript SDK.",
+  "version": "0.1.20",
+  "description": "LogBrew NestJS integration for error tracking, exception filters, request tracing, W3C traceparent, and correlated logs.",
   "type": "module",
   "main": "./index.cjs",
   "types": "./index.d.ts",
@@ -43,7 +43,10 @@
     "monitoring",
     "logging",
     "tracing",
-    "apm"
+    "apm",
+    "distributed-tracing",
+    "opentelemetry",
+    "metrics"
   ],
   "sideEffects": false,
   "engines": {
@@ -51,6 +54,9 @@
   },
   "license": "MIT",
   "homepage": "https://logbrew.co",
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

@@ -3,6 +3,11 @@
 Amazon SQS tracing helpers for Node apps that use `@aws-sdk/client-sqs`, with
 explicit SNS and EventBridge producer helpers for queues fed by those services.
 
+- Documentation: [Amazon SQS guide](https://docs.logbrew.co/guides/aws-sqs), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/aws-sqs)](https://www.npmjs.com/package/@logbrew/aws-sqs)
+
 ```sh
 npm install @logbrew/sdk @logbrew/node @logbrew/aws-sqs @aws-sdk/client-sqs
 pnpm add @logbrew/sdk @logbrew/node @logbrew/aws-sqs @aws-sdk/client-sqs
@@ -217,3 +222,11 @@ SQS message-attribute limit.
 SNS publish helpers use the same ten-message-attribute guard. EventBridge
 helpers leave entries unchanged when `Detail` is not JSON or trace injection
 would exceed the bounded `PutEvents` request size.
+
+## Verify with the LogBrew CLI
+
+Confirm delivery and read events back with the LogBrew CLI ([verify setup guide](https://docs.logbrew.co/guides/verify-setup)):
+
+```bash
+logbrew doctor --project <project_id>
+```

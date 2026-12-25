@@ -1,7 +1,7 @@
 {
   "name": "@logbrew/aws-sqs",
-  "version": "0.1.6",
-  "description": "Amazon SQS, SNS, and EventBridge tracing helpers for the public LogBrew JavaScript SDK.",
+  "version": "0.1.7",
+  "description": "LogBrew Amazon SQS, SNS, and EventBridge integration for distributed queue tracing, metrics, and consumer error tracking.",
   "type": "module",
   "main": "./index.cjs",
   "types": "./index.d.ts",
@@ -45,7 +45,10 @@
     "monitoring",
     "logging",
     "tracing",
-    "apm"
+    "apm",
+    "distributed-tracing",
+    "opentelemetry",
+    "metrics"
   ],
   "sideEffects": false,
   "engines": {
@@ -53,6 +56,9 @@
   },
   "license": "MIT",
   "homepage": "https://logbrew.co",
+  "bugs": {
+    "url": "https://github.com/LogBrewCo/sdk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LogBrewCo/sdk.git"

@@ -4,6 +4,11 @@
 
 LogBrew for Astro. One line in `astro.config` sends page views, visit sources, sessions, and unhandled browser errors from every page of your site. One more option sends a span, a duration metric, and an issue with a stack trace for each request that Astro renders on a Node.js server. LogBrew starts with a generous free tier, no card needed, at [logbrew.co](https://logbrew.co).
 
+- Documentation: [Astro guide](https://docs.logbrew.co/guides/astro), [Docs home](https://docs.logbrew.co/introduction)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents and MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
+- Package: [npm (@logbrew/astro)](https://www.npmjs.com/package/@logbrew/astro)
+
 ## Install
 
 ```bash
