@@ -171,6 +171,17 @@ sealed class ReceiptHandler : HttpMessageHandler
 }
 CS
 
+run_dotnet_step() {
+  local step="$1"
+  shift
+  local log_file="$tmp_dir/dotnet-${step}.log"
+  if ! "$@" >"$log_file" 2>&1; then
+    echo "dotnet $step failed:" >&2
+    cat "$log_file" >&2
+    return 1
+  fi
+}
+
 restore_sources=(--source "$package_source")
 if [[ "$package_source" != "$public_source" ]]; then
   restore_sources+=(--source "$public_source")
@@ -183,10 +194,10 @@ python3 "$repo_root/scripts/nuget_locked.py" "$app_dir/HttpClientCompatibility.c
   "${restore_sources[@]}" \
   --from-feed LogBrew \
   --from-feed LogBrew.HttpClient
-dotnet restore "$app_dir/HttpClientCompatibility.csproj" \
+run_dotnet_step restore dotnet restore "$app_dir/HttpClientCompatibility.csproj" \
   --runtime "$runtime_id" \
   "${restore_sources[@]}" \
-  --locked-mode >/dev/null
+  --locked-mode
 
 installed_package="$NUGET_PACKAGES/logbrew.httpclient/$httpclient_version/logbrew.httpclient.$httpclient_version.nupkg"
 expected_range="$(run_native_verifier release-checks nuget-range "$core_version")"
@@ -263,22 +274,22 @@ if [[ "$content_digest" != "$expected_content_sha256" ]]; then
   exit 1
 fi
 
-dotnet build "$app_dir/HttpClientCompatibility.csproj" \
+run_dotnet_step build dotnet build "$app_dir/HttpClientCompatibility.csproj" \
   --configuration Release \
-  --no-restore >/dev/null
+  --no-restore
 dotnet run --project "$app_dir/HttpClientCompatibility.csproj" \
   --configuration Release \
   --no-build \
   --no-restore > "$tmp_dir/jit.out"
 
 publish_dir="$tmp_dir/native-aot"
-dotnet publish "$app_dir/HttpClientCompatibility.csproj" \
+run_dotnet_step publish dotnet publish "$app_dir/HttpClientCompatibility.csproj" \
   --configuration Release \
   --runtime "$runtime_id" \
   --self-contained true \
   --no-restore \
   -p:PublishAot=true \
-  --output "$publish_dir" >/dev/null
+  --output "$publish_dir"
 native_binary="$publish_dir/HttpClientCompatibility"
 native_format="$(file -b "$native_binary" 2>/dev/null || true)"
 case "$(uname -s)" in
