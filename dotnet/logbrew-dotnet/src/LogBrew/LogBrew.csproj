@@ -12,11 +12,11 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
     <PackageId>LogBrew</PackageId>
-    <Version>0.1.16</Version>
+    <Version>0.1.17</Version>
     <PackageVersion Condition="'$(LogBrewProjectReferenceVersion)' != ''">$(LogBrewProjectReferenceVersion)</PackageVersion>
     <Authors>LogBrew</Authors>
     <Company>LogBrew</Company>
-    <Description>Public LogBrew .NET SDK for building, validating, and flushing event batches.</Description>
+    <Description>LogBrew .NET SDK for error tracking, structured logging, distributed tracing, metrics, and OpenTelemetry.</Description>
     <PackageTags>logbrew;observability;logging;error-tracking;distributed-tracing;opentelemetry;apm;metrics;dotnet</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://logbrew.co</PackageProjectUrl>

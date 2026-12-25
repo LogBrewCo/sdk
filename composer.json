@@ -1,6 +1,6 @@
 {
   "name": "logbrew/sdk",
-  "description": "Public LogBrew PHP SDK for building, validating, and flushing event batches.",
+  "description": "LogBrew PHP SDK for Laravel, Symfony, and PSR-3 error tracking, structured logs, distributed tracing, and metrics.",
   "type": "library",
   "license": "MIT",
   "keywords": [

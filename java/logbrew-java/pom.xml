@@ -5,10 +5,10 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>co.logbrew</groupId>
   <artifactId>logbrew-sdk</artifactId>
-  <version>0.1.18</version>
+  <version>0.1.19</version>
   <packaging>jar</packaging>
   <name>LogBrew Java SDK</name>
-  <description>Public LogBrew Java SDK for building, validating, and flushing event batches.</description>
+  <description>LogBrew Java SDK for Spring Boot and JVM error tracking, structured logging, distributed tracing, metrics, and OpenTelemetry.</description>
   <url>https://logbrew.co</url>
   <licenses>
     <license>

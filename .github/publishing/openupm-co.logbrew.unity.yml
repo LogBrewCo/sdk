@@ -1,7 +1,7 @@
 name: co.logbrew.unity
 aliases: []
 displayName: LogBrew Unity SDK
-description: Unity SDK for building, validating, previewing, and flushing LogBrew event batches.
+description: LogBrew Unity SDK for game and realtime app error tracking, logs, distributed tracing, scene events, and metrics.
 repoUrl: 'https://github.com/LogBrewCo/sdk'
 trackingMode: git
 parentRepoUrl: null
