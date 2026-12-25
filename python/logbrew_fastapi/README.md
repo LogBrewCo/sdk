@@ -9,7 +9,6 @@ FastAPI integration for capturing LogBrew request spans and exceptions with the 
 - Documentation: [FastAPI guide](https://docs.logbrew.co/guides/fastapi)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [PyPI (logbrew-fastapi)](https://pypi.org/project/logbrew-fastapi/)
-- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 ## Install
 
@@ -38,12 +37,6 @@ logbrew issues --since 1h --json
 A read key reads 1 project and cannot send telemetry. Run `unset LOGBREW_TOKEN`
 when you finish. [Read your events back](https://docs.logbrew.co/guides/verify-setup)
 covers key kinds, empty results, and how to revoke the key.
-
-To check your project setup and CLI connection before or after sending events, run:
-
-```bash
-logbrew doctor --project <project_id>
-```
 
 ## Production setup
 
