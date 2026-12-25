@@ -5,6 +5,7 @@ Optional Kotlin/JVM integration for apps that already use OkHttp and want one in
 - Documentation: [Kotlin guide](https://docs.logbrew.co/guides/kotlin)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [Maven Central (co.logbrew:logbrew-kotlin-okhttp)](https://central.sonatype.com/artifact/co.logbrew/logbrew-kotlin-okhttp)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 Core Kotlin users do not need this package. Install it only where the app already owns an `OkHttpClient`.
 
@@ -138,3 +139,11 @@ val okHttp =
 ```
 
 For custom clients or `HttpURLConnection`, use the dependency-light helpers in `co.logbrew:logbrew-kotlin` instead of this OkHttp package.
+
+## Check Setup with the LogBrew CLI
+
+After your app sends events to LogBrew, check your project setup with the CLI:
+
+```bash
+logbrew doctor --project <project_id>
+```

@@ -5,6 +5,7 @@ Gin request telemetry for the public LogBrew Go SDK.
 - Documentation: [Gin guide](https://docs.logbrew.co/guides/gin), [Go guide](https://docs.logbrew.co/guides/go)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [pkg.go.dev](https://pkg.go.dev/github.com/LogBrewCo/sdk/go/logbrew/gin)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 This optional module stays thin over the core SDK. It adds Gin middleware and
 request-context ergonomics while the application keeps ownership of client
@@ -176,6 +177,12 @@ logbrew issues --since 1h --json
 A read key reads 1 project and cannot send telemetry. Run `unset LOGBREW_TOKEN`
 when you finish. [Read your events back](https://docs.logbrew.co/guides/verify-setup)
 covers key kinds, empty results, and how to revoke the key.
+
+To check your project setup and CLI connection before or after sending events, run:
+
+```bash
+logbrew doctor --project <project_id>
+```
 
 ## Privacy Boundary
 

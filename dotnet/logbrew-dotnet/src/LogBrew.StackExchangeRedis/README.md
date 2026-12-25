@@ -5,6 +5,7 @@ Opt-in StackExchange.Redis command tracing for LogBrew .NET apps.
 - Documentation: [ASP.NET Core guide](https://docs.logbrew.co/guides/aspnetcore)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [NuGet (LogBrew.StackExchangeRedis)](https://www.nuget.org/packages/LogBrew.StackExchangeRedis)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 ```bash
 dotnet add package LogBrew.StackExchangeRedis
@@ -34,3 +35,11 @@ Each command also sends one `cache.operation.duration` histogram in milliseconds
 The helper records the normalized Redis command name, operation kind, optional cache name, database index when available, duration, sampled state, coarse hit/count/size metadata, and type-only failures. It does not capture Redis keys, values, command arguments, raw command text, connection strings, endpoints, server names, arbitrary headers, payloads, exception messages, raw stack text, baggage, tracestate, profiler sessions, or support tickets.
 
 The package includes `examples/StackExchangeRedisCommandTelemetry.cs` as a copyable example that compiles from the installed NuGet package without requiring a live Redis server.
+
+## Check Setup with the LogBrew CLI
+
+After your app sends events to LogBrew, check your project setup with the CLI:
+
+```bash
+logbrew doctor --project <project_id>
+```

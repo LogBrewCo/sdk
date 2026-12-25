@@ -9,6 +9,7 @@ Public .NET SDK for building, validating, previewing, and flushing LogBrew event
 - Documentation: [ASP.NET Core guide](https://docs.logbrew.co/guides/aspnetcore), [SDK ingestion guide](https://docs.logbrew.co/guides/sdk-ingestion)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [NuGet (LogBrew)](https://www.nuget.org/packages/LogBrew)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 The library targets `netstandard2.0` and .NET 8, uses `System.Net.Http` for built-in HTTP delivery, and depends on `Microsoft.Extensions.Logging` for the standard .NET logging provider surface. Existing manual and memory-only APIs remain available on both targets; encrypted restart delivery is available only to .NET 8 applications.
 
@@ -70,6 +71,12 @@ logbrew issues --since 1h --json
 A read key reads 1 project and cannot send telemetry. Run `unset LOGBREW_TOKEN`
 when you finish. [Read your events back](https://docs.logbrew.co/guides/verify-setup)
 covers key kinds, empty results, and how to revoke the key.
+
+To check your project setup and CLI connection before or after sending events, run:
+
+```bash
+logbrew doctor --project <project_id>
+```
 
 ## Shared Telemetry Context
 

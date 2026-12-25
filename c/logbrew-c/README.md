@@ -9,6 +9,7 @@ Public C99 SDK for building, validating, previewing, and flushing LogBrew event 
 - Documentation: [C and C++ guide](https://docs.logbrew.co/guides/c-cpp), [Read your events back](https://docs.logbrew.co/guides/verify-setup)
 - Website: [logbrew.co](https://logbrew.co)
 - Releases: [GitHub Releases](https://github.com/LogBrewCo/sdk/releases)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 The SDK ships as source plus header. Add `include/logbrew.h` and the core files under `src/` to your application build:
 
@@ -433,3 +434,11 @@ cc -std=c99 -Wall -Wextra -Wpedantic -Iinclude \
 ```
 
 The HTTP transport posts JSON, passes the SDK key through the `authorization` header, supports custom endpoints, non-reserved custom request headers, and a timeout, and maps libcurl request failures to retryable `network_failure` transport errors so `logbrew_client_flush()` can preserve queued events and retry. Do not put user-entered text, raw URLs, request payloads, response payloads, or private headers into LogBrew event metadata.
+
+## Check Setup with the LogBrew CLI
+
+After your app sends events to LogBrew, check your project setup with the CLI:
+
+```bash
+logbrew doctor --project <project_id>
+```

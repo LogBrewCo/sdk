@@ -5,6 +5,7 @@ Host-managed LogBrew delivery, application logging, and privacy-bounded request 
 - Documentation: [ASP.NET Core guide](https://docs.logbrew.co/guides/aspnetcore)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [NuGet (LogBrew.AspNetCore)](https://www.nuget.org/packages/LogBrew.AspNetCore)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 ## Install
 

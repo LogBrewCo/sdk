@@ -10,6 +10,7 @@ the job's log and span breadcrumbs.
 - Documentation: [ASP.NET Core guide](https://docs.logbrew.co/guides/aspnetcore)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [NuGet (LogBrew.Hangfire)](https://www.nuget.org/packages/LogBrew.Hangfire)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 ```bash
 dotnet add package LogBrew.Hangfire
@@ -47,3 +48,11 @@ serialized arguments, job IDs, storage connections, or headers. It omits
 exception messages and raw stack text. Capture failures are isolated from the
 job and can be observed locally through the optional third
 `UseLogBrewHangfire(...)` callback.
+
+## Check Setup with the LogBrew CLI
+
+After your app sends events to LogBrew, check your project setup with the CLI:
+
+```bash
+logbrew doctor --project <project_id>
+```

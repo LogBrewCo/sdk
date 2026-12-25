@@ -9,6 +9,7 @@ Go 1.26.0 or newer.
 - Documentation: [Go guide](https://docs.logbrew.co/guides/go)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [pkg.go.dev](https://pkg.go.dev/github.com/LogBrewCo/sdk/go/logbrew/asynq)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 ```bash
 go get github.com/LogBrewCo/sdk/go/logbrew/asynq@latest
@@ -69,3 +70,11 @@ mux.HandleFunc("payment:capture", func(ctx context.Context, task *asynq.Task) er
 
 The application still owns Redis, the Asynq client and server lifecycle,
 retries, shutdown, and LogBrew flushing.
+
+## Check Setup with the LogBrew CLI
+
+After your app sends events to LogBrew, check your project setup with the CLI:
+
+```bash
+logbrew doctor --project <project_id>
+```

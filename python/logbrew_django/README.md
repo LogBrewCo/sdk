@@ -10,6 +10,7 @@ Django integration for LogBrew error tracking, request tracing, 5xx view capture
 - Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
 - AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
 - Package: [PyPI (logbrew-django)](https://pypi.org/project/logbrew-django/)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 ## Install
 
@@ -87,6 +88,12 @@ the `keys create` step. A read key reads 1 project and cannot send telemetry.
 Run `unset LOGBREW_TOKEN` when you finish.
 [Read your events back](https://docs.logbrew.co/guides/verify-setup) covers key
 kinds, empty results, and how to revoke the key.
+
+To check your project setup and CLI connection before or after sending events, run:
+
+```bash
+logbrew doctor --project <project_id>
+```
 
 ## Request User
 

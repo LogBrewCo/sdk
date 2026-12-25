@@ -5,6 +5,7 @@ Opt-in Entity Framework Core command tracing for LogBrew .NET apps.
 - Documentation: [ASP.NET Core guide](https://docs.logbrew.co/guides/aspnetcore)
 - Website: [logbrew.co](https://logbrew.co)
 - Package: [NuGet (LogBrew.EntityFrameworkCore)](https://www.nuget.org/packages/LogBrew.EntityFrameworkCore)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
 ```bash
 dotnet add package LogBrew.EntityFrameworkCore
@@ -34,3 +35,11 @@ Each command also sends one `db.client.operation.duration` histogram in millisec
 It does not capture raw database statements, bind values, connection details, network names, raw trace headers, payloads, baggage, tracestate, exception messages, or raw stack text. Use `WithCommandFilter(...)` for noisy commands and `WithMetadataProvider(...)` for low-cardinality primitive context.
 
 The package includes `examples/EntityFrameworkCoreCommandTelemetry.cs` as a copyable setup snippet.
+
+## Check Setup with the LogBrew CLI
+
+After your app sends events to LogBrew, check your project setup with the CLI:
+
+```bash
+logbrew doctor --project <project_id>
+```
