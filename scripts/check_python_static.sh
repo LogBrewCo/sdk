@@ -2,8 +2,8 @@
 set -Eeuo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-tool_env="${LOGBREW_PYTHON_STATIC_ENV:-${XDG_DATA_HOME:-$HOME/.local/share}/logbrew-tools/python-static/ruff-0.17.7-ty-1.4.0}"
-cache_dir="${LOGBREW_PYTHON_STATIC_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/logbrew/python-static/ruff-0.17.7-ty-1.4.0}"
+tool_env="${LOGBREW_PYTHON_STATIC_ENV:-${XDG_DATA_HOME:-$HOME/.local/share}/logbrew-tools/python-static/ruff-0.17.7-ty-1.5.0}"
+cache_dir="${LOGBREW_PYTHON_STATIC_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/logbrew/python-static/ruff-0.17.7-ty-1.5.0}"
 mkdir -p "$cache_dir"
 
 tool_python="$tool_env/bin/python"
@@ -180,4 +180,4 @@ RUFF_CACHE_DIR="$cache_dir/ruff" "$tool_ruff" check \
   --extra-search-path "$repo_root/apps/dify" \
   apps/dify/logbrew_mcp.py apps/dify/logbrew_dify.py apps/open-webui/logbrew.py tests/test_ai_marketplace_apps.py
 
-printf '%s\n' "python static analysis ok (Ruff 0.17.7, ty 1.4.0)"
+printf '%s\n' "python static analysis ok (Ruff 0.17.7, ty 1.5.0)"
