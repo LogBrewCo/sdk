@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "logbrew-sdk"
-version = "0.1.37"
-description = "Public LogBrew Python SDK for building, validating, and flushing event batches."
+version = "0.1.38"
+description = "LogBrew Python SDK for error tracking, structured logging, distributed tracing, metrics, product analytics, and OpenTelemetry."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -17,9 +17,9 @@ dependencies = [
   "truststore>=0.10.4,<1",
   "typing-extensions>=4.1; python_version < '3.11'",
 ]
-keywords = ["logbrew", "observability", "logs", "traces", "events", "error-tracking", "monitoring", "logging", "tracing", "apm"]
+keywords = ["logbrew", "observability", "error-tracking", "logging", "logs", "tracing", "traces", "distributed-tracing", "metrics", "opentelemetry", "otlp", "mcp", "monitoring", "apm", "python", "events", "sentry-alternative"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
@@ -28,7 +28,8 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Topic :: System :: Logging",
-  "Topic :: System :: Monitoring"
+  "Topic :: System :: Monitoring",
+  "Typing :: Typed"
 ]
 
 [project.urls]
@@ -36,6 +37,7 @@ Homepage = "https://logbrew.co"
 Documentation = "https://docs.logbrew.co/guides/python-logging"
 Repository = "https://github.com/LogBrewCo/sdk"
 Issues = "https://github.com/LogBrewCo/sdk/issues"
+Changelog = "https://github.com/LogBrewCo/sdk/releases"
 
 [project.optional-dependencies]
 arq = ["arq>=0.28,<1"]

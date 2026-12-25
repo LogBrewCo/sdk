@@ -64,7 +64,7 @@ fi
 "$tmp_dir/app/bin/python" -m pip show logbrew-fastapi > "$tmp_dir/pip-show-fastapi.txt"
 grep -q '^Name: logbrew-fastapi$' "$tmp_dir/pip-show-fastapi.txt"
 grep -q "^Version: ${fastapi_package_version}$" "$tmp_dir/pip-show-fastapi.txt"
-grep -q '^Summary: FastAPI integration for capturing LogBrew request spans and exceptions\.$' "$tmp_dir/pip-show-fastapi.txt"
+grep -q '^Summary: FastAPI integration for LogBrew error tracking, ASGI request tracing, structured logs, Celery jobs, and duration metrics\.$' "$tmp_dir/pip-show-fastapi.txt"
 "$tmp_dir/app/bin/python" -m pip list --format=json > "$tmp_dir/pip-list.json"
 "$tmp_dir/app/bin/python" - "$tmp_dir/pip-list.json" <<'PY'
 import importlib.metadata

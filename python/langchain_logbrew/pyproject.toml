@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "langchain-logbrew"
-version = "0.1.4"
+version = "0.1.5"
 description = "LangChain agent middleware that sends agent traces, model and tool spans, token counts, and errors to LogBrew."
 readme = "README.md"
 license = "MIT"
@@ -12,9 +12,9 @@ requires-python = ">=3.10"
 authors = [
   { name = "LogBrew" }
 ]
-keywords = ["langchain", "langgraph", "logbrew", "middleware", "agents", "llm", "observability", "error-tracking", "monitoring", "tracing"]
+keywords = ["langchain", "langgraph", "logbrew", "middleware", "agents", "llm", "observability", "error-tracking", "logging", "tracing", "metrics", "opentelemetry", "mcp", "monitoring"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
@@ -37,6 +37,7 @@ Homepage = "https://logbrew.co"
 Documentation = "https://docs.logbrew.co/guides/langchain"
 Repository = "https://github.com/LogBrewCo/sdk"
 Issues = "https://github.com/LogBrewCo/sdk/issues"
+Changelog = "https://github.com/LogBrewCo/sdk/releases"
 
 [dependency-groups]
 dev = ["typing-extensions==4.16.0"]

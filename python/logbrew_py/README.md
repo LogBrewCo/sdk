@@ -4,10 +4,11 @@
   <img src="https://raw.githubusercontent.com/LogBrewCo/sdk/main/assets/brand/logbrew-logo-transparent-512.png" alt="LogBrew logo" width="96" height="96">
 </p>
 
-Public Python SDK for creating LogBrew event batches, validating them locally, and flushing them through a transport.
+LogBrew Python SDK for error tracking, structured logging, distributed tracing, metrics, product analytics, and OpenTelemetry.
 
-- Documentation: [Python guide](https://docs.logbrew.co/guides/python-logging), [Django guide](https://docs.logbrew.co/guides/django), [FastAPI guide](https://docs.logbrew.co/guides/fastapi)
-- Website: [logbrew.co](https://logbrew.co)
+- Documentation: [Python guide](https://docs.logbrew.co/guides/python-logging), [Django guide](https://docs.logbrew.co/guides/django), [FastAPI guide](https://docs.logbrew.co/guides/fastapi), [Docs home](https://docs.logbrew.co/introduction), [setup guide](https://docs.logbrew.co/guides/verify-setup)
+- Website: [logbrew.co](https://logbrew.co) (generous free tier, no card needed)
+- AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability)
 - Package: [PyPI (logbrew-sdk)](https://pypi.org/project/logbrew-sdk/)
 
 ## Install
@@ -1450,3 +1451,13 @@ logger.info("worker started", extra={"order_id": "ord_123"})
 ```
 
 The handler does not change global logging configuration. It maps standard logging levels into canonical LogBrew severities (`info`, `warning`, `error`, `critical`), keeps the logger name, captures primitive `extra={...}` values as metadata, and records source file name, function, line, thread, and process names without sending the full source path by default. Python `DEBUG` records are captured as `info` and `CRITICAL` records as `critical`; the original Python level name and number remain available in metadata. Exception type and message are captured when `exc_info` is present; full exception text is opt-in with `include_exception_text=True`.
+
+## Check delivery with the LogBrew CLI
+
+After your app sends events to LogBrew, check your CLI session and project setup with:
+
+```bash
+logbrew doctor --project <project_id>
+```
+
+See the [setup guide](https://docs.logbrew.co/guides/verify-setup) for reading events back with a project read key and checking empty results.

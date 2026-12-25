@@ -38,7 +38,7 @@ python3 -m venv "$tmp_dir/app"
 "$tmp_dir/app/bin/python" -m pip show logbrew-flask > "$tmp_dir/pip-show-flask.txt"
 grep -q '^Name: logbrew-flask$' "$tmp_dir/pip-show-flask.txt"
 grep -q "^Version: ${flask_package_version}$" "$tmp_dir/pip-show-flask.txt"
-grep -q '^Summary: Flask integration for capturing LogBrew request spans and exceptions\.$' "$tmp_dir/pip-show-flask.txt"
+grep -q '^Summary: Flask integration for LogBrew error tracking, WSGI request tracing, exception capture, structured logs, and metrics\.$' "$tmp_dir/pip-show-flask.txt"
 "$tmp_dir/app/bin/python" -m pip list --format=json > "$tmp_dir/pip-list.json"
 python3 - "$tmp_dir/pip-list.json" <<'PY'
 import json

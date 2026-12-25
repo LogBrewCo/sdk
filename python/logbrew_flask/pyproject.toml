@@ -4,17 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "logbrew-flask"
-version = "0.1.14"
-description = "Flask integration for capturing LogBrew request spans and exceptions."
+version = "0.1.15"
+description = "Flask integration for LogBrew error tracking, WSGI request tracing, exception capture, structured logs, and metrics."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
   { name = "LogBrew" }
 ]
-keywords = ["logbrew", "observability", "flask", "wsgi", "logs", "error-tracking", "monitoring", "logging", "tracing", "apm"]
+keywords = ["logbrew", "observability", "flask", "wsgi", "error-tracking", "logging", "logs", "tracing", "distributed-tracing", "metrics", "opentelemetry", "mcp", "monitoring", "apm"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Framework :: Flask",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
@@ -37,6 +37,7 @@ Homepage = "https://logbrew.co"
 Documentation = "https://docs.logbrew.co/guides/flask"
 Repository = "https://github.com/LogBrewCo/sdk"
 Issues = "https://github.com/LogBrewCo/sdk/issues"
+Changelog = "https://github.com/LogBrewCo/sdk/releases"
 
 [dependency-groups]
 dev = ["typing-extensions==4.16.0"]

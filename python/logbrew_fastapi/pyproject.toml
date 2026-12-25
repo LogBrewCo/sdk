@@ -4,17 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "logbrew-fastapi"
-version = "0.1.21"
-description = "FastAPI integration for capturing LogBrew request spans and exceptions."
+version = "0.1.22"
+description = "FastAPI integration for LogBrew error tracking, ASGI request tracing, structured logs, Celery jobs, and duration metrics."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
   { name = "LogBrew" }
 ]
-keywords = ["logbrew", "observability", "fastapi", "asgi", "logs", "error-tracking", "monitoring", "logging", "tracing", "apm"]
+keywords = ["logbrew", "observability", "fastapi", "asgi", "error-tracking", "logging", "logs", "tracing", "distributed-tracing", "metrics", "opentelemetry", "mcp", "monitoring", "apm", "celery"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 5 - Production/Stable",
   "Framework :: FastAPI",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
@@ -40,6 +40,7 @@ Homepage = "https://logbrew.co"
 Documentation = "https://docs.logbrew.co/guides/fastapi"
 Repository = "https://github.com/LogBrewCo/sdk"
 Issues = "https://github.com/LogBrewCo/sdk/issues"
+Changelog = "https://github.com/LogBrewCo/sdk/releases"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
