@@ -67,7 +67,7 @@ checked = 2026-12-13
 id = "ty"
 risk = "Python type errors"
 tool = "ty (native Rust)"
-version = "1.4.0"
+version = "1.5.0"
 pins = ["scripts/lockfiles/python/requirements-static-tools.in::ty==@VERSION@", "scripts/lockfiles/python/requirements-static-tools.txt::ty==@VERSION@", "scripts/check_python_static.sh::-ty-@VERSION@}", "scripts/real_user_python_smoke.sh::-ty-@VERSION@}"]
 commands = ["scripts/check_python_static.sh"]
 runs_in = "CI Contract checks: Run Python static analysis"
@@ -75,9 +75,9 @@ config = "ty.toml at the repository root with --error-on-warning, missing-type-a
 conflicts = "none known"
 exceptions = "ty.toml ignores deprecated in python/llama_index_observability_logbrew/tests/test_handler.py because llama-index-core 0.14.26 places @deprecated on the first Workflow.run overload matching user_msg="
 runtime = "local 2026-12-13 across all 166 Python files: 0.36 s (0.28 s + 0.03 s + 0.04 s) vs 27.94 s cold mypy 2.4.1 (78x faster)"
-findings = "2026-12-13: ty 1.4.0 found 49 real type diagnostics that mypy 2.4.1 --strict missed (including record.exc_info Literal[False] subscripting in _client.py, WeakRef invariance in _persistent_event_queue.py, Transport protocol parameter mismatches in tests, incompatible BaseHTTPRequestHandler.log_message overrides, redundant casts, and deprecated contextmanager Iterator return annotations); all fixed; paired with Ruff ANN rules, seeded parity tests pass for untyped params/returns, bad returns, missing TypedDict keys, and bare generics; 0 findings remain"
+findings = "2026-12-13: ty 1.4.0 found 49 real type diagnostics that mypy 2.4.1 --strict missed (including record.exc_info Literal[False] subscripting in _client.py, WeakRef invariance in _persistent_event_queue.py, Transport protocol parameter mismatches in tests, incompatible BaseHTTPRequestHandler.log_message overrides, redundant casts, and deprecated contextmanager Iterator return annotations); all fixed; paired with Ruff ANN rules, seeded parity tests pass for untyped params/returns, bad returns, missing TypedDict keys, and bare generics; 0 findings remain. 2026-12-25: upgraded ty 1.4.0 -> 1.5.0; 0 diagnostics across all checked Python packages and scripts"
 replaces = "mypy 2.4.1 (2026-12-13)"
-checked = 2026-12-13
+checked = 2026-12-25
 
 [[tool]]
 id = "oxlint"
