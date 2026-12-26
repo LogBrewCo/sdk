@@ -41,10 +41,38 @@ jobs:
           chmod +x "$RUNNER_TEMP/osv-scanner"
           report="$RUNNER_TEMP/advisories.txt"
           status=0
-          # Read pom.xml dependencies from Maven Central. deps.dev lists a new
-          # release up to days later, so logbrew-kotlin-okhttp fails to resolve
-          # its logbrew-kotlin dependency after each Kotlin release.
-          "$RUNNER_TEMP/osv-scanner" scan source --recursive --allow-no-lockfiles --data-source=native --verbosity warn . >"$report" 2>&1 || status=$?
+          # Read pom.xml dependencies natively instead of deps.dev, which can lag
+          # days behind a new release. Query Google's Maven Central mirror first
+          # to avoid Maven Central HTTP 429 rate limits, and fall back to Maven
+          # Central with backoff on transient registry errors.
+          scan_with_registry() {
+            local registry="$1"
+            shift
+            local delay
+            for delay in "$@" 0; do
+              status=0
+              "$RUNNER_TEMP/osv-scanner" scan source \
+                --recursive --allow-no-lockfiles --data-source=native \
+                --maven-registry="$registry" --verbosity warn . >"$report" 2>&1 || status=$?
+              if [[ "$status" -ne 127 ]]; then
+                return 0
+              fi
+              if ! grep -Eq 'Maven registry [^[:space:]]+ query status: (408|429|50[0234])([^0-9]|$)' "$report"; then
+                return 1
+              fi
+              if [[ "$delay" -gt 0 ]]; then
+                printf 'Transient Maven registry error from %s; retrying in %ss\n' "$registry" "$delay" >&2
+                sleep "$delay"
+              fi
+            done
+            return 1
+          }
+          if ! scan_with_registry "https://maven-central.storage-download.googleapis.com/maven2" 10; then
+            if grep -Eq 'Maven registry [^[:space:]]+ query status: (404|408|429|50[0234])([^0-9]|$)' "$report"; then
+              printf 'Falling back to Maven Central after registry error\n' >&2
+              scan_with_registry "https://repo.maven.apache.org/maven2" 15 45 || true
+            fi
+          fi
           cat "$report"
           delimiter="report_$RANDOM$RANDOM"
           { echo "report<<$delimiter"; tail -c 60000 "$report"; echo; echo "$delimiter"; } >>"$GITHUB_OUTPUT"
