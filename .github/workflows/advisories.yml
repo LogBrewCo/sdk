@@ -51,9 +51,7 @@ jobs:
             local delay
             for delay in "$@" 0; do
               status=0
-              "$RUNNER_TEMP/osv-scanner" scan source \
-                --recursive --allow-no-lockfiles --data-source=native \
-                --maven-registry="$registry" --verbosity warn . >"$report" 2>&1 || status=$?
+              "$RUNNER_TEMP/osv-scanner" scan source --recursive --allow-no-lockfiles --data-source=native --maven-registry="$registry" --verbosity warn . >"$report" 2>&1 || status=$?
               if [[ "$status" -ne 127 ]]; then
                 return 0
               fi
