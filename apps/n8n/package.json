@@ -51,7 +51,7 @@
   },
   "devDependencies": {
     "@n8n/node-cli": "1.7.4",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "26.6.12",
     "eslint": "10.17.0",
     "n8n-workflow": "3.7.3",
