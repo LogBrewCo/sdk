@@ -463,31 +463,44 @@ test("an automated browser sends errors but no page views or Web Vitals unless c
     ${webVitalsPage}
     Object.defineProperty(globalThis, "navigator", {
       configurable: true,
-      value: {
-        userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36",
-        webdriver: true
-      }
+      value: { userAgent: "Mozilla/5.0 HeadlessChrome/131.0.0.0 Safari/537.36" }
     });
-    const capturedNames = (options) => {
+    const capturedNames = (options, webVitals = true) => {
       document.visibilityState = "visible";
       observers.clear();
       const client = createLogBrewNextBrowserClient({ clientKey: "LOGBREW_CLIENT_KEY", transport: null, ...options });
-      const capture = installLogBrewNextClientErrorCapture({ client, browserWindow, breadcrumbs: false });
+      const capture = installLogBrewNextClientErrorCapture({ client, browserWindow, breadcrumbs: false, webVitals });
       useLogBrewNextNavigation({ client, pathname: "/docs/intro", routePatterns: ["/docs/[slug]"] });
       observers.get("largest-contentful-paint")?.callback({ getEntries: () => [{ startTime: 2710.2 }] });
       listeners.window.get("error")({ error: new TypeError("button handler failed") });
       hide();
       capture.uninstall();
-      return JSON.parse(client.previewJson()).events.map(({ attributes, type }) => \`\${type} \${attributes.name ?? attributes.metadata.routeTemplate}\`);
+      const events = JSON.parse(client.previewJson()).events;
+      for (const event of events) {
+        assert.equal(event.attributes.metadata?.userAgent, undefined);
+      }
+      return events.map(({ attributes, type }) => \`\${type} \${attributes.name ?? attributes.metadata.routeTemplate}\`);
     };
-    assert.deepEqual(capturedNames(), ["issue /docs/[slug]"]);
-    assert.deepEqual(capturedNames({ captureAutomatedBrowsers: true }), [
+    const errorsOnly = ["issue /docs/[slug]"];
+    for (const browserNavigator of [
+      { webdriver: true },
+      { userAgentData: { brands: [] } },
+      { userAgentData: { brands: [{ brand: "HeadlessChrome" }] } },
+      { userAgent: "bingbot/2.0" }
+    ]) {
+      assert.deepEqual(capturedNames({ browserNavigator }), errorsOnly);
+    }
+    assert.deepEqual(capturedNames(), errorsOnly);
+    assert.deepEqual(capturedNames({}, false), errorsOnly);
+    const expected = [
       "span next.route /docs/[slug]",
       "issue /docs/[slug]",
       "metric browser.web_vital.ttfb",
       "metric browser.web_vital.cls",
       "metric browser.web_vital.lcp"
-    ]);
+    ];
+    assert.deepEqual(capturedNames({ captureAutomatedBrowsers: true }), expected);
+    assert.deepEqual(capturedNames({ browserNavigator: { userAgent: "Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36" } }), expected);
   `, {}, effectReact);
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });

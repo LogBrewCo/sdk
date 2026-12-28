@@ -2,6 +2,7 @@
 
 const {
   assertBrowserContext,
+  automatedBrowserContexts,
   browserMetadata,
   browserPath,
   compactMetadata,
@@ -201,6 +202,9 @@ function createBrowserResourceTimingEvent(entry, browserWindow = defaultWindow()
  * @returns {Promise<TransportResponse | undefined>}
  */
 async function captureBrowserResourceTiming(entry, context, options = {}) {
+  if (automatedBrowserContexts.has(context)) {
+    return undefined;
+  }
   const eventOptions = options.traceContext !== undefined || context.traceContext === undefined
     ? options
     : { ...options, traceContext: context.traceContext };

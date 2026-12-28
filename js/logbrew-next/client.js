@@ -18,8 +18,7 @@ const clientEndpoints = new WeakMap();
 const clientNavigators = new WeakMap();
 const clientRuntimeDisabled = new WeakSet();
 const clientCallerResourceKeys = new WeakMap();
-// Clients made in an automated browser: they send no page views or Web Vitals.
-const automatedBrowserClients = new WeakSet();
+const browserTelemetryEnabled = new WeakMap();
 // The first route template each client's navigation hook saw: the route the page loaded on.
 const landingRouteTemplates = new WeakMap();
 // The route template of each client's latest page view: the route a later browser error happened on.
@@ -44,7 +43,7 @@ export function createLogBrewNextBrowserClient({
   endpoint = DEFAULT_ENDPOINT,
   eventFilter,
   sdkName = "logbrew-next-client",
-  sdkVersion = "0.1.31",
+  sdkVersion = "0.1.32",
   maxQueueSize,
   maxRetries = 2,
   onEventDropped,
@@ -76,8 +75,8 @@ export function createLogBrewNextBrowserClient({
     ...(transport === null ? {} : { transport: transport ?? createNextBrowserTransport(endpoint) })
   });
   clientEndpoints.set(client, endpoint);
-  if (captureAutomatedBrowsers !== true && isAutomatedBrowser(browserNavigator ?? defaultNavigator())) {
-    automatedBrowserClients.add(client);
+  if (captureAutomatedBrowsers === true) {
+    browserTelemetryEnabled.set(client, true);
   }
   if (!captureRuntimeContext) {
     clientRuntimeDisabled.add(client);
@@ -89,6 +88,15 @@ export function createLogBrewNextBrowserClient({
     clientCallerResourceKeys.set(client, new Set(Object.keys(context.resource)));
   }
   return client;
+}
+
+// Check once, on the first route or Web Vitals request. Error capture alone needs no user agent.
+function shouldCaptureBrowserTelemetry(client, browserWindow) {
+  if (!browserTelemetryEnabled.has(client)) {
+    const navigator = clientNavigators.get(client) ?? safeProperty(browserWindow, "navigator");
+    browserTelemetryEnabled.set(client, !isAutomatedBrowser(navigator));
+  }
+  return browserTelemetryEnabled.get(client);
 }
 
 // Report an error from app/error.tsx or app/global-error.tsx, then deliver it.
@@ -168,7 +176,7 @@ export function installLogBrewNextClientErrorCapture({
   const uninstallBreadcrumbs = breadcrumbs === false
     ? () => undefined
     : installBrowserBreadcrumbs(browserWindow, client, { ignoredUrls: [clientEndpoints.get(client) ?? DEFAULT_ENDPOINT] });
-  const uninstallWebVitals = webVitals === false || automatedBrowserClients.has(client)
+  const uninstallWebVitals = webVitals === false || !shouldCaptureBrowserTelemetry(client, browserWindow)
     ? () => undefined
     : installWebVitals(browserWindow, client);
   return {
@@ -555,7 +563,7 @@ export function captureNextNavigation(client, input = {}) {
     landingRouteTemplates.set(client, event.attributes.metadata.routeTemplate);
   }
   // Errors in an automated browser still name the route, but its page views stay out of analytics.
-  if (automatedBrowserClients.has(client)) {
+  if (!shouldCaptureBrowserTelemetry(client)) {
     return undefined;
   }
   client.span(event.id, event.timestamp, event.attributes);

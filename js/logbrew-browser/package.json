@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/browser",
-  "version": "0.1.34",
+  "version": "0.1.35",
   "description": "LogBrew Browser SDK for frontend error tracking, real user monitoring (RUM), Web Vitals, page views, actions, and fetch tracing.",
   "type": "module",
   "main": "./index.cjs",
@@ -104,7 +104,7 @@
     "url": "git+https://github.com/LogBrewCo/sdk.git"
   },
   "peerDependencies": {
-    "@logbrew/sdk": "^0.1.59"
+    "@logbrew/sdk": "^0.1.61"
   },
   "scripts": {
     "test": "bun test"

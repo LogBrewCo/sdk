@@ -75,6 +75,7 @@ declare const sdk: {
 export type {
   ActionAttributes,
   BaggageEntry,
+  BrowserNavigator,
   ConsoleCaptureConfig,
   ConsoleCaptureHandle,
   ConsoleLike,

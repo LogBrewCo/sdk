@@ -54,9 +54,11 @@ Lifecycle delivery never uses `sendBeacon`, a custom transport, or a fetch trans
 
 ## Automated Browsers
 
-Automation scripts, uptime checks, and crawlers that open your pages in a browser do not count as visits and do not move your Web Vitals. A handle from `installLogBrewBrowser()` sends no page views and no Web Vitals from an automated browser. A browser is automated when `navigator.webdriver` is `true`, as under Playwright, Puppeteer, Selenium, or another WebDriver client, or when its client hint brands name a headless browser or no browser. Errors, logs, actions, and network spans from that browser still go out. The check reads only `navigator.webdriver` and the client hint brands. It never reads the user-agent string.
+By default, `installLogBrewBrowser()` skips page views, Web Vitals, and navigation, resource, and interaction timings from automated browsers. LogBrew still captures errors, logs, actions, and network spans.
 
-To keep page views and Web Vitals from automated browsers, for example for synthetic monitoring, set `captureAutomatedBrowsers: true`:
+The SDK checks `navigator.webdriver`, the user-agent string, and client hint brands for signs of automation such as Googlebot or HeadlessChrome. An empty brand list or one with only placeholder brands also counts as automation. Browsers without client hints can still report visits. The check runs locally and does not send the user-agent string.
+
+For synthetic monitoring, set `captureAutomatedBrowsers: true` to include these visits and timings.
 
 ```js
 const logbrew = installLogBrewBrowser({
@@ -65,7 +67,7 @@ const logbrew = installLogBrewBrowser({
 });
 ```
 
-`isAutomatedBrowser(navigator)` from `@logbrew/sdk` runs the same check, so your app can use it for its own analytics.
+Use `isAutomatedBrowser()` from `@logbrew/browser` or `@logbrew/sdk` to run the same check in your app. Pass a navigator to check a different window.
 
 ## Campaign Attribution
 
@@ -162,9 +164,8 @@ context contains the browser brand and significant version, platform name, and
 `mobile` or `desktop` device family. Browsers without those hints send only
 `runtime.name: "browser"`.
 
-This default reads only `navigator.userAgentData.brands`, `platform`, and
-`mobile`. It never reads the legacy user-agent string, calls
-`getHighEntropyValues()`, or collects a device model, architecture, OS version,
+Runtime context uses only `navigator.userAgentData.brands`, `platform`, and
+`mobile`. The SDK never calls `getHighEntropyValues()` or collects a device model, architecture, OS version,
 screen, language, memory, CPU, document value, host, network identifier, or
 user identity. Caller-provided shared context remains authoritative and can add
 explicit service, deployment, application, trace, session, opaque subject, or

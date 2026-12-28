@@ -18,6 +18,7 @@
  * @module
  */
 
+import { isAutomatedBrowser } from "@logbrew/sdk";
 import type { ActionAttributes, IssueAttributes, LogBrewClient, SpanAttributes, Transport, TransportResponse } from "@logbrew/sdk";
 import type {
   BeaconTransport,
@@ -195,6 +196,7 @@ declare const defaultExport: {
   installLogBrewBrowserWebVitalsInstrumentation: typeof installLogBrewBrowserWebVitalsInstrumentation;
   installLogBrewBrowserXhrInstrumentation: typeof installLogBrewBrowserXhrInstrumentation;
   installLogBrewBrowser: typeof installLogBrewBrowser;
+  isAutomatedBrowser: typeof isAutomatedBrowser;
   shouldPropagateTraceparent: typeof shouldPropagateTraceparent;
 };
 
@@ -245,6 +247,7 @@ export {
   installLogBrewBrowserResourceTimingInstrumentation,
   installLogBrewBrowserWebVitalsInstrumentation,
   installLogBrewBrowserXhrInstrumentation,
+  isAutomatedBrowser,
   shouldPropagateTraceparent
 };
 export default defaultExport;

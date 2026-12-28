@@ -204,7 +204,7 @@ Client context is copied at creation and merged into every event. Event context 
 
 In a browser, `addBrowserAttributionContext(context, window)` returns the context with the visit source added as tags: `utm_source`, `utm_medium`, `utm_campaign`, and `googsrc` from the landing URL and `referrer_domain` from an outside referring site, kept for the tab session. `@logbrew/browser` and `@logbrew/react` call it for you.
 
-`isAutomatedBrowser(navigator)` returns `true` for an automated browser: `navigator.webdriver` is `true`, or the client hint brands name a headless browser or no browser. It never reads the user-agent string. `@logbrew/browser` and `@logbrew/next` use it to leave page views and Web Vitals from automation scripts, uptime checks, and crawlers out of your analytics.
+`isAutomatedBrowser()` checks the current navigator for WebDriver, known bot or headless user agents, and client hint brands that identify automation or name no browser. Pass a navigator to check another window. The check runs locally. By default, `@logbrew/browser` and `@logbrew/next` skip page views and Web Vitals from automated browsers and still capture errors. Set `captureAutomatedBrowsers: true` for synthetic monitoring.
 
 For span events, the span's required top-level `traceId`, `spanId`, and optional `parentSpanId` remain the canonical span identity. Shared `context.trace` is intended to correlate issues, logs, actions, metrics, releases, and environments that do not already carry a required span identity.
 

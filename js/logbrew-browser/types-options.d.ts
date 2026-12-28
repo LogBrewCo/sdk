@@ -76,10 +76,7 @@ type LogBrewBrowserOptions = CreateLogBrewBrowserClientConfig & FetchTransportCo
   captureGlobalErrors?: boolean | undefined;
   captureUnhandledRejections?: boolean | undefined;
   capturePageViews?: boolean | undefined;
-  /**
-   * Send page views and Web Vitals from an automated browser too: one that WebDriver, Playwright, or
-   * Puppeteer drives, or a headless browser. Defaults to false. Errors and logs go out either way.
-   */
+  /** Include automated page views, Web Vitals, and performance timings. Defaults to false. Errors and logs stay enabled. */
   captureAutomatedBrowsers?: boolean | undefined;
   /**
    * Tag every event with the landing URL's utm_source, utm_medium, utm_campaign, and googsrc
