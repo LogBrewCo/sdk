@@ -1,15 +1,9 @@
-import type { DroppedEvent, TelemetryContext, Transport, TransportResponse } from "@logbrew/sdk";
+import type { BrowserNavigator, DroppedEvent, TelemetryContext, Transport, TransportResponse } from "@logbrew/sdk";
 
 type CreateLogBrewBrowserClientConfig = {
   apiKey?: string | undefined;
-  /** Low-entropy browser context source. Defaults to the active browser navigator. */
-  browserNavigator?: {
-    readonly userAgentData?: {
-      readonly brands?: readonly { readonly brand?: string; readonly version?: string }[];
-      readonly mobile?: boolean;
-      readonly platform?: string;
-    };
-  };
+  /** Navigator for runtime context and automation detection. Defaults to the current navigator. */
+  browserNavigator?: BrowserNavigator;
   /** Add low-entropy browser brand/version, platform, and device-family context. Defaults to true. */
   captureRuntimeContext?: boolean | undefined;
   clientKey?: string | undefined;

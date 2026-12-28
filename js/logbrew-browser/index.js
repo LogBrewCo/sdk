@@ -88,6 +88,7 @@ export {
   installLogBrewBrowserResourceTimingInstrumentation,
   installLogBrewBrowserWebVitalsInstrumentation,
   installLogBrewBrowserXhrInstrumentation,
+  isAutomatedBrowser,
   shouldPropagateTraceparent
 };
 
@@ -95,7 +96,7 @@ const DEFAULT_SDK_NAME = "logbrew-browser";
 const CLIENT_REPORT_STORE = Symbol.for("@logbrew/sdk.clientReportStore");
 const CONTEXT_PROVIDER = Symbol.for("@logbrew/sdk.contextProvider");
 const CONTEXT_SCHEMA_VERSION = 1;
-const DEFAULT_SDK_VERSION = "0.1.34";
+const DEFAULT_SDK_VERSION = "0.1.35";
 const DEFAULT_ENDPOINT = "https://api.logbrew.co/v1/events";
 const DEFAULT_MAX_KEEPALIVE_BODY_BYTES = 64 * 1024;
 const MAX_PRODUCT_ANALYTICS_SURFACE_LENGTH = 256;
@@ -1464,5 +1465,6 @@ export default {
   installLogBrewBrowserWebVitalsInstrumentation,
   installLogBrewBrowserXhrInstrumentation,
   installLogBrewBrowser,
+  isAutomatedBrowser,
   shouldPropagateTraceparent
 };

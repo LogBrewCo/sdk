@@ -2,6 +2,7 @@
 
 const {
   assertBrowserContext,
+  automatedBrowserContexts,
   browserMetadata,
   browserPath,
   compactMetadata,
@@ -193,6 +194,9 @@ function captureOptions(context, options) {
  */
 async function captureBrowserInteractionTiming(entry, context, options = {}) {
   assertBrowserContext(context, "captureBrowserInteractionTiming");
+  if (automatedBrowserContexts.has(context)) {
+    return undefined;
+  }
   const event = createBrowserInteractionTimingEvent(entry, context.browserWindow, captureOptions(context, options));
 
   context.client.span(event.id, event.timestamp, event.attributes);
@@ -207,6 +211,9 @@ async function captureBrowserInteractionTiming(entry, context, options = {}) {
  */
 async function captureBrowserInteractionToNextPaint(entries, context, options = {}) {
   assertBrowserContext(context, "captureBrowserInteractionToNextPaint");
+  if (automatedBrowserContexts.has(context)) {
+    return undefined;
+  }
   const event = createBrowserInteractionToNextPaintEvent(entries, context.browserWindow, captureOptions(context, options));
 
   context.client.span(event.id, event.timestamp, event.attributes);

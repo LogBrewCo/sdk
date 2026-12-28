@@ -65,11 +65,19 @@ declare function addBrowserAttributionContext(
   browserWindow: unknown
 ): TelemetryContext | undefined;
 
-/**
- * Whether a browser is automated: `navigator.webdriver` is true, or the client hint brands name a
- * headless browser or no browser at all. It never reads the user-agent string. `@logbrew/browser`
- * and `@logbrew/next` send no page views or Web Vitals from an automated browser by default.
- */
+/** Browser signals for automation detection and runtime context. */
+type BrowserNavigator = {
+  readonly userAgent?: string;
+  readonly userAgentData?: {
+    readonly brands?: readonly { readonly brand?: string; readonly version?: string }[];
+    readonly mobile?: boolean;
+    readonly platform?: string;
+  };
+  readonly webdriver?: boolean;
+};
+
+/** Check the current or supplied navigator for WebDriver, bot user agents, and automated client hints. */
+declare function isAutomatedBrowser(browserNavigator?: BrowserNavigator): boolean;
 declare function isAutomatedBrowser(browserNavigator: unknown): boolean;
 
 /** Canonical user-facing severity categories accepted by LogBrew. */
@@ -168,6 +176,7 @@ type MetricAttributes = {
 
 export type {
   ActionAttributes,
+  BrowserNavigator,
   EnvironmentAttributes,
   LogAttributes,
   Metadata,

@@ -109,6 +109,7 @@ export { RecordingTransport } from "./types/recording-transport.js";
 export { SdkError } from "./types/sdk-error.js";
 export type {
   ActionAttributes,
+  BrowserNavigator,
   EnvironmentAttributes,
   LogAttributes,
   Metadata,

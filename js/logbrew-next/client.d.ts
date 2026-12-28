@@ -1,4 +1,5 @@
 import type {
+  BrowserNavigator,
   DroppedEvent,
   EventFilter,
   LogBrewClient,
@@ -11,20 +12,9 @@ import type {
 
 export type CreateLogBrewNextBrowserClientConfig = {
   apiKey?: string;
-  /** Low-entropy browser context source. Defaults to the active browser navigator. */
-  browserNavigator?: {
-    readonly userAgentData?: {
-      readonly brands?: readonly { readonly brand?: string; readonly version?: string }[];
-      readonly mobile?: boolean;
-      readonly platform?: string;
-    };
-    readonly userAgent?: string;
-    readonly webdriver?: boolean;
-  };
-  /**
-   * Send page views and Web Vitals from an automated browser too: one that WebDriver, Playwright, or
-   * Puppeteer drives, or a headless browser. Defaults to false. Errors and logs go out either way.
-   */
+  /** Navigator for runtime context and automation detection. Defaults to the current navigator. */
+  browserNavigator?: BrowserNavigator;
+  /** Include automated page views and Web Vitals. Defaults to false. Errors and logs stay enabled. */
   captureAutomatedBrowsers?: boolean;
   /** Add low-entropy browser brand, version, platform, and device-family context. Defaults to true. */
   captureRuntimeContext?: boolean;

@@ -406,9 +406,9 @@ LogBrew SDKs favor conservative defaults:
   unique-device, session, subject, or tag identity.
 - The browser client adds only low-entropy browser brand/significant version,
   platform, and mobile/desktop family when User-Agent Client Hints expose them;
-  otherwise it reports the generic browser runtime. It never reads the legacy
-  user-agent string or requests high-entropy hints, and supports an explicit
-  opt-out.
+  otherwise it reports the generic browser runtime. You can turn off runtime
+  context. The SDK never requests high-entropy hints. Browser and Next.js
+  check user agents locally to filter automated page views and Web Vitals.
 - Automatic Pino metadata excludes credentials, cookies, bodies, payloads, query text, raw URLs, propagation headers, local file paths, and stack text by default.
 - No document title or user agent in browser metadata unless explicitly enabled.
 - No global logger, console, fetch, or framework behavior changes unless the integration explicitly documents that opt-in behavior.

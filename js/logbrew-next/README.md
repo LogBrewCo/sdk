@@ -329,7 +329,7 @@ import {
 const client = createLogBrewNextBrowserClient({
   clientKey: "LOGBREW_CLIENT_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.31"
+  sdkVersion: "0.1.32"
 });
 
 const routePatterns = [
@@ -371,8 +371,9 @@ Browser events also carry low-entropy runtime context from
 `navigator.userAgentData`: the browser brand and major version in
 `context.resource.runtime`, the platform in `context.resource.operatingSystem`,
 and `mobile` or `desktop` in `context.resource.device.family`. Browsers without
-`navigator.userAgentData` send `runtime.name: "browser"`. The SDK never reads
-`navigator.userAgent` or high-entropy client hints by default. Set
+`navigator.userAgentData` send `runtime.name: "browser"`. The SDK never requests
+high-entropy client hints. The [automation check](#automated-browsers) uses
+`navigator.userAgent` locally. Set
 `captureRuntimeContext: false` on `createLogBrewNextBrowserClient()` to disable
 the automatic runtime defaults, or pass `includeUserAgent: true` to
 `captureNextClientError()` or `installLogBrewNextClientErrorCapture()` to record
@@ -440,18 +441,11 @@ browser's own performance entries and adds no dependency. Pass
 
 ## Automated Browsers
 
-A client from `createLogBrewNextBrowserClient()` sends no route spans and no Web
-Vitals from an automated browser, so automation scripts, uptime checks, and
-crawlers do not count as page views or move your Web Vitals. A browser is
-automated when `navigator.webdriver` is `true`, as under Playwright, Puppeteer,
-Selenium, or another WebDriver client, or when its client hint brands name a
-headless browser or no browser. There, `captureNextNavigation()` returns
-`undefined`. Errors and logs from that browser still go out with the route
-template. The check reads only `navigator.webdriver` and the client hint brands.
-It never reads the user-agent string.
+By default, `createLogBrewNextBrowserClient()` skips page views, route spans, and Web Vitals from automated browsers. In those browsers, `captureNextNavigation()` returns `undefined`. LogBrew still captures errors with the route template and sends logs.
 
-To keep route spans and Web Vitals from automated browsers, for example for
-synthetic monitoring, set `captureAutomatedBrowsers: true`:
+The SDK checks `navigator.webdriver`, the user-agent string, and client hint brands for signs of automation such as Googlebot or HeadlessChrome. An empty brand list or one with only placeholder brands also counts as automation. The check runs locally when you first track a route or enable Web Vitals.
+
+For synthetic monitoring, set `captureAutomatedBrowsers: true` to include these visits and Web Vitals.
 
 ```js
 const client = createLogBrewNextBrowserClient({
@@ -468,7 +462,7 @@ import { createLogBrewNextClient } from "@logbrew/next";
 const client = createLogBrewNextClient({
   serverApiKey: "LOGBREW_SERVER_API_KEY",
   sdkName: "my-next-app",
-  sdkVersion: "0.1.31"
+  sdkVersion: "0.1.32"
 });
 ```
 

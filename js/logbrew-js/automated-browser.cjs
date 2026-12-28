@@ -1,30 +1,44 @@
 "use strict";
 
-const { propertyOf } = require("./error-details.cjs");
+const { isObjectLike, safeProperty } = require("./error-details.cjs");
+
+const AUTOMATED_AGENT = /\bbot\b|bot(?:$|[/_.;)-]|\s+\d)|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit|embedly|monitor|inspectiontool|playwright|puppeteer|phantomjs|selenium|\bcurl\b/iu;
+
+/**
+ * @param {unknown} value
+ * @param {string} key
+ * @returns {unknown}
+ */
+function read(value, key) {
+  return isObjectLike(value) ? safeProperty(value, key).value : undefined;
+}
 
 /**
  * @param {string} brand
  * @returns {boolean}
  */
-function isMadeUpBrand(brand) {
+function isPlaceholder(brand) {
   const letters = brand.toLowerCase().replaceAll(/[^a-z]/gu, "");
-  return letters.startsWith("not") && letters.endsWith("brand");
+  return letters === "" || (letters.startsWith("not") && letters.endsWith("brand"));
 }
 
 /**
- * @param {unknown} browserNavigator
+ * @param {unknown} [browserNavigator]
  * @returns {boolean}
  */
-function isAutomatedBrowser(browserNavigator) {
-  if (propertyOf(browserNavigator, "webdriver") === true) {
+function isAutomatedBrowser(browserNavigator = read(globalThis, "navigator")) {
+  if (read(browserNavigator, "webdriver") === true) {
     return true;
   }
-  const brands = propertyOf(propertyOf(browserNavigator, "userAgentData"), "brands");
-  if (!Array.isArray(brands)) {
-    return false;
+  const brands = read(read(browserNavigator, "userAgentData"), "brands");
+  if (Array.isArray(brands)) {
+    const names = brands.map((entry) => read(entry, "brand")).filter((name) => typeof name === "string");
+    if (names.every((name) => isPlaceholder(name)) || names.some((name) => AUTOMATED_AGENT.test(name))) {
+      return true;
+    }
   }
-  const names = brands.map((entry) => propertyOf(entry, "brand")).filter((name) => typeof name === "string");
-  return names.some((name) => name.toLowerCase().includes("headless")) || names.every((name) => isMadeUpBrand(name));
+  const userAgent = read(browserNavigator, "userAgent");
+  return typeof userAgent === "string" && AUTOMATED_AGENT.test(userAgent);
 }
 
 module.exports = { isAutomatedBrowser };

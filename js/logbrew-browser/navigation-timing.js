@@ -1,5 +1,6 @@
 import {
   assertBrowserContext,
+  automatedBrowserContexts,
   browserMetadata,
   browserPath,
   compactMetadata,
@@ -280,6 +281,9 @@ function createBrowserNavigationTimingEvent(entry, browserWindow = defaultWindow
  */
 async function captureBrowserNavigationTiming(entry, context, options = {}) {
   assertBrowserContext(context, "captureBrowserNavigationTiming");
+  if (automatedBrowserContexts.has(context)) {
+    return undefined;
+  }
   const eventOptions = optionsWithTraceContext(options, resolveTraceContext(context, options));
   const event = createBrowserNavigationTimingEvent(entry, context.browserWindow, eventOptions);
 
