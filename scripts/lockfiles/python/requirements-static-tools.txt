@@ -1251,9 +1251,9 @@ kombu==5.7.0 \
     --hash=sha256:31e62fdfd2381caa3422f8e02b84a491d9a2180ddda74507b57f4cb1e1c2c2c9 \
     --hash=sha256:dede73bff4c89175be382c4203d2f167cf7017c384396ec75c36a1b5678f1587
     # via celery
-langchain==1.7.0 \
-    --hash=sha256:3bc542540004ad1af9390593f774e16601068eb6e82e1f36364a3b89ef5d74d4 \
-    --hash=sha256:5ba88989e2d3f06e25f82f71bbf9f62f1a7813a9363ff532416f21d23552c89e
+langchain==1.7.1 \
+    --hash=sha256:23d3d32b8e8b1eb0409f14d27acf0edbfd606831ee3cfc43ed9e5cfc56cec9fa \
+    --hash=sha256:764a3f4827b328217d213df3f3e984bc3af2ea74644a3a9bcffecf6329931cd1
     # via -r requirements-static-tools.in
 langchain-core==1.9.6 \
     --hash=sha256:d9ea6c5c1740cebb045b0f9d7bf05108d751ffcc97864ace27de62507048d275 \
@@ -1786,9 +1786,9 @@ openai==3.63.0 \
     --hash=sha256:51dbe5be02a11eb18b8ac35f2e89bdfbed42b40516f371648197bf7c4e721625 \
     --hash=sha256:d97e2cc745641c855140205671aea7b5d262219764340916ee4d96b94c806ce4
     # via openai-agents
-openai-agents==0.27.0 \
-    --hash=sha256:0156cdb28f363b097b13fc975323326d39fa15c1030c7b5d0fbd0140df189ec3 \
-    --hash=sha256:8cc6728294a5d76ef2d1aa84f447c131928c5a1fd321e21866e287a3d0118c47
+openai-agents==0.28.0 \
+    --hash=sha256:5889af1399ebde27968b377fc46651f10431a6fe1a6e4ec539c7927e21802bf0 \
+    --hash=sha256:926307da412151c7eaaa265c52c85b981b692eeef93c832bf1bc42a95bfc222d
     # via -r requirements-static-tools.in
 opentelemetry-api==1.46.1 \
     --hash=sha256:070965952c8c5c5fe4784b19c1a413aaa9d4f9e0651bc3cbac4aa8a74888acd9 \
