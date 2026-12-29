@@ -79,7 +79,7 @@ class Tools:
         logbrew_read_key: str = Field(
             default="",
             title="LogBrew Read Key",
-            description="LogBrew project read key. Create one: logbrew projects keys create <project_id> --kind read",
+            description="LogBrew project read key. Create one: logbrew projects keys create <project_id> --kind read --ingest-key-file ./logbrew.read",
             json_schema_extra={"input": {"type": "password"}},
         )
 
