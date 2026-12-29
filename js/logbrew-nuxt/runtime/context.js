@@ -3,7 +3,7 @@
  * @import { LogBrewNuxtPublicConfig } from "@logbrew/nuxt"
  */
 
-const SDK = { sdkName: "logbrew-nuxt", sdkVersion: "0.1.3" };
+const SDK = { sdkName: "logbrew-nuxt", sdkVersion: "0.1.4" };
 
 /**
  * @param {Readonly<LogBrewNuxtPublicConfig>} config

@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/hono",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "LogBrew Hono v5 middleware for error tracking, route-template request tracing, W3C traceparent, and correlated logs.",
   "type": "module",
   "main": "./index.cjs",
@@ -59,7 +59,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LogBrewCo/sdk.git"
+    "url": "git+https://github.com/LogBrewCo/sdk.git",
+    "directory": "js/logbrew-hono"
   },
   "peerDependencies": {
     "@logbrew/node": "^0.1.39",

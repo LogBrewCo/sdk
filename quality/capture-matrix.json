@@ -516,7 +516,7 @@
       },
       "method": "Angular 22 standalone app bootstrapped with JIT and zoneless change detection under happy-dom, with provideLogBrew, which installs @logbrew/browser with its fetch transport, breadcrumbs, and request spans, its ErrorHandler, injectLogBrew, and console capture; one HttpClient call under tracePropagationTargets and a click handler that throws twice",
       "probe": "tools/capture-matrix/probes/js/logbrew-angular",
-      "inputs": "95136adeb67030bd2fce7254f90ede27ddf1ff9e55b7f83b41107672b999dd82"
+      "inputs": "27883efee8c5cbdd9e159a6e85256252633550f85f4a23190f34fd3804a9ddb9"
     },
     "js/logbrew-astro": {
       "share": 100.0,
@@ -731,7 +731,7 @@
       },
       "method": "Hono 5 app with the documented middleware, correlated request logging, request metrics, and request user; one request that succeeds and one that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-hono",
-      "inputs": "0e718dbeeffbe668a8839a724f01de80d47a12a9746e1ba73b504aa513aad8d9"
+      "inputs": "90a36866ba5818d5b28a70694cca264c1ae813e6c6a3890998bb7662da0ef41c"
     },
     "js/logbrew-js": {
       "share": 100.0,
@@ -918,7 +918,7 @@
       },
       "method": "Nuxt 4 production build (nuxt build, then the Nitro Node server) with the module in nuxt.config, request metrics, the request user from a server middleware, and Pino capture from @logbrew/node; one page that renders, one API route that succeeds, one that throws, and one page that throws during the server render",
       "probe": "tools/capture-matrix/probes/js/logbrew-nuxt",
-      "inputs": "74b9f4548f932681c7325a87d729b102f28e8a07395d1e7c24d771294e6e533a"
+      "inputs": "939d47d68b25c0e1ff2486a639f21757957f64bef314dbcb1d48410804be6a96"
     },
     "js/logbrew-prisma": {
       "share": 100.0,
@@ -1037,7 +1037,7 @@
       },
       "method": "Svelte 5 component compiled with svelte/compiler and mounted under happy-dom, with installLogBrewBrowser and its fetch transport, setLogBrewContext, console capture, and captureSvelteError in a svelte:boundary handler around a render that throws; plus the SvelteKit handle and handleError hooks called with web Request events the way SvelteKit calls them, since a real SvelteKit server needs a Vite build",
       "probe": "tools/capture-matrix/probes/js/logbrew-svelte",
-      "inputs": "c4746c9068385eb67c298215b8fb9e065e5f494bbdca0fa22aca9bbed8c2f14f"
+      "inputs": "e25dbf984d9095fe9d49348adaf26c59e2676ddac9a5ed13951777d655d3a427"
     },
     "js/logbrew-vue": {
       "share": 100.0,
@@ -1066,7 +1066,7 @@
       },
       "method": "Vue 3 app mounted under happy-dom with createLogBrewVuePlugin, which installs @logbrew/browser with its fetch transport, breadcrumbs, and request spans, plus $logbrew and console capture; one API call through window.fetch under tracePropagationTargets and a click handler that throws",
       "probe": "tools/capture-matrix/probes/js/logbrew-vue",
-      "inputs": "56f835e456daa83b17c5278b3ca7327ba80a71c0ee499f12e72dbd7e09c573e8"
+      "inputs": "cf271765ce9c46ef6b76caf4b1f0d3c373a81b1cfcce40b06c22f2006c0dedf9"
     },
     "kotlin/logbrew-kotlin": {
       "share": 100.0,

@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/angular",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "LogBrew Angular SDK for ErrorHandler crash tracking, page views, HttpClient and fetch tracing, and W3C traceparent.",
   "type": "module",
   "main": "./index.cjs",
@@ -59,7 +59,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LogBrewCo/sdk.git"
+    "url": "git+https://github.com/LogBrewCo/sdk.git",
+    "directory": "js/logbrew-angular"
   },
   "peerDependencies": {
     "@angular/core": ">=16",

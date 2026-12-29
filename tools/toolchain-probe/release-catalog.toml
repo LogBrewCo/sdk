@@ -2,7 +2,7 @@
 # release-versions checks expect. Release preparation updates the versions here.
 
 public_version = "0.1.0"
-rust = "0.2.8"
+rust = "0.2.9"
 rubygems = "0.1.24"
 packagist = "0.1.29"
 unity = "0.2.3"
@@ -94,7 +94,7 @@ version_output = "efcore_version"
 
 [[nuget]]
 id = "LogBrew.Hangfire"
-version = "0.1.4"
+version = "0.1.5"
 version_output = "hangfire_version"
 
 [[nuget]]
@@ -104,12 +104,12 @@ version_output = "httpclient_version"
 
 [[nuget]]
 id = "LogBrew.StackExchangeRedis"
-version = "0.1.4"
+version = "0.1.5"
 version_output = "redis_version"
 
 [[nuget]]
 id = "LogBrew.OpenTelemetry"
-version = "0.1.4"
+version = "0.1.5"
 version_output = "otel_version"
 
 # Each PyPI package's source lives at DIR/src/PACKAGE, with dots as directory

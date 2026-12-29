@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/vue",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "LogBrew Vue 3 SDK for component error tracking, page views, fetch and XHR tracing, breadcrumbs, and product actions.",
   "type": "module",
   "main": "./index.cjs",
@@ -61,7 +61,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LogBrewCo/sdk.git"
+    "url": "git+https://github.com/LogBrewCo/sdk.git",
+    "directory": "js/logbrew-vue"
   },
   "peerDependencies": {
     "@logbrew/browser": "^0.1.25",
