@@ -11,7 +11,7 @@ Public Java SDK for building, validating, previewing, and flushing LogBrew event
 - Package: [Maven Central (co.logbrew:logbrew-sdk)](https://central.sonatype.com/artifact/co.logbrew/logbrew-sdk)
 - AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
-The core client, typed issue diagnostics, `HttpTransport`, request trace helpers, JDBC helpers, JMS-style message helpers, and `java.util.logging` handler use only the JDK at runtime. Optional Logback, OpenTelemetry, Jakarta Servlet, Spring Boot/MVC, Spring HTTP clients, Spring Cache, Spring Kafka, and JDBC auto-configuration helpers integrate with app-owned dependencies when those libraries are already present.
+The core client, typed issue diagnostics, `HttpTransport`, request trace helpers, JDBC helpers, JMS-style message helpers, and `java.util.logging` handler have no required third-party dependencies and use only the JDK at runtime. Optional Logback, OpenTelemetry, Jakarta Servlet, Spring Boot/MVC, Spring HTTP clients, Spring Cache, Spring Kafka (whose `dependencyManagement` in `pom.xml` pins `lz4-java` and `snappy-java` for Kafka clients), and JDBC auto-configuration helpers integrate with app-owned dependencies when those libraries are already present.
 
 ## Install
 
@@ -21,7 +21,7 @@ Install from Maven Central:
 <dependency>
   <groupId>co.logbrew</groupId>
   <artifactId>logbrew-sdk</artifactId>
-  <version>0.1.16</version>
+  <version>0.1.19</version>
 </dependency>
 ```
 
@@ -31,7 +31,7 @@ If you attach the optional Logback appender, also include Logback in your app:
 <dependency>
   <groupId>ch.qos.logback</groupId>
   <artifactId>logback-classic</artifactId>
-  <version>1.6.6</version>
+  <version>1.6.10</version>
 </dependency>
 ```
 
@@ -41,17 +41,17 @@ If you copy live OpenTelemetry span context with `LogBrewOpenTelemetry`, include
 <dependency>
   <groupId>io.opentelemetry</groupId>
   <artifactId>opentelemetry-api</artifactId>
-  <version>1.67.0</version>
+  <version>1.69.1</version>
 </dependency>
 <dependency>
   <groupId>io.opentelemetry</groupId>
   <artifactId>opentelemetry-context</artifactId>
-  <version>1.67.0</version>
+  <version>1.69.1</version>
 </dependency>
 <dependency>
   <groupId>io.opentelemetry</groupId>
   <artifactId>opentelemetry-common</artifactId>
-  <version>1.67.0</version>
+  <version>1.69.1</version>
 </dependency>
 ```
 
@@ -61,7 +61,7 @@ If you also register the optional LogBrew OpenTelemetry span exporter or process
 <dependency>
   <groupId>io.opentelemetry</groupId>
   <artifactId>opentelemetry-sdk-trace</artifactId>
-  <version>1.67.0</version>
+  <version>1.69.1</version>
 </dependency>
 ```
 
@@ -82,7 +82,7 @@ If you register `LogBrewSpringKafkaTracing` manually, or enable `LogBrewSpringBo
 <dependency>
   <groupId>org.springframework.kafka</groupId>
   <artifactId>spring-kafka</artifactId>
-  <version>4.1.2</version>
+  <version>4.2.1</version>
 </dependency>
 ```
 

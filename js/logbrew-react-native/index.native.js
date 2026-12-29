@@ -22,6 +22,10 @@ import {
   replayLogBrewAppleNativeDiagnostics,
   setLogBrewAppleNativeCrashContext
 } from "./apple-native-diagnostics.js";
+import {
+  installLogBrewReactNativeGlobalErrorHandler,
+  installLogBrewReactNativePromiseRejectionTracker
+} from "./global-errors.native.js";
 import { hasOwnKey, readField } from "./native-diagnostics-values.js";
 import {
   purgeReactNativePersistentQueue,
@@ -241,8 +245,9 @@ const defaultExport = {
   getLogBrewAndroidNativeDiagnosticsStatus,
   getLogBrewAppleNativeDiagnosticsStatus,
   installLogBrewAppleNativeDiagnostics,
-
   installLogBrewAndroidNativeDiagnostics,
+  installLogBrewReactNativeGlobalErrorHandler,
+  installLogBrewReactNativePromiseRejectionTracker,
   purgeLogBrewReactNativePersistentQueue,
   replayLogBrewAppleNativeDiagnostics,
   setLogBrewAppleNativeCrashContext,

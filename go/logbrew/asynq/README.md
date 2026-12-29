@@ -71,6 +71,15 @@ mux.HandleFunc("payment:capture", func(ctx context.Context, task *asynq.Task) er
 The application still owns Redis, the Asynq client and server lifecycle,
 retries, shutdown, and LogBrew flushing.
 
+## Privacy Defaults
+
+- Producer and worker spans record only the task type, queue name, duration,
+  attempt counts, and status, never task payloads or headers.
+- Terminal failure and panic issues include the exception type, bounded capture
+  frames, and trace context without error messages or raw stack text.
+- User attribution is opt-in through `logbrew.SetLogBrewUser` with an opaque
+  app-owned ID scoped to the current attempt.
+
 ## Check Setup with the LogBrew CLI
 
 After your app sends events to LogBrew, check your project setup with the CLI:

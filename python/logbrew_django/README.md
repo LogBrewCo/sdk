@@ -68,6 +68,23 @@ Missing or malformed `traceparent` headers start a fresh W3C-shaped local trace 
 
 Request spans use the Django resolver route template, such as `GET /orders/<int:order_id>/`, for low-noise grouping. Regex routes from `re_path()` become readable templates: a named group becomes `<name>` and any other pattern becomes `<var>`, so Wagtail's page route `^((?:[\w\-]+/)*)$` is named `GET /<var>`. Span metadata includes `routeTemplate`; concrete dynamic paths are not emitted when a route template is available. The trace helper never exposes the raw header, request headers, body, cookies, query strings, or response body.
 
+## Django settings
+
+If you do not call `configure_logbrew(...)`, `LogBrewDjangoMiddleware` reads these options from `django.conf.settings`:
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `LOGBREW_CLIENT` | `None` (required) | `LogBrewClient` instance used to queue spans, issues, and metrics. Raises `ImproperlyConfigured` when missing. |
+| `LOGBREW_TRANSPORT` | `None` | Transport object with a callable `send` method. When `None`, events stay queued on the client. |
+| `LOGBREW_CAPTURE_SUCCESSFUL_REQUESTS` | `True` | Record request spans for non-exception responses. |
+| `LOGBREW_CAPTURE_REQUEST_METRICS` | `False` | Emit a request-duration histogram metric for each captured request. |
+| `LOGBREW_CAPTURE_EXCEPTIONS` | `True` | Record unhandled view exceptions as issues and error spans. |
+| `LOGBREW_FLUSH_ON_RESPONSE` | `True` | Flush queued events through the configured transport after each response. |
+| `LOGBREW_RAISE_FLUSH_ERRORS` | `False` | Re-raise transport flush errors instead of isolating them from the HTTP response. |
+| `LOGBREW_SERVICE_NAME` | `"django"` | Service name included in request and issue metadata. |
+| `LOGBREW_REQUEST_METRIC_NAME` | `"http.server.duration"` | Metric name used when `LOGBREW_CAPTURE_REQUEST_METRICS` is `True`. |
+| `LOGBREW_SPAN_ID_FACTORY` | `None` | Optional callable that returns span IDs for request spans. |
+
 ## Read Events Back
 
 A successful send shows that LogBrew accepted the request. It does not show
