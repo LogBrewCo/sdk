@@ -39,7 +39,7 @@ if [[ -z "$cxx_command" ]]; then
   fi
 fi
 
-archive="$tmp_dir/logbrew-cpp-0.2.3.tar.gz"
+archive="$tmp_dir/logbrew-cpp-0.2.4.tar.gz"
 (cd "$package_dir" && tar -czf "$archive" README.md CMakeLists.txt Makefile cmake include src examples tests)
 
 app_dir="$tmp_dir/native-cpp-app"

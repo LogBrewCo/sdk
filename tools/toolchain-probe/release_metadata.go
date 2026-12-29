@@ -737,7 +737,7 @@ func (check *metadataCheck) c() {
 		return
 	}
 	check.needles(check.read(header), header+": missing public C SDK symbol ",
-		`#define LOGBREW_C_VERSION "0.2.2"`, "typedef struct LogBrewClient LogBrewClient;", "logbrew_client_flush",
+		`#define LOGBREW_C_VERSION "0.2.3"`, "typedef struct LogBrewClient LogBrewClient;", "logbrew_client_flush",
 		"LogBrewRecordingTransport", "LogBrewMetricAttributes", "logbrew_client_metric",
 		"LogBrewProductTimelineContext", "logbrew_client_product_action", "logbrew_client_network_milestone",
 		"LogBrewHttpTransport", "logbrew_http_transport_init", "LogBrewTelemetryContext",
@@ -769,7 +769,7 @@ func (check *metadataCheck) cpp() {
 		"trace_span_attributes_from_opentelemetry_span_context", "traceparent_headers",
 	}
 	check.needles(check.read(header), header+": missing public C++ SDK symbol ", slices.Concat([]string{
-		`inline constexpr const char *version = "0.2.3"`, "class LogBrewClient", "MetadataValue",
+		`inline constexpr const char *version = "0.2.4"`, "class LogBrewClient", "MetadataValue",
 		"ProductTimelineContext", "capture_product_action", "capture_network_milestone", "TraceContext",
 		"TelemetryContext", "TelemetryScope", "EventOptions", "IssueDetails", "IssueStackFrame", "IssueBreadcrumb",
 		"SpanEvidence", "SpanEvent", "SpanLink", "issue_frame_from_location", "TraceScope",

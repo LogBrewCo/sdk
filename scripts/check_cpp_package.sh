@@ -62,7 +62,7 @@ cp "$package_dir/examples/http_transport.cpp" "$consumer_dir/http_transport.cpp"
 cat > "$consumer_dir/CMakeLists.txt" <<'EOF'
 cmake_minimum_required(VERSION 3.16)
 project(LogBrewInstalledConsumer LANGUAGES CXX)
-find_package(LogBrew 0.2.3 EXACT CONFIG REQUIRED)
+find_package(LogBrew 0.2.4 EXACT CONFIG REQUIRED)
 add_executable(installed_consumer readme_example.cpp)
 target_link_libraries(installed_consumer PRIVATE LogBrew::LogBrew)
 if(TARGET LogBrew::HttpTransport)
@@ -82,7 +82,7 @@ cmake --build "$consumer_dir/build" --parallel
 run_native_verifier event-batch-check "$repo_root/spec/event-batch.schema.json" "$tmp_dir/installed.stdout.json" >/dev/null
 grep -q '"ok":true' "$tmp_dir/installed.stderr.json"
 
-archive="$tmp_dir/logbrew-cpp-0.2.3.tar.gz"
+archive="$tmp_dir/logbrew-cpp-0.2.4.tar.gz"
 (cd "$package_dir" && tar -czf "$archive" README.md CMakeLists.txt Makefile cmake include src examples tests)
 tar -tzf "$archive" > "$tmp_dir/archive-contents.txt"
 for archived_path in \
