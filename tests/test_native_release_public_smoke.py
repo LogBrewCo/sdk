@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "real_user_native_release_public_smoke.sh"
 ARTIFACT_ID = "native:LogBrewCo/sdk"
-VERSION = "0.2.2"
+VERSION = "0.2.3"
 GO_CACHE, GO_MODULE_CACHE = subprocess.check_output(
     ["go", "env", "GOCACHE", "GOMODCACHE"], text=True
 ).splitlines()
@@ -272,7 +272,7 @@ cp "$FAKE_SOURCE_ARCHIVE" "$destination"
         self.assertIn("--max-time\n30\n", recorded_args)
         self.assertIn("--max-filesize\n67108864\n", recorded_args)
         self.assertIn(
-            "https://github.com/LogBrewCo/sdk/archive/refs/tags/c/logbrew-c/v0.2.2.tar.gz",
+            "https://github.com/LogBrewCo/sdk/archive/refs/tags/c/logbrew-c/v0.2.3.tar.gz",
             recorded_args,
         )
 
@@ -362,11 +362,11 @@ cp "$FAKE_SOURCE_ARCHIVE" "$destination"
             temp_dir = Path(raw_temp_dir)
             artifact_path = temp_dir / "source.tar.gz"
             _source_archive(artifact_path)
-            result = self._run_receipt(temp_dir, artifact_path, version="0.2.3")
+            result = self._run_receipt(temp_dir, artifact_path, version="0.2.4")
 
         self._assert_failure(result, "release identity")
-        self.assertNotIn("0.2.2", result.stderr)
         self.assertNotIn("0.2.3", result.stderr)
+        self.assertNotIn("0.2.4", result.stderr)
 
     def test_receipt_mode_rejects_untrusted_shared_probe_path(self) -> None:
         with tempfile.TemporaryDirectory() as raw_temp_dir:

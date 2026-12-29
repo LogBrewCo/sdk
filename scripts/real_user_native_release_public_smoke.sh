@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 artifact_id="native:LogBrewCo/sdk"
 receipt_mode="${LOGBREW_RELEASE_RECEIPT_MODE:-0}"
-version="${1:-0.2.2}"
+version="${1:-0.2.3}"
 repo_root="${LOGBREW_SDK_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/logbrew-native-release-public.XXXXXX")"
 toolchain_probe_bin="${LOGBREW_TOOLCHAIN_PROBE_BIN:-$tmp_dir/toolchain-probe}"
