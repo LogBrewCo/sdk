@@ -25,8 +25,10 @@ const scenario = `
   const client = createLogBrewReactClient({ clientKey: "LOGBREW_CLIENT_KEY", session: false });
   captureReactAction(client, { name: "checkout_click" });
   assert.deepEqual(tagsOf(client), [visit]);
-  assert.equal(client.previewJson().includes("a@b.test"), false);
-  assert.equal(client.previewJson().includes("4821"), false);
+  const preview = client.previewJson();
+  assert.equal(preview.includes("a@b.test"), false);
+  assert.equal(preview.includes("gardens"), false);
+  assert.equal(preview.includes("page=2"), false);
 
   const browser = installLogBrewBrowser({ client, flushOnCapture: false, session: false });
   await captureBrowserAction({ name: "signup_completed" }, browser);
