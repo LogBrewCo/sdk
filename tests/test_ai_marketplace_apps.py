@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import json
 import sys
@@ -156,6 +157,27 @@ class SharedClientTest(unittest.TestCase):
         arguments = fake.requests[0]["body"]["params"]["arguments"]
         self.assertEqual(arguments, {"limit": 20, "since": "24h"})
         self.assertIs(type(arguments["limit"]), int)
+
+    def test_read_key_commands_include_ingest_key_file(self) -> None:
+        app_tree = ast.parse((APPS / "huggingface" / "app.py").read_text(encoding="utf-8"))
+        intro = next(
+            ast.literal_eval(node.value)
+            for node in app_tree.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "INTRO" for target in node.targets)
+        )
+        expected = "logbrew projects keys create <project_id> --kind read --ingest-key-file ./logbrew.read"
+        assert isinstance(intro, str)
+        self.assertIn(expected, intro)
+        for rel in (
+            "huggingface/README.md",
+            "dify/README.md",
+            "dify/provider/logbrew.yaml",
+            "open-webui/README.md",
+            "open-webui/logbrew.py",
+        ):
+            with self.subTest(path=rel):
+                self.assertIn(expected, (APPS / rel).read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

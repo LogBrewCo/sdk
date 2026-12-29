@@ -17,7 +17,7 @@ INTRO = """
 Read the issues, logs, and traces of 1 LogBrew project from your MCP client.
 This Space only reads. It never changes your project.
 
-1. Create a project read key: `logbrew projects keys create <project_id> --kind read`.
+1. Create a project read key: `logbrew projects keys create <project_id> --kind read --ingest-key-file ./logbrew.read`.
 2. Add this Space's MCP URL to your client with the header `X-LogBrew-Key: <read_key>`.
 3. Ask your agent: "What are the newest unresolved LogBrew issues?"
 

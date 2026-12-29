@@ -18,7 +18,7 @@ credentials_for_provider:
     placeholder:
       en_US: LogBrew project read key
     help:
-      en_US: "Create one with the LogBrew CLI: logbrew projects keys create <project_id> --kind read"
+      en_US: "Create one with the LogBrew CLI: logbrew projects keys create <project_id> --kind read --ingest-key-file ./logbrew.read"
     url: https://docs.logbrew.co/guides/verify-setup
 tools:
   - tools/list_issues.yaml
