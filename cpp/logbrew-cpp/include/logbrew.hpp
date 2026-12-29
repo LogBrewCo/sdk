@@ -14,7 +14,7 @@
 
 namespace logbrew {
 
-inline constexpr const char *version = "0.2.3";
+inline constexpr const char *version = "0.2.4";
 inline constexpr const char *http_transport_default_endpoint = "https://api.logbrew.co/v1/events";
 // A client reads this environment variable when Config::api_key is blank.
 inline constexpr const char *server_api_key_variable = "LOGBREW_SERVER_API_KEY";
