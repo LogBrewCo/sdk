@@ -62,10 +62,12 @@ c++ -std=c++17 -Wall -Wextra -Wpedantic -Iinclude src/logbrew.cpp your_app.cpp -
 ## Minimal Usage
 
 ```cpp
+#include <cstdlib>
 #include "logbrew.hpp"
 
+const char *api_key = std::getenv("LOGBREW_SERVER_API_KEY");
 logbrew::LogBrewClient client(
-    logbrew::Config{"LOGBREW_API_KEY", "logbrew-cpp", logbrew::version, 2});
+    logbrew::Config{api_key != nullptr ? api_key : "LOGBREW_API_KEY", "logbrew-cpp", logbrew::version, 2});
 
 client.release(
     "evt_release_001",
@@ -76,7 +78,7 @@ logbrew::RecordingTransport transport;
 logbrew::TransportResponse response = client.flush(transport);
 ```
 
-Pass an empty `api_key` to read `LOGBREW_SERVER_API_KEY` from the environment. A key that you pass in code wins over the variable. If neither is set, the constructor throws a `logbrew::SdkException` with the `configuration_error` code, and its message names `LOGBREW_SERVER_API_KEY`. The client removes spaces and line breaks from the start and end of the key, so a key file that ends with a line break works.
+On the pinned `cpp/logbrew-cpp/v0.2.3` release tag, pass a non-empty `api_key` directly (for example from `std::getenv("LOGBREW_SERVER_API_KEY")`, removing any trailing line break when reading from a file). Built-in environment fallback requires `main` (or a release after `v0.2.3`): on `main`, passing an empty `api_key` reads `LOGBREW_SERVER_API_KEY` from the environment, trims leading and trailing spaces and line breaks, and throws `logbrew::SdkException` with the `configuration_error` code naming `LOGBREW_SERVER_API_KEY` if neither is set. A key passed in code always wins over the environment variable.
 
 `logbrew::SdkException` exposes a stable `code()` plus the exception message. `logbrew::Transport` is an abstract callback surface for app-owned delivery, while `logbrew::RecordingTransport` lets your app inspect queued JSON before network delivery.
 
