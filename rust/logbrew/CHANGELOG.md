@@ -2,6 +2,10 @@
 
 User-visible changes to the `logbrew` Rust crate.
 
+## 0.2.9
+
+- Document `LOGBREW_SERVER_API_KEY` environment fallback, precedence, trimming, and `config_error` behavior in the crate README.
+
 ## 0.2.8
 
 - Update crate description, `error-tracking` and `tracing` keywords, and `/guides/rust` documentation metadata.

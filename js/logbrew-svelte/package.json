@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/svelte",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "description": "LogBrew Svelte 5 and SvelteKit SDK for error tracking, server request tracing, page views, and W3C traceparent.",
   "type": "module",
   "main": "./index.cjs",
@@ -58,7 +58,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LogBrewCo/sdk.git"
+    "url": "git+https://github.com/LogBrewCo/sdk.git",
+    "directory": "js/logbrew-svelte"
   },
   "peerDependencies": {
     "@logbrew/browser": "^0.1.25",
