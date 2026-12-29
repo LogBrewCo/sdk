@@ -50,4 +50,10 @@ Hono v5 wraps thrown Error and non-Error values in an `Error` (preserving non-Er
 
 Set `captureRequestMetrics: true` to emit `http.server.duration` histogram metrics with low-cardinality metadata (`framework`, `method`, `routeTemplate`, `statusCode`, `statusCodeClass`). `logbrewHonoMiddleware` tags spans, issues, and logs with `utm_source`, `utm_medium`, `utm_campaign`, and outside `referrer_domain` (up to 100 characters).
 
+## Privacy Defaults
+
+- Request spans and `http.server.duration` metrics record the HTTP method and matched Hono route template without concrete URLs, headers, cookies, request or response bodies, or arbitrary query strings.
+- Campaign attribution reads only `utm_source`, `utm_medium`, `utm_campaign`, and the outside `Referer` host name (up to 100 characters), ignoring other query parameters and referrer paths.
+- Exception capture records structured stack frames and bounded cause chains without raw stack text by default, and skips 4xx errors unless `captureClientErrors: true` is set.
+
 After sending a request, confirm delivery and read events back with the LogBrew CLI (`logbrew doctor`, `logbrew read logs`, and `logbrew issues`) as described in [Read your events back](https://docs.logbrew.co/guides/verify-setup).

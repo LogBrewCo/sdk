@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/react-native",
-  "version": "0.1.59",
+  "version": "0.1.60",
   "description": "LogBrew React Native and Expo SDK for iOS and Android crash reporting, app hangs, offline delivery, distributed tracing, and logs.",
   "type": "module",
   "main": "./index.cjs",

@@ -109,7 +109,7 @@ covers key kinds, empty results, and how to revoke the key.
 <p>Pending events: {logbrew.client.pendingEvents()}</p>
 ```
 
-For direct component-only setup, `createLogBrewSvelteContext({ clientKey })` now owns authenticated fetch delivery to `https://api.logbrew.co/v1/events`; an explicit transport still overrides it. Use a browser-scoped public key through `clientKey` and a server-scoped key through `serverApiKey` or `LOGBREW_SERVER_API_KEY`.
+For direct component-only setup, `createLogBrewSvelteContext({ clientKey })` owns authenticated fetch delivery to `https://api.logbrew.co/v1/events`; an explicit transport still overrides it. Use a browser-scoped public key through `clientKey` and a server-scoped key through `serverApiKey`. When no key option is passed, `createLogBrewSvelteClient()` reads `LOGBREW_SERVER_API_KEY`, then `LOGBREW_CLIENT_KEY`, and then `LOGBREW_API_KEY` from `process.env`.
 
 ## View And Error Helpers
 

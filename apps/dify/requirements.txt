@@ -1,4 +1,4 @@
-dify_plugin==0.11.1
+dify_plugin==0.11.2
 # Floors keep a resolver from picking versions with known advisories.
 anyio>=4.16.0
 certifi>=2026.11.20

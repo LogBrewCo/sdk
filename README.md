@@ -85,6 +85,7 @@ npm install @logbrew/sdk @logbrew/node @logbrew/browser @logbrew/vue @logbrew/nu
 | Python / RQ | [`logbrew-sdk[rq]`](python/logbrew_py#automatic-rq-spans) | Instance-scoped producer/worker correlation, linked application logs, and final-failure issues |
 | Python / Dramatiq | [`logbrew-sdk[dramatiq]`](python/logbrew_py#automatic-dramatiq-spans) | Broker-scoped producer/worker correlation, retry chains, linked logs, and terminal-failure issues |
 | Python / ARQ | [`logbrew-sdk[arq]`](python/logbrew_py#automatic-arq-spans) | Async producer/worker correlation, linked application logs, retries, and terminal-failure issues |
+| Python / Persistence | [`logbrew-sdk[persistence]`](python/logbrew_py) | Optional encrypted persistent delivery queue using `cryptography` |
 | FastAPI | [`logbrew-fastapi`](python/logbrew_fastapi) | Request spans plus typed unhandled-exception diagnostics |
 | Flask | [`logbrew-flask`](python/logbrew_flask) | Request spans plus typed unhandled-exception diagnostics |
 | Django | [`logbrew-django`](python/logbrew_django) | Request spans plus typed unhandled-exception diagnostics |
@@ -106,12 +107,27 @@ npm install @logbrew/sdk @logbrew/node @logbrew/browser @logbrew/vue @logbrew/nu
 | PHP | [`logbrew/sdk`](php/logbrew-php) | Core PHP client, typed exception/stack/breadcrumb diagnostics, HTTP delivery, PSR-3/Monolog, Symfony request and Messenger correlation, and Laravel logging with queue-job tracing |
 | Ruby / Rails | [`logbrew-sdk`](ruby/logbrew-ruby) | Shared context, typed exception evidence, automatic request/error/ActiveJob/outbound HTTP correlation and delivery, stdlib `Logger`, and manual Rack helpers |
 | Rust | [`logbrew`](rust/logbrew) | Shared runtime/resource/trace/session/subject context, typed diagnostics, HTTP/Tower correlation, `tracing` Logs/Spans and opt-in Issues, OpenTelemetry export, and delivery |
-| Apple apps | [`logbrew-swift`](swift/logbrew-swift) primary; [`logbrew-objc`](objc/logbrew-objc) advanced variant (SwiftPM `LogBrewObjC` product or source) | SwiftPM `LogBrew` product with automatic and task-local typed context, handled-error/frame/breadcrumb diagnostics, app-owned background-operation and URLSession tracing, span milestones/links, Apple-style logging, delivery, and opt-in bounded native crash replay; Objective-C vendoring with schema-v1 shared context, structured NSError evidence, breadcrumbs, and span evidence for mixed or Objective-C-only apps |
+| Apple apps | [`logbrew-swift`](swift/logbrew-swift) primary (SwiftPM `LogBrew` and optional `LogBrewCrash` products); [`logbrew-objc`](objc/logbrew-objc) advanced variant (SwiftPM `LogBrewObjC` product or source) | SwiftPM `LogBrew` product with automatic and task-local typed context, handled-error/frame/breadcrumb diagnostics, app-owned background-operation and URLSession tracing, span milestones/links, Apple-style logging, and delivery; optional `LogBrewCrash` product for bounded native crash and app-hang replay; Objective-C vendoring with schema-v1 shared context, structured NSError evidence, breadcrumbs, and span evidence for mixed or Objective-C-only apps |
 | Kotlin | [`co.logbrew:logbrew-kotlin`](kotlin/logbrew-kotlin) | Kotlin/JVM client with shared runtime/resource/session/subject context, structured issue diagnostics, Android helpers, tracing, and HTTP delivery |
 | Kotlin OkHttp | [`co.logbrew:logbrew-kotlin-okhttp`](kotlin/logbrew-kotlin-okhttp) | Optional OkHttp request tracing, phase timings, and W3C trace propagation |
 | Unity | [`co.logbrew.unity`](unity/logbrew-unity) | Unity package with runtime helpers and HTTP delivery |
 | C | [`logbrew-c`](c/logbrew-c) | C source/header client |
 | C++ | [`logbrew-cpp`](cpp/logbrew-cpp) | C++17 RAII source/header client with typed context, rich issue/span evidence, and optional HTTP delivery |
+
+## Apps and workflow integrations
+
+These integrations connect LogBrew to editors, workflow engines, and AI platforms without installing an application SDK.
+
+| Integration | Path or package | Use it for | Links |
+| --- | --- | --- | --- |
+| Dify | [`apps/dify`](apps/dify) | Read project issues, logs, and traces in Dify agents and workflows with a project read key | [MCP guide](https://docs.logbrew.co/guides/mcp) |
+| Hugging Face | [`apps/huggingface`](apps/huggingface) | Gradio MCP Space that reads project issues, logs, and traces with a project read key | [MCP guide](https://docs.logbrew.co/guides/mcp) |
+| Make | [`apps/make`](apps/make) | Triggers for new issues and fired alerts, plus actions to send logs, resolve issues, and call the API | [SDK ingestion guide](https://docs.logbrew.co/guides/sdk-ingestion) |
+| n8n | [`n8n-nodes-logbrew`](apps/n8n) | Self-hosted n8n community node for issue and alert triggers, log sending, issue resolution, and AI Agent tools | [npm](https://www.npmjs.com/package/n8n-nodes-logbrew), [n8n guide](https://docs.logbrew.co/guides/n8n) |
+| Open WebUI | [`apps/open-webui`](apps/open-webui) | Chat tool (`logbrew.py`) to inspect project issues, logs, and traces with a project read key | [MCP guide](https://docs.logbrew.co/guides/mcp) |
+| Raycast | [`apps/raycast`](apps/raycast) | Search unresolved issues, inspect recent errors, and track new issues in the menu bar | [CLI guide](https://docs.logbrew.co/guides/cli) |
+| VS Code | [`logbrew.logbrew`](apps/vscode) | Extension for VS Code, Cursor, Windsurf, and Open VSX editors showing unresolved issues and recent errors | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=logbrew.logbrew), [VS Code guide](https://docs.logbrew.co/guides/vscode) |
+| Zapier | [`apps/zapier`](apps/zapier) | Triggers for new issues and fired alerts, plus actions to send logs and resolve issues | [SDK ingestion guide](https://docs.logbrew.co/guides/sdk-ingestion) |
 
 ## Quick Start
 
@@ -389,9 +405,14 @@ LogBrew SDKs favor conservative defaults:
 
 - No query strings or URL hashes in automatic request metadata by default.
 - No raw stack text unless explicitly enabled.
-- The Node delivery client adds only Node version, OS type/release, and
-  architecture as automatic shared context. It supports an explicit opt-out
-  and does not infer host, user, service, application, or cloud identity.
+- The Node delivery client adds Node version, OS type and release, and
+  architecture as automatic shared context. When no service is set in
+  `context` or `LOGBREW_SERVICE_NAME`, it infers `resource.service.name`
+  from the `name` field of the nearest `package.json` at or above the
+  working directory. It also reads `LOGBREW_ENVIRONMENT` and
+  `LOGBREW_RELEASE` when set. Set `captureRuntimeContext: false` to disable
+  these automatic defaults. It does not infer host, user, application, or
+  cloud identity.
 - The Python client adds only Python implementation/version, OS name/release,
   and architecture as automatic shared context. It supports an explicit
   opt-out and does not infer user, service, application, session, or cloud
