@@ -79,6 +79,12 @@ The module auto-imports `useLogBrew()` from `@logbrew/vue`. It returns the brows
 
 A small app that uses the module is in [`examples`](https://github.com/LogBrewCo/sdk/tree/main/js/logbrew-nuxt/examples). Its button throws an error, and the module sends that error as an issue.
 
+## Privacy Defaults
+
+- The server key (`serverApiKey` or `NUXT_LOGBREW_SERVER_API_KEY`) stays in Nitro private runtime config and is never placed in public runtime config or client bundles.
+- Browser `traceparent` propagation applies only to same-origin requests, and page views and request spans omit request and response bodies, cookies, and authorization headers by default.
+- Server capture skips build asset paths (`app.buildAssetsDir`) and `/__nuxt_error`, records 4xx responses as spans only, and accepts opaque app-owned user IDs through `event.context.logbrew?.setUser(...)`.
+
 ## Read events back
 
 After your app sends an event, confirm delivery and read it back with the LogBrew CLI (`logbrew doctor --project <project_id>`, `logbrew read logs`, and `logbrew issues`), as described in [Read your events back](https://docs.logbrew.co/guides/verify-setup).

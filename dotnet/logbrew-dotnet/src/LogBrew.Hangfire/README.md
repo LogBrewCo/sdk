@@ -49,6 +49,12 @@ exception messages and raw stack text. Capture failures are isolated from the
 job and can be observed locally through the optional third
 `UseLogBrewHangfire(...)` callback.
 
+## Privacy Defaults
+
+- Job spans and `messaging.process.duration` metrics record only the job type, method name, duration, and outcome, never serialized arguments, job IDs, storage connections, or headers.
+- Unhandled job issues record the exception type and sanitized stack frames without exception messages or raw stack text.
+- User attribution is opt-in through `LogBrewTrace.SetUser(userId)` with an opaque app-owned ID that clears when the job scope ends.
+
 ## Check Setup with the LogBrew CLI
 
 After your app sends events to LogBrew, check your project setup with the CLI:

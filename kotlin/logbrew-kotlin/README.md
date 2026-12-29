@@ -18,7 +18,7 @@ The package is dependency-light, uses the Kotlin standard library only, and keep
 For Maven or Gradle publishing, use the package coordinates:
 
 ```text
-co.logbrew:logbrew-kotlin:0.2.5
+co.logbrew:logbrew-kotlin:0.2.7
 ```
 
 Your app needs Kotlin 2.2 or later. The built-in Kotlin of Android Gradle Plugin 9.5 meets this, so an Android app needs no extra Kotlin plugin.
@@ -104,6 +104,8 @@ LogBrewAndroid.captureNetworkMilestone(
 println(client.previewJson())
 val response = client.flush(RecordingTransport.alwaysAccept())
 ```
+
+Omit `apiKey` or pass `null` to read `LOGBREW_SERVER_API_KEY` from the environment. A key passed in code takes precedence over the environment variable. If neither is set, `create` throws an `SdkException` with code `configuration_error` whose message names `LOGBREW_SERVER_API_KEY`. The client trims leading and trailing spaces and line breaks from the key.
 
 ## Read Events Back
 

@@ -88,7 +88,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Use a clearly fake placeholder like `LOGBREW_API_KEY` in examples. Call `flush` or `shutdown` to send queued events through a transport, and use `preview_json` when you want a stable local JSON preview before sending anything.
+Use a clearly fake placeholder like `LOGBREW_API_KEY` in examples. Omit `.api_key(...)` to read `LOGBREW_SERVER_API_KEY` from the environment; a non-empty key passed to `.api_key(...)` takes precedence. If neither is set, `build()` returns an `SdkError` with code `config_error` naming `LOGBREW_SERVER_API_KEY`, and leading or trailing whitespace is trimmed. Call `flush` or `shutdown` to send queued events through a transport, and use `preview_json` when you want a stable local JSON preview before sending anything.
 
 ## Read Events Back
 

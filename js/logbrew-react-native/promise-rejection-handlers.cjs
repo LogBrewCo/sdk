@@ -1,6 +1,6 @@
 "use strict";
 
-const { createReactNativeErrorEvent } = require("./index.cjs");
+const { createReactNativeErrorEvent } = require("./index-errors.cjs");
 const { captureIssueWithAdmission } = require("./fatal-replay.cjs");
 const {
   DiagnosticGate,
