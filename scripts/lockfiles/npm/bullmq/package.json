@@ -3,7 +3,7 @@
   "private": true,
   "dependencies": {
     "@types/node": "26.6.12",
-    "bullmq": "6.7.16",
+    "bullmq": "6.9.0",
     "typescript": "7.1.2"
   }
 }

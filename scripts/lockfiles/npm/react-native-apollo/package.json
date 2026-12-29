@@ -2,7 +2,7 @@
   "name": "react-native-apollo",
   "private": true,
   "dependencies": {
-    "@apollo/client": "4.3.11",
+    "@apollo/client": "4.3.12",
     "@types/react": "19.3.4",
     "graphql": "17.1.0",
     "react": "19.3.1",
