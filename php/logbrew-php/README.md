@@ -689,7 +689,7 @@ $store = EncryptedFileEventStore::open(
     $key
 );
 $client = LogBrewClient::create(
-    apiKey: $_ENV['LOGBREW_API_KEY'],
+    apiKey: $_ENV['LOGBREW_SERVER_API_KEY'],
     sdkName: 'checkout-worker',
     sdkVersion: '1.0.0',
     eventStore: $store

@@ -5,7 +5,7 @@ using OpenTelemetry.Trace;
 using System.Diagnostics;
 
 var client = LogBrewClient.Create(
-    Environment.GetEnvironmentVariable("LOGBREW_API_KEY") ?? "LOGBREW_API_KEY",
+    Environment.GetEnvironmentVariable("LOGBREW_SERVER_API_KEY") ?? "LOGBREW_API_KEY",
     "checkout-api",
     "1.0.0");
 
