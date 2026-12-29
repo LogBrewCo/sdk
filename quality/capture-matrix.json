@@ -45,7 +45,7 @@
       },
       "method": "C program linked against the SDK's static library and libcurl HTTP transport, with client resource context, a telemetry scope for session and user, a breadcrumb, and two requests that continue an incoming W3C traceparent; each logs and records a span and a metric, and the declined one captures an issue with a frame from logbrew_issue_frame_from_location; the core has no framework hooks or crash handler, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/c/logbrew-c",
-      "inputs": "fb0d0e0c20d5cb0fca55dbd9d2431ac6cda76992b89b056b2b7f137f71cd702e"
+      "inputs": "a244ce05dcb8e2b0b23ce8ac50a64f6b50e61e2f1fc7684b71c49451df02d4e7"
     },
     "cpp/logbrew-cpp": {
       "share": 100.0,
@@ -76,7 +76,7 @@
       },
       "method": "C++ program built with CMake find_package(LogBrew) against the installed SDK and LogBrew::HttpTransport, with client resource context, a TelemetryScope for session and user, a breadcrumb, and two requests under TraceScope from an incoming W3C traceparent; each logs and records a span and a metric, and a thrown and caught exception captures an issue with a frame from issue_frame_from_location; the core has no framework hooks or crash handler, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/cpp/logbrew-cpp",
-      "inputs": "84c58d0d397242ca4c5f3143fffa9f169bb2a1284c4d8a099ad5ddc63ec7c74c"
+      "inputs": "56685ae35207e88562e10489334e4618627e27cc392c0af20eefaf8ba4b3f01c"
     },
     "dotnet/logbrew-dotnet/src/LogBrew": {
       "share": 100.0,
