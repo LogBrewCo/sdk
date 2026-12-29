@@ -116,6 +116,12 @@ await tracedFetch("/api/cart");
 
 The package includes example source for plugin setup, composables, view events, Vue error capture, and target-scoped trace propagation. Use the snippets above as the starting point for wiring LogBrew into your Vue application.
 
+## Privacy Defaults
+
+- Browser capture runs through `@logbrew/browser` and omits query strings, hash fragments, request and response bodies, cookies, and authorization headers by default.
+- Component error capture records the exception type, sanitized frames, component name, and Vue `info` string without raw stack text unless explicitly enabled.
+- W3C `traceparent` headers are sent only to origins matching `tracePropagationTargets`.
+
 ## Check delivery with the LogBrew CLI
 
 Confirm delivery and read events back with the LogBrew CLI ([setup guide](https://docs.logbrew.co/guides/verify-setup)):

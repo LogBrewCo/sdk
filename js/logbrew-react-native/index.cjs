@@ -1,4 +1,8 @@
 const { LogBrewClient, SdkError, createLogBrewSession } = require("@logbrew/sdk");
+const {
+  installLogBrewReactNativeGlobalErrorHandler,
+  installLogBrewReactNativePromiseRejectionTracker
+} = require("./global-errors.cjs");
 const { createReactNativeErrorEvent, captureReactNativeError } = require("./index-errors.cjs");
 const {
   captureAppStateChange,
@@ -44,7 +48,7 @@ const {
  */
 
 const DEFAULT_SDK_NAME = "logbrew-react-native";
-const DEFAULT_SDK_VERSION = "0.1.59";
+const DEFAULT_SDK_VERSION = "0.1.60";
 const CONTEXT_PROVIDER = Symbol.for("@logbrew/sdk.contextProvider");
 const DEFAULT_REACT_NATIVE_DELIVERY_INTERVAL_MS = 1000;
 const DEFAULT_MAX_RETRIES = 2;
@@ -131,6 +135,62 @@ function createLogBrewReactNativeClient({
   return client;
 }
 
+function purgeLogBrewReactNativePersistentQueue({ apiKey, clientKey } = {}) {
+  const authKey = clientKey ?? apiKey;
+  if (typeof authKey !== "string" || authKey.trim() === "") {
+    throw new SdkError(
+      "configuration_error",
+      "purgeLogBrewReactNativePersistentQueue requires clientKey or apiKey"
+    );
+  }
+  throw new SdkError(
+    "configuration_error",
+    "React Native persistent queue requires the linked LogBrew native module"
+  );
+}
+
+function requireAndroidNativeBuild() {
+  throw new SdkError(
+    "unsupported_platform",
+    "LogBrew Android native diagnostics require an Android native build"
+  );
+}
+
+function requireAppleNativeBuild() {
+  throw new SdkError(
+    "unsupported_platform",
+    "LogBrew Apple native diagnostics are available only in an iOS native build"
+  );
+}
+
+function getLogBrewAndroidNativeDiagnosticsStatus() {
+  requireAndroidNativeBuild();
+}
+
+function installLogBrewAndroidNativeDiagnostics() {
+  requireAndroidNativeBuild();
+}
+
+function uninstallLogBrewAndroidNativeDiagnostics() {
+  requireAndroidNativeBuild();
+}
+
+function getLogBrewAppleNativeDiagnosticsStatus() {
+  requireAppleNativeBuild();
+}
+
+function installLogBrewAppleNativeDiagnostics() {
+  requireAppleNativeBuild();
+}
+
+async function replayLogBrewAppleNativeDiagnostics() {
+  requireAppleNativeBuild();
+}
+
+function setLogBrewAppleNativeCrashContext() {
+  requireAppleNativeBuild();
+}
+
 const defaultExport = {
   LogBrewNativeProvider,
   captureAppStateChange,
@@ -162,10 +222,20 @@ const defaultExport = {
   createReactNativeTraceparent,
   createTraceparentFetch,
   getActiveLogBrewTrace,
+  getLogBrewAndroidNativeDiagnosticsStatus,
+  getLogBrewAppleNativeDiagnosticsStatus,
   getReactNativeContext,
   getReactNativeTraceMetadata,
+  installLogBrewAndroidNativeDiagnostics,
+  installLogBrewAppleNativeDiagnostics,
+  installLogBrewReactNativeGlobalErrorHandler,
+  installLogBrewReactNativePromiseRejectionTracker,
+  purgeLogBrewReactNativePersistentQueue,
+  replayLogBrewAppleNativeDiagnostics,
+  setLogBrewAppleNativeCrashContext,
   setReactNativeVisitSource,
   shouldPropagateTraceparent,
+  uninstallLogBrewAndroidNativeDiagnostics,
   useLogBrewNative,
   useLogBrewNativeActions,
   withLogBrewTrace

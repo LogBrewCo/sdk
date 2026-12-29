@@ -117,6 +117,12 @@ await tracedFetch("/api/cart");
 
 The package includes example source for the provider, DI helper, view events, error capture, and trace propagation setup. Use the snippets above as the starting point for wiring LogBrew into your Angular application.
 
+## Privacy Defaults
+
+- Browser capture runs through `@logbrew/browser` and omits query strings, hash fragments, request and response bodies, cookies, and authorization headers by default.
+- Error capture records the exception type, sanitized frames, component name, and route path without raw stack text unless explicitly enabled.
+- W3C `traceparent` headers are sent only to origins matching `tracePropagationTargets`.
+
 ## Check delivery with the LogBrew CLI
 
 Confirm delivery and read events back with the LogBrew CLI ([setup guide](https://docs.logbrew.co/guides/verify-setup)):

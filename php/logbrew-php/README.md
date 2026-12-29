@@ -19,41 +19,6 @@ composer require logbrew/sdk
 
 The public API is annotated with shaped-array PHPDoc, including `IssueAttributes` and `MetricAttributes`, so static-analysis tools can understand common consumer calls directly. The package includes copyable examples for PHP services, issue diagnostics, PSR-3 loggers, Monolog, Symfony, and Laravel. Use the fake `LOGBREW_API_KEY` placeholder in docs, keep the real key in app configuration, and call `previewJson()` when you want to inspect queued JSON before sending.
 
-## Support Ticket Drafts
-
-Use `SupportTicketDraft` to build the body for a LogBrew support ticket. It validates the ticket fields, normalizes W3C trace IDs, and redacts diagnostics. It sends nothing. To open the ticket, send it to `POST /api/support/tickets` or run `logbrew support create`. See [Report a problem](https://docs.logbrew.co/guides/report-a-problem).
-
-```php
-<?php
-
-require __DIR__ . '/vendor/autoload.php';
-
-use LogBrew\SupportTicketDraft;
-
-$draft = SupportTicketDraft::create(
-    source: 'sdk',
-    category: 'ingest_failure',
-    title: 'PHP ingest failed',
-    description: 'Events reached the retry limit in production.',
-    projectId: 'proj_public_123',
-    environment: 'production',
-    runtime: PHP_VERSION,
-    framework: 'laravel',
-    sdkPackage: 'logbrew/sdk',
-    sdkVersion: '0.1.0',
-    release: 'checkout@1.2.3',
-    traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
-    eventId: 'evt_issue_001',
-    diagnostics: [
-        'endpoint' => 'https://api.example.com/v1/events?debug=sample',
-        'authorization' => 'Bearer lbw_ingest_sample',
-        'exception' => new RuntimeException('local message is not included'),
-    ],
-);
-```
-
-Diagnostics keep primitive JSON-friendly values, URL paths without host/query/fragment text, and exception types only. Sensitive keys such as `authorization`, `cookie`, `secret`, `session`, and `token` are replaced with `[redacted]`; local filesystem paths are replaced with `[redacted-path]`.
-
 ## Example
 
 ```php
@@ -110,6 +75,41 @@ fwrite(STDERR, json_encode([
 ```
 
 Pass `null` as the key to read `LOGBREW_SERVER_API_KEY` from the environment. A key that you pass in code wins over the variable. If neither is set, `create` throws an `SdkError` with the `configuration_error` code, and its message names `LOGBREW_SERVER_API_KEY`. The client removes spaces and line breaks from the start and end of the key, so a key file that ends with a line break works.
+
+## Support Ticket Drafts
+
+Use `SupportTicketDraft` to build the body for a LogBrew support ticket. It validates the ticket fields, normalizes W3C trace IDs, and redacts diagnostics. It sends nothing. To open the ticket, send it to `POST /api/support/tickets` or run `logbrew support create`. See [Report a problem](https://docs.logbrew.co/guides/report-a-problem).
+
+```php
+<?php
+
+require __DIR__ . '/vendor/autoload.php';
+
+use LogBrew\SupportTicketDraft;
+
+$draft = SupportTicketDraft::create(
+    source: 'sdk',
+    category: 'ingest_failure',
+    title: 'PHP ingest failed',
+    description: 'Events reached the retry limit in production.',
+    projectId: 'proj_public_123',
+    environment: 'production',
+    runtime: PHP_VERSION,
+    framework: 'laravel',
+    sdkPackage: 'logbrew/sdk',
+    sdkVersion: '0.1.0',
+    release: 'checkout@1.2.3',
+    traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+    eventId: 'evt_issue_001',
+    diagnostics: [
+        'endpoint' => 'https://api.example.com/v1/events?debug=sample',
+        'authorization' => 'Bearer lbw_ingest_sample',
+        'exception' => new RuntimeException('local message is not included'),
+    ],
+);
+```
+
+Diagnostics keep primitive JSON-friendly values, URL paths without host/query/fragment text, and exception types only. Sensitive keys such as `authorization`, `cookie`, `secret`, `session`, and `token` are replaced with `[redacted]`; local filesystem paths are replaced with `[redacted-path]`.
 
 ## Read Events Back
 

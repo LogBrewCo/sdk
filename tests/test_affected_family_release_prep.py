@@ -192,8 +192,8 @@ class AffectedFamilyReleasePrepTests(unittest.TestCase):
         self.assertIn('LOGBREW_GO_MODULE_VERSION:-v0.1.10', go_smoke)
         self.assertIn('LOGBREW_GO_GIN_MODULE_VERSION:-v0.1.2', go_smoke)
         self.assertIn('github.com/LogBrewCo/sdk/go/logbrew/gin@v0.1.2', go_gin_smoke)
-        self.assertIn('LOGBREW_SWIFTPM_VERSION:-0.1.15', swift_smoke)
-        self.assertIn('from: "0.1.15"', swift_readme)
+        self.assertIn('LOGBREW_SWIFTPM_VERSION:-0.1.29', swift_smoke)
+        self.assertIn('from: "0.1.29"', swift_readme)
 
 if __name__ == "__main__":
     unittest.main()
