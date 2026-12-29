@@ -61,12 +61,12 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "2.18.0",
+    "@raycast/api": "2.18.1",
     "@raycast/utils": "2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "2.2.0",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "eslint": "10.17.0",

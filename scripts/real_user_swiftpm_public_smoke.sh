@@ -3,7 +3,7 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$repo_root/scripts/native_verifier.sh"
-package_version="${1:-${LOGBREW_SWIFTPM_VERSION:-0.1.15}}"
+package_version="${1:-${LOGBREW_SWIFTPM_VERSION:-0.1.29}}"
 package_url="${LOGBREW_SWIFTPM_URL:-https://github.com/LogBrewCo/sdk.git}"
 package_identity="${LOGBREW_SWIFTPM_PACKAGE_IDENTITY:-sdk}"
 expected_revision="${LOGBREW_SWIFTPM_EXPECTED_REVISION:-}"

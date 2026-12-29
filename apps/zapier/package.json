@@ -33,7 +33,7 @@
     "zapier-platform-core": "19.4.0"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/node": "26.6.12",
     "@types/node-fetch": "2.6.13",
     "typescript": "7.0.2",
