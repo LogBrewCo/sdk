@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
 #
 # test-npm-release.sh
-# Proves that scripts/npm_release.sh check fails when a package changes a
-# published file or a published manifest field without a new version, and
-# passes for README, example, tsconfig, and scripts changes. Proves that a
-# package that publishes a built dist needs a new version for a source change
-# but not for a README, test, or osv-scanner.toml change. Proves that
-# waves publishes a package after the workspace peers it needs, and that
-# scripts/jsr_publish.sh publish-all publishes each package that has a jsr.json
-# at the version its package.json gives npm.
+# Check version requirements for published files and build inputs,
+# peer ordering, and the version used for JSR publication.
 
 set -euo pipefail
 
@@ -58,14 +52,15 @@ change() { # $1: case name, $2: expected pass|fail, $3: edit run in the reposito
         { printf 'FAIL: %s printed %s\n' "$1" "$output" >&2; exit 1; }
 }
 
-change "README only" pass 'echo more >>js/logbrew-core/README.md'
-change "example only" pass 'echo more >>js/logbrew-core/examples/demo.mjs'
+change "README only" fail 'echo more >>js/logbrew-core/README.md'
+change "example only" fail 'echo more >>js/logbrew-core/examples/demo.mjs'
 change "tsconfig only" pass 'echo "{ }" >js/logbrew-core/tsconfig.json'
 change "scripts only" pass 'jq ".scripts.lint = \"true\"" js/logbrew-core/package.json >m && mv m js/logbrew-core/package.json'
 change "code without a version" fail 'echo "// fix" >>js/logbrew-core/index.cjs'
 change "peer range without a version" fail 'jq ".peerDependencies.express = \">=5\"" js/logbrew-core/package.json >m && mv m js/logbrew-core/package.json'
 change "code with a version" pass 'echo "// fix" >>js/logbrew-core/index.cjs && jq ".version = \"1.0.1\"" js/logbrew-core/package.json >m && mv m js/logbrew-core/package.json'
-change "built package README only" pass 'echo more >>apps/n8n/README.md'
+change "built package README only" fail 'echo more >>apps/n8n/README.md' \
+    'n8n-nodes-logbrew changed its published files but keeps version 0.1.0'
 change "built package test only" pass 'echo "// more" >>apps/n8n/test/node.test.ts'
 change "built package advisory exceptions only" pass 'printf "[[IgnoredVulns]]\nid = \"GHSA-0000-0000-0000\"\n" >apps/n8n/osv-scanner.toml && git add apps/n8n/osv-scanner.toml'
 change "built package scripts only" pass 'jq ".scripts.lint = \"true\"" apps/n8n/package.json >m && mv m apps/n8n/package.json'
