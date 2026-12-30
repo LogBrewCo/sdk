@@ -22,7 +22,9 @@ const scenario = `
   } finally {
     console.error = original;
   }
-  const events = JSON.parse(client.previewJson()).events.map(({ attributes }) => ({
+  const captured = JSON.parse(client.previewJson()).events;
+  assert.match(captured[0].id, /^evt_react_error_typeerror_[0-9a-f]{32}$/u);
+  const events = captured.map(({ attributes }) => ({
     componentStack: attributes.metadata.componentStack,
     handled: attributes.exception.mechanism.handled,
     level: attributes.level,
@@ -139,7 +141,6 @@ test("React events carry the router trace and 1 tab session, and 2 identical err
     client.log("evt_react_log_test", "2026-11-24T10:00:00Z", { level: "warn", message: "payment step failing" });
     const [span, first, second, log] = JSON.parse(client.previewJson()).events;
     assert.notEqual(first.id, second.id);
-    assert.match(first.id, /^evt_react_error_payment_declined_[0-9a-f]{32}$/u);
     for (const event of [first, second, log]) {
       assert.deepEqual(event.attributes.context.trace, { traceId: span.attributes.traceId, spanId: span.attributes.spanId });
     }
