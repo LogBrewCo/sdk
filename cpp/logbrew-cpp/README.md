@@ -164,7 +164,7 @@ context.tags = {{"region", "eu-central"}, {"tier", "gold"}};
 logbrew::ClientOptions client_options;
 client_options.context = context;
 logbrew::LogBrewClient client(
-    logbrew::Config{"LOGBREW_API_KEY", "checkout-native", logbrew::version, 2},
+    logbrew::Config{"LOGBREW_API_KEY", "logbrew-cpp", logbrew::version, 2},
     client_options);
 ```
 
@@ -188,9 +188,13 @@ event_options.context = logbrew::TelemetryContext{
     {{"feature", "payments"}},
 };
 
+std::time_t now = std::time(nullptr);
+char timestamp[32];
+std::strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%SZ", std::gmtime(&now));
+
 client.log(
     "evt_payment_retry",
-    "2026-08-06T10:01:00Z",
+    timestamp,
     logbrew::LogAttributes{"payment authorization retry", "warning", "checkout"},
     event_options);
 ```
@@ -202,8 +206,12 @@ Context precedence is deterministic: conservative automatic facts, client contex
 Issues can include type-only exception identity, mechanism and handled state, structured source frames, and the newest 64 privacy-safe breadcrumbs:
 
 ```cpp
+std::time_t now = std::time(nullptr);
+char timestamp[32];
+std::strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%SZ", std::gmtime(&now));
+
 client.add_breadcrumb(logbrew::IssueBreadcrumb{
-    "2026-08-06T10:01:05Z",
+    timestamp,
     "http",
     "payment.request",
     "info",
@@ -221,7 +229,7 @@ details.stack_frames = {logbrew::issue_frame_from_location(
 
 client.issue(
     "evt_payment_failed",
-    "2026-08-06T10:01:06Z",
+    timestamp,
     logbrew::IssueAttributes{"Payment authorization failed", "error", std::nullopt},
     details);
 ```
@@ -241,10 +249,14 @@ without guessing from `what()` text. See the shared
 Attach bounded milestones and causal links when a trace needs more than timing and status:
 
 ```cpp
+std::time_t now = std::time(nullptr);
+char timestamp[32];
+std::strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%SZ", std::gmtime(&now));
+
 logbrew::SpanEvidence evidence;
 evidence.events = {{
     "payment.authorization.rejected",
-    "2026-08-06T10:01:05.900Z",
+    timestamp,
     {{"provider", "gateway"}},
 }};
 evidence.links = {{
@@ -256,7 +268,7 @@ evidence.links = {{
 
 client.span(
     "evt_payment_span",
-    "2026-08-06T10:01:07Z",
+    timestamp,
     logbrew::SpanAttributes{
         "POST /payments/{id}/authorize",
         "11111111111111111111111111111111",

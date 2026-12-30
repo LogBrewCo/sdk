@@ -142,6 +142,8 @@ Set `capture_request_metrics=True` to emit an explicit `http.server.duration` hi
 When a handler calls another service, use the core Python HTTP helpers inside the Flask request. They automatically reuse the active Flask request trace, create a child span, and inject one W3C `traceparent` header whose span id matches the emitted outbound span.
 
 ```python
+from uuid import uuid4
+
 from logbrew_sdk import requests_request_with_logbrew_span
 
 
@@ -151,7 +153,7 @@ def checkout(order_id: str) -> dict[str, bool]:
         "POST",
         "https://payments.example.com/payments/authorize",
         client=client,
-        event_id="evt_checkout_payment",
+        event_id=f"evt_checkout_payment_{uuid4().hex}",
         route_template="/payments/authorize",
     )
     return {"accepted": response.status_code == 202}
@@ -164,6 +166,8 @@ The helper does not patch `requests` globally. It records method, low-cardinalit
 Use the core dependency helpers inside a Flask handler to connect database, cache, and queue work to the active request trace.
 
 ```python
+from uuid import uuid4
+
 from logbrew_sdk import (
     cache_operation_with_logbrew_span,
     database_operation_with_logbrew_span,
@@ -176,6 +180,7 @@ def checkout(order_id: str) -> dict[str, bool]:
     inventory = database_operation_with_logbrew_span(
         "SELECT inventory",
         client=client,
+        event_id=f"evt_checkout_db_{uuid4().hex}",
         operation=lambda: database.execute("SELECT quantity FROM inventory WHERE sku = ?", ("sku_123",)).fetchone(),
         system="sqlite",
         statement_template="SELECT inventory WHERE sku = ?",
@@ -183,6 +188,7 @@ def checkout(order_id: str) -> dict[str, bool]:
     cached_inventory = cache_operation_with_logbrew_span(
         "GET inventory",
         client=client,
+        event_id=f"evt_checkout_cache_{uuid4().hex}",
         operation=lambda: cache["sku_123"],
         system="memory-cache",
         cache_name="inventory-cache",
@@ -191,6 +197,7 @@ def checkout(order_id: str) -> dict[str, bool]:
     published = queue_operation_with_logbrew_span(
         "PUBLISH checkout.completed",
         client=client,
+        event_id=f"evt_checkout_queue_{uuid4().hex}",
         operation=lambda: queue.append("checkout.completed") or len(queue),
         system="memory-queue",
         operation_kind="publish",

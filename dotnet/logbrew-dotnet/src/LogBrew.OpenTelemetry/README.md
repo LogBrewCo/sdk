@@ -19,10 +19,18 @@ using OpenTelemetry;
 using OpenTelemetry.Trace;
 using System.Diagnostics;
 
-var client = LogBrewClient.Create(
-    Environment.GetEnvironmentVariable("LOGBREW_SERVER_API_KEY") ?? "LOGBREW_API_KEY",
-    "checkout-api",
-    "1.0.0");
+// A null apiKey reads LOGBREW_SERVER_API_KEY from the environment.
+var client = LogBrewClient.CreateAutomatic(
+    null,
+    "logbrew-dotnet",
+    "0.1.17",
+    new HttpTransport(),
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-api", "1.0.0").Build())
+            .Build(),
+    });
 
 using var source = new ActivitySource("Checkout.Api", "1.0.0");
 using var provider = Sdk.CreateTracerProviderBuilder()
@@ -62,7 +70,9 @@ using (var activity = exporterSource.StartActivity("POST /jobs/{id}", ActivityKi
     activity?.SetTag("messaging.operation", "publish");
 }
 
-Console.WriteLine(client.PreviewJson());
+provider?.ForceFlush();
+exporterProvider?.ForceFlush();
+client.Shutdown();
 ```
 
 The integration adds `LogBrewOpenTelemetrySpanProcessor`, `TracerProviderBuilder.AddLogBrew(...)`, and `LogBrewOpenTelemetrySpanExporter` for apps that prefer standard OpenTelemetry export processors such as `SimpleActivityExportProcessor` or `BatchActivityExportProcessor`. It captures ended, recorded W3C Activities through the same privacy-bounded `LogBrewActivitySpanTelemetry` path as the core SDK: trace/span IDs, parent span ID, sampled flag, duration, Activity name/kind/source, capped Activity event summaries, capped Activity link summaries, type-only OpenTelemetry exception event counts and types, escaped-exception error inference, explicit service context, safe `service.name`/`service.version`/`deployment.environment.name`/`telemetry.sdk.name` resource-convention tags, and a small allowlist of primitive semantic tags such as HTTP method/route/status, DB system/operation, messaging system/operation, RPC system, and exception type. It reads the database, RPC, and messaging system names from the current keys (`db.system.name`, `rpc.system.name`, `messaging.system.name`) and from the older keys (`db.system`, `rpc.system`, `messaging.system`). Each captured span also carries matching `TelemetryContext` trace identity plus typed service and deployment resource fields, so related LogBrew issues, logs, actions, and metrics can join the same trace without parsing flat metadata.

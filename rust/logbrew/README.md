@@ -22,6 +22,8 @@ cargo add logbrew --features tower
 cargo add logbrew --features tracing
 cargo add logbrew --features tracing-opentelemetry
 cargo add logbrew --features opentelemetry-exporter
+# The examples below format UTC RFC 3339 timestamps with the `time` crate:
+cargo add time --features formatting
 ```
 
 `cargo doc --package logbrew --no-deps` documents the main `LogBrewClient`, shared context types such as `TelemetryContext` and `TelemetryResource`, sync and async context scopes, `ClientBuilder`, `AutomaticDeliveryConfig`, `DeliveryHealthSnapshot`, `SdkError`, transports, public event builders such as `MetricEvent`, typed issue helpers such as `IssueException`, `IssueStackFrame`, `IssueBreadcrumb`, and `IssueBreadcrumbBuffer`, timeline builders, HTTP/dependency/W3C helpers, and delivery lifecycle methods. Feature-gated docs cover the explicit HTTP clients, Tower/Axum request and error correlation, `tracing` logs/spans, `tracing-opentelemetry` context copying, and the OpenTelemetry span exporter.
@@ -297,7 +299,7 @@ client.log(
     OffsetDateTime::now_utc().format(&Rfc3339)?,
     LogEvent::new("worker started", "info"),
 )?;
-# Ok::<(), logbrew::SdkError>(())
+# Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
 Before capture returns, the client validates, redacts, serializes, and checksums each event, syncs it to a temporary file, and renames it atomically into the queue directory. The client never writes API keys to disk. On acknowledgement, the client writes an atomic acknowledgement marker before it deletes event files, so a crash during file deletion replays zero acknowledged events on restart.
@@ -306,7 +308,11 @@ One client owns each queue directory at a time, and a second live owner fails wi
 
 ## Automatic Delivery
 
-Automatic delivery is explicit and client-owned. Pass an owned transport at construction; the default manual `build`, `flush`, and `shutdown` APIs remain unchanged and start no worker.
+Automatic delivery is explicit and client-owned. Enable the `http` feature when pairing it with `HttpTransport`, then pass an owned transport at construction; the default manual `build`, `flush`, and `shutdown` APIs remain unchanged and start no worker.
+
+```bash
+cargo add logbrew --features http
+```
 
 ```rust
 use logbrew::{
@@ -785,7 +791,7 @@ For Rocket apps, keep request telemetry in app-owned fairings. Record timing in 
 ```bash
 cargo add logbrew
 cargo add rocket
-cargo add time@=0.3.51
+cargo add time@=0.3.55 --features formatting
 ```
 
 Current Rocket 0.5 fresh installs can resolve `cookie 0.18.1` with
@@ -860,13 +866,13 @@ fn logbrew_request_telemetry() -> AdHoc {
                         .format(&Rfc3339)
                         .expect("UTC timestamp formats as RFC 3339");
                     let _ = client.span(
-                        "evt_rocket_request_span",
+                        format!("evt_rocket_span_{}", events.span_id),
                         &timestamp,
                         events.span,
                     );
                     if let Some(metric) = events.metric {
                         let _ = client.metric(
-                            "evt_rocket_request_duration",
+                            format!("evt_rocket_metric_{}", events.span_id),
                             &timestamp,
                             metric,
                         );

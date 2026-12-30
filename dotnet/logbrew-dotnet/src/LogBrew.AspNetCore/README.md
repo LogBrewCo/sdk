@@ -9,6 +9,8 @@ Host-managed LogBrew delivery, application logging, and privacy-bounded request 
 
 ## Install
 
+Requires .NET 10 (`net10.0`).
+
 ```bash
 dotnet add package LogBrew.AspNetCore
 ```

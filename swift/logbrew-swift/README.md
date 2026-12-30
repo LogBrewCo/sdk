@@ -141,7 +141,7 @@ try await LogBrewTelemetry.withContext(
 ) {
     try client.log(
         "evt_checkout_started",
-        timestamp: "2026-08-06T10:00:00Z",
+        timestamp: ISO8601DateFormatter().string(from: Date()),
         attributes: LogAttributes(
             message: "Checkout started",
             level: .info,
@@ -198,9 +198,10 @@ enum CheckoutError: Error {
     case authorizationDeclined
 }
 
+let now = ISO8601DateFormatter().string(from: Date())
 try client.addBreadcrumb(
     IssueBreadcrumb(
-        timestamp: "2026-08-06T09:59:59Z",
+        timestamp: now,
         category: "checkout.submit",
         type: "navigation",
         level: .info,
@@ -214,7 +215,7 @@ do {
 } catch {
     try client.issue(
         "evt_checkout_error",
-        timestamp: "2026-08-06T10:00:00Z",
+        timestamp: ISO8601DateFormatter().string(from: Date()),
         attributes: IssueAttributes.fromError(
             error,
             title: "Payment authorization failed",
@@ -517,7 +518,7 @@ let span = SpanAttributes(
     events: [
         SpanEventSummary(
             name: "payment.retry",
-            timestamp: "2026-08-06T10:00:00.200Z",
+            timestamp: ISO8601DateFormatter().string(from: Date()),
             metadata: ["attempt": 2]
         ),
         SpanEventSummary(name: "payment.rejected", metadata: ["retryable": false])
@@ -571,7 +572,7 @@ try crashCapture.setCorrelationContext(TelemetryContext(
 
 try crashCapture.setBreadcrumbs([
     IssueBreadcrumb(
-        timestamp: "2026-08-28T03:00:00Z",
+        timestamp: ISO8601DateFormatter().string(from: Date()),
         category: "navigation",
         type: "navigation",
         message: "Checkout"

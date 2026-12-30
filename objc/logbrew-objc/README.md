@@ -17,7 +17,15 @@ Objective-C and mixed targets that use SwiftPM can add the separate `LogBrewCras
 
 ## Install With SwiftPM
 
-Add the repository's SwiftPM package (`https://github.com/LogBrewCo/sdk`) to your app, then add the `LogBrewObjC` product to the target. Import the module:
+Add the repository's SwiftPM package in `Package.swift`, then add the `LogBrewObjC` product to your target:
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/LogBrewCo/sdk.git", from: "0.1.29"),
+]
+```
+
+Import the module:
 
 ```objective-c
 @import LogBrewObjC;
@@ -97,8 +105,9 @@ LBWTelemetryScope *scope = [LBWTelemetry activateContext:@{
   @"tags": @{@"journey": @"checkout"}
 } error:&error];
 
+NSString *timestamp = [[[NSISO8601DateFormatter alloc] init] stringFromDate:[NSDate date]];
 [client logWithID:@"evt_log_001"
-        timestamp:@"2026-08-06T10:00:00Z"
+        timestamp:timestamp
        attributes:@{
          @"message": @"checkout started",
          @"level": @"info",
@@ -146,8 +155,9 @@ Nothing else from the link or the referrer is read: no other query values, no pa
 Keep a bounded oldest-to-newest trail, then build a structured handled-error issue without copying the NSError description or `userInfo`:
 
 ```objective-c
+NSISO8601DateFormatter *formatter = [[NSISO8601DateFormatter alloc] init];
 [client addBreadcrumb:@{
-  @"timestamp": @"2026-08-06T10:00:00Z",
+  @"timestamp": [formatter stringFromDate:[NSDate date]],
   @"category": @"checkout.submit",
   @"type": @"navigation",
   @"level": @"info",
@@ -169,7 +179,7 @@ NSDictionary *issue =
                                      context:nil
                                        error:&error];
 [client issueWithID:@"evt_issue_001"
-          timestamp:@"2026-08-06T10:00:01Z"
+          timestamp:[formatter stringFromDate:[NSDate date]]
          attributes:issue
               error:&error];
 ```
@@ -183,8 +193,9 @@ Issue payloads accept `exception`, `exceptionChain`, `stackFrames`, `breadcrumbs
 Add up to eight ordered span milestones and eight validated links when they materially explain the execution:
 
 ```objective-c
+NSString *now = [[[NSISO8601DateFormatter alloc] init] stringFromDate:[NSDate date]];
 [client spanWithID:@"evt_span_001"
-         timestamp:@"2026-08-06T10:00:02Z"
+         timestamp:now
         attributes:@{
           @"name": @"checkout.submit",
           @"traceId": @"4bf92f3577b34da6a3ce929d0e0e4736",
@@ -193,7 +204,7 @@ Add up to eight ordered span milestones and eight validated links when they mate
           @"events": @[
             @{
               @"name": @"payment.retry",
-              @"timestamp": @"2026-08-06T10:00:02.200Z",
+              @"timestamp": now,
               @"metadata": @{@"attempt": @2}
             }
           ],

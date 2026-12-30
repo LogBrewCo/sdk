@@ -122,11 +122,15 @@ Subject IDs must already be opaque, stable identifiers. Do not pass an email add
 Use `logbrew_client_issue_with_details()` for evidence that lets a human or an agent answer what failed, where, whether it was handled, and what happened immediately beforehand. Exception messages, locals, arguments, environment variables, and raw stack strings are intentionally not part of this contract.
 
 ```c
+time_t now = time(NULL);
+char timestamp[32];
+strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
+
 LogBrewIssueMechanism mechanism = {"signal", false};
 LogBrewIssueException exception = {"PaymentDeclined", &mechanism};
 LogBrewIssueStackFrame frame;
 LogBrewIssueBreadcrumb breadcrumb = {
-  .timestamp = "2026-08-06T10:01:05.123Z",
+  .timestamp = timestamp,
   .type = "http",
   .category = "payment.request",
   .level = "error",
@@ -145,7 +149,7 @@ details.stack_frame_count = 1U;
 logbrew_client_issue_with_details(
     client,
     "evt_issue_payment_001",
-    "2026-08-06T10:01:06Z",
+    timestamp,
     (LogBrewIssueAttributes){"Payment authorization failed", "error", "Checkout could not authorize payment"},
     details,
     LOGBREW_EVENT_OPTIONS_NONE,
@@ -169,9 +173,22 @@ fail before queue admission. See the shared
 Use `logbrew_client_span_with_evidence()` for bounded milestones inside a span and links to other W3C trace/span identities:
 
 ```c
+time_t now = time(NULL);
+char timestamp[32];
+strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
+
+LogBrewSpanAttributes span = {
+  "POST /payments/{id}/authorize",
+  "11111111111111111111111111111111",
+  "2222222222222222",
+  "3333333333333333",
+  "error",
+  184.5,
+  true
+};
 LogBrewSpanEvent event = {
   .name = "payment.authorization.rejected",
-  .timestamp = "2026-08-06T10:01:05.900Z"
+  .timestamp = timestamp
 };
 LogBrewSpanLink link = {
   .trace_id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -187,7 +204,7 @@ LogBrewSpanEvidence evidence = {
 };
 
 logbrew_client_span_with_evidence(
-    client, "evt_span_payment_001", "2026-08-06T10:01:07Z",
+    client, "evt_span_payment_001", timestamp,
     span, evidence, LOGBREW_EVENT_OPTIONS_NONE, &error);
 ```
 

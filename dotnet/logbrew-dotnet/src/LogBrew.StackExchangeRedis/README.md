@@ -16,7 +16,18 @@ using LogBrew;
 using LogBrew.StackExchangeRedis;
 using StackExchange.Redis;
 
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "checkout-service", "1.0.0");
+// A null apiKey reads LOGBREW_SERVER_API_KEY from the environment.
+var client = LogBrewClient.CreateAutomatic(
+    null,
+    "logbrew-dotnet",
+    "0.1.17",
+    new HttpTransport(),
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-service", "1.0.0").Build())
+            .Build(),
+    });
 IDatabase redis = multiplexer.GetDatabase();
 
 var value = redis.TraceLogBrewCommand(
@@ -26,6 +37,8 @@ var value = redis.TraceLogBrewCommand(
     LogBrewStackExchangeRedisCommandOptions.Create()
         .WithCacheName("checkout-cache")
         .WithMetadata(new Dictionary<string, object?> { ["routeTemplate"] = "/cart/:id" }));
+
+client.Shutdown();
 ```
 
 `TraceLogBrewCommand(...)` and `TraceLogBrewCommandAsync(...)` capture one sanitized `stackexchange_redis.command:<COMMAND>` span around the app-owned Redis call. They keep the active `LogBrewTrace.Current` child trace available while the command runs, preserve the original result or exception, infer safe coarse result metadata for Redis values, and report SDK capture failures through optional `OnError(...)`.

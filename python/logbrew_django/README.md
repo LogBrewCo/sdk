@@ -40,6 +40,7 @@ from logbrew_sdk import HttpTransport, LogBrewClient, LogBrewLoggingHandler
 
 client = LogBrewClient.create()
 logger = logging.getLogger("checkout-api")
+logger.setLevel(logging.INFO)
 logger.addHandler(LogBrewLoggingHandler(client, metadata={"service": "checkout-api"}))
 configure_logbrew(client=client, transport=HttpTransport(), service_name="checkout-api")
 ```
@@ -128,6 +129,8 @@ LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` p
 Django views can wrap a caller-owned HTTP request seam with `requests_request_with_logbrew_span(...)` to create an outbound child span under the active Django request trace and inject a normalized W3C `traceparent` header:
 
 ```python
+from uuid import uuid4
+
 from django.http import JsonResponse
 from logbrew_sdk import requests_request_with_logbrew_span
 
@@ -137,7 +140,7 @@ def checkout_view(request, order_id):
         "POST",
         "https://payments.example.com/payments/authorize",
         client=client,
-        event_id="evt_django_outbound_payment",
+        event_id=f"evt_django_outbound_payment_{uuid4().hex}",
         request=fake_payment_request,
         route_template="/payments/authorize",
         metadata={"dependency": "payments", "operation": "authorize"},
@@ -152,6 +155,8 @@ Run `python -m logbrew_django.examples outbound-http` to see the same local flow
 Django views can also wrap app-owned dependency work with the core Python helpers. The active Django request trace becomes the parent for each dependency span:
 
 ```python
+from uuid import uuid4
+
 from django.http import JsonResponse
 from logbrew_sdk import (
     cache_operation_with_logbrew_span,
@@ -164,7 +169,7 @@ def checkout_view(request, order_id):
     inventory = database_operation_with_logbrew_span(
         "SELECT inventory",
         client=client,
-        event_id="evt_django_dependency_database",
+        event_id=f"evt_django_dependency_database_{uuid4().hex}",
         operation=select_inventory,
         system="sqlite",
         db_name="checkout",
@@ -174,7 +179,7 @@ def checkout_view(request, order_id):
     cached_count = cache_operation_with_logbrew_span(
         "GET inventory",
         client=client,
-        event_id="evt_django_dependency_cache",
+        event_id=f"evt_django_dependency_cache_{uuid4().hex}",
         operation=read_inventory_cache,
         system="memory-cache",
         cache_name="inventory-cache",
@@ -183,7 +188,7 @@ def checkout_view(request, order_id):
     queue_operation_with_logbrew_span(
         "PUBLISH checkout.completed",
         client=client,
-        event_id="evt_django_dependency_queue",
+        event_id=f"evt_django_dependency_queue_{uuid4().hex}",
         operation=publish_checkout_event,
         system="memory-queue",
         operation_kind="publish",

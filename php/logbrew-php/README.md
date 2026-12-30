@@ -159,7 +159,7 @@ $client = LogBrewClient::create(
 );
 $breadcrumbs = [
     IssueDiagnostics::breadcrumb(
-        timestamp: '2026-08-02T10:14:58.125+00:00',
+        timestamp: gmdate(DATE_ATOM),
         category: 'checkout.navigation',
         type: 'navigation',
         level: 'info',
@@ -167,7 +167,7 @@ $breadcrumbs = [
         data: ['step' => 'payment']
     ),
     IssueDiagnostics::breadcrumb(
-        timestamp: '2026-08-02T10:14:59Z',
+        timestamp: gmdate(DATE_ATOM),
         category: 'checkout.request',
         type: 'http',
         level: 'warn',
@@ -180,7 +180,7 @@ try {
 } catch (Throwable $error) {
     $client->issue(
         'evt_issue_checkout_failure',
-        '2026-08-02T10:15:00Z',
+        gmdate(DATE_ATOM),
         IssueDiagnostics::fromThrowable(
             $error,
             message: 'Checkout could not be completed.',
@@ -193,7 +193,7 @@ try {
 }
 ```
 
-Throwable capture deliberately omits the throwable message by default. It also never copies raw trace text, arguments, locals, source text, or absolute source paths; generated filenames are basename-only. Pass a deliberately safe `message` only when it adds user-facing value. `fromThrowable(..., context: $context)` can attach the same typed request context as nearby signals. Use `IssueDiagnostics::stackFrame(...)` for an explicit frame, and set `breadcrumbsTruncated: true` when the application retained only the newest 64 breadcrumbs. Run the shipped example with `php vendor/logbrew/sdk/examples/issue_diagnostics.php` or `make run-issue-diagnostics` from `vendor/logbrew/sdk/examples`.
+Throwable capture deliberately omits the throwable message by default. It also never copies raw trace text, arguments, locals, source text, or absolute source paths; generated filenames are basename-only. Pass a deliberately safe `message` only when it adds user-facing value. `fromThrowable(..., context: $context)` can attach the same typed request context as nearby signals. Use `IssueDiagnostics::stackFrame(...)` for an explicit frame, and set `breadcrumbsTruncated: true` when the application retained only the newest 64 breadcrumbs. Run the shipped example with `php vendor/logbrew/sdk/php/logbrew-php/examples/issue_diagnostics.php` or `make run-issue-diagnostics` from `vendor/logbrew/sdk/php/logbrew-php/examples`.
 
 ## Shared Telemetry Context
 
@@ -242,7 +242,7 @@ $contextScope = LogBrewTelemetry::activateContext($requestContext);
 $traceScope = LogBrewTrace::activate($trace);
 
 try {
-    $client->log('evt_checkout_started', '2026-08-03T10:00:00Z', [
+    $client->log('evt_checkout_started', gmdate(DATE_ATOM), [
         'message' => 'checkout started',
         'level' => 'info',
         'metadata' => ['routeTemplate' => '/checkout/:cart_id'],
@@ -492,7 +492,7 @@ $outgoingHeaders = $request->outgoingHeaders();
 
 The request span and the `http.server.duration` metric carry the request trace in `context`, also when you finish them after the request scope is closed. `LogBrewHttpRequestTelemetry::start(...)` continues valid incoming W3C `traceparent` values and falls back to a local root trace when propagation is missing or malformed, so bad upstream headers do not interrupt request handling. `LogBrewTrace::current()` returns the active request trace. The core client promotes it into first-class typed context on every signal, including direct client calls; `LogBrewPsrLogger` and `LogBrewMonologHandler` also retain compatibility trace metadata, and app metadata cannot spoof those correlation fields.
 
-For a copyable service example, run `php vendor/logbrew/sdk/examples/http_trace_correlation.php` or `make run-http-trace-correlation` from `vendor/logbrew/sdk/examples`.
+For a copyable service example, run `php vendor/logbrew/sdk/php/logbrew-php/examples/http_trace_correlation.php` or `make run-http-trace-correlation` from `vendor/logbrew/sdk/php/logbrew-php/examples`.
 
 ### Campaign Attribution
 
@@ -757,7 +757,7 @@ use LogBrew\LogBrewWorkerLifecycle;
 use LogBrew\TelemetryContext;
 use LogBrew\TelemetryResource;
 
-$encodedKey = $_ENV['LOGBREW_PERSISTENCE_KEY'] ?? '';
+$encodedKey = getenv('LOGBREW_PERSISTENCE_KEY') ?: '';
 $key = base64_decode($encodedKey, true);
 if (!is_string($key) || strlen($key) !== 32) {
     throw new RuntimeException('LogBrew persistence key is unavailable');
@@ -767,8 +767,9 @@ $store = EncryptedFileEventStore::open(
     '/var/lib/my-worker/logbrew/worker-0',
     $key
 );
+// Passing apiKey: null reads LOGBREW_SERVER_API_KEY via getenv().
 $client = LogBrewClient::create(
-    apiKey: $_ENV['LOGBREW_SERVER_API_KEY'],
+    apiKey: null,
     sdkName: 'logbrew-php',
     sdkVersion: '0.1.29',
     eventStore: $store,
