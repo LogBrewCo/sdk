@@ -120,7 +120,7 @@ if (logbrewServerApiKey) {
 }
 
 app.get("/health", (req, res) => {
-  req.logbrew?.client.log("evt_log_001", "2026-06-02T10:00:03Z", {
+  req.logbrew?.client.log("evt_log_001", new Date().toISOString(), {
     message: "health check reached",
     level: "info",
     logger: "express"

@@ -512,6 +512,13 @@ object RichInvestigationTests {
         LogBrewAndroid.captureScreenView(client, "screen", "2026-08-06T00:06:00Z", "Checkout", context)
 
         val body = client.previewJson()
+        val expectedSdk =
+            "\"sdk\": {\n" +
+                "    \"name\": \"logbrew-kotlin\",\n" +
+                "    \"language\": \"kotlin\",\n" +
+                "    \"version\": \"${LogBrewAndroid.sdkVersion}\"\n" +
+                "  }"
+        check(expectedSdk in body) { "expected sdk.name to be logbrew-kotlin in:\n$body" }
         check("\"framework\"" in body)
         check("\"name\": \"android\"" in body)
         check("\"application\"" in body)

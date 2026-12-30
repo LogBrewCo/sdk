@@ -133,7 +133,14 @@ import { useLogBrewBrowserInstrumentation } from "@logbrew/react/browser";
 
 const client = createLogBrewReactClient({
   clientKey: "LOGBREW_CLIENT_KEY",
-  sdkName: "checkout-web"
+  sdkName: "logbrew-react",
+  sdkVersion: "0.1.12",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-web" }
+    }
+  }
 });
 
 function BrowserTimingObserver({ webVitals }) {

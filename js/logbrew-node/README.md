@@ -171,8 +171,14 @@ import {
 } from "@logbrew/node";
 
 const client = createLogBrewNodeClient({
-  sdkName: "checkout-api",
-  sdkVersion: "1.4.0"
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.4.0" }
+    }
+  }
 });
 client.release("evt_release_checkout_api", new Date().toISOString(), {
   version: "1.4.0",
@@ -225,8 +231,14 @@ const server = createServer(withLogBrewHttpHandler((req, res, logbrew) => {
   res.statusCode = 202;
   res.end("accepted");
 }, {
-  sdkName: "checkout-api",
-  sdkVersion: "1.4.0",
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.4.0" }
+    }
+  },
   transport: requestTransport
 }));
 
@@ -238,8 +250,14 @@ Request spans and error titles are named by a route template, not by the raw pat
 ```js
 const handler = withLogBrewHttpHandler(app, {
   routeTemplateFactory: (req) => (req.url?.startsWith("/checkout/") ? "/checkout/:cartId" : ""),
-  sdkName: "checkout-api",
-  sdkVersion: "1.4.0"
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.4.0" }
+    }
+  }
 });
 ```
 
@@ -286,8 +304,14 @@ import {
 } from "@logbrew/node";
 
 const client = createLogBrewNodeClient({
-  sdkName: "checkout-api",
-  sdkVersion: "1.4.0"
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.4.0" }
+    }
+  }
 });
 installLogBrewProcessErrorCapture({ client });
 ```
@@ -327,8 +351,14 @@ import {
 } from "@logbrew/node";
 
 const client = createLogBrewNodeClient({
-  sdkName: "checkout-api",
-  sdkVersion: "1.4.0"
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.4.0" }
+    }
+  }
 });
 const pinoCapture = installLogBrewPinoInstrumentation({
   client,
@@ -638,7 +668,14 @@ Use `instrumentLogBrewPgClient()` when your app already uses `pg` and wants quer
 import { createLogBrewNodeClient, instrumentLogBrewPgClient } from "@logbrew/node";
 import pg from "pg";
 
-const client = createLogBrewNodeClient({ sdkName: "checkout-api", sdkVersion: "1.4.0" });
+const client = createLogBrewNodeClient({
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40",
+  context: {
+    schemaVersion: 1,
+    resource: { service: { name: "checkout-api", version: "1.4.0" } }
+  }
+});
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 
 const pgInstrumentation = instrumentLogBrewPgClient(pool, {
@@ -665,7 +702,14 @@ Use `instrumentLogBrewMongoCollection()` when your app already uses the MongoDB 
 ```js
 import { createLogBrewNodeClient, instrumentLogBrewMongoCollection } from "@logbrew/node";
 
-const client = createLogBrewNodeClient({ sdkName: "checkout-api", sdkVersion: "1.4.0" });
+const client = createLogBrewNodeClient({
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40",
+  context: {
+    schemaVersion: 1,
+    resource: { service: { name: "checkout-api", version: "1.4.0" } }
+  }
+});
 const orders = mongo.db("checkout").collection("orders");
 
 const mongoInstrumentation = instrumentLogBrewMongoCollection(orders, {
@@ -690,7 +734,14 @@ Use `instrumentLogBrewMongooseModel()` when your app already uses Mongoose and w
 import { createLogBrewNodeClient, instrumentLogBrewMongooseModel } from "@logbrew/node";
 import mongoose from "mongoose";
 
-const client = createLogBrewNodeClient({ sdkName: "checkout-api", sdkVersion: "1.4.0" });
+const client = createLogBrewNodeClient({
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40",
+  context: {
+    schemaVersion: 1,
+    resource: { service: { name: "checkout-api", version: "1.4.0" } }
+  }
+});
 const profileSchema = new mongoose.Schema({ email: String, name: String }, { collection: "profiles" });
 const Profile = mongoose.model("Profile", profileSchema);
 
@@ -717,7 +768,14 @@ Use `instrumentLogBrewRedisClient()` when your app already uses `redis` or `iore
 import { createLogBrewNodeClient, instrumentLogBrewRedisClient } from "@logbrew/node";
 import { createClient } from "redis";
 
-const client = createLogBrewNodeClient({ sdkName: "checkout-api", sdkVersion: "1.4.0" });
+const client = createLogBrewNodeClient({
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40",
+  context: {
+    schemaVersion: 1,
+    resource: { service: { name: "checkout-api", version: "1.4.0" } }
+  }
+});
 const redis = createClient({ url: process.env.REDIS_URL });
 
 const redisInstrumentation = instrumentLogBrewRedisClient(redis, {

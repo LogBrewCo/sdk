@@ -35,44 +35,46 @@ use logbrew::{
     ActionEvent, EnvironmentEvent, IssueEvent, LogBrewClient, LogEvent, RecordingTransport,
     ReleaseEvent, SpanEvent,
 };
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut client = LogBrewClient::builder("logbrew-rust", "0.1.0")
+    let mut client = LogBrewClient::builder("logbrew-rust", "0.2.9")
         .api_key("LOGBREW_API_KEY")
         .build()?;
+    let now = || OffsetDateTime::now_utc().format(&Rfc3339);
 
     client.release(
         "evt_release_001",
-        "2026-06-02T10:00:00Z",
+        now()?,
         ReleaseEvent::new("1.2.3")
             .with_commit("abc123def456")
             .with_notes("Public release marker"),
     )?;
     client.environment(
         "evt_environment_001",
-        "2026-06-02T10:00:01Z",
+        now()?,
         EnvironmentEvent::new("production").with_region("global"),
     )?;
     client.issue(
         "evt_issue_001",
-        "2026-06-02T10:00:02Z",
+        now()?,
         IssueEvent::new("Checkout timeout", "error")
             .with_message("Request timed out after retry budget"),
     )?;
     client.log(
         "evt_log_001",
-        "2026-06-02T10:00:03Z",
+        now()?,
         LogEvent::new("worker started", "info").with_logger("job-runner"),
     )?;
     client.span(
         "evt_span_001",
-        "2026-06-02T10:00:04Z",
+        now()?,
         SpanEvent::new("GET /health", "trace_001", "span_001", "ok").with_duration_ms(12.5),
     )?;
 
     client.action(
         "evt_action_001",
-        "2026-06-02T10:00:05Z",
+        now()?,
         ActionEvent::new("deploy", "success"),
     )?;
 
@@ -124,6 +126,7 @@ use logbrew::{
     TelemetryNamedVersion, TelemetryResource, TelemetrySessionContext,
     TelemetrySubjectContext, TelemetryTraceContext, with_telemetry_context,
 };
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 let service = TelemetryContext::new().with_resource(
     TelemetryResource::new()
@@ -139,7 +142,7 @@ let service = TelemetryContext::new().with_resource(
                 .with_version("1.2.3"),
         ),
 );
-let mut client = LogBrewClient::builder("checkout-api", "1.2.3")
+let mut client = LogBrewClient::builder("logbrew-rust", "0.2.9")
     .api_key("LOGBREW_API_KEY")
     .context(service)
     .build()?;
@@ -155,10 +158,11 @@ let request = TelemetryContext::new()
     .with_subject(TelemetrySubjectContext::user("opaque-subject-id"))
     .with_tag("customer.tier", "pro");
 
+let timestamp = OffsetDateTime::now_utc().format(&Rfc3339)?;
 with_telemetry_context(request, || {
     client.log(
         "evt_checkout_log",
-        "2026-06-02T10:00:00Z",
+        &timestamp,
         LogEvent::new("checkout failed", "error"),
     )
 })??;
@@ -182,11 +186,17 @@ Use `IssueEvent::from_error_with_mechanism` when an application catches a concre
 ```rust
 use logbrew::{
     IssueBreadcrumb, IssueBreadcrumbBuffer, IssueEvent, LogBrewClient, Metadata,
-    MetadataValue,
+    MetadataValue, TelemetryContext, TelemetryNamedVersion, TelemetryResource,
 };
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
-let mut client = LogBrewClient::builder("checkout-service", "1.2.3")
+let mut client = LogBrewClient::builder("logbrew-rust", "0.2.9")
     .api_key("LOGBREW_API_KEY")
+    .context(TelemetryContext::new().with_resource(
+        TelemetryResource::new().with_service(
+            TelemetryNamedVersion::new("checkout-service").with_version("1.2.3"),
+        ),
+    ))
     .build()?;
 let mut breadcrumbs = IssueBreadcrumbBuffer::new();
 let mut data = Metadata::new();
@@ -195,7 +205,7 @@ data.insert(
     MetadataValue::String("/checkout/{cart_id}".to_string()),
 );
 breadcrumbs.push(
-    IssueBreadcrumb::new("2026-06-02T10:00:01Z", "http.request")
+    IssueBreadcrumb::new(OffsetDateTime::now_utc().format(&Rfc3339)?, "http.request")
         .with_type("http")
         .with_level("error")
         .with_data(data),
@@ -210,7 +220,7 @@ let issue = breadcrumbs.apply_to(
                 .with_in_app(true),
         ),
 );
-client.issue("evt_issue_checkout", "2026-06-02T10:00:02Z", issue)?;
+client.issue("evt_issue_checkout", OffsetDateTime::now_utc().format(&Rfc3339)?, issue)?;
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
@@ -238,8 +248,13 @@ cargo run --example issue_diagnostics
 Every client uses one bounded FIFO queue. The defaults retain at most 1,000 events or 4 MiB of compact event JSON and send at most 100 events or 256 KiB of exact request-body bytes per batch. Configure smaller limits when building the client:
 
 ```rust
-let mut client = LogBrewClient::builder("checkout-service", "1.2.3")
+let mut client = LogBrewClient::builder("logbrew-rust", "0.2.9")
     .api_key("LOGBREW_API_KEY")
+    .context(TelemetryContext::new().with_resource(
+        TelemetryResource::new().with_service(
+            TelemetryNamedVersion::new("checkout-service").with_version("1.2.3"),
+        ),
+    ))
     .max_queue_events(500)
     .max_queue_bytes(2 * 1024 * 1024)
     .max_batch_events(50)
@@ -258,10 +273,19 @@ Custom `Transport` implementations should return `TransportResponse::new(status_
 Enable the optional `persistence` feature to back the bounded delivery queue with owner-only files on disk (`0700` directory and `0600` file permissions on Unix). Buffered events survive client drops, crashes, network outages, and process restarts, then flush in FIFO order when transport recovers.
 
 ```rust
-use logbrew::{DiskQueueConfig, LogBrewClient, LogEvent};
+use logbrew::{
+    DiskQueueConfig, LogBrewClient, LogEvent, TelemetryContext, TelemetryNamedVersion,
+    TelemetryResource,
+};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
-let mut client = LogBrewClient::builder("checkout-service", "1.2.3")
+let mut client = LogBrewClient::builder("logbrew-rust", "0.2.9")
     .api_key("LOGBREW_API_KEY")
+    .context(TelemetryContext::new().with_resource(
+        TelemetryResource::new().with_service(
+            TelemetryNamedVersion::new("checkout-service").with_version("1.2.3"),
+        ),
+    ))
     .disk_queue(
         DiskQueueConfig::new("/var/lib/checkout/logbrew-queue")
             .with_max_events(500)
@@ -270,7 +294,7 @@ let mut client = LogBrewClient::builder("checkout-service", "1.2.3")
     .build()?;
 client.log(
     "evt_log_001",
-    "2026-06-02T10:00:00Z",
+    OffsetDateTime::now_utc().format(&Rfc3339)?,
     LogEvent::new("worker started", "info"),
 )?;
 # Ok::<(), logbrew::SdkError>(())
@@ -285,12 +309,21 @@ One client owns each queue directory at a time, and a second live owner fails wi
 Automatic delivery is explicit and client-owned. Pass an owned transport at construction; the default manual `build`, `flush`, and `shutdown` APIs remain unchanged and start no worker.
 
 ```rust
-use logbrew::{AutomaticDeliveryConfig, HttpTransport, HttpTransportConfig, LogBrewClient};
+use logbrew::{
+    AutomaticDeliveryConfig, HttpTransport, HttpTransportConfig, LogBrewClient,
+    TelemetryContext, TelemetryNamedVersion, TelemetryResource,
+};
 use std::time::Duration;
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 let transport = HttpTransport::new(HttpTransportConfig::default())?;
-let mut client = LogBrewClient::builder("checkout-service", "1.2.3")
+let mut client = LogBrewClient::builder("logbrew-rust", "0.2.9")
     .api_key("LOGBREW_API_KEY")
+    .context(TelemetryContext::new().with_resource(
+        TelemetryResource::new().with_service(
+            TelemetryNamedVersion::new("checkout-service").with_version("1.2.3"),
+        ),
+    ))
     .build_with_owned_transport(
         transport,
         AutomaticDeliveryConfig {
@@ -303,7 +336,7 @@ let mut client = LogBrewClient::builder("checkout-service", "1.2.3")
 // Capture uses the same bounded queue as manual delivery. The worker starts lazily.
 client.log(
     "evt_worker_started",
-    "2026-06-02T10:00:00Z",
+    OffsetDateTime::now_utc().format(&Rfc3339)?,
     logbrew::LogEvent::new("worker started", "info"),
 )?;
 
@@ -325,12 +358,19 @@ For a Rust service, emit release and environment identity once per deployment. W
 
 ```rust
 use logbrew::{
-    LogBrewClient, LogEvent, MetricEvent, TelemetryContext, TelemetrySessionContext,
-    TelemetryTraceContext, with_telemetry_context,
+    LogBrewClient, LogEvent, MetricEvent, TelemetryContext, TelemetryNamedVersion,
+    TelemetryResource, TelemetrySessionContext, TelemetryTraceContext,
+    with_telemetry_context,
 };
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
-let mut client = LogBrewClient::builder("checkout-service", "1.2.3")
+let mut client = LogBrewClient::builder("logbrew-rust", "0.2.9")
     .api_key("LOGBREW_API_KEY")
+    .context(TelemetryContext::new().with_resource(
+        TelemetryResource::new().with_service(
+            TelemetryNamedVersion::new("checkout-service").with_version("1.2.3"),
+        ),
+    ))
     .build()?;
 let request = TelemetryContext::new()
     .with_trace(
@@ -341,15 +381,16 @@ let request = TelemetryContext::new()
     )
     .with_session(TelemetrySessionContext::new("opaque-session-id"));
 
+let timestamp = OffsetDateTime::now_utc().format(&Rfc3339)?;
 with_telemetry_context(request, || -> Result<(), logbrew::SdkError> {
     client.log(
         "evt_log_checkout_started",
-        "2026-06-02T10:00:02Z",
+        &timestamp,
         LogEvent::new("checkout request started", "info").with_logger("checkout"),
     )?;
     client.metric(
         "evt_metric_http_server_duration",
-        "2026-06-02T10:00:05Z",
+        &timestamp,
         MetricEvent::new("http.server.duration", "histogram", 183.4, "ms", "delta"),
     )?;
     Ok(())
@@ -369,6 +410,7 @@ use logbrew::{
     HttpRequestTelemetry, LogBrewClient, TelemetryContext, TelemetryNamedVersion,
     TelemetryResource,
 };
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let incoming = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
@@ -391,12 +433,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ))
     .build()?;
 
-    let mut client = LogBrewClient::builder("checkout-service", "1.2.3")
+    let mut client = LogBrewClient::builder("logbrew-rust", "0.2.9")
         .api_key("LOGBREW_API_KEY")
         .build()?;
-    client.span("evt_http_server_span", "2026-06-02T10:00:00Z", request.span)?;
+    let timestamp = OffsetDateTime::now_utc().format(&Rfc3339)?;
+    client.span("evt_http_server_span", &timestamp, request.span)?;
     if let Some(metric) = request.metric {
-        client.metric("evt_http_server_duration", "2026-06-02T10:00:00Z", metric)?;
+        client.metric("evt_http_server_duration", &timestamp, metric)?;
     }
 
     println!("{}", client.preview_json()?);
@@ -418,7 +461,11 @@ LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` p
 Use `HttpClientSpan` when your Rust app owns the HTTP client call and wants one correlated outbound span plus one W3C propagation header. The dependency-free helper does not patch `reqwest`, `ureq`, Hyper, or global clients; your code sets the returned `traceparent` header on the request it already owns. If your app already uses `ureq` or `reqwest`, opt into the matching feature for a typed helper that still keeps the client app-owned.
 
 ```rust
-use logbrew::{HttpClientSpan, LogBrewClient, Metadata, MetadataValue, Traceparent};
+use logbrew::{
+    HttpClientSpan, LogBrewClient, Metadata, MetadataValue, TelemetryContext,
+    TelemetryNamedVersion, TelemetryResource, Traceparent,
+};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let parent = Traceparent::parse(
@@ -440,10 +487,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Set only this W3C header on your app-owned request.
     eprintln!("traceparent: {}", outbound.outgoing_traceparent);
 
-    let mut client = LogBrewClient::builder("checkout-service", "1.2.3")
+    let mut client = LogBrewClient::builder("logbrew-rust", "0.2.9")
         .api_key("LOGBREW_API_KEY")
+        .context(TelemetryContext::new().with_resource(
+            TelemetryResource::new().with_service(
+                TelemetryNamedVersion::new("checkout-service").with_version("1.2.3"),
+            ),
+        ))
         .build()?;
-    client.span("evt_http_client_span", "2026-06-02T10:00:00Z", outbound.span)?;
+    let timestamp = OffsetDateTime::now_utc().format(&Rfc3339)?;
+    client.span("evt_http_client_span", &timestamp, outbound.span)?;
     println!("{}", client.preview_json()?);
     Ok(())
 }
@@ -464,7 +517,7 @@ let response = HttpClientSpan::new("/api/payments/:payment_id", "GET", "11111111
     .capture_ureq_call(
         &mut client,
         "evt_ureq_payment_lookup",
-        "2026-06-02T10:00:01Z",
+        OffsetDateTime::now_utc().format(&Rfc3339)?,
         &parent,
         |traceparent| {
             agent
@@ -488,7 +541,7 @@ let response = HttpClientSpan::new("/api/payments/:payment_id", "GET", "22222222
     .capture_reqwest_send(
         &mut client,
         "evt_reqwest_payment_lookup",
-        "2026-06-02T10:00:02Z",
+        OffsetDateTime::now_utc().format(&Rfc3339)?,
         &parent,
         reqwest_client.get("https://payments.example.invalid/api/payments/123"),
     )
@@ -516,7 +569,7 @@ let response = HttpClientSpan::new("/api/payments/:payment_id", "POST", "3333333
     .capture_http_request_send(
         &mut client,
         "evt_hyper_payment_lookup",
-        "2026-06-02T10:00:03Z",
+        OffsetDateTime::now_utc().format(&Rfc3339)?,
         &parent,
         hyper::Request::builder()
             .method("POST")
@@ -551,6 +604,7 @@ use logbrew::{
     TowerRequestIds, TowerRequestTelemetryLayer,
 };
 use std::sync::{Arc, Mutex};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 fn logbrew_layer(
     client: Arc<Mutex<LogBrewClient>>,
@@ -569,7 +623,11 @@ fn logbrew_layer(
                 .unwrap_or_else(|| request.uri().path().to_string())
         },
         || TowerRequestIds::new("11111111111111111111111111111111", "b7ad6b7169203331"),
-        || "2026-06-02T10:00:00Z".to_string(),
+        || {
+            OffsetDateTime::now_utc()
+                .format(&Rfc3339)
+                .expect("UTC timestamp formats as RFC 3339")
+        },
     )
     .with_context(TelemetryContext::new().with_resource(
         TelemetryResource::new()
@@ -593,14 +651,21 @@ For outbound Tower client services, the same `tower` feature also exposes `Tower
 ```rust
 use axum::{body::Body, http::Request};
 use logbrew::{
-    LogBrewClient, TowerHttpClientSpanLayer, TowerRequestIds,
+    LogBrewClient, TelemetryContext, TelemetryNamedVersion, TelemetryResource,
+    TowerHttpClientSpanLayer, TowerRequestIds,
 };
 use std::sync::{Arc, Mutex};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use tower::Layer;
 
 let client = Arc::new(Mutex::new(
-    LogBrewClient::builder("checkout-service", "1.2.3")
+    LogBrewClient::builder("logbrew-rust", "0.2.9")
         .api_key("LOGBREW_API_KEY")
+        .context(TelemetryContext::new().with_resource(
+            TelemetryResource::new().with_service(
+                TelemetryNamedVersion::new("checkout-service").with_version("1.2.3"),
+            ),
+        ))
         .build()?,
 ));
 let layer = TowerHttpClientSpanLayer::new(
@@ -610,7 +675,11 @@ let layer = TowerHttpClientSpanLayer::new(
         TowerRequestIds::new("4bf92f3577b34da6a3ce929d0e0e4736", "2222222222222222")
             .with_parent_span_id("00f067aa0ba902b7")
     },
-    || "2026-06-02T10:00:11Z".to_string(),
+    || {
+        OffsetDateTime::now_utc()
+            .format(&Rfc3339)
+            .expect("UTC timestamp formats as RFC 3339")
+    },
 );
 let service = layer.layer(app_owned_tower_service);
 ```
@@ -642,6 +711,7 @@ use logbrew::{
     TelemetryResource,
 };
 use std::{sync::{Arc, Mutex}, time::Instant};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 #[derive(Clone)]
 struct AppState {
@@ -693,9 +763,12 @@ async fn logbrew_request_telemetry(
         if let Ok(mut client) = app_state.client.lock() {
             let span_event_id = format!("evt_actix_request_span_{}", events.span_id);
             let metric_event_id = format!("evt_actix_request_duration_{}", events.span_id);
-            let _ = client.span(span_event_id, "2026-06-02T10:00:00Z", events.span);
+            let timestamp = OffsetDateTime::now_utc()
+                .format(&Rfc3339)
+                .expect("UTC timestamp formats as RFC 3339");
+            let _ = client.span(span_event_id, &timestamp, events.span);
             if let Some(metric) = events.metric {
-                let _ = client.metric(metric_event_id, "2026-06-02T10:00:00Z", metric);
+                let _ = client.metric(metric_event_id, &timestamp, metric);
             }
         }
     }
@@ -729,6 +802,7 @@ use logbrew::{
 };
 use rocket::{Data, Request, Response, fairing::AdHoc, http::Header};
 use std::{sync::{Arc, Mutex}, time::Instant};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 #[derive(Clone)]
 struct AppState {
@@ -782,15 +856,18 @@ fn logbrew_request_telemetry() -> AdHoc {
                     events.outgoing_traceparent.clone(),
                 ));
                 if let Ok(mut client) = state.client.lock() {
+                    let timestamp = OffsetDateTime::now_utc()
+                        .format(&Rfc3339)
+                        .expect("UTC timestamp formats as RFC 3339");
                     let _ = client.span(
                         "evt_rocket_request_span",
-                        "2026-06-02T10:00:00Z",
+                        &timestamp,
                         events.span,
                     );
                     if let Some(metric) = events.metric {
                         let _ = client.metric(
                             "evt_rocket_request_duration",
-                            "2026-06-02T10:00:00Z",
+                            &timestamp,
                             metric,
                         );
                     }
@@ -818,11 +895,12 @@ use logbrew::{
     TelemetryNamedVersion, TelemetryResource,
 };
 use std::sync::{Arc, Mutex};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use tracing_subscriber::prelude::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = Arc::new(Mutex::new(
-        LogBrewClient::builder("checkout-service", "1.2.3")
+        LogBrewClient::builder("logbrew-rust", "0.2.9")
             .api_key("LOGBREW_API_KEY")
             .context(TelemetryContext::new().with_resource(
                 TelemetryResource::new()
@@ -837,7 +915,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .build()?,
     ));
     let layer = LogBrewTracingLayer::new(client.clone(), || {
-        "2026-06-02T10:00:02Z".to_string()
+        OffsetDateTime::now_utc()
+            .format(&Rfc3339)
+            .expect("UTC timestamp formats as RFC 3339")
     })
     .with_span_events()
     .with_error_issues()
@@ -909,16 +989,19 @@ use opentelemetry::{
 };
 use opentelemetry_sdk::trace::{SdkTracerProvider, SimpleSpanProcessor};
 use std::sync::{Arc, Mutex};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = Arc::new(Mutex::new(
-        LogBrewClient::builder("checkout-service", "1.2.3")
+        LogBrewClient::builder("logbrew-rust", "0.2.9")
             .api_key("LOGBREW_API_KEY")
             .build()?,
     ));
     let exporter = LogBrewOpenTelemetrySpanExporter::new(
         Arc::clone(&client),
-        LogBrewOpenTelemetrySpanExporterConfig::new("2026-06-02T10:00:30Z")
+        LogBrewOpenTelemetrySpanExporterConfig::new(
+            OffsetDateTime::now_utc().format(&Rfc3339)?,
+        )
             .with_event_id_prefix("evt_rust_otel")
             .with_service_name("checkout-service")
             .with_service_version("1.2.3")
@@ -1003,14 +1086,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 Use `DependencyOperationSpan` for explicit app-owned DB, cache, and queue work that should be correlated with an existing request or OpenTelemetry span. It builds normal LogBrew `SpanEvent`s, so transport retry, flush, and shutdown behavior stays the same.
 
 ```rust
-use logbrew::{DependencyOperationSpan, LogBrewClient, Traceparent};
+use logbrew::{
+    DependencyOperationSpan, LogBrewClient, TelemetryContext, TelemetryNamedVersion,
+    TelemetryResource, Traceparent,
+};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let trace = Traceparent::parse(
         "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
     )?;
-    let mut client = LogBrewClient::builder("checkout-service", "1.2.3")
+    let mut client = LogBrewClient::builder("logbrew-rust", "0.2.9")
         .api_key("LOGBREW_API_KEY")
+        .context(TelemetryContext::new().with_resource(
+            TelemetryResource::new().with_service(
+                TelemetryNamedVersion::new("checkout-service").with_version("1.2.3"),
+            ),
+        ))
         .build()?;
 
     let span = DependencyOperationSpan::database("checkout lookup", "abcdef1234567890")
@@ -1020,7 +1112,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_duration_ms(8.25)
         .from_traceparent_context(&trace)?;
 
-    client.span("evt_db_span", "2026-06-02T10:00:20Z", span)?;
+    client.span("evt_db_span", OffsetDateTime::now_utc().format(&Rfc3339)?, span)?;
     println!("{}", client.preview_json()?);
     Ok(())
 }
@@ -1038,15 +1130,16 @@ Metrics are not captured automatically. Put stable service/deployment identity o
 
 ```rust
 use logbrew::{LogBrewClient, MetricEvent};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut client = LogBrewClient::builder("logbrew-rust", "0.1.0")
+    let mut client = LogBrewClient::builder("logbrew-rust", "0.2.9")
         .api_key("LOGBREW_API_KEY")
         .build()?;
 
     client.metric(
         "evt_metric_001",
-        "2026-06-02T10:00:06Z",
+        OffsetDateTime::now_utc().format(&Rfc3339)?,
         MetricEvent::new("checkout.request.duration", "histogram", 42.5, "ms", "delta")
             .with_description("Duration of one completed checkout request."),
     )?;
@@ -1067,9 +1160,10 @@ use logbrew::{
     LogBrewClient, ProductTimeline, TelemetryContext, TelemetrySessionContext,
     TelemetryTraceContext,
 };
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut client = LogBrewClient::builder("logbrew-rust", "0.1.0")
+    let mut client = LogBrewClient::builder("logbrew-rust", "0.2.9")
         .api_key("LOGBREW_API_KEY")
         .build()?;
     let timeline_context = TelemetryContext::new()
@@ -1080,7 +1174,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     client.action(
         "evt_checkout_submit",
-        "2026-06-02T10:00:07Z",
+        OffsetDateTime::now_utc().format(&Rfc3339)?,
         ProductTimeline::product_action("checkout.submit")
             .with_route_template("/checkout/:cart_id")
             .with_context(timeline_context.clone())
@@ -1092,7 +1186,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     client.action(
         "evt_checkout_api",
-        "2026-06-02T10:00:08Z",
+        OffsetDateTime::now_utc().format(&Rfc3339)?,
         ProductTimeline::network_milestone("/api/checkout/:cart_id")
             .with_method("POST")
             .with_status_code(503)
@@ -1121,15 +1215,16 @@ use logbrew::{
     HttpTransport, HttpTransportConfig, LogBrewClient, ReleaseEvent, DEFAULT_HTTP_ENDPOINT,
 };
 use std::time::Duration;
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut client = LogBrewClient::builder("logbrew-rust", "0.1.0")
+    let mut client = LogBrewClient::builder("logbrew-rust", "0.2.9")
         .api_key("LOGBREW_API_KEY")
         .build()?;
 
     client.release(
         "evt_release_001",
-        "2026-06-02T10:00:00Z",
+        OffsetDateTime::now_utc().format(&Rfc3339)?,
         ReleaseEvent::new("1.2.3"),
     )?;
 

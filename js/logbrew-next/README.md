@@ -232,7 +232,7 @@ export const runtime = "nodejs";
 
 export const POST = withLogBrewRouteHandler(
   async (_request, _context, { client }) => {
-    client.log("evt_log_001", "2026-06-02T10:00:03Z", {
+    client.log("evt_log_001", new Date().toISOString(), {
       message: "worker started",
       level: "info",
       logger: "job-runner"
@@ -328,8 +328,14 @@ import {
 
 const client = createLogBrewNextBrowserClient({
   clientKey: "LOGBREW_CLIENT_KEY",
-  sdkName: "my-next-app",
-  sdkVersion: "0.1.32"
+  sdkName: "logbrew-next-client",
+  sdkVersion: "0.1.32",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "my-next-app" }
+    }
+  }
 });
 
 const routePatterns = [
@@ -461,8 +467,14 @@ import { createLogBrewNextClient } from "@logbrew/next";
 
 const client = createLogBrewNextClient({
   serverApiKey: "LOGBREW_SERVER_API_KEY",
-  sdkName: "my-next-app",
-  sdkVersion: "0.1.32"
+  sdkName: "logbrew-next",
+  sdkVersion: "0.1.32",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "my-next-app" }
+    }
+  }
 });
 ```
 

@@ -136,7 +136,7 @@ import type { Request } from "express";
 export class AppController {
   @Get("/health")
   health(@Req() request: Request) {
-    request.logbrew?.client.log("evt_log_001", "2026-06-02T10:00:03Z", {
+    request.logbrew?.client.log("evt_log_001", new Date().toISOString(), {
       message: "health check reached",
       level: "info",
       logger: "nestjs"
@@ -187,7 +187,7 @@ export class CheckoutController {
       parentSpanId: trace.parentSpanId,
       sampled: trace.sampled
     } : undefined;
-    request.logbrew?.client.log("evt_checkout_started", "2026-06-02T10:00:03Z", {
+    request.logbrew?.client.log("evt_checkout_started", new Date().toISOString(), {
       message: "checkout started",
       level: "info",
       logger: "nestjs",
@@ -261,7 +261,7 @@ const transport = createNodeFetchTransport();
 const client = createLogBrewNestClient({
   serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
   sdkName: "logbrew-nestjs",
-  sdkVersion: "0.1.4"
+  sdkVersion: "0.1.20"
 });
 
 const logger = createLogBrewNestLogger({

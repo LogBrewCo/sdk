@@ -142,8 +142,8 @@ import { LogBrewClient, RecordingTransport } from "@logbrew/sdk";
 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-api",
-  sdkVersion: "1.0.0",
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
   context: {
     schemaVersion: 1,
     resource: {
@@ -185,6 +185,8 @@ adapter installs a compatible core dependency; do not reconstruct framework
 middleware from the core example.
 
 ```python
+from datetime import datetime, timezone
+
 from logbrew_sdk import LogBrewClient, RecordingTransport
 
 client = LogBrewClient.create(
@@ -200,7 +202,7 @@ client = LogBrewClient.create(
         },
     },
 )
-client.log("evt_log_001", "2026-06-02T10:00:03Z", {
+client.log("evt_log_001", datetime.now(timezone.utc).isoformat(), {
     "message": "worker started",
     "level": "info",
     "logger": "job-runner",
@@ -258,9 +260,20 @@ require __DIR__ . '/vendor/autoload.php';
 
 use LogBrew\LogBrewClient;
 use LogBrew\RecordingTransport;
+use LogBrew\TelemetryContext;
 
-$client = LogBrewClient::create('LOGBREW_API_KEY', 'checkout-worker', '1.0.0');
-$client->log('evt_log_001', '2026-06-02T10:00:03Z', [
+$client = LogBrewClient::create(
+    'LOGBREW_API_KEY',
+    'logbrew-php',
+    '0.1.29',
+    context: TelemetryContext::fromArray([
+        'schemaVersion' => 1,
+        'resource' => [
+            'service' => ['name' => 'checkout-worker'],
+        ],
+    ])
+);
+$client->log('evt_log_001', gmdate(DATE_ATOM), [
     'message' => 'worker started',
     'level' => 'info',
     'logger' => 'job-runner',

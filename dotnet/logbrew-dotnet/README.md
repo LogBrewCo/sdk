@@ -33,20 +33,29 @@ dotnet add package LogBrew.Hangfire
 ## Usage
 
 ```csharp
+using System;
 using LogBrew;
+
+var serviceContext = TelemetryContext.Create()
+    .WithResource(
+        TelemetryResource.Create()
+            .WithService("my-dotnet-app", "1.0.0")
+            .Build())
+    .Build();
 
 var client = LogBrewClient.Create(
     apiKey: "LOGBREW_API_KEY",
-    sdkName: "my-dotnet-app",
-    sdkVersion: "1.0.0");
+    sdkName: "logbrew-dotnet",
+    sdkVersion: "0.1.17",
+    clientOptions: new LogBrewClientOptions { Context = serviceContext });
 
 client.Release(
     "evt_release_001",
-    "2026-06-02T10:00:00Z",
+    DateTimeOffset.UtcNow.ToString("O"),
     ReleaseAttributes.Create("1.2.3").WithCommit("abc123def456"));
 client.Action(
     "evt_action_001",
-    "2026-06-02T10:00:05Z",
+    DateTimeOffset.UtcNow.ToString("O"),
     ActionAttributes.Create("deploy", "success"));
 
 Console.WriteLine(client.PreviewJson());
@@ -98,8 +107,8 @@ var serviceContext = TelemetryContext.Create()
 
 var client = LogBrewClient.Create(
     "LOGBREW_API_KEY",
-    "checkout-dotnet-service",
-    "1.0.0",
+    "logbrew-dotnet",
+    "0.1.17",
     new LogBrewClientOptions { Context = serviceContext });
 
 var requestContext = TelemetryContext.Create()
@@ -202,8 +211,14 @@ using var transport = new HttpTransport(new HttpTransportOptions
 });
 var client = LogBrewClient.CreateAutomatic(
     "LOGBREW_API_KEY",
-    "my-dotnet-app",
-    "1.0.0",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("my-dotnet-app", "1.0.0").Build())
+            .Build()
+    },
     transport,
     new AutomaticDeliveryOptions
     {
@@ -214,7 +229,7 @@ var client = LogBrewClient.CreateAutomatic(
 
 client.Log(
     "evt_log_automatic_001",
-    "2026-06-02T10:00:02Z",
+    DateTimeOffset.UtcNow.ToString("O"),
     LogAttributes.Create("automatic delivery is ready", "info"));
 
 DeliveryHealthSnapshot health = client.DeliveryHealth();
@@ -244,8 +259,14 @@ using var storage = new DurableDeliveryOptions("/app-owned/telemetry", key);
 using var transport = new HttpTransport();
 var client = LogBrewClient.CreateAutomaticDurable(
     "LOGBREW_API_KEY",
-    "my-dotnet-app",
-    "1.0.0",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("my-dotnet-app", "1.0.0").Build())
+            .Build()
+    },
     transport,
     storage,
     new AutomaticDeliveryOptions());
@@ -268,10 +289,19 @@ using System;
 using System.Collections.Generic;
 using LogBrew;
 
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "my-dotnet-app", "1.0.0");
+var client = LogBrewClient.Create(
+    "LOGBREW_API_KEY",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("my-dotnet-app", "1.0.0").Build())
+            .Build()
+    });
 client.Metric(
     "evt_metric_001",
-    "2026-06-02T10:00:06Z",
+    DateTimeOffset.UtcNow.ToString("O"),
     MetricAttributes.Create("queue.depth", "gauge", 42, "{items}", "instant")
         .WithDescription("Number of items waiting in the checkout queue.")
         .WithContext(
@@ -287,9 +317,19 @@ Use a `counter` for an amount that accumulates, such as completed jobs or failur
 Use `ProductTimeline` when your .NET service already knows important product steps or API milestones. The helpers create normal `action` events with primitive metadata that AI assistants can analyze across sessions without visual replay, HTTP client patching, request/response payload capture, or header capture.
 
 ```csharp
+using System;
 using LogBrew;
 
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "my-dotnet-app", "1.0.0");
+var client = LogBrewClient.Create(
+    "LOGBREW_API_KEY",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("my-dotnet-app", "1.0.0").Build())
+            .Build()
+    });
 var timelineContext = TelemetryContext.Create()
     .WithSession("session_123")
     .WithSubject("subject_opaque_42", "user")
@@ -301,7 +341,7 @@ var timelineTrace = LogBrewTraceContext.FromTraceparent(
 
 client.Action(
     "evt_action_checkout_submit",
-    "2026-06-02T10:00:05Z",
+    DateTimeOffset.UtcNow.ToString("O"),
     ProductTimeline.ProductAction("checkout.submit")
         .WithRouteTemplate("/checkout/:step")
         .WithContext(timelineContext)
@@ -314,7 +354,7 @@ client.Action(
 
 client.Action(
     "evt_network_payment",
-    "2026-06-02T10:00:06Z",
+    DateTimeOffset.UtcNow.ToString("O"),
     ProductTimeline.NetworkMilestone("https://api.example.com/v1/payments/:id?debug=sample")
         .WithMethod("POST")
         .WithStatusCode(202)
@@ -331,6 +371,7 @@ client.Action(
 For first useful .NET service telemetry, combine release, environment, logs, product actions, network milestones, metrics, and a W3C-linked span in one small app-owned flow:
 
 ```csharp
+using System;
 using System.Collections.Generic;
 using LogBrew;
 
@@ -346,12 +387,12 @@ var serviceContext = TelemetryContext.Create()
     .Build();
 var client = LogBrewClient.Create(
     "LOGBREW_API_KEY",
-    "checkout-dotnet-service",
-    "1.0.0",
+    "logbrew-dotnet",
+    "0.1.17",
     new LogBrewClientOptions { Context = serviceContext });
 
-client.Release("evt_release_checkout", "2026-06-02T10:00:00Z", ReleaseAttributes.Create("checkout-api@1.4.2"));
-client.Environment("evt_environment_checkout", "2026-06-02T10:00:01Z", EnvironmentAttributes.Create("production"));
+client.Release("evt_release_checkout", DateTimeOffset.UtcNow.ToString("O"), ReleaseAttributes.Create("checkout-api@1.4.2"));
+client.Environment("evt_environment_checkout", DateTimeOffset.UtcNow.ToString("O"), EnvironmentAttributes.Create("production"));
 
 var requestContext = TelemetryContext.Create()
     .WithTrace(traceparent.TraceId, childSpanId, traceparent.ParentSpanId, traceparent.Sampled)
@@ -364,7 +405,7 @@ using (LogBrewTelemetry.ActivateContext(requestContext))
 {
     client.Log(
         "evt_log_checkout_started",
-        "2026-06-02T10:00:02Z",
+        DateTimeOffset.UtcNow.ToString("O"),
         LogAttributes.Create("checkout request started", "info")
             .WithLogger("checkout.http")
             .WithMetadata(new Dictionary<string, object?>
@@ -374,7 +415,7 @@ using (LogBrewTelemetry.ActivateContext(requestContext))
 
     client.Action(
         "evt_action_payment_api",
-        "2026-06-02T10:00:04Z",
+        DateTimeOffset.UtcNow.ToString("O"),
         ProductTimeline.NetworkMilestone("https://payments.example/payments/:payment_id?card=sample")
             .WithMethod("POST")
             .WithStatusCode(202)
@@ -383,7 +424,7 @@ using (LogBrewTelemetry.ActivateContext(requestContext))
 
     client.Metric(
         "evt_metric_http_server_duration",
-        "2026-06-02T10:00:05Z",
+        DateTimeOffset.UtcNow.ToString("O"),
         MetricAttributes.Create("http.server.duration", "histogram", 183.4, "ms", "delta")
             .WithMetadata(new Dictionary<string, object?>
             {
@@ -394,7 +435,7 @@ using (LogBrewTelemetry.ActivateContext(requestContext))
 
     client.Span(
         "evt_span_checkout_request",
-        "2026-06-02T10:00:06Z",
+        DateTimeOffset.UtcNow.ToString("O"),
         Traceparent.SpanAttributesFromTraceparent(
             incomingTraceparent,
             TraceparentSpanInput.Create("POST /checkout/:cart_id", childSpanId, "ok")
@@ -417,7 +458,16 @@ using LogBrew;
 using Microsoft.Extensions.Logging;
 
 const string incomingTraceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "checkout-dotnet-service", "1.0.0");
+var client = LogBrewClient.Create(
+    "LOGBREW_API_KEY",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-dotnet-service", "1.0.0").Build())
+            .Build()
+    });
 var request = LogBrewHttpRequestTelemetry.Start(
     client,
     "POST",
@@ -450,7 +500,7 @@ using (LogBrewTelemetry.ActivateContext(requestContext))
         {
             client.Issue(
                 "evt_issue_checkout_trace",
-                "2026-06-02T10:00:04Z",
+                DateTimeOffset.UtcNow.ToString("O"),
                 IssueAttributes.FromException(
                         error,
                         "Checkout handler failed",
@@ -466,7 +516,7 @@ using (LogBrewTelemetry.ActivateContext(requestContext))
     request.FinishSpanAndMetric(
         "evt_span_checkout_trace",
         "evt_metric_checkout_trace",
-        "2026-06-02T10:00:06Z",
+        DateTimeOffset.UtcNow.ToString("O"),
         503);
 }
 
@@ -487,6 +537,7 @@ Inside one request or job, `client.Issue(...)` sends one issue per exception ins
 If your service already creates `System.Diagnostics.Activity` spans through OpenTelemetry or framework instrumentation, create a LogBrew child context from the current Activity instead of reparsing headers:
 
 ```csharp
+using System;
 using System.Diagnostics;
 using LogBrew;
 
@@ -504,7 +555,7 @@ if (activity != null && LogBrewTraceContext.TryCreateChildFromActivity(activity,
         logger.LogInformation("checkout Activity correlation for {CartId}", "cart_123");
     }
 
-    request.FinishSpanAndMetric("evt_span_activity", "evt_metric_activity", "2026-06-02T10:00:06Z", 202);
+    request.FinishSpanAndMetric("evt_span_activity", "evt_metric_activity", DateTimeOffset.UtcNow.ToString("O"), 202);
 
     LogBrewActivitySpanTelemetry.Capture(
         client,
@@ -523,7 +574,16 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using LogBrew;
 
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "checkout-dotnet-service", "1.0.0");
+var client = LogBrewClient.Create(
+    "LOGBREW_API_KEY",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-dotnet-service", "1.0.0").Build())
+            .Build()
+    });
 using var listener = LogBrewActivitySourceListener.Start(
     client,
     options => options
@@ -559,7 +619,16 @@ using OpenTelemetry;
 using OpenTelemetry.Trace;
 using System.Diagnostics;
 
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "checkout-dotnet-service", "1.0.0");
+var client = LogBrewClient.Create(
+    "LOGBREW_API_KEY",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-dotnet-service", "1.0.0").Build())
+            .Build()
+    });
 using var source = new ActivitySource("Checkout.Api", "1.0.0");
 using var provider = Sdk.CreateTracerProviderBuilder()
     .AddSource("Checkout.Api")
@@ -587,7 +656,16 @@ using System.Collections.Generic;
 using System.Net.Http;
 using LogBrew;
 
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "checkout-dotnet-service", "1.0.0");
+var client = LogBrewClient.Create(
+    "LOGBREW_API_KEY",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-dotnet-service", "1.0.0").Build())
+            .Build()
+    });
 var parent = LogBrewTraceContext.FromTraceparent(
     "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
     "b7ad6b7169203331");
@@ -649,7 +727,16 @@ using LogBrew;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "checkout-aspnetcore", "1.0.0");
+var client = LogBrewClient.Create(
+    "LOGBREW_API_KEY",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-aspnetcore", "1.0.0").Build())
+            .Build()
+    });
 var app = WebApplication.CreateBuilder(args).Build();
 
 app.UseRouting();
@@ -713,7 +800,16 @@ Use `LogBrewOperationTracing` around app-owned database, cache, or queue calls w
 using System.Collections.Generic;
 using LogBrew;
 
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "checkout-dotnet-service", "1.0.0");
+var client = LogBrewClient.Create(
+    "LOGBREW_API_KEY",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-dotnet-service", "1.0.0").Build())
+            .Build()
+    });
 var orderId = LogBrewOperationTracing.DatabaseOperation(
     client,
     "orders.select",
@@ -790,7 +886,16 @@ using LogBrew;
 using LogBrew.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "checkout-dotnet-service", "1.0.0");
+var client = LogBrewClient.Create(
+    "LOGBREW_API_KEY",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-dotnet-service", "1.0.0").Build())
+            .Build()
+    });
 
 optionsBuilder
     .UseSqlServer(connectionString)
@@ -822,7 +927,16 @@ using LogBrew;
 using LogBrew.StackExchangeRedis;
 using StackExchange.Redis;
 
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "checkout-dotnet-service", "1.0.0");
+var client = LogBrewClient.Create(
+    "LOGBREW_API_KEY",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-dotnet-service", "1.0.0").Build())
+            .Build()
+    });
 IDatabase redis = multiplexer.GetDatabase();
 
 var value = redis.TraceLogBrewCommand(
@@ -843,7 +957,7 @@ You can add your own primitive-only span event summaries to any span with `SpanE
 ```csharp
 client.Span(
     "evt_span_checkout_dependency",
-    "2026-06-02T10:00:06Z",
+    DateTimeOffset.UtcNow.ToString("O"),
     SpanAttributes.Create("database:orders.select", "4bf92f3577b34da6a3ce929d0e0e4736", "b7ad6b7169203333", "ok")
         .WithParentSpanId("00f067aa0ba902b7")
         .WithEvent(SpanEventSummary.Create("retry").WithMetadata(new Dictionary<string, object?>
@@ -860,7 +974,7 @@ Use `SpanLinkSummary` for explicit async/batch links on any span:
 ```csharp
 client.Span(
     "evt_span_invoice_batch",
-    "2026-06-02T10:00:06Z",
+    DateTimeOffset.UtcNow.ToString("O"),
     SpanAttributes.Create("queue:invoice.process", "4bf92f3577b34da6a3ce929d0e0e4736", "b7ad6b7169203334", "ok")
         .WithLink(SpanLinkSummary.FromTraceparent("00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01")
             .WithMetadata(new Dictionary<string, object?> { ["relation"] = "message" })));
@@ -910,10 +1024,20 @@ The helper sends nothing. To open the ticket, send it to `POST /api/support/tick
 Use `HttpTransport` when you want the SDK to POST queued batches to LogBrew:
 
 ```csharp
+using System;
 using LogBrew;
 
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "my-dotnet-app", "1.0.0");
-client.Log("evt_log_001", "2026-06-02T10:00:03Z", LogAttributes.Create("worker started", "info"));
+var client = LogBrewClient.Create(
+    "LOGBREW_API_KEY",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("my-dotnet-app", "1.0.0").Build())
+            .Build()
+    });
+client.Log("evt_log_001", DateTimeOffset.UtcNow.ToString("O"), LogAttributes.Create("worker started", "info"));
 
 using var transport = new HttpTransport(new HttpTransportOptions
 {
@@ -933,13 +1057,20 @@ Console.Error.WriteLine(response.StatusCode);
 The client keeps an in-memory queue capped at 1,000 events by default. When the queue is full, new events are dropped before they enter the queue, already-buffered release/environment/trace context is preserved, and `DroppedEvents()` reports the local drop count. This is a local backpressure signal only; do not use it to infer hosted usage, quota, or account history.
 
 ```csharp
+using System;
 using LogBrew;
 
 var dropped = 0;
 var client = LogBrewClient.Create(
     "LOGBREW_API_KEY",
-    "checkout-dotnet-service",
-    "1.0.0",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-dotnet-service", "1.0.0").Build())
+            .Build()
+    },
     maxQueueSize: 500,
     onEventDropped: drop =>
     {
@@ -949,7 +1080,7 @@ var client = LogBrewClient.Create(
         }
     });
 
-client.Log("evt_log_001", "2026-06-02T10:00:03Z", LogAttributes.Create("worker started", "info"));
+client.Log("evt_log_001", DateTimeOffset.UtcNow.ToString("O"), LogAttributes.Create("worker started", "info"));
 Console.Error.WriteLine(client.DroppedEvents());
 ```
 
@@ -967,7 +1098,16 @@ Add LogBrew as a normal .NET logging provider when your app already uses `ILogge
 using LogBrew;
 using Microsoft.Extensions.Logging;
 
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "my-dotnet-app", "1.0.0");
+var client = LogBrewClient.Create(
+    "LOGBREW_API_KEY",
+    "logbrew-dotnet",
+    "0.1.17",
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("my-dotnet-app", "1.0.0").Build())
+            .Build()
+    });
 var transport = RecordingTransport.AlwaysAccept();
 
 using ILoggerFactory factory = LoggerFactory.Create(builder =>

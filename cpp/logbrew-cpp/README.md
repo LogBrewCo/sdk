@@ -62,14 +62,19 @@ c++ -std=c++17 -Wall -Wextra -Wpedantic -Iinclude src/logbrew.cpp your_app.cpp -
 ## Minimal Usage
 
 ```cpp
+#include <ctime>
 #include "logbrew.hpp"
 
 logbrew::LogBrewClient client(
     logbrew::Config{"LOGBREW_API_KEY", "logbrew-cpp", logbrew::version, 2});
 
+std::time_t now = std::time(nullptr);
+char timestamp[32];
+std::strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%SZ", std::gmtime(&now));
+
 client.release(
     "evt_release_001",
-    "2026-06-02T10:00:00Z",
+    timestamp,
     logbrew::ReleaseAttributes{"1.2.3", "abc123def456", "Public release marker"});
 
 logbrew::RecordingTransport transport;
@@ -272,9 +277,13 @@ Across all signals, event metadata is limited to 128 entries, keys to 128 bytes,
 Use `client.metric(...)` for explicit application-owned measurements that should appear alongside logs, errors, traces, and product timelines.
 
 ```cpp
+std::time_t now = std::time(nullptr);
+char timestamp[32];
+std::strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%SZ", std::gmtime(&now));
+
 client.metric(
     "evt_metric_queue_depth",
-    "2026-06-02T10:00:06Z",
+    timestamp,
     logbrew::MetricAttributes{
         "queue.depth",
         "gauge",
@@ -305,7 +314,7 @@ logbrew::ProductActionAttributes action;
 action.name = "checkout submit";
 action.context = context;
 action.metadata = {{"component", "pay-button"}};
-client.capture_product_action("evt_action_checkout_submit", "2026-06-02T10:00:06Z", action);
+client.capture_product_action("evt_action_checkout_submit", timestamp, action);
 
 logbrew::NetworkMilestoneAttributes network;
 network.method = "POST";
@@ -313,7 +322,7 @@ network.route_template = "/checkout/confirm";
 network.status_code = 503;
 network.duration_ms = 42.75;
 network.context = context;
-client.capture_network_milestone("evt_network_checkout_confirm", "2026-06-02T10:00:07Z", network);
+client.capture_network_milestone("evt_network_checkout_confirm", timestamp, network);
 ```
 
 Timeline helpers are app-owned and explicit. They do not patch HTTP clients, auto-capture clicks, collect request or response bodies, capture headers, or include URL query strings and hashes. Keep metadata primitive and low-cardinality, such as `sessionId`, `screen`, `traceId`, `funnel`, `step`, status codes, durations, and stable route templates.
@@ -328,12 +337,12 @@ logbrew::TraceScope scope(trace);
 
 client.log(
     "evt_log_checkout_failed",
-    "2026-06-02T10:00:03Z",
+    timestamp,
     logbrew::LogAttributes{"checkout failed", "warning", "checkout"});
 
 client.span(
     "evt_span_checkout",
-    "2026-06-02T10:00:04Z",
+    timestamp,
     logbrew::trace_span_attributes("POST /checkout/{cart_id}", "error", 37.5));
 
 auto headers = logbrew::traceparent_headers();
@@ -366,7 +375,7 @@ auto maybe_parent = logbrew::try_open_telemetry_span_context_from_span_pointer(
 
 if (maybe_parent.has_value()) {
   logbrew::TraceScope scope(logbrew::trace_context_from_opentelemetry_span_context(*maybe_parent));
-  client.log("evt_log_checkout_failed", "2026-06-02T10:00:03Z",
+  client.log("evt_log_checkout_failed", timestamp,
              logbrew::LogAttributes{"checkout failed", "warning", "checkout"});
 }
 ```

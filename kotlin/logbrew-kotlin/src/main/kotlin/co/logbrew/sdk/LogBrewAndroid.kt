@@ -100,6 +100,7 @@ class AndroidLifecycleTracker internal constructor(
 }
 
 object LogBrewAndroid {
+    private const val SDK_NAME: String = "logbrew-kotlin"
     private const val SDK_VERSION: String = "0.2.7"
     private const val PRODUCT_ANALYTICS_SCHEMA_VERSION: Int = 1
     private const val MAX_PRODUCT_ANALYTICS_SURFACE_LENGTH: Int = 256
@@ -127,7 +128,7 @@ object LogBrewAndroid {
             )
         return LogBrewClient.create(
             apiKey = apiKey,
-            sdkName = appName,
+            sdkName = SDK_NAME,
             sdkVersion = SDK_VERSION,
             maxRetries = maxRetries,
             context = TelemetryContext.merge(androidContext, context),

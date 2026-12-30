@@ -45,22 +45,28 @@ import co.logbrew.sdk.TelemetryDeployment
 import co.logbrew.sdk.TelemetryNamedVersion
 import co.logbrew.sdk.TelemetryResource
 import co.logbrew.sdk.TelemetrySessionContext
+import java.time.Instant
 
 val client = LogBrewClient.create(
     apiKey = "LOGBREW_API_KEY",
-    sdkName = "my-kotlin-app",
-    sdkVersion = "1.0.0",
+    sdkName = "logbrew-kotlin",
+    sdkVersion = "0.2.7",
+    context = TelemetryContext(
+        resource = TelemetryResource(
+            service = TelemetryNamedVersion("my-kotlin-app", "1.0.0"),
+        ),
+    ),
 )
 
 client.release(
     id = "evt_release_001",
-    timestamp = "2026-06-02T10:00:00Z",
+    timestamp = Instant.now().toString(),
     attributes = ReleaseAttributes.create("1.2.3").withCommit("abc123def456"),
 )
 
 client.metric(
     id = "evt_metric_001",
-    timestamp = "2026-06-02T10:00:06Z",
+    timestamp = Instant.now().toString(),
     attributes = MetricAttributes
         .create("checkout.duration", "histogram", 120.0, "ms", "delta")
         .withDescription("Duration of one completed checkout operation.")
@@ -70,14 +76,14 @@ client.metric(
 LogBrewAndroid.captureActivityStarted(
     client = client,
     id = "evt_activity_started_001",
-    timestamp = "2026-06-02T10:00:06Z",
+    timestamp = Instant.now().toString(),
     activityName = "MainActivity",
 )
 
 LogBrewAndroid.captureAndroidLog(
     client = client,
     id = "evt_android_log_001",
-    timestamp = "2026-06-02T10:00:07Z",
+    timestamp = Instant.now().toString(),
     priority = AndroidLogPriority.WARN,
     tag = "CheckoutActivity",
     message = "checkout slow",
@@ -87,14 +93,14 @@ LogBrewAndroid.captureAndroidLog(
 LogBrewAndroid.captureThrowable(
     client = client,
     id = "evt_android_throwable_001",
-    timestamp = "2026-06-02T10:00:08Z",
+    timestamp = Instant.now().toString(),
     throwable = IllegalStateException("payment failed"),
 )
 
 LogBrewAndroid.captureNetworkMilestone(
     client = client,
     id = "evt_android_network_001",
-    timestamp = "2026-06-02T10:00:09Z",
+    timestamp = Instant.now().toString(),
     method = "POST",
     routeTemplate = "/api/checkout",
     statusCode = 503,
@@ -138,8 +144,8 @@ Use `TelemetryContext` to give issues, logs, spans, metrics, actions, releases, 
 ```kotlin
 val client = LogBrewClient.create(
     apiKey = "LOGBREW_API_KEY",
-    sdkName = "checkout-android",
-    sdkVersion = "1.0.0",
+    sdkName = "logbrew-kotlin",
+    sdkVersion = "0.2.7",
     context = TelemetryContext(
         resource = TelemetryResource(
             service = TelemetryNamedVersion("checkout", "2.4.0"),
@@ -251,7 +257,7 @@ val trace = LogBrewTrace.continueOrCreate(incomingTraceparent)
 LogBrewTrace.use(trace).use {
     client.log(
         id = "evt_log_001",
-        timestamp = "2026-06-02T10:00:03Z",
+        timestamp = Instant.now().toString(),
         attributes = LogAttributes
             .create("checkout handler failed", "error")
             .withLogger("CheckoutActivity"),
@@ -259,13 +265,13 @@ LogBrewTrace.use(trace).use {
 
     client.issue(
         id = "evt_issue_001",
-        timestamp = "2026-06-02T10:00:04Z",
+        timestamp = Instant.now().toString(),
         attributes = IssueAttributes.create("Checkout timeout", "error"),
     )
 
     client.span(
         id = "evt_span_001",
-        timestamp = "2026-06-02T10:00:05Z",
+        timestamp = Instant.now().toString(),
         attributes = LogBrewTrace.spanAttributes(
             name = "POST /checkout/{cart_id}",
             status = "error",
@@ -320,7 +326,7 @@ withContext(
 ) {
     client.log(
         "evt_coroutine_worker",
-        "2026-06-02T10:00:29Z",
+        Instant.now().toString(),
         LogAttributes.create("worker resumed with trace", "info"),
     )
 }
@@ -360,7 +366,7 @@ LogBrewTrace.use(trace).use {
     LogBrewAndroid.captureRequestSpan(
         client = client,
         id = "evt_request_001",
-        timestamp = "2026-06-02T10:00:06Z",
+        timestamp = Instant.now().toString(),
         requestSpan = requestSpan,
         statusCode = response.code,
         durationMs = 42.5,
@@ -376,7 +382,7 @@ val connection = URL("https://api.example.com/api/checkout?cart=123").openConnec
 val body = LogBrewAndroid.withHttpURLConnectionSpan(
     client = client,
     id = "evt_http_url_connection_001",
-    timestamp = "2026-06-02T10:00:07Z",
+    timestamp = Instant.now().toString(),
     connection = connection,
     routeTemplate = "/api/checkout",
 ) { tracedConnection ->
@@ -442,7 +448,7 @@ Use `metric(...)` when your application already owns a numeric measurement. LogB
 ```kotlin
 client.metric(
     id = "evt_metric_001",
-    timestamp = "2026-06-02T10:00:06Z",
+    timestamp = Instant.now().toString(),
     attributes = MetricAttributes
         .create("queue.depth", "gauge", 42.0, "{items}", "instant")
         .withDescription("Number of items waiting in the checkout queue.")
@@ -499,7 +505,7 @@ val context =
 LogBrewAndroid.captureProductAction(
     client = client,
     id = "evt_android_action_001",
-    timestamp = "2026-06-02T10:00:09Z",
+    timestamp = Instant.now().toString(),
     name = "checkout.submit",
     context = context,
     metadata = mapOf("funnel" to "checkout", "step" to "submit"),
@@ -508,7 +514,7 @@ LogBrewAndroid.captureProductAction(
 LogBrewAndroid.captureNetworkMilestone(
     client = client,
     id = "evt_android_network_001",
-    timestamp = "2026-06-02T10:00:10Z",
+    timestamp = Instant.now().toString(),
     method = "POST",
     routeTemplate = "/api/checkout",
     statusCode = 503,
@@ -534,7 +540,7 @@ val lifecycleTracker =
 lifecycleTracker.captureTransition(
     client = client,
     id = "evt_android_lifecycle_001",
-    timestamp = "2026-06-02T10:00:11Z",
+    timestamp = Instant.now().toString(),
     nextState = "started",
     realtimeMs = 1_124.5,
 )

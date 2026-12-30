@@ -21,9 +21,15 @@ import amqp from "amqplib";
 
 const client = createLogBrewNodeClient({
   serverApiKey: process.env["LOGBREW_SERVER_API_KEY"] ?? "LOGBREW_SERVER_API_KEY",
-  context: { resource: { deployment: { environment: "production", release: "checkout-worker@1.0.0" } }, schemaVersion: 1 },
-  sdkName: "checkout-worker",
-  sdkVersion: "1.0.0"
+  context: {
+    resource: {
+      service: { name: "checkout-worker" },
+      deployment: { environment: "production", release: "checkout-worker@1.0.0" }
+    },
+    schemaVersion: 1
+  },
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40"
 });
 
 const connection = await amqp.connect(process.env["AMQP_URL"] ?? "amqp://localhost");

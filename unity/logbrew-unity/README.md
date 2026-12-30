@@ -51,6 +51,7 @@ You can also add the package through Unity Package Manager from a Git URL or a l
 Use the placeholder key in examples only:
 
 ```csharp
+using System;
 using LogBrew.Unity;
 
 var client = LogBrewUnity.CreateClient(
@@ -59,13 +60,13 @@ var client = LogBrewUnity.CreateClient(
 
 client.Release(
     "evt_release_001",
-    "2026-06-02T10:00:00Z",
+    DateTimeOffset.UtcNow.ToString("O"),
     ReleaseAttributes.Create("1.2.3").WithCommit("abc123def456"));
 
 LogBrewUnity.CaptureSceneLoaded(
     client,
     "evt_scene_loaded_001",
-    "2026-06-02T10:00:06Z",
+    DateTimeOffset.UtcNow.ToString("O"),
     "MainMenu",
     context: UnityContext.Create().WithPlatform("ios").WithSessionId("session_001"));
 
@@ -125,7 +126,7 @@ using (LogBrewTelemetry.ActivateContext(playerFlow))
 {
     client.Metric(
         "evt_frame_duration_001",
-        "2026-06-02T10:00:09Z",
+        DateTimeOffset.UtcNow.ToString("O"),
         MetricAttributes.Create("frame.duration", "histogram", 16.6, "ms", "delta")
             .WithDescription("Duration of one rendered frame.")
             .WithMetadata(new Dictionary<string, object?> { ["scene"] = "Checkout" }));
@@ -159,7 +160,7 @@ Keep breadcrumbs as bounded machine-readable steps, then capture either an appli
 
 ```csharp
 client.AddBreadcrumb(
-    IssueBreadcrumb.Create("2026-06-02T10:00:07Z", "checkout.request")
+    IssueBreadcrumb.Create(DateTimeOffset.UtcNow.ToString("O"), "checkout.request")
         .WithType("http")
         .WithLevel("warning")
         .WithMessage("retry started")
@@ -174,7 +175,7 @@ catch (Exception error)
     LogBrewUnity.CaptureException(
         client,
         "evt_checkout_issue_001",
-        "2026-06-02T10:00:08Z",
+        DateTimeOffset.UtcNow.ToString("O"),
         error,
         handled: true,
         context: UnityContext.Create().WithSceneName("Checkout"));
@@ -199,7 +200,7 @@ Use bounded span events for important points inside one operation and links for 
 ```csharp
 client.Span(
     "evt_checkout_span_001",
-    "2026-06-02T10:00:10Z",
+    DateTimeOffset.UtcNow.ToString("O"),
     SpanAttributes.Create(
             "checkout.submit",
             "4bf92f3577b34da6a3ce929d0e0e4736",
@@ -240,18 +241,18 @@ using (LogBrewTrace.Activate(trace))
 {
     client.Log(
         "evt_checkout_log_001",
-        "2026-06-02T10:00:21Z",
+        DateTimeOffset.UtcNow.ToString("O"),
         LogAttributes.Create("checkout handler failed", "error").WithLogger("CheckoutController"));
 
     client.Span(
         "evt_checkout_span_001",
-        "2026-06-02T10:00:22Z",
+        DateTimeOffset.UtcNow.ToString("O"),
         LogBrewTrace.SpanAttributes("POST /checkout/{cart_id}", "error", 37.5));
 
     LogBrewUnity.CaptureLifecycleSpan(
         client,
         "evt_lifecycle_001",
-        "2026-06-02T10:00:23Z",
+        DateTimeOffset.UtcNow.ToString("O"),
         previousState: "active",
         currentState: "paused",
         durationMs: 1532.25,
@@ -265,7 +266,7 @@ using (LogBrewTrace.Activate(trace))
     LogBrewUnity.CaptureRequestSpan(
         client,
         "evt_request_001",
-        "2026-06-02T10:00:24Z",
+        DateTimeOffset.UtcNow.ToString("O"),
         requestSpan,
         statusCode: 503,
         durationMs: 184.5,
@@ -283,7 +284,7 @@ using (LogBrewTrace.Activate(trace))
     var coroutineTracker = new UnityCoroutineTracker(
         client,
         idFactory: () => "evt_coroutine_001",
-        timestampFactory: () => "2026-06-02T10:00:25Z",
+        timestampFactory: () => DateTimeOffset.UtcNow.ToString("O"),
         realtimeMilliseconds: () => Time.realtimeSinceStartupAsDouble * 1000);
     var tracedCoroutine = coroutineTracker.Trace("checkout.upload", UploadCheckoutCoroutine());
     // StartCoroutine(tracedCoroutine) in a MonoBehaviour you own.

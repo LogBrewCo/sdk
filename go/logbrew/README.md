@@ -149,6 +149,7 @@ import (
   "encoding/json"
   "fmt"
   "os"
+  "time"
 
   "github.com/LogBrewCo/sdk/go/logbrew"
 )
@@ -162,34 +163,35 @@ func main() {
     panic(err)
   }
 
-  must(client.Release("evt_release_001", "2026-06-02T10:00:00Z", logbrew.ReleaseAttributes{
+  now := func() string { return time.Now().UTC().Format(time.RFC3339Nano) }
+  must(client.Release("evt_release_001", now(), logbrew.ReleaseAttributes{
     Version: "1.2.3",
     Commit:  "abc123def456",
     Notes:   "Public release marker",
   }))
-  must(client.Environment("evt_environment_001", "2026-06-02T10:00:01Z", logbrew.EnvironmentAttributes{
+  must(client.Environment("evt_environment_001", now(), logbrew.EnvironmentAttributes{
     Name:   "production",
     Region: "global",
   }))
-  must(client.Issue("evt_issue_001", "2026-06-02T10:00:02Z", logbrew.IssueAttributes{
+  must(client.Issue("evt_issue_001", now(), logbrew.IssueAttributes{
     Title:   "Checkout timeout",
     Level:   "error",
     Message: "Request timed out after retry budget",
   }))
-  must(client.Log("evt_log_001", "2026-06-02T10:00:03Z", logbrew.LogAttributes{
+  must(client.Log("evt_log_001", now(), logbrew.LogAttributes{
     Message: "worker started",
     Level:   "info",
     Logger:  "job-runner",
   }))
   duration := 12.5
-  must(client.Span("evt_span_001", "2026-06-02T10:00:04Z", logbrew.SpanAttributes{
+  must(client.Span("evt_span_001", now(), logbrew.SpanAttributes{
     Name:       "GET /health",
     TraceID:    "trace_001",
     SpanID:     "span_001",
     Status:     "ok",
     DurationMs: &duration,
   }))
-  must(client.Action("evt_action_001", "2026-06-02T10:00:05Z", logbrew.ActionAttributes{
+  must(client.Action("evt_action_001", now(), logbrew.ActionAttributes{
     Name:   "deploy",
     Status: "success",
   }))
@@ -488,7 +490,7 @@ Diagnostics are bounded to JSON-like values. Auth-like keys, cookies, tokens, UR
 Use `Metric` for explicit, application-owned measurements. LogBrew validates the metric name, kind, value, unit, temporality, and optional metadata before queueing the event:
 
 ```go
-must(client.Metric("evt_metric_queue_depth", "2026-06-02T10:00:06Z", logbrew.MetricAttributes{
+must(client.Metric("evt_metric_queue_depth", time.Now().UTC().Format(time.RFC3339Nano), logbrew.MetricAttributes{
   Name:        "queue.depth",
   Description: "Number of items waiting in the checkout queue.",
   Kind:        "gauge",
@@ -528,7 +530,7 @@ if err != nil {
   panic(err)
 }
 
-must(client.Span("evt_request_span", "2026-06-02T10:00:04Z", attributes))
+must(client.Span("evt_request_span", time.Now().UTC().Format(time.RFC3339Nano), attributes))
 outgoing, err := logbrew.CreateTraceparent(context.TraceID, attributes.SpanID, context.TraceFlags)
 if err != nil {
   panic(err)
@@ -553,7 +555,7 @@ if err != nil {
 }
 r = r.WithContext(logbrew.ContextWithLogBrewTrace(r.Context(), trace))
 
-must(client.LogContext(r.Context(), "evt_handler_log", "2026-06-02T10:00:03Z", logbrew.LogAttributes{
+must(client.LogContext(r.Context(), "evt_handler_log", time.Now().UTC().Format(time.RFC3339Nano), logbrew.LogAttributes{
   Message: "checkout handler reached",
   Level:   "info",
   Logger:  "checkout-service",
@@ -858,7 +860,7 @@ action, err := logbrew.CreateProductActionAttributes(logbrew.ProductActionInput{
 if err != nil {
   panic(err)
 }
-must(client.Action("evt_checkout_started", "2026-06-02T10:00:00Z", action))
+must(client.Action("evt_checkout_started", time.Now().UTC().Format(time.RFC3339Nano), action))
 
 statusCode := 202
 durationMs := 64.5
@@ -874,7 +876,7 @@ network, err := logbrew.CreateNetworkMilestoneAttributes(logbrew.NetworkMileston
 if err != nil {
   panic(err)
 }
-must(client.Action("evt_payment_api", "2026-06-02T10:00:01Z", network))
+must(client.Action("evt_payment_api", time.Now().UTC().Format(time.RFC3339Nano), network))
 ```
 
 Route templates are stripped to path-only values before queueing, nested metadata is dropped, HTTP methods are normalized, and 4xx/5xx status codes default network milestone status to `failure`. The `examples/agent_timeline` package contains a focused preview of product and network milestones correlated by `sessionId` and W3C `traceId`; `examples/first_useful_telemetry` shows the same timeline signals alongside release, environment, log, metric, and span events; `examples/http_trace_correlation` shows request-local trace, slog, issue, request span, and duration metric correlation in a local `net/http` app.
