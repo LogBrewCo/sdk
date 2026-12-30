@@ -120,7 +120,7 @@ if (logbrewServerApiKey) {
 }
 
 app.get("/health", (req, res) => {
-  req.logbrew?.client.log("evt_log_001", new Date().toISOString(), {
+  req.logbrew?.client.log({
     message: "health check reached",
     level: "info",
     logger: "express"
@@ -176,7 +176,7 @@ app.use(logbrewMiddleware({
 import { getActiveLogBrewTrace } from "@logbrew/express";
 
 app.get("/checkout/:cartId", async (req, res) => {
-  const trace = req.logbrew.trace ?? getActiveLogBrewTrace();
+  const trace = req.logbrew?.trace ?? getActiveLogBrewTrace();
 
   await Promise.resolve();
 
@@ -184,7 +184,7 @@ app.get("/checkout/:cartId", async (req, res) => {
     ? { routeTemplate: "/checkout/:cartId", traceId: trace.traceId, spanId: trace.spanId }
     : { routeTemplate: "/checkout/:cartId" };
 
-  req.logbrew.client.log("evt_checkout_received", new Date().toISOString(), {
+  req.logbrew?.client.log({
     message: "checkout request accepted",
     level: "info",
     logger: "express",
@@ -208,7 +208,7 @@ app.get("/jobs/:id", withLogBrewExpressHandler(async (req, res) => {
   const job = await loadJob(req.params.id);
   res.json({ status: job.status });
   await recordJobRead(job);
-  req.logbrew.client.log("evt_job_read", new Date().toISOString(), {
+  req.logbrew?.client.log({
     message: "job read recorded",
     level: "info"
   });

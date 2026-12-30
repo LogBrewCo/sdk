@@ -114,16 +114,20 @@ const app = Fastify({
   }
 });
 
-await app.register(logbrewFastifyPlugin, {
-  serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
-  captureApplicationLogs: true,
-  onCaptureError(error) {
-    console.error("LogBrew request capture failed", error);
-  },
-  onApplicationLogCaptureError(error) {
-    console.error("LogBrew application-log capture failed", error);
-  }
-});
+const logbrewServerApiKey = process.env.LOGBREW_SERVER_API_KEY;
+
+if (logbrewServerApiKey) {
+  await app.register(logbrewFastifyPlugin, {
+    serverApiKey: logbrewServerApiKey,
+    captureApplicationLogs: true,
+    onCaptureError(error) {
+      console.error("LogBrew request capture failed", error);
+    },
+    onApplicationLogCaptureError(error) {
+      console.error("LogBrew application-log capture failed", error);
+    }
+  });
+}
 
 app.get("/health", async (request) => {
   request.log.info({ routeTemplate: "/health" }, "health check reached");
@@ -186,7 +190,7 @@ app.get("/checkout/:cartId", async (request) => {
     ? { routeTemplate: "/checkout/:cartId", traceId: trace.traceId, spanId: trace.spanId }
     : { routeTemplate: "/checkout/:cartId" };
 
-  request.logbrew.client.log("evt_checkout_received", new Date().toISOString(), {
+  request.logbrew?.client.log({
     message: "checkout request accepted",
     level: "info",
     logger: "fastify",

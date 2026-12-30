@@ -115,7 +115,7 @@ import { createIssueAttributesFromError, LogBrewClient } from "@logbrew/sdk";
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {
@@ -176,7 +176,7 @@ Give issues, logs, spans, actions, metrics, releases, and environments the same 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {
@@ -224,7 +224,7 @@ import { LogBrewClient, RecordingTransport } from "@logbrew/sdk";
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62"
+  sdkVersion: "0.1.63"
 });
 
 client.release({
@@ -264,6 +264,8 @@ const transport = RecordingTransport.alwaysAccept();
 const response = await client.shutdown(transport);
 console.error(JSON.stringify({ ok: true, status: response.statusCode, attempts: response.attempts, events: 6 }));
 ```
+
+`RecordingTransport.alwaysAccept()` keeps batches in memory for local previews and does not send HTTP requests. To deliver events to LogBrew, pass `createNodeFetchTransport()` from `@logbrew/node` on servers or `createFetchTransport()` from `@logbrew/browser` in browsers.
 
 Each capture method (`release`, `environment`, `issue`, `log`, `span`, `action`, and `metric`) takes the event attributes alone. The SDK then adds the event ID (`evt_<type>_` and 32 random hex characters) and the current time. For a span, the time is the span start: the current time minus `durationMs`. To set the ID and the time yourself, for example when you import past events, give them first: `client.log("evt_log_001", new Date().toISOString(), attributes)`. The timestamp must include a timezone offset. All other argument shapes throw an `SdkError` with code `validation_error`.
 
@@ -319,7 +321,7 @@ import {
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {
@@ -379,7 +381,7 @@ import {
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {
@@ -422,7 +424,7 @@ import {
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {
@@ -468,7 +470,7 @@ import {
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {
@@ -501,7 +503,7 @@ Use `eventFilter` when your app needs a last-mile privacy or sampling gate befor
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {
@@ -528,7 +530,7 @@ const transport = RecordingTransport.alwaysAccept();
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {
@@ -562,7 +564,7 @@ Set `automaticDelivery: false` for explicit manual-only operation; the owned tra
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {
@@ -612,7 +614,7 @@ const draft = createSupportTicketDraft({
   runtime: "node@22",
   framework: "express",
   sdkPackage: "@logbrew/sdk",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   release: "checkout@1.2.3",
   traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
   eventId: "evt_checkout_flush",
@@ -643,7 +645,7 @@ import {
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {
@@ -695,7 +697,7 @@ import { installLogBrewConsoleCapture, LogBrewClient, RecordingTransport } from 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {
@@ -734,7 +736,7 @@ import { createLogBrewPinoDestination, LogBrewClient, RecordingTransport } from 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {
@@ -771,7 +773,7 @@ import { createLogBrewWinstonTransport, LogBrewClient, RecordingTransport } from
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {

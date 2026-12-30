@@ -32,30 +32,40 @@ import {
   withLogBrewBullMqProcessor
 } from "@logbrew/bullmq";
 
-const client = createLogBrewNodeClient({
-  serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
-  sdkName: "logbrew-node",
-  sdkVersion: "0.1.40",
-  context: {
-    schemaVersion: 1,
-    resource: {
-      service: { name: "orders-worker" }
-    }
-  }
-});
+const logbrewServerApiKey = process.env.LOGBREW_SERVER_API_KEY;
+const client = logbrewServerApiKey
+  ? createLogBrewNodeClient({
+      serverApiKey: logbrewServerApiKey,
+      sdkName: "logbrew-node",
+      sdkVersion: "0.1.40",
+      context: {
+        schemaVersion: 1,
+        resource: {
+          service: { name: "orders-worker" }
+        }
+      }
+    })
+  : null;
 
 const redisConnection = createAppRedisConnection();
 const queue = new Queue("orders", { connection: redisConnection });
 
-await bullMqQueueAddWithLogBrewSpan(queue, "charge-card", { orderId: "ord_123" }, {}, {
-  client
-});
+if (client) {
+  await bullMqQueueAddWithLogBrewSpan(queue, "charge-card", { orderId: "ord_123" }, {}, {
+    client
+  });
+} else {
+  await queue.add("charge-card", { orderId: "ord_123" });
+}
 
-new Worker("orders", withLogBrewBullMqProcessor(async (job) => {
+const handleOrderJob = async (job) => {
   await chargeCard(job.data.orderId);
-}, {
-  client
-}));
+};
+
+new Worker(
+  "orders",
+  client ? withLogBrewBullMqProcessor(handleOrderJob, { client }) : handleOrderJob
+);
 ```
 
 `bullMqQueueAddWithLogBrewSpan()`, `bullMqQueueAddBulkWithLogBrewSpan()`, and `bullMqFlowProducerAddWithLogBrewSpan()` wrap app-owned producer calls, add one producer span, and merge one normalized LogBrew `traceparent` into BullMQ `opts.telemetry.metadata`. Flow jobs receive the same trace context on the root job and children so worker spans can correlate without reading job payloads. `withLogBrewBullMqProcessor()` extracts only that LogBrew trace context, creates one consumer span, and rethrows application failures.

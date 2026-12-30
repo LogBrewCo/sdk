@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/vue",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "LogBrew Vue 3 SDK for component error tracking, page views, fetch and XHR tracing, breadcrumbs, and product actions.",
   "type": "module",
   "main": "./index.cjs",

@@ -20,6 +20,8 @@ npm install @logbrew/sdk @logbrew/node
 pnpm add @logbrew/sdk @logbrew/node
 ```
 
+Set `LOGBREW_SERVER_API_KEY` in the environment before calling `createLogBrewNodeClient()` (or pass `serverApiKey` explicitly). `createLogBrewNodeClient()` throws a `configuration_error` when no key is available, so guard initialization on `process.env.LOGBREW_SERVER_API_KEY` in environments that run without telemetry.
+
 ## Default Runtime Context
 
 `createLogBrewNodeClient()` adds a bounded shared context to every signal by
@@ -80,7 +82,7 @@ import { createNodeFetchTransport, withLogBrewHttpHandler } from "@logbrew/node"
 const transport = createNodeFetchTransport();
 
 const server = createServer(withLogBrewHttpHandler((req, res, logbrew) => {
-  logbrew.client.log("evt_log_001", new Date().toISOString(), {
+  logbrew.client.log({
     message: `${req.method} ${req.url}`,
     level: "info",
     logger: "node"
@@ -127,7 +129,7 @@ import { getActiveLogBrewTrace } from "@logbrew/node";
 const server = createServer(withLogBrewHttpHandler((req, res, logbrew) => {
   const trace = logbrew.trace ?? getActiveLogBrewTrace();
 
-  logbrew.client.log("evt_checkout_received", new Date().toISOString(), {
+  logbrew.client.log({
     message: "checkout request accepted",
     level: "info",
     logger: "checkout-api",
@@ -166,7 +168,6 @@ import {
 } from "@logbrew/sdk";
 import {
   createLogBrewNodeClient,
-  createNodeFetchTransport,
   withLogBrewHttpHandler
 } from "@logbrew/node";
 
@@ -180,24 +181,22 @@ const client = createLogBrewNodeClient({
     }
   }
 });
-client.release("evt_release_checkout_api", new Date().toISOString(), {
+client.release({
   version: "1.4.0",
   commit: "abc123def456",
   metadata: { service: "checkout-api" }
 });
-client.environment("evt_environment_checkout_api", new Date().toISOString(), {
+client.environment({
   name: "production",
   region: "us-east-1"
 });
 console.log(client.deliveryHealth());
 
-const requestTransport = createNodeFetchTransport();
-
 const server = createServer(withLogBrewHttpHandler((req, res, logbrew) => {
   const routeTemplate = "/checkout/:cartId";
   const trace = logbrew.trace;
 
-  logbrew.client.action("evt_checkout_started", new Date().toISOString(), createProductActionAttributes({
+  logbrew.client.action(createProductActionAttributes({
     name: "checkout started",
     status: "running",
     sessionId: "sess_checkout_123",
@@ -206,7 +205,7 @@ const server = createServer(withLogBrewHttpHandler((req, res, logbrew) => {
     funnel: "checkout",
     step: "payment"
   }));
-  logbrew.client.action("evt_payment_authorized", new Date().toISOString(), createNetworkMilestoneAttributes({
+  logbrew.client.action(createNetworkMilestoneAttributes({
     routeTemplate: "/payments/:paymentId",
     method: "POST",
     status: "success",
@@ -215,7 +214,7 @@ const server = createServer(withLogBrewHttpHandler((req, res, logbrew) => {
     sessionId: "sess_checkout_123",
     traceId: trace?.traceId
   }));
-  logbrew.client.metric("evt_checkout_duration", new Date().toISOString(), {
+  logbrew.client.metric({
     name: "checkout.duration",
     kind: "histogram",
     value: 128,
@@ -231,15 +230,7 @@ const server = createServer(withLogBrewHttpHandler((req, res, logbrew) => {
   res.statusCode = 202;
   res.end("accepted");
 }, {
-  sdkName: "logbrew-node",
-  sdkVersion: "0.1.40",
-  context: {
-    schemaVersion: 1,
-    resource: {
-      service: { name: "checkout-api", version: "1.4.0" }
-    }
-  },
-  transport: requestTransport
+  client
 }));
 
 server.listen(3000);
@@ -442,17 +433,18 @@ import {
   purgeLogBrewNodePersistentQueue
 } from "@logbrew/node";
 
+const queueParent = process.env.LOGBREW_QUEUE_PARENT;
 const client = createLogBrewNodeClient({
   serverApiKey: "LOGBREW_SERVER_API_KEY",
   persistentQueuePath: queueParent
 });
 
-client.log("evt_worker_started", new Date().toISOString(), {
+client.log({
   level: "info",
   message: "worker started"
 });
 
-await client.shutdown(transport);
+await client.shutdown();
 
 // Purge only while no client owns this queue.
 purgeLogBrewNodePersistentQueue({ persistentQueuePath: queueParent });

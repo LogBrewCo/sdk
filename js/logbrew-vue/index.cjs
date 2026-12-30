@@ -29,7 +29,7 @@ const { inject } = require("vue");
  */
 
 const DEFAULT_SDK_NAME = "logbrew-vue";
-const DEFAULT_SDK_VERSION = "0.1.10";
+const DEFAULT_SDK_VERSION = "0.1.11";
 const DEFAULT_MAX_RETRIES = 2;
 
 /** @type {InjectionKey<LogBrewVueContext>} */
@@ -65,8 +65,8 @@ function isFunction(value) {
  * @param {unknown} error
  * @returns {string}
  */
-function errorMessage(error) {
-  return error instanceof Error ? error.message : String(error);
+function errorTypeName(error) {
+  return error instanceof Error && error.name !== "" ? error.name : typeof error;
 }
 
 /**
@@ -176,7 +176,7 @@ function defaultViewEventId(name, path) {
  * @returns {string}
  */
 function defaultErrorEventId(error, instance, info) {
-  return createAutomaticBrowserEventId("evt_vue_error", `${getComponentName(instance)}_${info}_${errorMessage(error)}`);
+  return createAutomaticBrowserEventId("evt_vue_error", `${getComponentName(instance)}_${info}_${errorTypeName(error)}`);
 }
 
 /**

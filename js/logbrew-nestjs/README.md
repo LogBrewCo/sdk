@@ -136,7 +136,7 @@ import type { Request } from "express";
 export class AppController {
   @Get("/health")
   health(@Req() request: Request) {
-    request.logbrew?.client.log("evt_log_001", new Date().toISOString(), {
+    request.logbrew?.client.log({
       message: "health check reached",
       level: "info",
       logger: "nestjs"
@@ -187,7 +187,7 @@ export class CheckoutController {
       parentSpanId: trace.parentSpanId,
       sampled: trace.sampled
     } : undefined;
-    request.logbrew?.client.log("evt_checkout_started", new Date().toISOString(), {
+    request.logbrew?.client.log({
       message: "checkout started",
       level: "info",
       logger: "nestjs",
@@ -257,24 +257,27 @@ import {
 import { AppModule } from "./app.module";
 
 const app = await NestFactory.create(AppModule, { logger: false });
-const transport = createNodeFetchTransport();
-const client = createLogBrewNestClient({
-  serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
-  sdkName: "logbrew-nestjs",
-  sdkVersion: "0.1.21"
-});
+const logbrewServerApiKey = process.env.LOGBREW_SERVER_API_KEY;
+if (logbrewServerApiKey) {
+  const transport = createNodeFetchTransport();
+  const client = createLogBrewNestClient({
+    serverApiKey: logbrewServerApiKey,
+    sdkName: "logbrew-nestjs",
+    sdkVersion: "0.1.22"
+  });
 
-const logger = createLogBrewNestLogger({
-  client,
-  transport,
-  baseLogger: new ConsoleLogger("LogBrew")
-});
+  const logger = createLogBrewNestLogger({
+    client,
+    transport,
+    baseLogger: new ConsoleLogger("LogBrew")
+  });
 
-app.useLogger(logger);
-app.useGlobalInterceptors(new LogBrewInterceptor({
-  client,
-  transport
-}));
+  app.useLogger(logger);
+  app.useGlobalInterceptors(new LogBrewInterceptor({
+    client,
+    transport
+  }));
+}
 
 await app.listen(3000);
 ```

@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/nestjs",
-  "version": "0.1.21",
+  "version": "0.1.22",
   "description": "LogBrew NestJS integration for error tracking, exception filters, request tracing, W3C traceparent, and correlated logs.",
   "type": "module",
   "main": "./index.cjs",
@@ -65,7 +65,13 @@
     "@logbrew/node": "^0.1.39",
     "@logbrew/sdk": "^0.1.16",
     "@nestjs/common": ">=10",
+    "express": ">=4",
     "rxjs": ">=7"
+  },
+  "peerDependenciesMeta": {
+    "express": {
+      "optional": true
+    }
   },
   "scripts": {
     "test": "node --check index.js && node --check index.cjs && node --check events.cjs && node --check internal.cjs && node --check logger.cjs && node --check examples/index.mjs && node --check examples/readme-example.mjs && node --check examples/real-user-smoke.mjs"

@@ -30,20 +30,22 @@ import {
   createLogBrewSvelteKitHooks
 } from "@logbrew/svelte";
 
-const logbrew = createLogBrewSvelteContext({
-  serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
-  context: {
-    schemaVersion: 1,
-    resource: {
-      service: { name: "storefront-web" },
-      deployment: { environment: "production", release: "web@1.4.0" }
-    }
-  }
-});
+const logbrewServerApiKey = process.env.LOGBREW_SERVER_API_KEY;
+const hooks = logbrewServerApiKey
+  ? createLogBrewSvelteKitHooks(createLogBrewSvelteContext({
+      serverApiKey: logbrewServerApiKey,
+      context: {
+        schemaVersion: 1,
+        resource: {
+          service: { name: "storefront-web" },
+          deployment: { environment: "production", release: "web@1.4.0" }
+        }
+      }
+    }))
+  : null;
 
-const hooks = createLogBrewSvelteKitHooks(logbrew);
-export const handle = hooks.handle;
-export const handleError = hooks.handleError;
+export const handle = hooks?.handle ?? (({ event, resolve }) => resolve(event));
+export const handleError = hooks?.handleError;
 ```
 
 `handle` records one bounded `http.server` request span using the HTTP method, SvelteKit route ID, status, duration, and W3C trace context. It also sends the duration as an `http.server.duration` histogram metric in milliseconds, with the method, route ID, and status code. It never records the concrete URL, query, headers, body, cookies, or route parameters. `handleError` adds the exception type, handled state, sanitized generated frames, bounded cause chain, one request-local route breadcrumb, and the same trace/span IDs in `context.trace`. Shared client breadcrumbs are not used by server hooks, so concurrent users cannot inherit one another's history. Invalid incoming `traceparent` values are ignored without breaking the request. Telemetry delivery failures do not replace the application response unless `raiseCaptureErrors` is explicitly enabled.
@@ -99,7 +101,7 @@ covers key kinds, empty results, and how to revoke the key.
   export let logbrew;
   setLogBrewContext(logbrew);
 
-  logbrew.client.log("evt_log_001", new Date().toISOString(), {
+  logbrew.client.log({
     message: "dashboard rendered",
     level: "info",
     logger: "svelte"

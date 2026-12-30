@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/sdk",
-  "version": "0.1.62",
+  "version": "0.1.63",
   "description": "LogBrew JavaScript and TypeScript SDK for error tracking, logs, distributed tracing, metrics, product analytics, and OpenTelemetry (OTLP).",
   "type": "module",
   "main": "./index.cjs",

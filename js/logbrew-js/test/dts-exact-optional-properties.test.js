@@ -51,6 +51,7 @@ function buildTsconfig(hasThirdPartyTypes) {
       noEmit: true,
       paths: {
         "@logbrew/amqplib": [path.join(JS_ROOT, "logbrew-amqplib/index.d.ts")],
+        "@logbrew/browser": [path.join(JS_ROOT, "logbrew-browser/index.d.ts")],
         "@logbrew/express": [path.join(JS_ROOT, "logbrew-express/index.d.ts")],
         "@logbrew/fastify": [path.join(JS_ROOT, "logbrew-fastify/index.d.ts")],
         "@logbrew/hono": [path.join(JS_ROOT, "logbrew-hono/index.d.ts")],
@@ -62,7 +63,9 @@ function buildTsconfig(hasThirdPartyTypes) {
         "@logbrew/node": [path.join(JS_ROOT, "logbrew-node/index.d.ts")],
         "@logbrew/react": [path.join(JS_ROOT, "logbrew-react/index.d.ts")],
         "@logbrew/react-native": [path.join(JS_ROOT, "logbrew-react-native/index.d.ts")],
-        "@logbrew/sdk": [path.join(JS_ROOT, "logbrew-js/index.d.ts")]
+        "@logbrew/react-native/native-entry": [path.join(JS_ROOT, "logbrew-react-native/index.native.d.ts")],
+        "@logbrew/sdk": [path.join(JS_ROOT, "logbrew-js/index.d.ts")],
+        "@logbrew/sdk/browser-entry": [path.join(JS_ROOT, "logbrew-js/react-native.d.ts")]
       },
       skipLibCheck: true,
       strict: true,
@@ -79,11 +82,14 @@ function buildTsconfig(hasThirdPartyTypes) {
  */
 function buildCheckSource(hasThirdPartyTypes) {
   const lines = [
-    'import type { LogBrewClient, TelemetryContext } from "@logbrew/sdk";',
+    'import type { LogBrewClient, TelemetryContext, Transport } from "@logbrew/sdk";',
+    'import type { IssueBreadcrumb, IssueException, LogBrewSessionOptions, TelemetryContext as BrowserTelemetryContext, TelemetryResource } from "@logbrew/sdk/browser-entry";',
+    'import browserDefault, { RecordingTransport as BrowserRecordingTransport } from "@logbrew/browser";',
     'import { createLogBrewNextClient, createLogBrewNextRequestErrorHandler } from "@logbrew/next";',
     'import { captureNextClientError, createLogBrewNextBrowserClient } from "@logbrew/next/client";',
     'import { createLogBrewNextRegister } from "@logbrew/next/instrumentation";',
     'import { createLogBrewReactNativeClient, purgeLogBrewReactNativePersistentQueue } from "@logbrew/react-native";',
+    'import { createDefaultLogBrewReactNativeClient, getDefaultReactNativeContext } from "@logbrew/react-native/native-entry";',
     'import { amqplibSendToQueueWithLogBrewSpan, withLogBrewAmqplibConsumer } from "@logbrew/amqplib";'
   ];
 
@@ -103,6 +109,7 @@ function buildCheckSource(hasThirdPartyTypes) {
   lines.push(
     "declare const envValue: string | undefined;",
     "declare const client: LogBrewClient;",
+    "declare const transport: Transport;",
     "const context: TelemetryContext = {",
     "  schemaVersion: 1,",
     "  resource: {",
@@ -110,6 +117,14 @@ function buildCheckSource(hasThirdPartyTypes) {
     "    deployment: { environment: envValue, release: envValue }",
     "  }",
     "};",
+    "const browserContext: BrowserTelemetryContext = context;",
+    "const browserResource: TelemetryResource | undefined = browserContext.resource;",
+    "declare const browserBreadcrumb: IssueBreadcrumb;",
+    "declare const browserException: IssueException;",
+    "declare const browserSessionOptions: LogBrewSessionOptions;",
+    "void [browserResource, browserBreadcrumb, browserException, browserSessionOptions, BrowserRecordingTransport, browserDefault.createAutomaticBrowserEventId, browserDefault.createBeaconTransport];",
+    "void createDefaultLogBrewReactNativeClient({ apiKey: envValue, clientKey: envValue, context });",
+    "void getDefaultReactNativeContext();",
     "void createLogBrewNextClient({ apiKey: envValue, serverApiKey: envValue, context });",
     "void createLogBrewNextRequestErrorHandler({ serverApiKey: envValue, endpoint: envValue });",
     "void createLogBrewNextRegister({ serverApiKey: envValue, endpoint: envValue });",
@@ -132,7 +147,7 @@ function buildCheckSource(hasThirdPartyTypes) {
       "const consumeUnannotated = withLogBrewAmqplibConsumer(async (_message) => undefined, { client });",
       "void consumeUnannotated(incomingMessage);",
       "void instrumentLogBrewKafkaJsProducer(producer, { client });",
-      "void createLogBrewReactClient({ apiKey: envValue, clientKey: envValue, context });",
+      "void createLogBrewReactClient({ apiKey: envValue, automaticDelivery: false, clientKey: envValue, context, transport });",
       "void createLogBrewHonoClient({ apiKey: envValue, serverApiKey: envValue, context });",
       "void logbrewHonoMiddleware({ serverApiKey: envValue, context });",
       "void createLogBrewFastifyClient({ apiKey: envValue, serverApiKey: envValue, context });",

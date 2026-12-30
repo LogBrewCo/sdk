@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/react",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "LogBrew React SDK for ErrorBoundary crash capture, distributed tracing, product actions, and browser network timelines.",
   "type": "module",
   "main": "./index.cjs",

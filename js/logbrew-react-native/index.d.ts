@@ -40,15 +40,6 @@ import type {
   createReactNativeFetchTransport
 } from "./types/config.js";
 import type {
-  captureDefaultAppStateChange,
-  captureDefaultReactNativeAction,
-  captureDefaultReactNativeError,
-  captureDefaultReactNativeNetwork,
-  captureDefaultScreenView,
-  createDefaultAppStateListener,
-  getDefaultReactNativeContext
-} from "./types/defaults.js";
-import type {
   getLogBrewAndroidNativeDiagnosticsStatus,
   installLogBrewAndroidNativeDiagnostics,
   uninstallLogBrewAndroidNativeDiagnostics
@@ -90,10 +81,6 @@ declare function createLogBrewReactNativeClient(
   config: CreateNativeLogBrewReactNativeClientConfig
 ): LogBrewClient;
 
-declare function createDefaultLogBrewReactNativeClient(
-  config: CreateNativeLogBrewReactNativeClientConfig
-): LogBrewClient;
-
 declare function purgeLogBrewReactNativePersistentQueue(
   config: { apiKey?: string | undefined; clientKey?: string | undefined }
 ): void;
@@ -102,11 +89,6 @@ declare const defaultExport: {
   LogBrewNativeProvider: typeof LogBrewNativeProvider;
   bindLogBrewTrace: typeof bindLogBrewTrace;
   captureAppStateChange: typeof captureAppStateChange;
-  captureDefaultAppStateChange: typeof captureDefaultAppStateChange;
-  captureDefaultReactNativeAction: typeof captureDefaultReactNativeAction;
-  captureDefaultReactNativeError: typeof captureDefaultReactNativeError;
-  captureDefaultReactNativeNetwork: typeof captureDefaultReactNativeNetwork;
-  captureDefaultScreenView: typeof captureDefaultScreenView;
   captureReactNativeAction: typeof captureReactNativeAction;
   captureReactNativeError: typeof captureReactNativeError;
   captureReactNativeNetwork: typeof captureReactNativeNetwork;
@@ -114,8 +96,6 @@ declare const defaultExport: {
   captureReactNativeResourceSpan: typeof captureReactNativeResourceSpan;
   captureScreenView: typeof captureScreenView;
   createAppStateListener: typeof createAppStateListener;
-  createDefaultAppStateListener: typeof createDefaultAppStateListener;
-  createDefaultLogBrewReactNativeClient: typeof createDefaultLogBrewReactNativeClient;
   createLogBrewReactNativeClient: typeof createLogBrewReactNativeClient;
   createReactNavigationSpanListener: typeof createReactNavigationSpanListener;
   createReactNativeFetchTransport: typeof createReactNativeFetchTransport;
@@ -131,7 +111,6 @@ declare const defaultExport: {
   createReactNativeTraceparent: typeof createReactNativeTraceparent;
   createTraceparentFetch: typeof createTraceparentFetch;
   getActiveLogBrewTrace: typeof getActiveLogBrewTrace;
-  getDefaultReactNativeContext: typeof getDefaultReactNativeContext;
   getLogBrewAndroidNativeDiagnosticsStatus: typeof getLogBrewAndroidNativeDiagnosticsStatus;
   getLogBrewAppleNativeDiagnosticsStatus: typeof getLogBrewAppleNativeDiagnosticsStatus;
   getReactNativeContext: typeof getReactNativeContext;
@@ -236,15 +215,6 @@ export {
   useLogBrewNative,
   useLogBrewNativeActions
 } from "./types/provider.js";
-export {
-  captureDefaultAppStateChange,
-  captureDefaultReactNativeAction,
-  captureDefaultReactNativeError,
-  captureDefaultReactNativeNetwork,
-  captureDefaultScreenView,
-  createDefaultAppStateListener,
-  getDefaultReactNativeContext
-} from "./types/defaults.js";
 export type {
   LogBrewAppleNativeCrashContext,
   LogBrewAppleNativeCrashContextResult,
@@ -269,7 +239,6 @@ export type {
 };
 export {
   createLogBrewReactNativeClient,
-  createDefaultLogBrewReactNativeClient,
   purgeLogBrewReactNativePersistentQueue
 };
 export default defaultExport;

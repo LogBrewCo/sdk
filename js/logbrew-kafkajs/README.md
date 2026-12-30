@@ -23,28 +23,35 @@ import {
 import { createLogBrewNodeClient } from "@logbrew/node";
 import { Kafka } from "kafkajs";
 
-const client = createLogBrewNodeClient({
-  serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
-  sdkName: "logbrew-node",
-  sdkVersion: "0.1.40",
-  context: {
-    schemaVersion: 1,
-    resource: {
-      service: { name: "checkout-worker" }
-    }
-  }
-});
+const logbrewServerApiKey = process.env.LOGBREW_SERVER_API_KEY;
+const client = logbrewServerApiKey
+  ? createLogBrewNodeClient({
+      serverApiKey: logbrewServerApiKey,
+      sdkName: "logbrew-node",
+      sdkVersion: "0.1.40",
+      context: {
+        schemaVersion: 1,
+        resource: {
+          service: { name: "checkout-worker" }
+        }
+      }
+    })
+  : null;
 
 const kafka = new Kafka({
   brokers: [process.env["KAFKA_BROKER"] ?? "localhost:9092"],
   clientId: "checkout-worker",
-  logCreator: createLogBrewKafkaJsLogCreator({ client })
+  ...(client ? { logCreator: createLogBrewKafkaJsLogCreator({ client }) } : {})
 });
 const producer = kafka.producer();
 const consumer = kafka.consumer({ groupId: "checkout-worker" });
 
-const producerInstrumentation = instrumentLogBrewKafkaJsProducer(producer, { client });
-const consumerInstrumentation = instrumentLogBrewKafkaJsConsumer(consumer, { client });
+const producerInstrumentation = client ? instrumentLogBrewKafkaJsProducer(producer, { client }) : null;
+const consumerInstrumentation = client ? instrumentLogBrewKafkaJsConsumer(consumer, { client }) : null;
+
+await producer.connect();
+await consumer.connect();
+await consumer.subscribe({ topic: "checkout.events" });
 
 await producer.send({
   messages: [{ value: JSON.stringify({ event: "checkout.started" }) }],
@@ -57,8 +64,13 @@ async function forwardCheckout({ message }) {
 
 await consumer.run({ eachMessage: forwardCheckout });
 
-producerInstrumentation.uninstall();
-consumerInstrumentation.uninstall();
+process.once("SIGTERM", async () => {
+  await consumer.disconnect();
+  await producer.disconnect();
+  producerInstrumentation?.uninstall();
+  consumerInstrumentation?.uninstall();
+  await client?.shutdown();
+});
 ```
 
 For one-off producer calls or callback-level adoption, use the lower-level

@@ -41,7 +41,7 @@ if (!clientKey) {
 const client = createLogBrewReactNativeClient({
   clientKey,
   sdkName: "logbrew-react-native",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {
@@ -265,6 +265,7 @@ import {
   withLogBrewTrace
 } from "@logbrew/react-native";
 
+const incomingTraceparent = undefined; // Pass an inbound W3C traceparent header when available.
 const trace = createReactNativeTraceContext({
   traceparent: incomingTraceparent
 });
@@ -386,6 +387,7 @@ registering the React root:
 ```js
 import {
   createLogBrewReactNativeClient,
+  createReactNativeFetchTransport,
   installLogBrewAndroidNativeDiagnostics
 } from "@logbrew/react-native";
 
@@ -401,7 +403,8 @@ installLogBrewAndroidNativeDiagnostics({
 
 const client = createLogBrewReactNativeClient({
   clientKey: process.env.EXPO_PUBLIC_LOGBREW_CLIENT_KEY,
-  persistentQueue: "required"
+  persistentQueue: "required",
+  transport: createReactNativeFetchTransport()
 });
 ```
 
@@ -451,6 +454,7 @@ iOS 13. `AppleNativeDiagnostics` requires iOS 15. Install it on the main thread
 before root registration, then start replay:
 
 ```js
+import { createReactNativeTraceContext } from "@logbrew/react-native";
 import {
   installLogBrewAppleNativeDiagnostics,
   replayLogBrewAppleNativeDiagnostics,
@@ -467,6 +471,7 @@ const nativeStatus = installLogBrewAppleNativeDiagnostics({
   hangThresholdSeconds: 2
 });
 
+const trace = createReactNativeTraceContext();
 setLogBrewAppleNativeCrashContext({
   schemaVersion: 1,
   trace: { traceId: trace.traceId, spanId: trace.spanId, sampled: trace.sampled },
@@ -697,6 +702,7 @@ LogBrew resolves source maps from the matching uploaded release artifact.
 ## Provider And Hooks
 
 ```js
+import React from "react";
 import { AppState, Platform } from "react-native";
 import {
   createReactNativeTraceContext,
@@ -710,23 +716,27 @@ function CheckoutScreen() {
     captureReactNativeNetwork,
     captureScreenView
   } = useLogBrewNativeActions();
-  captureScreenView("Checkout");
-  captureReactNativeAction({
-    name: "checkout.view",
-    screen: "Checkout",
-    metadata: { funnel: "checkout", step: "view" }
-  });
-  captureReactNativeNetwork({
-    method: "GET",
-    routeTemplate: "/api/cart",
-    statusCode: 200,
-    durationMs: 42,
-    screen: "Checkout"
-  });
+
+  React.useEffect(() => {
+    captureScreenView("Checkout");
+    captureReactNativeAction({
+      name: "checkout.view",
+      screen: "Checkout",
+      metadata: { funnel: "checkout", step: "view" }
+    });
+    captureReactNativeNetwork({
+      method: "GET",
+      routeTemplate: "/api/cart",
+      statusCode: 200,
+      durationMs: 42,
+      screen: "Checkout"
+    });
+  }, [captureReactNativeAction, captureReactNativeNetwork, captureScreenView]);
+
   return null;
 }
 
-export function App({ client }) {
+export function App({ client, incomingTraceparent }) {
   const trace = createReactNativeTraceContext({
     traceparent: incomingTraceparent
   });
@@ -791,12 +801,13 @@ import {
   withLogBrewTrace
 } from "@logbrew/react-native";
 
+const incomingTraceparent = undefined; // Pass an inbound W3C traceparent header when available.
 const trace = createReactNativeTraceContext({
   traceparent: incomingTraceparent
 });
 
 withLogBrewTrace(trace, activeTrace => {
-  client.log("evt_log_checkout", new Date().toISOString(), {
+  client.log({
     message: "checkout started",
     level: "info",
     metadata: {
@@ -804,7 +815,7 @@ withLogBrewTrace(trace, activeTrace => {
       ...getReactNativeTraceMetadata(activeTrace)
     }
   });
-  client.span("evt_span_checkout", new Date().toISOString(), createReactNativeSpanAttributes({
+  client.span(createReactNativeSpanAttributes({
     name: "mobile.checkout",
     status: "ok",
     durationMs: 132,
@@ -823,17 +834,16 @@ Use `createTraceparentFetch()` when a React Native app should connect mobile fet
 ```js
 import {
   createReactNativeTraceContext,
-  createReactNativeTraceparent,
   createTraceparentFetch
 } from "@logbrew/react-native";
 
+const incomingTraceparent = undefined; // Pass an inbound W3C traceparent header when available.
 const trace = createReactNativeTraceContext({
   traceparent: incomingTraceparent
 });
 
 const tracedFetch = createTraceparentFetch({
   trace,
-  traceparentFactory: () => createReactNativeTraceparent(),
   tracePropagationTargets: [
     "https://api.example.com/",
     /^\/mobile-api\//
@@ -856,6 +866,7 @@ Use explicit span helpers when you want app foreground/background transitions, r
 import { createReactNativeTraceContext } from "@logbrew/react-native";
 import { createAppStateLifecycleSpanListener } from "@logbrew/react-native/lifecycle";
 
+const incomingTraceparent = undefined;
 const trace = createReactNativeTraceContext({
   traceparent: incomingTraceparent
 });
@@ -969,6 +980,7 @@ Use the native bridge subpath when JavaScript needs to pass the active LogBrew t
 import { createReactNativeTraceContext } from "@logbrew/react-native";
 import { withLogBrewNativeBridgeScope } from "@logbrew/react-native/native-bridge";
 
+const incomingTraceparent = undefined;
 const trace = createReactNativeTraceContext({
   traceparent: incomingTraceparent
 });
@@ -996,6 +1008,7 @@ Use the instrumentation subpath when you want one setup call to install the app-
 import { createReactNativeTraceContext } from "@logbrew/react-native";
 import { createLogBrewReactNativeInstrumentation } from "@logbrew/react-native/instrumentation";
 
+const incomingTraceparent = undefined;
 const trace = createReactNativeTraceContext({
   traceparent: incomingTraceparent
 });
