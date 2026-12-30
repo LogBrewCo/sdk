@@ -23,6 +23,7 @@ cc -std=c99 -Wall -Wextra -Wpedantic -Iinclude \
 ## Minimal Usage
 
 ```c
+#include <time.h>
 #include "logbrew.h"
 
 LogBrewClient *client = NULL;
@@ -39,10 +40,14 @@ if (logbrew_client_new(config, &client, &error) != LOGBREW_OK) {
   /* error.code and error.message are stable public fields */
 }
 
+time_t now = time(NULL);
+char timestamp[32];
+strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
+
 logbrew_client_release(
     client,
     "evt_release_001",
-    "2026-06-02T10:00:00Z",
+    timestamp,
     (LogBrewReleaseAttributes){"1.2.3", "abc123def456", "Public release marker"},
     &error);
 
@@ -199,10 +204,14 @@ LogBrewMetadataEntry metric_metadata[] = {
   LOGBREW_METADATA_STRING_VALUE("queue", "checkout")
 };
 
+time_t now = time(NULL);
+char timestamp[32];
+strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
+
 logbrew_client_metric(
     client,
     "evt_metric_queue_depth",
-    "2026-06-02T10:00:06Z",
+    timestamp,
     (LogBrewMetricAttributes){
       "queue.depth",
       "gauge",
@@ -239,21 +248,25 @@ logbrew_trace_context_from_traceparent(
     &error);
 logbrew_trace_scope_enter(&scope, &trace, &error);
 
+time_t now = time(NULL);
+char timestamp[32];
+strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
+
 logbrew_client_log(
     client,
     "evt_log_checkout",
-    "2026-06-02T10:00:03Z",
+    timestamp,
     (LogBrewLogAttributes){"checkout failed", "warning", "checkout"},
     &error);
 
 logbrew_trace_span_attributes(&trace, "POST /checkout/{cart_id}", "error", 37.5, true, &span, &error);
-logbrew_client_span(client, "evt_span_checkout", "2026-06-02T10:00:04Z", span, &error);
+logbrew_client_span(client, "evt_span_checkout", timestamp, span, &error);
 
 trace_metadata = logbrew_trace_metadata(&trace, trace_entries);
 logbrew_client_metric(
     client,
     "evt_metric_request_duration",
-    "2026-06-02T10:00:05Z",
+    timestamp,
     (LogBrewMetricAttributes){"http.server.duration", "histogram", 37.5, "ms", "delta", trace_metadata},
     &error);
 
@@ -283,7 +296,7 @@ logbrew_trace_span_attributes_from_opentelemetry_span_context(
     &otel_span_context,
     &otel_span,
     &error);
-logbrew_client_span(client, "evt_span_otel_parent", "2026-06-02T10:00:06Z", otel_span, &error);
+logbrew_client_span(client, "evt_span_otel_parent", timestamp, otel_span, &error);
 ```
 
 For app-owned outbound HTTP calls, create a child span before the call, attach only the generated `traceparent`, and finish the span after your HTTP client returns:
@@ -310,7 +323,7 @@ logbrew_trace_http_client_span_attributes(
     true,
     &outbound_span,
     &error);
-logbrew_client_span(client, "evt_span_payments_http", "2026-06-02T10:00:06Z", outbound_span, &error);
+logbrew_client_span(client, "evt_span_payments_http", timestamp, outbound_span, &error);
 ```
 
 If your app already measures request phases, send those fixed values as primitive network milestone metadata using the same privacy-bounded keys across LogBrew SDKs:
@@ -330,7 +343,7 @@ LogBrewMetadataEntry request_timing_metadata[] = {
 logbrew_client_network_milestone(
     client,
     "evt_network_payments",
-    "2026-06-02T10:00:07Z",
+    timestamp,
     (LogBrewNetworkMilestoneAttributes){
       "POST",
       "/v1/payments/{payment_id}",
@@ -369,7 +382,7 @@ LogBrewProductTimelineContext context = {
 logbrew_client_product_action(
     client,
     "evt_action_checkout_submit",
-    "2026-06-02T10:00:06Z",
+    timestamp,
     (LogBrewProductActionAttributes){
       "checkout.submit",
       "success",
@@ -381,7 +394,7 @@ logbrew_client_product_action(
 logbrew_client_network_milestone(
     client,
     "evt_network_checkout_api",
-    "2026-06-02T10:00:07Z",
+    timestamp,
     (LogBrewNetworkMilestoneAttributes){
       "post",
       "https://api.example.com/api/checkout?sku=123#pay",

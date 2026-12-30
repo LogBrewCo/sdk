@@ -48,13 +48,16 @@ NSError *error = nil;
 LBWConfig *config = [LBWConfig configWithAPIKey:@"LOGBREW_API_KEY"];
 LBWClient *client = [[LBWClient alloc] initWithConfig:config error:&error];
 
+NSISO8601DateFormatter *isoFormatter = [[NSISO8601DateFormatter alloc] init];
+NSString *timestamp = [isoFormatter stringFromDate:[NSDate date]];
+
 [client releaseWithID:@"evt_release_001"
-            timestamp:@"2026-06-02T10:00:00Z"
+            timestamp:timestamp
            attributes:@{@"version": @"1.2.3"}
                 error:&error];
 
 [client captureNetworkMilestoneWithID:@"evt_network_milestone_001"
-                             timestamp:@"2026-06-02T10:00:08Z"
+                             timestamp:timestamp
                                 method:@"POST"
                          routeTemplate:@"/api/checkout"
                             statusCode:@202
@@ -214,7 +217,7 @@ Use `metricWithID:timestamp:attributes:error:` for explicit product, service, or
 
 ```objective-c
 [client metricWithID:@"evt_metric_001"
-           timestamp:@"2026-06-02T10:00:06Z"
+           timestamp:[[[NSISO8601DateFormatter alloc] init] stringFromDate:[NSDate date]]
           attributes:@{
             @"name": @"checkout.latency",
             @"description": @"Duration of one completed checkout request.",
@@ -291,7 +294,7 @@ options.threshold = 100U;
 
 [client startAutomaticDeliveryWithTransport:transport options:options error:&error];
 [client logWithID:@"evt_log_automatic_001"
-         timestamp:@"2026-06-02T10:00:03Z"
+         timestamp:[[[NSISO8601DateFormatter alloc] init] stringFromDate:[NSDate date]]
         attributes:@{ @"message": @"worker started", @"level": @"info" }
              error:&error];
 
@@ -340,7 +343,7 @@ Use `captureProductActionWithID:...` when your Objective-C or mixed Swift/Object
 
 ```objective-c
 [client captureProductActionWithID:@"evt_product_action_001"
-                          timestamp:@"2026-06-02T10:00:07Z"
+                          timestamp:[[[NSISO8601DateFormatter alloc] init] stringFromDate:[NSDate date]]
                                name:@"checkout.pay_tapped"
                              status:nil
                             context:@{
@@ -358,7 +361,7 @@ Use `captureNetworkMilestoneWithID:...` for app-owned API milestones that should
 
 ```objective-c
 [client captureNetworkMilestoneWithID:@"evt_network_milestone_001"
-                             timestamp:@"2026-06-02T10:00:08Z"
+                             timestamp:[[[NSISO8601DateFormatter alloc] init] stringFromDate:[NSDate date]]
                                 method:@"POST"
                          routeTemplate:@"/api/checkout"
                             statusCode:@503
@@ -380,8 +383,10 @@ LBWTraceContext *trace =
     [LBWTraceContext continueOrCreateContextFromTraceparent:incomingTraceparent];
 LBWTraceScope *scope = [LBWTrace activateContext:trace];
 
+NSString *timestamp = [[[NSISO8601DateFormatter alloc] init] stringFromDate:[NSDate date]];
+
 [client logWithID:@"evt_trace_log_001"
-        timestamp:@"2026-06-02T10:00:03Z"
+        timestamp:timestamp
        attributes:@{
          @"message": @"checkout retry scheduled",
          @"level": @"warning",
@@ -396,7 +401,7 @@ NSDictionary *spanAttributes =
                          metadata:@{@"routeTemplate": @"/api/checkout"}
                             error:&error];
 [client spanWithID:@"evt_trace_span_001"
-         timestamp:@"2026-06-02T10:00:07Z"
+         timestamp:timestamp
         attributes:spanAttributes
              error:&error];
 
@@ -422,7 +427,7 @@ LBWURLSessionTimings *urlSessionTimings =
 
 // Use urlSessionSpan.request with your own NSURLSession call, then capture the completion.
 [client captureURLSessionSpanWithID:@"evt_trace_urlsession_001"
-                           timestamp:@"2026-06-02T10:00:08Z"
+                           timestamp:timestamp
                                 span:urlSessionSpan
                           statusCode:@503
                           durationMs:@184.5
@@ -432,7 +437,7 @@ LBWURLSessionTimings *urlSessionTimings =
                                error:&error];
 
 [client captureLifecycleSpanWithID:@"evt_trace_lifecycle_001"
-                          timestamp:@"2026-06-02T10:00:09Z"
+                          timestamp:timestamp
                       previousState:@"active"
                        currentState:@"background"
                          durationMs:@1532.25

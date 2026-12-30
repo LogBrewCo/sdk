@@ -25,8 +25,14 @@ import { Kafka } from "kafkajs";
 
 const client = createLogBrewNodeClient({
   serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
-  sdkName: "checkout-worker",
-  sdkVersion: "1.0.0"
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-worker" }
+    }
+  }
 });
 
 const kafka = new Kafka({

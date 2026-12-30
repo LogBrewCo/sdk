@@ -36,6 +36,9 @@ The package depends on `co.logbrew:logbrew-kotlin:0.2.7` and OkHttp `5.5.1` (`co
 ```kotlin
 import co.logbrew.sdk.LogBrewClient
 import co.logbrew.sdk.LogBrewTrace
+import co.logbrew.sdk.TelemetryApplication
+import co.logbrew.sdk.TelemetryContext
+import co.logbrew.sdk.TelemetryResource
 import co.logbrew.sdk.okhttp.LogBrewOkHttpCallbacks
 import co.logbrew.sdk.okhttp.LogBrewOkHttpCallFactory
 import co.logbrew.sdk.okhttp.LogBrewOkHttpInterceptor
@@ -46,8 +49,13 @@ import okhttp3.Request
 
 val client = LogBrewClient.create(
     apiKey = "LOGBREW_API_KEY",
-    sdkName = "checkout-android",
-    sdkVersion = "1.0.0",
+    sdkName = "logbrew-kotlin",
+    sdkVersion = "0.2.7",
+    context = TelemetryContext(
+        resource = TelemetryResource(
+            application = TelemetryApplication(name = "checkout-android", version = "1.0.0"),
+        ),
+    ),
 )
 
 val okHttp =

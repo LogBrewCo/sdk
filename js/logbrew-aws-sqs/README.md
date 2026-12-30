@@ -45,6 +45,7 @@ const logbrew = createLogBrewNodeClient({
   serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
   context: {
     resource: {
+      service: { name: "checkout-worker" },
       deployment: {
         environment: process.env.NODE_ENV ?? "production",
         release: process.env.LOGBREW_RELEASE ?? "checkout-worker@1.0.0"
@@ -52,8 +53,8 @@ const logbrew = createLogBrewNodeClient({
     },
     schemaVersion: 1
   },
-  sdkName: "checkout-worker",
-  sdkVersion: "1.0.0"
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40"
 });
 
 const sqs = new SQSClient({ region: "us-east-1" });

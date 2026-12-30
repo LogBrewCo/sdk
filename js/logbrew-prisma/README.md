@@ -29,8 +29,14 @@ import { PrismaClient } from "./generated/prisma/client";
 
 const logbrew = createLogBrewNodeClient({
   serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
-  sdkName: "checkout-api",
-  sdkVersion: "1.0.0"
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api" }
+    }
+  }
 });
 
 const prisma = new PrismaClient({

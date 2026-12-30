@@ -40,8 +40,14 @@ if (!clientKey) {
 
 const client = createLogBrewReactNativeClient({
   clientKey,
-  sdkName: "my-mobile-app",
-  sdkVersion: "0.1.0",
+  sdkName: "logbrew-react-native",
+  sdkVersion: "0.1.60",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      application: { name: "my-mobile-app" }
+    }
+  },
   transport: createReactNativeFetchTransport()
 });
 

@@ -37,6 +37,7 @@ The package includes `py.typed`, public type aliases such as `ReleaseAttributes`
 ## Example
 
 ```python
+from datetime import datetime, timezone
 import json
 import sys
 
@@ -48,7 +49,7 @@ client = LogBrewClient.create(
 
 client.release(
     "evt_release_001",
-    "2026-06-02T10:00:00Z",
+    datetime.now(timezone.utc).isoformat(),
     {
         "version": "1.2.3",
         "commit": "abc123def456",
@@ -57,12 +58,12 @@ client.release(
 )
 client.environment(
     "evt_environment_001",
-    "2026-06-02T10:00:01Z",
+    datetime.now(timezone.utc).isoformat(),
     {"name": "production", "region": "global"},
 )
 client.issue(
     "evt_issue_001",
-    "2026-06-02T10:00:02Z",
+    datetime.now(timezone.utc).isoformat(),
     {
         "title": "Checkout timeout",
         "level": "error",
@@ -71,12 +72,12 @@ client.issue(
 )
 client.log(
     "evt_log_001",
-    "2026-06-02T10:00:03Z",
+    datetime.now(timezone.utc).isoformat(),
     {"message": "worker started", "level": "info", "logger": "job-runner"},
 )
 client.span(
     "evt_span_001",
-    "2026-06-02T10:00:04Z",
+    datetime.now(timezone.utc).isoformat(),
     {
         "name": "GET /health",
         "traceId": "trace_001",
@@ -87,7 +88,7 @@ client.span(
 )
 client.action(
     "evt_action_001",
-    "2026-06-02T10:00:05Z",
+    datetime.now(timezone.utc).isoformat(),
     {"name": "deploy", "status": "success"},
 )
 
@@ -459,7 +460,7 @@ draft = create_support_ticket_draft(
     runtime="python 3.13",
     framework="fastapi",
     sdk_package="logbrew-sdk",
-    sdk_version="0.1.2",
+    sdk_version="0.1.38",
     release="checkout-api@1.4.0",
     trace_id="4bf92f3577b34da6a3ce929d0e0e4736",
     diagnostics={
@@ -479,6 +480,8 @@ The returned draft keeps only structured JSON-like diagnostics. Auth-like keys, 
 Use `metric()` for explicit, application-owned measurements. LogBrew validates the metric name, kind, value, unit, temporality, and optional metadata before queueing the event:
 
 ```python
+from datetime import datetime, timezone
+
 from logbrew_sdk import LogBrewClient
 
 client = LogBrewClient.create(
@@ -487,7 +490,7 @@ client = LogBrewClient.create(
 
 client.metric(
     "evt_metric_queue_depth",
-    "2026-06-02T10:00:06Z",
+    datetime.now(timezone.utc).isoformat(),
     {
         "name": "queue.depth",
         "description": "Number of items waiting in the checkout queue.",
@@ -1347,6 +1350,8 @@ The Celery helper reads only string-like `task.name`, an optional routing key fr
 Use `create_product_action_attributes()` and `create_network_milestone_attributes()` when your service already knows important product steps or API milestones. The helpers create normal `action` event attributes with primitive metadata that AI assistants can analyze across sessions without visual replay, global HTTP patching, payload capture, or header capture.
 
 ```python
+from datetime import datetime, timezone
+
 from logbrew_sdk import (
     LogBrewClient,
     create_network_milestone_attributes,
@@ -1359,7 +1364,7 @@ client = LogBrewClient.create(
 
 client.action(
     "evt_checkout_submit",
-    "2026-06-02T10:00:05Z",
+    datetime.now(timezone.utc).isoformat(),
     create_product_action_attributes(
         {
             "name": "checkout.submit",
@@ -1375,7 +1380,7 @@ client.action(
 )
 client.action(
     "evt_payment_api",
-    "2026-06-02T10:00:06Z",
+    datetime.now(timezone.utc).isoformat(),
     create_network_milestone_attributes(
         {
             "routeTemplate": "/payments/:id",
@@ -1403,6 +1408,8 @@ python -m logbrew_sdk.examples agent-timeline
 Use `HttpTransport` for real outbound delivery from server-side Python apps:
 
 ```python
+from datetime import datetime, timezone
+
 from logbrew_sdk import HttpTransport, LogBrewClient
 
 client = LogBrewClient.create(
@@ -1415,7 +1422,7 @@ transport = HttpTransport(
 
 client.log(
     "evt_worker_started",
-    "2026-06-02T10:00:06Z",
+    datetime.now(timezone.utc).isoformat(),
     {"message": "worker started", "level": "info", "logger": "worker"},
 )
 client.flush(transport)

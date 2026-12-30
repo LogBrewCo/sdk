@@ -29,34 +29,34 @@ require __DIR__ . '/vendor/autoload.php';
 use LogBrew\LogBrewClient;
 use LogBrew\RecordingTransport;
 
-$client = LogBrewClient::create('LOGBREW_API_KEY', 'logbrew-php', '0.1.0');
-$client->release('evt_release_001', '2026-06-02T10:00:00Z', [
+$client = LogBrewClient::create('LOGBREW_API_KEY', 'logbrew-php', '0.1.29');
+$client->release('evt_release_001', gmdate(DATE_ATOM), [
     'version' => '1.2.3',
     'commit' => 'abc123def456',
     'notes' => 'Public release marker',
 ]);
-$client->environment('evt_environment_001', '2026-06-02T10:00:01Z', [
+$client->environment('evt_environment_001', gmdate(DATE_ATOM), [
     'name' => 'production',
     'region' => 'global',
 ]);
-$client->issue('evt_issue_001', '2026-06-02T10:00:02Z', [
+$client->issue('evt_issue_001', gmdate(DATE_ATOM), [
     'title' => 'Checkout timeout',
     'level' => 'error',
     'message' => 'Request timed out after retry budget',
 ]);
-$client->log('evt_log_001', '2026-06-02T10:00:03Z', [
+$client->log('evt_log_001', gmdate(DATE_ATOM), [
     'message' => 'worker started',
     'level' => 'info',
     'logger' => 'job-runner',
 ]);
-$client->span('evt_span_001', '2026-06-02T10:00:04Z', [
+$client->span('evt_span_001', gmdate(DATE_ATOM), [
     'name' => 'GET /health',
     'traceId' => 'trace_001',
     'spanId' => 'span_001',
     'status' => 'ok',
     'durationMs' => 12.5,
 ]);
-$client->action('evt_action_001', '2026-06-02T10:00:05Z', [
+$client->action('evt_action_001', gmdate(DATE_ATOM), [
     'name' => 'deploy',
     'status' => 'success',
 ]);
@@ -97,7 +97,7 @@ $draft = SupportTicketDraft::create(
     runtime: PHP_VERSION,
     framework: 'laravel',
     sdkPackage: 'logbrew/sdk',
-    sdkVersion: '0.1.0',
+    sdkVersion: '0.1.29',
     release: 'checkout@1.2.3',
     traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
     eventId: 'evt_issue_001',
@@ -146,8 +146,17 @@ require __DIR__ . '/vendor/autoload.php';
 
 use LogBrew\IssueDiagnostics;
 use LogBrew\LogBrewClient;
+use LogBrew\TelemetryContext;
+use LogBrew\TelemetryResource;
 
-$client = LogBrewClient::create('LOGBREW_API_KEY', 'checkout-php-service', '1.4.2');
+$client = LogBrewClient::create(
+    'LOGBREW_API_KEY',
+    'logbrew-php',
+    '0.1.29',
+    context: TelemetryContext::create()
+        ->withResource(TelemetryResource::create()->withService('checkout-php-service', '1.4.2')->build())
+        ->build()
+);
 $breadcrumbs = [
     IssueDiagnostics::breadcrumb(
         timestamp: '2026-08-02T10:14:58.125+00:00',
@@ -216,8 +225,8 @@ $clientContext = TelemetryContext::create()
 
 $client = LogBrewClient::create(
     'LOGBREW_API_KEY',
-    'checkout-api',
-    '1.4.0',
+    'logbrew-php',
+    '0.1.29',
     context: $clientContext
 );
 
@@ -262,9 +271,18 @@ Use the `MetricAttributes` shaped array when your application already knows the 
 require __DIR__ . '/vendor/autoload.php';
 
 use LogBrew\LogBrewClient;
+use LogBrew\TelemetryContext;
+use LogBrew\TelemetryResource;
 
-$client = LogBrewClient::create('LOGBREW_API_KEY', 'my-php-app', '1.0.0');
-$client->metric('evt_metric_001', '2026-06-02T10:00:06Z', [
+$client = LogBrewClient::create(
+    'LOGBREW_API_KEY',
+    'logbrew-php',
+    '0.1.29',
+    context: TelemetryContext::create()
+        ->withResource(TelemetryResource::create()->withService('my-php-app', '1.0.0')->build())
+        ->build()
+);
+$client->metric('evt_metric_001', gmdate(DATE_ATOM), [
     'name' => 'queue.depth',
     'description' => 'Number of items waiting in the checkout queue.',
     'kind' => 'gauge',
@@ -288,10 +306,19 @@ require __DIR__ . '/vendor/autoload.php';
 
 use LogBrew\LogBrewClient;
 use LogBrew\ProductTimeline;
+use LogBrew\TelemetryContext;
+use LogBrew\TelemetryResource;
 
-$client = LogBrewClient::create('LOGBREW_API_KEY', 'my-php-app', '1.0.0');
+$client = LogBrewClient::create(
+    'LOGBREW_API_KEY',
+    'logbrew-php',
+    '0.1.29',
+    context: TelemetryContext::create()
+        ->withResource(TelemetryResource::create()->withService('my-php-app', '1.0.0')->build())
+        ->build()
+);
 
-$client->action('evt_action_checkout_submit', '2026-06-02T10:00:05Z', ProductTimeline::productAction(
+$client->action('evt_action_checkout_submit', gmdate(DATE_ATOM), ProductTimeline::productAction(
     name: 'checkout.submit',
     routeTemplate: '/checkout/:step',
     sessionId: 'session_123',
@@ -302,7 +329,7 @@ $client->action('evt_action_checkout_submit', '2026-06-02T10:00:05Z', ProductTim
     metadata: ['cartTier' => 'gold']
 ));
 
-$client->action('evt_network_payment', '2026-06-02T10:00:06Z', ProductTimeline::networkMilestone(
+$client->action('evt_network_payment', gmdate(DATE_ATOM), ProductTimeline::networkMilestone(
     routeTemplate: 'https://api.example.com/v1/payments/:id?debug=sample',
     method: 'POST',
     statusCode: 202,
@@ -345,12 +372,12 @@ $baseContext = TelemetryContext::create()
     ->build();
 $client = LogBrewClient::create(
     'LOGBREW_API_KEY',
-    'checkout-service',
-    '1.2.3',
+    'logbrew-php',
+    '0.1.29',
     context: $baseContext
 );
-$client->release('evt_release_checkout', '2026-06-02T10:00:00Z', ['version' => '1.2.3']);
-$client->environment('evt_environment_checkout', '2026-06-02T10:00:01Z', ['name' => 'production']);
+$client->release('evt_release_checkout', gmdate(DATE_ATOM), ['version' => '1.2.3']);
+$client->environment('evt_environment_checkout', gmdate(DATE_ATOM), ['name' => 'production']);
 
 $requestContext = TelemetryContext::create()
     ->withSession('sess_checkout_123')
@@ -360,18 +387,18 @@ $requestContext = TelemetryContext::create()
 $contextScope = LogBrewTelemetry::activateContext($requestContext);
 $traceScope = LogBrewTrace::activate($trace);
 try {
-    $client->log('evt_log_checkout_started', '2026-06-02T10:00:02Z', [
+    $client->log('evt_log_checkout_started', gmdate(DATE_ATOM), [
         'message' => 'checkout request started',
         'level' => 'info',
         'metadata' => ['routeTemplate' => '/checkout/:cart_id'],
     ]);
-    $client->action('evt_action_payment_api', '2026-06-02T10:00:04Z', ProductTimeline::networkMilestone(
+    $client->action('evt_action_payment_api', gmdate(DATE_ATOM), ProductTimeline::networkMilestone(
         routeTemplate: 'https://api.example.com/payments/:payment_id?card=sample',
         method: 'POST',
         statusCode: 202,
         durationMs: 183.4
     ));
-    $client->metric('evt_metric_http_server_duration', '2026-06-02T10:00:05Z', [
+    $client->metric('evt_metric_http_server_duration', gmdate(DATE_ATOM), [
         'name' => 'http.server.duration',
         'kind' => 'histogram',
         'value' => 183.4,
@@ -379,7 +406,7 @@ try {
         'temporality' => 'delta',
         'metadata' => ['routeTemplate' => '/checkout/:cart_id'],
     ]);
-    $client->span('evt_span_checkout_request', '2026-06-02T10:00:06Z', [
+    $client->span('evt_span_checkout_request', gmdate(DATE_ATOM), [
         'name' => 'POST /checkout/:cart_id',
         'traceId' => $trace->traceId,
         'spanId' => $trace->spanId,
@@ -409,9 +436,18 @@ use LogBrew\LogBrewHttpRequestTelemetry;
 use LogBrew\IssueDiagnostics;
 use LogBrew\LogBrewPsrLogger;
 use LogBrew\LogBrewTrace;
+use LogBrew\TelemetryContext;
+use LogBrew\TelemetryResource;
 use Psr\Log\LogLevel;
 
-$client = LogBrewClient::create('LOGBREW_API_KEY', 'checkout-php-service', '1.4.2');
+$client = LogBrewClient::create(
+    'LOGBREW_API_KEY',
+    'logbrew-php',
+    '0.1.29',
+    context: TelemetryContext::create()
+        ->withResource(TelemetryResource::create()->withService('checkout-php-service', '1.4.2')->build())
+        ->build()
+);
 $request = LogBrewHttpRequestTelemetry::start(
     $client,
     'POST',
@@ -429,7 +465,7 @@ try {
     } catch (RuntimeException $error) {
         $client->issue(
             'evt_issue_checkout_trace',
-            '2026-06-02T10:00:04Z',
+            gmdate(DATE_ATOM),
             IssueDiagnostics::fromThrowable(
                 $error,
                 title: 'Checkout handler failed',
@@ -447,7 +483,7 @@ try {
 $request->finishSpanAndMetric(
     'evt_span_checkout_trace',
     'evt_metric_checkout_trace',
-    '2026-06-02T10:00:06Z',
+    gmdate(DATE_ATOM),
     503
 );
 
@@ -479,8 +515,17 @@ use LogBrew\LogBrewClient;
 use LogBrew\LogBrewOperationTracing;
 use LogBrew\LogBrewTrace;
 use LogBrew\LogBrewTraceContext;
+use LogBrew\TelemetryContext;
+use LogBrew\TelemetryResource;
 
-$client = LogBrewClient::create('LOGBREW_API_KEY', 'checkout-php-service', '1.4.2');
+$client = LogBrewClient::create(
+    'LOGBREW_API_KEY',
+    'logbrew-php',
+    '0.1.29',
+    context: TelemetryContext::create()
+        ->withResource(TelemetryResource::create()->withService('checkout-php-service', '1.4.2')->build())
+        ->build()
+);
 $trace = LogBrewTraceContext::fromIncomingTraceparentOrCreateRoot($_SERVER['HTTP_TRACEPARENT'] ?? null);
 $scope = LogBrewTrace::activate($trace);
 
@@ -523,8 +568,17 @@ use LogBrew\LogBrewClient;
 use LogBrew\LogBrewHttpClientTracing;
 use LogBrew\LogBrewTrace;
 use LogBrew\LogBrewTraceContext;
+use LogBrew\TelemetryContext;
+use LogBrew\TelemetryResource;
 
-$logBrew = LogBrewClient::create('LOGBREW_API_KEY', 'checkout-php-service', '1.4.2');
+$logBrew = LogBrewClient::create(
+    'LOGBREW_API_KEY',
+    'logbrew-php',
+    '0.1.29',
+    context: TelemetryContext::create()
+        ->withResource(TelemetryResource::create()->withService('checkout-php-service', '1.4.2')->build())
+        ->build()
+);
 $stack = HandlerStack::create();
 $stack->push(LogBrewHttpClientTracing::guzzleMiddleware($logBrew), 'logbrew-tracing');
 $guzzle = new Client(['handler' => $stack]);
@@ -556,9 +610,18 @@ require __DIR__ . '/vendor/autoload.php';
 
 use LogBrew\HttpTransport;
 use LogBrew\LogBrewClient;
+use LogBrew\TelemetryContext;
+use LogBrew\TelemetryResource;
 
-$client = LogBrewClient::create('LOGBREW_API_KEY', 'my-php-app', '1.0.0');
-$client->log('evt_log_001', '2026-06-02T10:00:03Z', [
+$client = LogBrewClient::create(
+    'LOGBREW_API_KEY',
+    'logbrew-php',
+    '0.1.29',
+    context: TelemetryContext::create()
+        ->withResource(TelemetryResource::create()->withService('my-php-app', '1.0.0')->build())
+        ->build()
+);
+$client->log('evt_log_001', gmdate(DATE_ATOM), [
     'message' => 'worker started',
     'level' => 'info',
 ]);
@@ -585,11 +648,13 @@ Tune both limits and observe local loss without exposing event attributes:
 
 use LogBrew\DroppedEvent;
 use LogBrew\LogBrewClient;
+use LogBrew\TelemetryContext;
+use LogBrew\TelemetryResource;
 
 $client = LogBrewClient::create(
     apiKey: 'LOGBREW_API_KEY',
-    sdkName: 'my-php-app',
-    sdkVersion: '1.0.0',
+    sdkName: 'logbrew-php',
+    sdkVersion: '0.1.29',
     maxQueueSize: 2_000,
     maxQueueBytes: 8 * 1024 * 1024,
     maxBatchEvents: 100,
@@ -603,7 +668,10 @@ $client = LogBrewClient::create(
             $drop->pendingEvents,
             $drop->pendingEventBytes
         ));
-    }
+    },
+    context: TelemetryContext::create()
+        ->withResource(TelemetryResource::create()->withService('my-php-app', '1.0.0')->build())
+        ->build()
 );
 ```
 
@@ -627,9 +695,18 @@ Use `LogBrewWorkerLifecycle` when a RoadRunner, queue, or other serialized long-
 use LogBrew\HttpTransport;
 use LogBrew\LogBrewClient;
 use LogBrew\LogBrewWorkerLifecycle;
+use LogBrew\TelemetryContext;
+use LogBrew\TelemetryResource;
 use LogBrew\WorkerDeliveryFailure;
 
-$client = LogBrewClient::create('LOGBREW_API_KEY', 'checkout-worker', '1.0.0');
+$client = LogBrewClient::create(
+    'LOGBREW_API_KEY',
+    'logbrew-php',
+    '0.1.29',
+    context: TelemetryContext::create()
+        ->withResource(TelemetryResource::create()->withService('checkout-worker', '1.0.0')->build())
+        ->build()
+);
 $lifecycle = LogBrewWorkerLifecycle::create(
     $client,
     new HttpTransport(),
@@ -677,6 +754,8 @@ use LogBrew\EncryptedFileEventStore;
 use LogBrew\HttpTransport;
 use LogBrew\LogBrewClient;
 use LogBrew\LogBrewWorkerLifecycle;
+use LogBrew\TelemetryContext;
+use LogBrew\TelemetryResource;
 
 $encodedKey = $_ENV['LOGBREW_PERSISTENCE_KEY'] ?? '';
 $key = base64_decode($encodedKey, true);
@@ -690,9 +769,12 @@ $store = EncryptedFileEventStore::open(
 );
 $client = LogBrewClient::create(
     apiKey: $_ENV['LOGBREW_SERVER_API_KEY'],
-    sdkName: 'checkout-worker',
-    sdkVersion: '1.0.0',
-    eventStore: $store
+    sdkName: 'logbrew-php',
+    sdkVersion: '0.1.29',
+    eventStore: $store,
+    context: TelemetryContext::create()
+        ->withResource(TelemetryResource::create()->withService('checkout-worker', '1.0.0')->build())
+        ->build()
 );
 $lifecycle = LogBrewWorkerLifecycle::create($client, new HttpTransport());
 
@@ -733,8 +815,17 @@ require __DIR__ . '/vendor/autoload.php';
 use LogBrew\LogBrewClient;
 use LogBrew\LogBrewPsrLogger;
 use LogBrew\RecordingTransport;
+use LogBrew\TelemetryContext;
+use LogBrew\TelemetryResource;
 
-$client = LogBrewClient::create('LOGBREW_API_KEY', 'my-php-app', '1.0.0');
+$client = LogBrewClient::create(
+    'LOGBREW_API_KEY',
+    'logbrew-php',
+    '0.1.29',
+    context: TelemetryContext::create()
+        ->withResource(TelemetryResource::create()->withService('my-php-app', '1.0.0')->build())
+        ->build()
+);
 $transport = RecordingTransport::alwaysAccept();
 $logger = new LogBrewPsrLogger(
     client: $client,

@@ -34,8 +34,14 @@ import {
 
 const client = createLogBrewNodeClient({
   serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
-  sdkName: "orders-worker",
-  sdkVersion: "1.0.0"
+  sdkName: "logbrew-node",
+  sdkVersion: "0.1.40",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "orders-worker" }
+    }
+  }
 });
 
 const redisConnection = createAppRedisConnection();

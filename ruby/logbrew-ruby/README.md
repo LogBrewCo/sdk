@@ -204,22 +204,32 @@ covers key kinds, empty results, and how to revoke the key.
 `LogBrew::Client.create` reads `LOGBREW_SERVER_API_KEY` when you pass no `api_key`.
 
 ```ruby
+require "time"
 require "logbrew"
 
+client_context = LogBrew::TelemetryContext.create
+  .with_resource(
+    LogBrew::TelemetryResource.create
+      .with_service(name: "my-ruby-app", version: "1.0.0")
+      .build
+  )
+  .build
+
 client = LogBrew::Client.create(
-  sdk_name: "my-ruby-app",
-  sdk_version: "1.0.0"
+  sdk_name: "logbrew-ruby",
+  sdk_version: "0.1.24",
+  context: client_context
 )
 
 client.release(
   "evt_release_001",
-  "2026-06-02T10:00:00Z",
+  Time.now.utc.iso8601,
   version: "1.2.3",
   commit: "abc123def456"
 )
 client.action(
   "evt_action_001",
-  "2026-06-02T10:00:05Z",
+  Time.now.utc.iso8601,
   name: "deploy",
   status: "success"
 )
@@ -248,8 +258,8 @@ client_context = LogBrew::TelemetryContext.create
   .build
 
 client = LogBrew::Client.create(
-  sdk_name: "checkout-api",
-  sdk_version: "1.4.0",
+  sdk_name: "logbrew-ruby",
+  sdk_version: "0.1.24",
   context: client_context
 )
 
@@ -305,8 +315,11 @@ one work item at a time and needs an explicit telemetry boundary:
 
 ```ruby
 client = LogBrew::Client.create(
-  sdk_name: "checkout-worker",
-  sdk_version: "1.0.0"
+  sdk_name: "logbrew-ruby",
+  sdk_version: "0.1.24",
+  context: LogBrew::TelemetryContext.create
+    .with_resource(LogBrew::TelemetryResource.create.with_service(name: "checkout-worker", version: "1.0.0").build)
+    .build
 )
 transport = LogBrew::HttpTransport.new
 lifecycle = LogBrew::WorkerLifecycle.create(
@@ -375,7 +388,7 @@ LogBrew::Telemetry.with_context(request_context) do
   LogBrew::Trace.with_context(active_trace) do
     client.log(
       "evt_log_checkout_started",
-      "2026-06-02T10:00:02Z",
+      Time.now.utc.iso8601,
       message: "checkout request started",
       level: "info",
       logger: "checkout",
@@ -383,7 +396,7 @@ LogBrew::Telemetry.with_context(request_context) do
     )
     client.action(
       "evt_action_checkout_submit",
-      "2026-06-02T10:00:03Z",
+      Time.now.utc.iso8601,
       LogBrew::ProductTimeline.product_action(
         name: "checkout.submit",
         route_template: route_template,
@@ -396,7 +409,7 @@ LogBrew::Telemetry.with_context(request_context) do
     )
     client.metric(
       "evt_metric_http_server_duration",
-      "2026-06-02T10:00:05Z",
+      Time.now.utc.iso8601,
       name: "http.server.duration",
       kind: "histogram",
       value: 183.4,
@@ -406,7 +419,7 @@ LogBrew::Telemetry.with_context(request_context) do
     )
     client.span(
       "evt_span_checkout_request",
-      "2026-06-02T10:00:06Z",
+      Time.now.utc.iso8601,
       LogBrew::Traceparent.span_attributes_from_traceparent(
         trace,
         LogBrew::TraceparentSpanInput.new(
@@ -458,7 +471,7 @@ app = lambda do |_env|
   logger.info("checkout started")
   client.metric(
     "evt_checkout_duration",
-    "2026-06-02T10:00:05Z",
+    Time.now.utc.iso8601,
     name: "http.server.duration",
     kind: "histogram",
     value: 183.4,
@@ -604,7 +617,7 @@ Use `metric` for explicit, application-owned measurements. LogBrew validates the
 ```ruby
 client.metric(
   "evt_metric_queue_depth",
-  "2026-06-02T10:00:06Z",
+  Time.now.utc.iso8601,
   name: "queue.depth",
   description: "Number of items waiting in the checkout queue.",
   kind: "gauge",
@@ -624,7 +637,7 @@ Use `LogBrew::ProductTimeline` when your app already knows the product step or A
 ```ruby
 client.action(
   "evt_checkout_submit",
-  "2026-06-02T10:00:07Z",
+  Time.now.utc.iso8601,
   LogBrew::ProductTimeline.product_action(
     name: "checkout.submit",
     route_template: "/checkout/:cart_id",
@@ -639,7 +652,7 @@ client.action(
 
 client.action(
   "evt_checkout_api",
-  "2026-06-02T10:00:08Z",
+  Time.now.utc.iso8601,
   LogBrew::ProductTimeline.network_milestone(
     route_template: "/api/checkout/:cart_id",
     method: "POST",
@@ -665,7 +678,7 @@ draft = LogBrew::SupportTicketDraft.create(
   title: "Telemetry flush failed",
   description: "Flush returned usage_limit_exceeded",
   sdk_package: "logbrew-sdk",
-  sdk_version: "0.1.0",
+  sdk_version: "0.1.24",
   trace_id: "4BF92F3577B34DA6A3CE929D0E0E4736",
   diagnostics: {
     endpoint: "https://api.example/ingest?debug=true",
@@ -684,13 +697,17 @@ The helper sends nothing. To open the ticket, send it to `POST /api/support/tick
 Use `LogBrew::HttpTransport` when you want the SDK to POST queued batches to LogBrew:
 
 ```ruby
+require "time"
 require "logbrew"
 
 client = LogBrew::Client.create(
-  sdk_name: "my-ruby-app",
-  sdk_version: "1.0.0"
+  sdk_name: "logbrew-ruby",
+  sdk_version: "0.1.24",
+  context: LogBrew::TelemetryContext.create
+    .with_resource(LogBrew::TelemetryResource.create.with_service(name: "my-ruby-app", version: "1.0.0").build)
+    .build
 )
-client.log("evt_log_001", "2026-06-02T10:00:03Z", message: "worker started", level: "info")
+client.log("evt_log_001", Time.now.utc.iso8601, message: "worker started", level: "info")
 
 transport = LogBrew::HttpTransport.new(
   endpoint: LogBrew::HttpTransport::DEFAULT_ENDPOINT,
@@ -711,8 +728,11 @@ The client bounds queued telemetry and each transport request independently. Que
 ```ruby
 dropped = 0
 client = LogBrew::Client.create(
-  sdk_name: "my-ruby-app",
-  sdk_version: "1.0.0",
+  sdk_name: "logbrew-ruby",
+  sdk_version: "0.1.24",
+  context: LogBrew::TelemetryContext.create
+    .with_resource(LogBrew::TelemetryResource.create.with_service(name: "my-ruby-app", version: "1.0.0").build)
+    .build,
   max_queue_size: 1_000,
   max_queue_bytes: 4 * 1024 * 1024,
   max_batch_size: 100,
@@ -739,8 +759,11 @@ Applications that own their transport can opt into one lazy delivery worker. Man
 ```ruby
 transport = LogBrew::HttpTransport.new(timeout: 10)
 client = LogBrew::Client.create_automatic(
-  sdk_name: "checkout-worker",
-  sdk_version: "1.0.0",
+  sdk_name: "logbrew-ruby",
+  sdk_version: "0.1.24",
+  context: LogBrew::TelemetryContext.create
+    .with_resource(LogBrew::TelemetryResource.create.with_service(name: "checkout-worker", version: "1.0.0").build)
+    .build,
   transport: transport,
   flush_interval: 1,
   flush_threshold: 100,
@@ -775,8 +798,11 @@ require "sidekiq"
 
 transport = LogBrew::HttpTransport.new(timeout: 10)
 client = LogBrew::Client.create_automatic(
-  sdk_name: "checkout-worker",
-  sdk_version: "1.0.0",
+  sdk_name: "logbrew-ruby",
+  sdk_version: "0.1.24",
+  context: LogBrew::TelemetryContext.create
+    .with_resource(LogBrew::TelemetryResource.create.with_service(name: "checkout-worker", version: "1.0.0").build)
+    .build,
   transport: transport
 )
 sidekiq_tracing = LogBrew::Sidekiq::Instrumentation.create(
@@ -814,8 +840,11 @@ Server workers that need restart recovery can opt into an app-owned persistent q
 queue_path = ENV.fetch("LOGBREW_PERSISTENT_QUEUE_PATH")
 
 client = LogBrew::Client.create(
-  sdk_name: "checkout-worker",
-  sdk_version: "1.0.0",
+  sdk_name: "logbrew-ruby",
+  sdk_version: "0.1.24",
+  context: LogBrew::TelemetryContext.create
+    .with_resource(LogBrew::TelemetryResource.create.with_service(name: "checkout-worker", version: "1.0.0").build)
+    .build,
   persistent_queue_path: queue_path,
   on_event_dropped: lambda do |notice|
     warn "LogBrew delivery pressure: #{notice.reason} (#{notice.dropped_events} dropped)"
@@ -847,8 +876,11 @@ errors in your own Ruby app.
 require "logbrew"
 
 client = LogBrew::Client.create(
-  sdk_name: "my-ruby-app",
-  sdk_version: "1.0.0"
+  sdk_name: "logbrew-ruby",
+  sdk_version: "0.1.24",
+  context: LogBrew::TelemetryContext.create
+    .with_resource(LogBrew::TelemetryResource.create.with_service(name: "my-ruby-app", version: "1.0.0").build)
+    .build
 )
 
 logger = LogBrew::Logger.new(
@@ -876,8 +908,11 @@ that intentionally owns custom middleware wiring.
 require "logbrew"
 
 client = LogBrew::Client.create(
-  sdk_name: "my-rails-app",
-  sdk_version: "1.0.0"
+  sdk_name: "logbrew-ruby",
+  sdk_version: "0.1.24",
+  context: LogBrew::TelemetryContext.create
+    .with_resource(LogBrew::TelemetryResource.create.with_service(name: "my-rails-app", version: "1.0.0").build)
+    .build
 )
 
 # Rails: config/application.rb
@@ -925,8 +960,11 @@ custom Rails error-reporting lifecycle.
 require "logbrew"
 
 client = LogBrew::Client.create(
-  sdk_name: "my-rails-app",
-  sdk_version: "1.0.0"
+  sdk_name: "logbrew-ruby",
+  sdk_version: "0.1.24",
+  context: LogBrew::TelemetryContext.create
+    .with_resource(LogBrew::TelemetryResource.create.with_service(name: "my-rails-app", version: "1.0.0").build)
+    .build
 )
 
 # Rails: config/initializers/logbrew.rb

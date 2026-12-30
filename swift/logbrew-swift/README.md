@@ -26,27 +26,29 @@ The package ships a `LogBrew` library product plus copyable examples for creatin
 ## Example
 
 ```swift
+import Foundation
 import LogBrew
 
 let client = try LogBrewClient.create(
     apiKey: "LOGBREW_API_KEY",
     sdkName: "logbrew-swift",
-    sdkVersion: "0.1.0"
+    sdkVersion: "0.1.29"
 )
 
+let isoFormatter = ISO8601DateFormatter()
 try client.release(
     "evt_release_001",
-    timestamp: "2026-06-02T10:00:00Z",
+    timestamp: isoFormatter.string(from: Date()),
     attributes: ReleaseAttributes(version: "1.2.3", commit: "abc123def456", notes: "Public release marker")
 )
 try client.log(
     "evt_log_001",
-    timestamp: "2026-06-02T10:00:03Z",
+    timestamp: isoFormatter.string(from: Date()),
     attributes: LogAttributes(message: "worker started", level: .info, logger: "job-runner")
 )
 try client.metric(
     "evt_metric_001",
-    timestamp: "2026-06-02T10:00:06Z",
+    timestamp: isoFormatter.string(from: Date()),
     attributes: MetricAttributes(
         name: "queue.depth",
         kind: .gauge,
@@ -59,7 +61,7 @@ try client.metric(
 )
 try client.captureNetworkMilestone(
     "evt_network_milestone_001",
-    timestamp: "2026-06-02T10:00:08Z",
+    timestamp: isoFormatter.string(from: Date()),
     method: "POST",
     routeTemplate: "/api/checkout",
     statusCode: 202,
@@ -119,8 +121,8 @@ Add stable app-owned context once on the client, then refine it for a task or on
 ```swift
 let client = try LogBrewClient.create(
     apiKey: "LOGBREW_API_KEY",
-    sdkName: "checkout-ios",
-    sdkVersion: "0.1.0",
+    sdkName: "logbrew-swift",
+    sdkVersion: "0.1.29",
     context: TelemetryContext(
         resource: TelemetryResource(
             service: TelemetryNamedVersion(name: "checkout-app", version: "2.4.0"),
@@ -253,7 +255,7 @@ try client.startAutomaticDelivery(
 
 try client.log(
     "evt_log_automatic_001",
-    timestamp: "2026-06-02T10:00:03Z",
+    timestamp: ISO8601DateFormatter().string(from: Date()),
     attributes: LogAttributes(message: "worker started", level: .info)
 )
 
@@ -299,7 +301,7 @@ Use `client.metric(...)` when your app owns a numeric measurement you want to se
 ```swift
 try client.metric(
     "evt_metric_001",
-    timestamp: "2026-06-02T10:00:06Z",
+    timestamp: ISO8601DateFormatter().string(from: Date()),
     attributes: MetricAttributes(
         name: "checkout.queue.depth",
         kind: .gauge,
@@ -338,7 +340,7 @@ let context = ProductTimelineContext(
 
 try client.captureProductAction(
     "evt_product_action_001",
-    timestamp: "2026-06-02T10:00:07Z",
+    timestamp: ISO8601DateFormatter().string(from: Date()),
     name: "checkout.pay_tapped",
     context: context,
     metadata: ["component": "pay-button"]
@@ -350,7 +352,7 @@ Use `captureNetworkMilestone(...)` for app-owned API milestones that should line
 ```swift
 try client.captureNetworkMilestone(
     "evt_network_milestone_001",
-    timestamp: "2026-06-02T10:00:08Z",
+    timestamp: ISO8601DateFormatter().string(from: Date()),
     method: "POST",
     routeTemplate: "/api/checkout",
     statusCode: 503,
@@ -373,14 +375,15 @@ let trace = LogBrewTrace.continueOrCreateContext(
 
 try await LogBrewTrace.withContext(trace) {
     logger.warning("checkout retry scheduled", metadata: ["screen": "Checkout"])
+    let isoFormatter = ISO8601DateFormatter()
     try client.issue(
         "evt_issue_001",
-        timestamp: "2026-06-02T10:00:02Z",
+        timestamp: isoFormatter.string(from: Date()),
         attributes: IssueAttributes(title: "Checkout timeout", level: .error)
     )
     try client.captureNetworkMilestone(
         "evt_network_milestone_001",
-        timestamp: "2026-06-02T10:00:08Z",
+        timestamp: isoFormatter.string(from: Date()),
         method: "POST",
         routeTemplate: "/api/checkout",
         statusCode: 503,
@@ -388,7 +391,7 @@ try await LogBrewTrace.withContext(trace) {
     )
     try client.span(
         "evt_span_001",
-        timestamp: "2026-06-02T10:00:09Z",
+        timestamp: isoFormatter.string(from: Date()),
         attributes: try LogBrewTrace.spanAttributes(name: "POST /api/checkout", status: .error, durationMs: 184.5)
     )
 
@@ -408,7 +411,7 @@ try await LogBrewTrace.withContext(trace) {
     )
     try client.captureURLSessionSpan(
         "evt_urlsession_span_001",
-        timestamp: "2026-06-02T10:00:10Z",
+        timestamp: isoFormatter.string(from: Date()),
         span: requestSpan,
         statusCode: 503,
         durationMs: 184.5,
@@ -430,7 +433,7 @@ try await LogBrewTrace.withContext(trace) {
         onRequestError: { error in
             try client.issue(
                 "evt_checkout_request_issue_001",
-                timestamp: "2026-06-02T10:00:10Z",
+                timestamp: isoFormatter.string(from: Date()),
                 attributes: IssueAttributes.fromError(error, title: "Checkout request failed")
             )
         }
@@ -446,7 +449,7 @@ try await LogBrewTrace.withContext(trace) {
     )
     try lifecycleTracker.captureTransition(
         to: "background",
-        timestamp: "2026-06-02T10:00:11Z",
+        timestamp: isoFormatter.string(from: Date()),
         atMs: 2532.25,
         metadata: ["component": "scene-delegate"]
     )

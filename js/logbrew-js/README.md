@@ -114,8 +114,14 @@ import { createIssueAttributesFromError, LogBrewClient } from "@logbrew/sdk";
 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-web",
-  sdkVersion: "1.0.0"
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-web", version: "1.0.0" }
+    }
+  }
 });
 
 try {
@@ -169,8 +175,8 @@ Give issues, logs, spans, actions, metrics, releases, and environments the same 
 ```js
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-web",
-  sdkVersion: "1.0.0",
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
   context: {
     schemaVersion: 1,
     resource: {
@@ -218,7 +224,7 @@ import { LogBrewClient, RecordingTransport } from "@logbrew/sdk";
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.0"
+  sdkVersion: "0.1.61"
 });
 
 client.release({
@@ -259,7 +265,7 @@ const response = await client.shutdown(transport);
 console.error(JSON.stringify({ ok: true, status: response.statusCode, attempts: response.attempts, events: 6 }));
 ```
 
-Each capture method (`release`, `environment`, `issue`, `log`, `span`, `action`, and `metric`) takes the event attributes alone. The SDK then adds the event ID (`evt_<type>_` and 32 random hex characters) and the current time. For a span, the time is the span start: the current time minus `durationMs`. To set the ID and the time yourself, for example when you import past events, give them first: `client.log("evt_log_001", "2026-06-02T10:00:03Z", attributes)`. The timestamp must include a timezone offset. All other argument shapes throw an `SdkError` with code `validation_error`.
+Each capture method (`release`, `environment`, `issue`, `log`, `span`, `action`, and `metric`) takes the event attributes alone. The SDK then adds the event ID (`evt_<type>_` and 32 random hex characters) and the current time. For a span, the time is the span start: the current time minus `durationMs`. To set the ID and the time yourself, for example when you import past events, give them first: `client.log("evt_log_001", new Date().toISOString(), attributes)`. The timestamp must include a timezone offset. All other argument shapes throw an `SdkError` with code `validation_error`.
 
 ## Read Events Back
 
@@ -312,8 +318,14 @@ import {
 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-api",
-  sdkVersion: "1.0.0"
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.0.0" }
+    }
+  }
 });
 
 const incomingTraceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
@@ -366,8 +378,14 @@ import {
 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-web",
-  sdkVersion: "1.0.0"
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-web", version: "1.0.0" }
+    }
+  }
 });
 
 const trace = logbrewTraceContextFromCurrentOpenTelemetrySpan();
@@ -403,8 +421,14 @@ import {
 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-api",
-  sdkVersion: "1.0.0"
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.0.0" }
+    }
+  }
 });
 const processor = createLogBrewOpenTelemetrySpanProcessor({
   client,
@@ -443,8 +467,14 @@ import {
 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-api",
-  sdkVersion: "1.0.0"
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.0.0" }
+    }
+  }
 });
 const exporter = createLogBrewOpenTelemetrySpanExporter({
   client,
@@ -470,8 +500,14 @@ Use `eventFilter` when your app needs a last-mile privacy or sampling gate befor
 ```js
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-api",
-  sdkVersion: "1.0.0",
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.0.0" }
+    }
+  },
   eventFilter(event) {
     if (event.type === "log" && event.attributes.level === "info") {
       return false;
@@ -491,8 +527,14 @@ When a client owns a `transport`, it automatically sends queued work 1 second af
 const transport = RecordingTransport.alwaysAccept();
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-api",
-  sdkVersion: "1.0.0",
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.0.0" }
+    }
+  },
   transport,
   deliveryIntervalMs: 1000,
   deliveryQueueThreshold: 50
@@ -519,8 +561,14 @@ Set `automaticDelivery: false` for explicit manual-only operation; the owned tra
 ```js
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-api",
-  sdkVersion: "1.0.0",
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.0.0" }
+    }
+  },
   maxQueueSize: 500,
   maxQueueBytes: 2 * 1024 * 1024,
   maxBatchEvents: 100,
@@ -564,7 +612,7 @@ const draft = createSupportTicketDraft({
   runtime: "node@22",
   framework: "express",
   sdkPackage: "@logbrew/sdk",
-  sdkVersion: "0.1.3",
+  sdkVersion: "0.1.61",
   release: "checkout@1.2.3",
   traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
   eventId: "evt_checkout_flush",
@@ -594,8 +642,14 @@ import {
 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-api",
-  sdkVersion: "1.0.0"
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.0.0" }
+    }
+  }
 });
 
 client.action(createProductActionAttributes({
@@ -640,8 +694,14 @@ import { installLogBrewConsoleCapture, LogBrewClient, RecordingTransport } from 
 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-web",
-  sdkVersion: "1.0.0"
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-web", version: "1.0.0" }
+    }
+  }
 });
 const transport = RecordingTransport.alwaysAccept();
 const capture = installLogBrewConsoleCapture({
@@ -673,8 +733,14 @@ import { createLogBrewPinoDestination, LogBrewClient, RecordingTransport } from 
 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-api",
-  sdkVersion: "1.0.0"
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.0.0" }
+    }
+  }
 });
 const transport = RecordingTransport.alwaysAccept();
 const destination = createLogBrewPinoDestination({
@@ -704,8 +770,14 @@ import { createLogBrewWinstonTransport, LogBrewClient, RecordingTransport } from
 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
-  sdkName: "checkout-api",
-  sdkVersion: "1.0.0"
+  sdkName: "logbrew-js",
+  sdkVersion: "0.1.61",
+  context: {
+    schemaVersion: 1,
+    resource: {
+      service: { name: "checkout-api", version: "1.0.0" }
+    }
+  }
 });
 const transport = RecordingTransport.alwaysAccept();
 const logbrewTransport = createLogBrewWinstonTransport({

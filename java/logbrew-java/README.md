@@ -91,21 +91,35 @@ If you register `LogBrewSpringKafkaTracing` manually, or enable `LogBrewSpringBo
 ```java
 import co.logbrew.sdk.ActionAttributes;
 import co.logbrew.sdk.LogBrewClient;
+import co.logbrew.sdk.LogBrewClientOptions;
 import co.logbrew.sdk.RecordingTransport;
 import co.logbrew.sdk.ReleaseAttributes;
+import co.logbrew.sdk.TelemetryContext;
+import co.logbrew.sdk.TelemetryResource;
 import co.logbrew.sdk.TransportResponse;
+import java.time.Instant;
 
 public final class App {
     public static void main(String[] args) {
-        LogBrewClient client = LogBrewClient.create("LOGBREW_INGEST_KEY", "my-java-app", "1.0.0");
+        TelemetryContext serviceContext = TelemetryContext.builder()
+            .resource(TelemetryResource.builder()
+                .service("my-java-app", "1.0.0")
+                .build())
+            .build();
+        LogBrewClient client = LogBrewClient.create(
+            "LOGBREW_INGEST_KEY",
+            "logbrew-java",
+            "0.1.19",
+            LogBrewClientOptions.builder().context(serviceContext).build()
+        );
         client.release(
             "evt_release_001",
-            "2026-06-02T10:00:00Z",
+            Instant.now().toString(),
             ReleaseAttributes.create("1.2.3").commit("abc123def456")
         );
         client.action(
             "evt_action_001",
-            "2026-06-02T10:00:05Z",
+            Instant.now().toString(),
             ActionAttributes.create("deploy", "success")
         );
 
@@ -178,8 +192,8 @@ TelemetryContext serviceContext = TelemetryContext.builder()
 
 LogBrewClient client = LogBrewClient.create(
     "LOGBREW_INGEST_KEY",
-    "checkout-service",
-    "1.2.3",
+    "logbrew-java",
+    "0.1.19",
     LogBrewClientOptions.builder().context(serviceContext).build()
 );
 
@@ -212,11 +226,12 @@ Use `metric` for explicit, application-owned measurements:
 
 ```java
 import co.logbrew.sdk.MetricAttributes;
+import java.time.Instant;
 import java.util.Map;
 
 client.metric(
     "evt_metric_queue_depth",
-    "2026-06-02T10:00:06Z",
+    Instant.now().toString(),
     MetricAttributes.create("queue.depth", "gauge", 42.0, "{items}", "instant")
         .description("Number of items waiting in the checkout queue.")
         .metadata(Map.of("service", "worker"))
@@ -231,13 +246,14 @@ Use `IssueAttributes.fromThrowable(...)` for a privacy-bounded Java exception sn
 
 ```java
 import co.logbrew.sdk.IssueAttributes;
+import java.time.Instant;
 
 try {
     checkoutService.submit();
 } catch (IllegalStateException error) {
     client.issue(
         "evt_issue_checkout",
-        "2026-06-02T10:00:03Z",
+        Instant.now().toString(),
         IssueAttributes.fromThrowable(error)
     );
 }
@@ -253,11 +269,12 @@ Use `ProductTimeline` when your Java service already knows important product ste
 
 ```java
 import co.logbrew.sdk.ProductTimeline;
+import java.time.Instant;
 import java.util.Map;
 
 client.action(
     "evt_action_checkout_submit",
-    "2026-06-02T10:00:05Z",
+    Instant.now().toString(),
     ProductTimeline.productAction("checkout.submit")
         .routeTemplate("/checkout/:step")
         .sessionId("session_123")
@@ -271,7 +288,7 @@ client.action(
 
 client.action(
     "evt_network_payment",
-    "2026-06-02T10:00:06Z",
+    Instant.now().toString(),
     ProductTimeline.networkMilestone("https://api.example.com/v1/payments/:id?debug=sample")
         .method("POST")
         .statusCode(202)
@@ -288,6 +305,7 @@ Use `Traceparent` when a Java service needs to continue trace context from OpenT
 
 ```java
 import co.logbrew.sdk.Traceparent;
+import java.time.Instant;
 import java.util.Map;
 
 String incoming = "00-4BF92F3577B34DA6A3CE929D0E0E4736-00F067AA0BA902B7-01";
@@ -295,7 +313,7 @@ Traceparent.Context context = Traceparent.parse(incoming);
 
 client.span(
     "evt_span_checkout",
-    "2026-06-02T10:00:04Z",
+    Instant.now().toString(),
     Traceparent.spanAttributesFromTraceparent(
         incoming,
         Traceparent.SpanInput.create("POST /checkout/:cart_id", "b7ad6b7169203331", "ok")
@@ -323,6 +341,7 @@ import co.logbrew.sdk.LogBrewTraceContext;
 import co.logbrew.sdk.SpanAttributes;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.context.Context;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 
@@ -331,7 +350,7 @@ Optional<LogBrewTraceContext> maybeTrace =
 
 maybeTrace.ifPresent(trace -> client.span(
     "evt_span_otel_child",
-    "2026-06-02T10:00:04Z",
+    Instant.now().toString(),
     SpanAttributes.create("otel child operation", trace.traceId(), trace.spanId(), "ok")
         .parentSpanId(trace.parentSpanId())
         .metadata(trace.metadata())
@@ -373,6 +392,7 @@ import co.logbrew.sdk.IssueAttributes;
 import co.logbrew.sdk.LogBrewHttpRequestTelemetry;
 import co.logbrew.sdk.LogBrewTrace;
 import co.logbrew.sdk.LogBrewTraceContext;
+import java.time.Instant;
 import java.util.Map;
 
 String incoming = "00-4BF92F3577B34DA6A3CE929D0E0E4736-00F067AA0BA902B7-01";
@@ -390,7 +410,7 @@ try {
     logger.warning("checkout handler saw a slow payment response");
     client.issue(
         "evt_issue_checkout_request",
-        "2026-06-02T10:00:03Z",
+        Instant.now().toString(),
         IssueAttributes.create("Checkout returned a server error", "error")
             .metadata(LogBrewTrace.metadataWithCurrentTrace(Map.of("stage", "handler")))
             .context(request.traceContext().telemetryContext())
@@ -402,7 +422,7 @@ try {
 request.finishSpanAndMetric(
     "evt_span_checkout_request",
     "evt_metric_checkout_request_duration",
-    "2026-06-02T10:00:04Z",
+    Instant.now().toString(),
     502,
     183.4
 );
@@ -483,15 +503,23 @@ Spring Boot 3+/4+ apps only need to expose the `LogBrewClient` they already own.
 ```java
 import co.logbrew.sdk.HttpTransport;
 import co.logbrew.sdk.LogBrewClient;
+import co.logbrew.sdk.LogBrewClientOptions;
+import co.logbrew.sdk.TelemetryContext;
+import co.logbrew.sdk.TelemetryResource;
 import org.springframework.context.annotation.Bean;
 
 @Bean
 LogBrewClient logBrewClient() {
     return LogBrewClient.createAutomatic(
         "LOGBREW_INGEST_KEY",
-        "checkout-api",
-        "1.0.0",
-        HttpTransport.builder().build()
+        "logbrew-java",
+        "0.1.19",
+        HttpTransport.builder().build(),
+        LogBrewClientOptions.builder()
+            .context(TelemetryContext.builder()
+                .resource(TelemetryResource.builder().service("checkout-api", "1.0.0").build())
+                .build())
+            .build()
     );
 }
 ```
@@ -608,7 +636,7 @@ LogBrewOperationTracing.queueOperation(
     LogBrewOperationTracing.QueueOperation.create()
         .system("kafka")
         .operationKind("process")
-        .enqueuedAt(Instant.parse("2026-06-02T10:00:00Z"))
+        .enqueuedAt(Instant.now())
         .incomingTraceparent(messageHeaders.get("traceparent"))
         .linkedMessageTraceparent(
             "00-33333333333333333333333333333333-4444444444444444-00",
@@ -619,7 +647,7 @@ LogBrewOperationTracing.queueOperation(
 
 client.span(
     "evt_span_queue_summary",
-    "2026-06-02T10:00:04Z",
+    Instant.now().toString(),
     SpanAttributes.create("manual queue summary", "77777777777777777777777777777777", "8888888888888888", "ok")
         .link(SpanLinkSummary.fromTraceparent("00-99999999999999999999999999999999-aaaaaaaaaaaaaaaa-01"))
 );
@@ -773,6 +801,9 @@ Spring Boot apps can opt in to automatic app-owned Spring Kafka bean post-proces
 
 ```java
 import co.logbrew.sdk.LogBrewClient;
+import co.logbrew.sdk.LogBrewClientOptions;
+import co.logbrew.sdk.TelemetryContext;
+import co.logbrew.sdk.TelemetryResource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -780,7 +811,16 @@ import org.springframework.context.annotation.Configuration;
 class LogBrewConfig {
     @Bean
     LogBrewClient logbrewClient() {
-        return LogBrewClient.create(null, "checkout-api", "1.0.0");
+        return LogBrewClient.create(
+            null,
+            "logbrew-java",
+            "0.1.19",
+            LogBrewClientOptions.builder()
+                .context(TelemetryContext.builder()
+                    .resource(TelemetryResource.builder().service("checkout-api", "1.0.0").build())
+                    .build())
+                .build()
+        );
     }
 }
 ```
@@ -893,7 +933,7 @@ SupportTicketDraft draft = SupportTicketDraft.create(SupportTicketDraft.Input
     .runtime("java 21")
     .framework("spring")
     .sdkPackage("co.logbrew:logbrew-sdk")
-    .sdkVersion("0.1.0")
+    .sdkVersion("0.1.19")
     .release("checkout@1.2.3")
     .traceId("4BF92F3577B34DA6A3CE929D0E0E4736")
     .diagnostics(Map.of(
@@ -916,14 +956,27 @@ Use `HttpTransport` for real outbound delivery from server-side Java apps:
 import co.logbrew.sdk.HttpTransport;
 import co.logbrew.sdk.LogAttributes;
 import co.logbrew.sdk.LogBrewClient;
+import co.logbrew.sdk.LogBrewClientOptions;
+import co.logbrew.sdk.TelemetryContext;
+import co.logbrew.sdk.TelemetryResource;
 import co.logbrew.sdk.TransportResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 
-LogBrewClient client = LogBrewClient.create("LOGBREW_INGEST_KEY", "checkout-api", "1.0.0");
+LogBrewClient client = LogBrewClient.create(
+    "LOGBREW_INGEST_KEY",
+    "logbrew-java",
+    "0.1.19",
+    LogBrewClientOptions.builder()
+        .context(TelemetryContext.builder()
+            .resource(TelemetryResource.builder().service("checkout-api", "1.0.0").build())
+            .build())
+        .build()
+);
 client.log(
     "evt_log_001",
-    "2026-06-02T10:00:03Z",
+    Instant.now().toString(),
     LogAttributes.create("worker started", "info").logger("job-runner")
 );
 
@@ -946,6 +999,9 @@ Use `DeliveryOptions` when a service needs explicit memory and request bounds:
 ```java
 import co.logbrew.sdk.DeliveryOptions;
 import co.logbrew.sdk.LogBrewClient;
+import co.logbrew.sdk.LogBrewClientOptions;
+import co.logbrew.sdk.TelemetryContext;
+import co.logbrew.sdk.TelemetryResource;
 
 DeliveryOptions delivery = DeliveryOptions.builder()
     .maxRetries(2)
@@ -959,9 +1015,14 @@ DeliveryOptions delivery = DeliveryOptions.builder()
 
 LogBrewClient client = LogBrewClient.create(
     "LOGBREW_INGEST_KEY",
-    "checkout-api",
-    "1.0.0",
-    delivery
+    "logbrew-java",
+    "0.1.19",
+    LogBrewClientOptions.builder()
+        .deliveryOptions(delivery)
+        .context(TelemetryContext.builder()
+            .resource(TelemetryResource.builder().service("checkout-api", "1.0.0").build())
+            .build())
+        .build()
 );
 ```
 
@@ -986,21 +1047,30 @@ import co.logbrew.sdk.DeliveryOptions;
 import co.logbrew.sdk.HttpTransport;
 import co.logbrew.sdk.LogAttributes;
 import co.logbrew.sdk.LogBrewClient;
+import co.logbrew.sdk.LogBrewClientOptions;
+import co.logbrew.sdk.TelemetryContext;
+import co.logbrew.sdk.TelemetryResource;
 import java.time.Duration;
+import java.time.Instant;
 
 LogBrewClient client = LogBrewClient.createAutomatic(
     "LOGBREW_INGEST_KEY",
-    "checkout-api",
-    "1.0.0",
+    "logbrew-java",
+    "0.1.19",
     HttpTransport.builder().build(),
-    DeliveryOptions.builder().build(),
+    LogBrewClientOptions.builder()
+        .deliveryOptions(DeliveryOptions.builder().build())
+        .context(TelemetryContext.builder()
+            .resource(TelemetryResource.builder().service("checkout-api", "1.0.0").build())
+            .build())
+        .build(),
     AutomaticDeliveryOptions.builder()
         .flushInterval(Duration.ofSeconds(1))
         .queueThreshold(100)
         .build()
 );
 
-client.log("evt_log_001", "2026-06-02T10:00:03Z", LogAttributes.create("started", "info"));
+client.log("evt_log_001", Instant.now().toString(), LogAttributes.create("started", "info"));
 DeliveryHealth health = client.deliveryHealth();
 client.shutdown();
 ```
@@ -1021,6 +1091,9 @@ Server processes on a POSIX filesystem can opt into authenticated restart persis
 import co.logbrew.sdk.DeliveryOptions;
 import co.logbrew.sdk.EncryptedEventStore;
 import co.logbrew.sdk.LogBrewClient;
+import co.logbrew.sdk.LogBrewClientOptions;
+import co.logbrew.sdk.TelemetryContext;
+import co.logbrew.sdk.TelemetryResource;
 import java.nio.file.Path;
 import java.util.Arrays;
 
@@ -1031,9 +1104,14 @@ try (EncryptedEventStore store = EncryptedEventStore.open(
 )) {
     LogBrewClient client = LogBrewClient.create(
         "LOGBREW_INGEST_KEY",
-        "checkout-api",
-        "1.0.0",
-        DeliveryOptions.builder().encryptedEventStore(store).build()
+        "logbrew-java",
+        "0.1.19",
+        LogBrewClientOptions.builder()
+            .deliveryOptions(DeliveryOptions.builder().encryptedEventStore(store).build())
+            .context(TelemetryContext.builder()
+                .resource(TelemetryResource.builder().service("checkout-api", "1.0.0").build())
+                .build())
+            .build()
     );
 
     client.recoverPersistedEvents();
@@ -1062,11 +1140,23 @@ For apps that already use `java.util.logging`, attach `LogBrewJulHandler` to the
 
 ```java
 import co.logbrew.sdk.LogBrewClient;
+import co.logbrew.sdk.LogBrewClientOptions;
 import co.logbrew.sdk.LogBrewJulHandler;
 import co.logbrew.sdk.RecordingTransport;
+import co.logbrew.sdk.TelemetryContext;
+import co.logbrew.sdk.TelemetryResource;
 import java.util.logging.Logger;
 
-LogBrewClient client = LogBrewClient.create("LOGBREW_INGEST_KEY", "checkout-api", "1.0.0");
+LogBrewClient client = LogBrewClient.create(
+    "LOGBREW_INGEST_KEY",
+    "logbrew-java",
+    "0.1.19",
+    LogBrewClientOptions.builder()
+        .context(TelemetryContext.builder()
+            .resource(TelemetryResource.builder().service("checkout-api", "1.0.0").build())
+            .build())
+        .build()
+);
 RecordingTransport transport = RecordingTransport.alwaysAccept();
 LogBrewJulHandler handler = new LogBrewJulHandler(client, transport);
 
@@ -1085,12 +1175,24 @@ For apps that already use SLF4J with Logback, attach `LogBrewLogbackAppender` to
 
 ```java
 import co.logbrew.sdk.LogBrewClient;
+import co.logbrew.sdk.LogBrewClientOptions;
 import co.logbrew.sdk.LogBrewLogbackAppender;
 import co.logbrew.sdk.RecordingTransport;
+import co.logbrew.sdk.TelemetryContext;
+import co.logbrew.sdk.TelemetryResource;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
-LogBrewClient client = LogBrewClient.create("LOGBREW_INGEST_KEY", "checkout-api", "1.0.0");
+LogBrewClient client = LogBrewClient.create(
+    "LOGBREW_INGEST_KEY",
+    "logbrew-java",
+    "0.1.19",
+    LogBrewClientOptions.builder()
+        .context(TelemetryContext.builder()
+            .resource(TelemetryResource.builder().service("checkout-api", "1.0.0").build())
+            .build())
+        .build()
+);
 RecordingTransport transport = RecordingTransport.alwaysAccept();
 LogBrewLogbackAppender appender = new LogBrewLogbackAppender(client, transport, false);
 appender.setName("LOGBREW");
@@ -1117,7 +1219,10 @@ Spring Boot starters use Logback by default. Spring Boot resets Logback while th
 import ch.qos.logback.classic.LoggerContext;
 import co.logbrew.sdk.HttpTransport;
 import co.logbrew.sdk.LogBrewClient;
+import co.logbrew.sdk.LogBrewClientOptions;
 import co.logbrew.sdk.LogBrewLogbackAppender;
+import co.logbrew.sdk.TelemetryContext;
+import co.logbrew.sdk.TelemetryResource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
@@ -1129,9 +1234,14 @@ class LogBrewConfiguration {
     LogBrewClient logBrewClient() {
         return LogBrewClient.createAutomatic(
             "LOGBREW_INGEST_KEY",
-            "checkout-api",
-            "1.0.0",
-            HttpTransport.builder().build()
+            "logbrew-java",
+            "0.1.19",
+            HttpTransport.builder().build(),
+            LogBrewClientOptions.builder()
+                .context(TelemetryContext.builder()
+                    .resource(TelemetryResource.builder().service("checkout-api", "1.0.0").build())
+                    .build())
+                .build()
         );
     }
 
