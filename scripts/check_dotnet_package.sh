@@ -176,7 +176,7 @@ for needle in (
     "DurableDeliveryKey",
     "DurableDeliveryOptions",
     "PurgeDurableDelivery()",
-    "encrypted restart delivery is available only to .NET 8 applications",
+    "encrypted restart delivery is available only to .NET 8+ applications",
     "DeliveryHealth()",
     "RecoverAutomaticDelivery()",
     "at-least-once ambiguity",
