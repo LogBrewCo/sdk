@@ -5,7 +5,7 @@
  * ```js
  * import { instrumentLogBrewKafkaJsProducer } from "@logbrew/kafkajs";
  *
- * instrumentLogBrewKafkaJsProducer(producer, { client, transport });
+ * instrumentLogBrewKafkaJsProducer(producer, { client });
  * ```
  *
  * @module

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "logbrew-fastapi"
-version = "0.1.22"
+version = "0.1.23"
 description = "FastAPI integration for LogBrew error tracking, ASGI request tracing, structured logs, Celery jobs, and duration metrics."
 readme = "README.md"
 license = "MIT"

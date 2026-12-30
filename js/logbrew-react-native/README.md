@@ -41,7 +41,7 @@ if (!clientKey) {
 const client = createLogBrewReactNativeClient({
   clientKey,
   sdkName: "logbrew-react-native",
-  sdkVersion: "0.1.60",
+  sdkVersion: "0.1.61",
   context: {
     schemaVersion: 1,
     resource: {

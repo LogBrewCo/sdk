@@ -115,7 +115,7 @@ import { createIssueAttributesFromError, LogBrewClient } from "@logbrew/sdk";
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {
@@ -176,7 +176,7 @@ Give issues, logs, spans, actions, metrics, releases, and environments the same 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {
@@ -224,7 +224,7 @@ import { LogBrewClient, RecordingTransport } from "@logbrew/sdk";
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61"
+  sdkVersion: "0.1.62"
 });
 
 client.release({
@@ -319,7 +319,7 @@ import {
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {
@@ -379,7 +379,7 @@ import {
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {
@@ -422,7 +422,7 @@ import {
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {
@@ -468,7 +468,7 @@ import {
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {
@@ -501,7 +501,7 @@ Use `eventFilter` when your app needs a last-mile privacy or sampling gate befor
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {
@@ -528,7 +528,7 @@ const transport = RecordingTransport.alwaysAccept();
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {
@@ -562,7 +562,7 @@ Set `automaticDelivery: false` for explicit manual-only operation; the owned tra
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {
@@ -612,7 +612,7 @@ const draft = createSupportTicketDraft({
   runtime: "node@22",
   framework: "express",
   sdkPackage: "@logbrew/sdk",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   release: "checkout@1.2.3",
   traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
   eventId: "evt_checkout_flush",
@@ -643,7 +643,7 @@ import {
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {
@@ -695,7 +695,7 @@ import { installLogBrewConsoleCapture, LogBrewClient, RecordingTransport } from 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {
@@ -734,7 +734,7 @@ import { createLogBrewPinoDestination, LogBrewClient, RecordingTransport } from 
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {
@@ -771,7 +771,7 @@ import { createLogBrewWinstonTransport, LogBrewClient, RecordingTransport } from
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.61",
+  sdkVersion: "0.1.62",
   context: {
     schemaVersion: 1,
     resource: {

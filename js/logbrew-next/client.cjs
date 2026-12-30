@@ -43,7 +43,7 @@ function createLogBrewNextBrowserClient({
   endpoint = DEFAULT_ENDPOINT,
   eventFilter,
   sdkName = "logbrew-next-client",
-  sdkVersion = "0.1.32",
+  sdkVersion = "0.1.33",
   maxQueueSize,
   maxRetries = 2,
   onEventDropped,

@@ -11,39 +11,39 @@ import type {
 } from "@logbrew/sdk";
 
 export type CreateLogBrewNextBrowserClientConfig = {
-  apiKey?: string;
+  apiKey?: string | undefined;
   /** Navigator for runtime context and automation detection. Defaults to the current navigator. */
-  browserNavigator?: BrowserNavigator;
+  browserNavigator?: BrowserNavigator | undefined;
   /** Include automated page views and Web Vitals. Defaults to false. Errors and logs stay enabled. */
-  captureAutomatedBrowsers?: boolean;
+  captureAutomatedBrowsers?: boolean | undefined;
   /** Add low-entropy browser brand, version, platform, and device-family context. Defaults to true. */
-  captureRuntimeContext?: boolean;
-  clientKey?: string;
-  context?: TelemetryContext;
-  sdkName?: string;
-  sdkVersion?: string;
-  maxRetries?: number;
-  eventFilter?: EventFilter;
-  maxQueueSize?: number;
-  onEventDropped?: (drop: DroppedEvent) => void;
+  captureRuntimeContext?: boolean | undefined;
+  clientKey?: string | undefined;
+  context?: TelemetryContext | undefined;
+  sdkName?: string | undefined;
+  sdkVersion?: string | undefined;
+  maxRetries?: number | undefined;
+  eventFilter?: EventFilter | undefined;
+  maxQueueSize?: number | undefined;
+  onEventDropped?: ((drop: DroppedEvent) => void) | undefined;
   /** Delivery interval after the first queued event. Defaults to 1000 ms. */
-  deliveryIntervalMs?: number;
+  deliveryIntervalMs?: number | undefined;
   /** Ingest endpoint for the built-in fetch transport. */
-  endpoint?: string;
+  endpoint?: string | undefined;
   /** Custom transport, or null to keep the client manual. Defaults to a fetch transport that sends automatically. */
-  transport?: Transport | null;
+  transport?: Transport | null | undefined;
 };
 
 export type NextClientErrorOptions = {
-  browserWindow?: Window;
+  browserWindow?: Window | undefined;
   /** The `digest` Next.js passes to error boundaries; also read from `error.digest`. */
-  digest?: string;
+  digest?: string | undefined;
   /** Stable route template such as `/projects/[projectId]`, never a concrete path. */
-  routeTemplate?: string;
+  routeTemplate?: string | undefined;
   /** Deliver right away. Defaults to true. */
-  flush?: boolean;
+  flush?: boolean | undefined;
   /** Include the full `navigator.userAgent` string in issue metadata. Defaults to false. */
-  includeUserAgent?: boolean;
+  includeUserAgent?: boolean | undefined;
 };
 
 /** Report an error from `app/error.tsx` or `app/global-error.tsx` as an unhandled issue. */

@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/express",
-  "version": "0.1.22",
+  "version": "0.1.23",
   "description": "LogBrew Express middleware for Node.js error tracking, route-template request tracing, W3C traceparent, and correlated logs.",
   "type": "module",
   "main": "./index.cjs",

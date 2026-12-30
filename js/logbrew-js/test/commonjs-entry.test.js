@@ -62,9 +62,16 @@ async function entryNames(flags) {
   return result.stdout.split(" ");
 }
 
-await test("a browser build gets every helper of the ESM entry except the Winston ones", async () => {
-  const browserNames = new Set(await entryNames(["--conditions=browser"]));
-  const moduleNames = await entryNames([]);
-  const missing = moduleNames.filter((name) => !browserNames.has(name));
-  assert.deepEqual(missing, ["createLogBrewWinstonTransport", "logAttributesFromWinstonInfo"]);
+await test("a browser, workerd, or worker build gets every helper of the ESM entry except the Winston ones", async () => {
+  const [browserNames, workerdNames, workerNames, moduleNames] = await Promise.all([
+    entryNames(["--conditions=browser"]),
+    entryNames(["--conditions=workerd"]),
+    entryNames(["--conditions=worker"]),
+    entryNames([])
+  ]);
+  for (const names of [browserNames, workerdNames, workerNames]) {
+    const edgeNames = new Set(names);
+    const missing = moduleNames.filter((name) => !edgeNames.has(name));
+    assert.deepEqual(missing, ["createLogBrewWinstonTransport", "logAttributesFromWinstonInfo"]);
+  }
 });

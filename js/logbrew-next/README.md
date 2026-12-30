@@ -329,7 +329,7 @@ import {
 const client = createLogBrewNextBrowserClient({
   clientKey: "LOGBREW_CLIENT_KEY",
   sdkName: "logbrew-next-client",
-  sdkVersion: "0.1.32",
+  sdkVersion: "0.1.33",
   context: {
     schemaVersion: 1,
     resource: {
@@ -468,7 +468,7 @@ import { createLogBrewNextClient } from "@logbrew/next";
 const client = createLogBrewNextClient({
   serverApiKey: "LOGBREW_SERVER_API_KEY",
   sdkName: "logbrew-next",
-  sdkVersion: "0.1.32",
+  sdkVersion: "0.1.33",
   context: {
     schemaVersion: 1,
     resource: {

@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/hono",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "LogBrew Hono v5 middleware for error tracking, route-template request tracing, W3C traceparent, and correlated logs.",
   "type": "module",
   "main": "./index.cjs",

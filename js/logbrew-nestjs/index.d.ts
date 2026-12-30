@@ -14,8 +14,8 @@ import type { Request, Response } from "express";
 import type { Observable } from "rxjs";
 
 type CreateLogBrewNestClientConfig = {
-  serverApiKey?: string;
-  apiKey?: string;
+  serverApiKey?: string | undefined;
+  apiKey?: string | undefined;
   captureRuntimeContext?: boolean;
   context?: TelemetryContext;
   sdkName?: string;

@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/fastify",
-  "version": "0.1.21",
+  "version": "0.1.22",
   "description": "LogBrew Fastify plugin for Node.js error tracking, route-template request tracing, W3C traceparent, and correlated logs.",
   "type": "module",
   "main": "./index.cjs",

@@ -56,6 +56,7 @@ logbrew = init_logbrew(
 )
 client = logbrew.client
 logger = logging.getLogger("checkout-api")
+logger.setLevel(logging.INFO)
 logger.addHandler(logbrew.logging_handler)
 
 

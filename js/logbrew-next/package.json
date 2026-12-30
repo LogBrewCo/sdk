@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/next",
-  "version": "0.1.32",
+  "version": "0.1.33",
   "description": "LogBrew Next.js SDK for App Router and Pages Router error tracking, server request tracing, page views, source maps, and logs.",
   "type": "module",
   "main": "./index.cjs",
