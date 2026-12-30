@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/svelte",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "description": "LogBrew Svelte 5 and SvelteKit SDK for error tracking, server request tracing, page views, and W3C traceparent.",
   "type": "module",
   "main": "./index.cjs",

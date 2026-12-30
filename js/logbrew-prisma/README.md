@@ -37,7 +37,7 @@ const logbrew = logbrewServerApiKey
   ? createLogBrewNodeClient({
       serverApiKey: logbrewServerApiKey,
       sdkName: "logbrew-node",
-      sdkVersion: "0.1.40",
+      sdkVersion: "0.1.41",
       context: {
         schemaVersion: 1,
         resource: {

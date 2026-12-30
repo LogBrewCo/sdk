@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/prisma",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "LogBrew Prisma Client integration for database query tracing, slow query spans, and correlated error tracking.",
   "type": "module",
   "main": "./index.cjs",

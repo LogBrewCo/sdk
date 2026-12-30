@@ -10,12 +10,9 @@
 #   npm_release.sh publish      run Publish Packages for every package version
 #                               the npm registry does not have, wave by wave
 #
-# Published files are the manifest `files` entries other than README.md and
-# examples, and the manifest fields other than version and scripts. A change
-# to only a README, an example, a test, or a tsconfig needs no release. A
-# package that publishes a built `dist` publishes every file its directory
-# holds other than package.json, README.md, and test, because its build reads
-# them; osv-scanner.toml holds only advisory exceptions and needs no release.
+# Check the README, every manifest files entry, and manifest fields other
+# than version and scripts. For a built dist, also check build inputs.
+# Tests and osv-scanner.toml do not affect the build.
 # publish skips a package that has no npm page yet, because npm trusted
 # publishing needs the first version of a package published by hand.
 set -euo pipefail
@@ -39,14 +36,14 @@ check() {
     while read -r dir; do
         old="$(git show "$base:$dir/package.json" 2>/dev/null)" || continue
         [[ "$(jq -r .version <<<"$old")" == "$(jq -r .version "$dir/package.json")" ]] || continue
-        paths=()
+        paths=("$dir/README.md")
         while read -r path; do
             if [[ "$path" == dist ]]; then
-                paths+=("$dir" ":(exclude)$dir/package.json" ":(exclude)$dir/README.md" ":(exclude)$dir/test" ":(exclude)$dir/osv-scanner.toml")
+                paths+=("$dir" ":(exclude)$dir/package.json" ":(exclude)$dir/test" ":(exclude)$dir/osv-scanner.toml")
             else
                 paths+=("$dir/$path")
             fi
-        done < <(jq -r '.files[] | select(. != "README.md" and . != "examples")' "$dir/package.json")
+        done < <(jq -r '.files[]' "$dir/package.json")
         if git diff --quiet "$base" HEAD -- "${paths[@]}" &&
             [[ "$(published_manifest "$old")" == "$(published_manifest "$(cat "$dir/package.json")")" ]]; then
             continue

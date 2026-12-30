@@ -173,7 +173,7 @@ import {
 
 const client = createLogBrewNodeClient({
   sdkName: "logbrew-node",
-  sdkVersion: "0.1.40",
+  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: {
@@ -242,7 +242,7 @@ Request spans and error titles are named by a route template, not by the raw pat
 const handler = withLogBrewHttpHandler(app, {
   routeTemplateFactory: (req) => (req.url?.startsWith("/checkout/") ? "/checkout/:cartId" : ""),
   sdkName: "logbrew-node",
-  sdkVersion: "0.1.40",
+  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: {
@@ -296,7 +296,7 @@ import {
 
 const client = createLogBrewNodeClient({
   sdkName: "logbrew-node",
-  sdkVersion: "0.1.40",
+  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: {
@@ -343,7 +343,7 @@ import {
 
 const client = createLogBrewNodeClient({
   sdkName: "logbrew-node",
-  sdkVersion: "0.1.40",
+  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: {
@@ -662,7 +662,7 @@ import pg from "pg";
 
 const client = createLogBrewNodeClient({
   sdkName: "logbrew-node",
-  sdkVersion: "0.1.40",
+  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: { service: { name: "checkout-api", version: "1.4.0" } }
@@ -696,7 +696,7 @@ import { createLogBrewNodeClient, instrumentLogBrewMongoCollection } from "@logb
 
 const client = createLogBrewNodeClient({
   sdkName: "logbrew-node",
-  sdkVersion: "0.1.40",
+  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: { service: { name: "checkout-api", version: "1.4.0" } }
@@ -728,7 +728,7 @@ import mongoose from "mongoose";
 
 const client = createLogBrewNodeClient({
   sdkName: "logbrew-node",
-  sdkVersion: "0.1.40",
+  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: { service: { name: "checkout-api", version: "1.4.0" } }
@@ -762,7 +762,7 @@ import { createClient } from "redis";
 
 const client = createLogBrewNodeClient({
   sdkName: "logbrew-node",
-  sdkVersion: "0.1.40",
+  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: { service: { name: "checkout-api", version: "1.4.0" } }

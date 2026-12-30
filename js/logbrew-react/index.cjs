@@ -26,7 +26,7 @@ function createLogBrewReactClient({
   deliveryQueueThreshold,
   eventFilter,
   sdkName = "logbrew-react",
-  sdkVersion = "0.1.14",
+  sdkVersion = "0.1.15",
   maxQueueSize,
   maxRetries = 2,
   onEventDropped,
@@ -424,9 +424,9 @@ function createReactErrorEvent(error, {
   now = () => new Date().toISOString(),
   timestamp
 } = {}) {
-  const details = errorDetails(error, includeStack);
+  const message = errorMessage(error);
   const eventMetadata = compactMetadata({
-    errorValueType: details.valueType,
+    errorValueType: error === null ? "null" : typeof error,
     ...(includeComponentStack ? { componentStack } : {}),
     ...metadata
   });
@@ -435,13 +435,13 @@ function createReactErrorEvent(error, {
     includeErrorStack: includeStack,
     level,
     mechanism,
-    message: details.message,
+    message,
     metadata: eventMetadata,
     source: "react.error",
-    title: `React error: ${details.message}`
+    title: `React error: ${message}`
   });
   return {
-    id: id ?? idFactory({ error, message: details.message }),
+    id: id ?? idFactory({ error, message }),
     timestamp: timestamp ?? now(),
     attributes
   };
@@ -723,24 +723,8 @@ function mergeEventInput(defaults, input) {
   };
 }
 
-function errorDetails(error, includeStack) {
-  const message = errorMessage(error);
-  return {
-    message,
-    name: errorName(error),
-    stack: includeStack && typeof error?.stack === "string" ? error.stack : undefined,
-    valueType: error === null ? "null" : typeof error
-  };
-}
-
-function errorName(error) {
-  if (error instanceof Error && typeof error.name === "string" && error.name.trim() !== "") {
-    return error.name;
-  }
-  if (typeof error?.name === "string" && error.name.trim() !== "") {
-    return error.name;
-  }
-  return undefined;
+function errorTypeName(error) {
+  return error instanceof Error && typeof error.name === "string" && error.name.trim() !== "" ? error.name : typeof error;
 }
 
 function errorMessage(error) {
@@ -763,8 +747,8 @@ function uniqueEventId(prefix, semanticValue) {
   return `${prefix}_${semantic}_${suffix}`;
 }
 
-function defaultErrorEventId({ message }) {
-  return uniqueEventId("evt_react_error", message);
+function defaultErrorEventId({ error }) {
+  return uniqueEventId("evt_react_error", errorTypeName(error));
 }
 
 function defaultActionEventId({ name }) {
