@@ -23,7 +23,7 @@ const scenario = `
     console.error = original;
   }
   const captured = JSON.parse(client.previewJson()).events;
-  assert.match(captured[0].id, /^evt_react_error_typeerror_[0-9a-f]{32}$/u);
+  assert.match(captured[0].id, /^evt_react_error_[0-9a-f]{32}$/u);
   const events = captured.map(({ attributes }) => ({
     componentStack: attributes.metadata.componentStack,
     handled: attributes.exception.mechanism.handled,
@@ -59,6 +59,28 @@ test("React 19 root options report uncaught, caught, and recoverable errors (Com
   `, "cjs");
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
+
+for (const extension of ["mjs", "cjs"]) {
+  test(`React error IDs omit custom error names and messages (.${extension})`, () => {
+    const imports = extension === "mjs"
+      ? 'import * as react from "@logbrew/react";'
+      : 'const react = require("@logbrew/react");';
+    const result = runConsumer(`
+      ${imports}
+      const client = react.createLogBrewReactClient({ clientKey: "LOGBREW_CLIENT_KEY" });
+      const error = Object.assign(new Error("checkout failed"), { name: "buyer@example.invalid" });
+      const created = react.createReactErrorEvent(error);
+      const captured = react.captureReactError(client, error);
+      const [queued] = JSON.parse(client.previewJson()).events;
+      process.stdout.write(JSON.stringify([created.id, captured.id, queued.id]));
+    `, extension);
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const [created, captured, queued] = JSON.parse(result.stdout);
+    assert.match(created, /^evt_react_error_[0-9a-f]{32}$/u);
+    assert.match(captured, /^evt_react_error_[0-9a-f]{32}$/u);
+    assert.equal(queued, captured);
+  });
+}
 
 test("a failing capture never breaks React's error reporting", () => {
   const result = runConsumer(`
