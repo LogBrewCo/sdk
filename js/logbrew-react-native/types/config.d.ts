@@ -31,29 +31,29 @@ type ReactNativeLinkingLike = {
 };
 
 type CreateLogBrewReactNativeClientConfig = {
-  automaticDelivery?: boolean;
-  apiKey?: string;
-  clientKey?: string;
-  context?: TelemetryContext;
+  automaticDelivery?: boolean | undefined;
+  apiKey?: string | undefined;
+  clientKey?: string | undefined;
+  context?: TelemetryContext | undefined;
   /** Automatic delivery interval in milliseconds. Defaults to 1000. */
-  deliveryIntervalMs?: number;
-  deliveryQueueThreshold?: number;
+  deliveryIntervalMs?: number | undefined;
+  deliveryQueueThreshold?: number | undefined;
   /** Advanced synchronous persistence seam. React Native apps normally use the native entry's persistentQueue mode. */
-  eventStore?: EventStore;
-  maxBatchBytes?: number;
-  maxBatchEvents?: number;
-  maxQueueBytes?: number;
-  maxQueueSize?: number;
-  maxRetries?: number;
-  onEventDropped?: (drop: DroppedEvent) => void;
-  sdkName?: string;
-  sdkVersion?: string;
+  eventStore?: EventStore | undefined;
+  maxBatchBytes?: number | undefined;
+  maxBatchEvents?: number | undefined;
+  maxQueueBytes?: number | undefined;
+  maxQueueSize?: number | undefined;
+  maxRetries?: number | undefined;
+  onEventDropped?: ((drop: DroppedEvent) => void) | undefined;
+  sdkName?: string | undefined;
+  sdkVersion?: string | undefined;
   /**
    * Adds `context.session.id` to every event. The app keeps 1 session ID in memory.
    * It ends after 30 minutes without events or 4 hours after it starts. `false` sends no session ID. A `session` in `context` replaces it.
    */
-  session?: boolean;
-  transport?: Transport;
+  session?: boolean | undefined;
+  transport?: Transport | undefined;
 };
 
 type ReactNativeFetchResponseLike = {
@@ -73,9 +73,9 @@ type ReactNativeFetchLike = (
 ) => Promise<ReactNativeFetchResponseLike> | ReactNativeFetchResponseLike;
 
 type ReactNativeFetchTransportConfig = {
-  endpoint?: string;
-  fetchImpl?: ReactNativeFetchLike;
-  headers?: Record<string, string>;
+  endpoint?: string | undefined;
+  fetchImpl?: ReactNativeFetchLike | undefined;
+  headers?: Record<string, string> | undefined;
 };
 
 declare function createLogBrewReactNativeClient(

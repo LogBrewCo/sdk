@@ -10,18 +10,18 @@ import type {
 } from "@logbrew/sdk";
 
 type NodeFetchTransportConfig = {
-  endpoint?: string;
-  fetchImpl?: typeof fetch;
-  headers?: Record<string, string>;
+  endpoint?: string | undefined;
+  fetchImpl?: typeof fetch | undefined;
+  headers?: Record<string, string> | undefined;
 };
 
 export type CreateLogBrewNextClientConfig = {
-  apiKey?: string;
-  serverApiKey?: string;
-  context?: TelemetryContext;
-  sdkName?: string;
-  sdkVersion?: string;
-  maxRetries?: number;
+  apiKey?: string | undefined;
+  serverApiKey?: string | undefined;
+  context?: TelemetryContext | undefined;
+  sdkName?: string | undefined;
+  sdkVersion?: string | undefined;
+  maxRetries?: number | undefined;
 };
 
 export type LogBrewNextRequestError = unknown;

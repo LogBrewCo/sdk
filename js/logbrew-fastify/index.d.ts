@@ -32,8 +32,8 @@ import type {
 import type { LogBrewTraceContext, NodeFetchTransportConfig } from "@logbrew/node";
 
 type CreateLogBrewFastifyClientConfig = {
-  serverApiKey?: string;
-  apiKey?: string;
+  serverApiKey?: string | undefined;
+  apiKey?: string | undefined;
   captureRuntimeContext?: boolean;
   context?: TelemetryContext;
   sdkName?: string;

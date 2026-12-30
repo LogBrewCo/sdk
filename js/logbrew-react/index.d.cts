@@ -29,26 +29,26 @@ import type {
 } from "@logbrew/sdk";
 
 export type CreateLogBrewReactClientConfig = {
-  apiKey?: string;
+  apiKey?: string | undefined;
   /**
    * Tags every event with the landing URL's utm_source, utm_medium, utm_campaign, and googsrc
    * parameters and the referring site's host name, kept for the browser tab session. Defaults to
    * true. Tags in `context` win.
    */
-  captureAttribution?: boolean;
-  clientKey?: string;
-  context?: TelemetryContext;
-  sdkName?: string;
-  sdkVersion?: string;
-  maxRetries?: number;
-  eventFilter?: EventFilter;
-  maxQueueSize?: number;
-  onEventDropped?: (drop: DroppedEvent) => void;
+  captureAttribution?: boolean | undefined;
+  clientKey?: string | undefined;
+  context?: TelemetryContext | undefined;
+  sdkName?: string | undefined;
+  sdkVersion?: string | undefined;
+  maxRetries?: number | undefined;
+  eventFilter?: EventFilter | undefined;
+  maxQueueSize?: number | undefined;
+  onEventDropped?: ((drop: DroppedEvent) => void) | undefined;
   /**
    * Adds `context.session.id` to every event. The session lives in the tab's sessionStorage.
    * It ends after 30 minutes without events or 4 hours after it starts. `false` sends no session ID. A `session` in `context` replaces it.
    */
-  session?: boolean;
+  session?: boolean | undefined;
 };
 
 export type TracePropagationTarget = string | RegExp | ((url: string) => boolean);

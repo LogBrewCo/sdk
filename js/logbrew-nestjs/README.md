@@ -261,7 +261,7 @@ const transport = createNodeFetchTransport();
 const client = createLogBrewNestClient({
   serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
   sdkName: "logbrew-nestjs",
-  sdkVersion: "0.1.20"
+  sdkVersion: "0.1.21"
 });
 
 const logger = createLogBrewNestLogger({

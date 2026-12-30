@@ -3,9 +3,12 @@
  *
  * @example
  * ```js
- * import { instrumentLogBrewAmqplibChannel } from "@logbrew/amqplib";
+ * import { amqplibSendToQueueWithLogBrewSpan, withLogBrewAmqplibConsumer } from "@logbrew/amqplib";
  *
- * instrumentLogBrewAmqplibChannel(channel, { client, transport });
+ * await amqplibSendToQueueWithLogBrewSpan(channel, "checkout-jobs", Buffer.from("{}"), undefined, { client });
+ * const consume = withLogBrewAmqplibConsumer(async (message) => {
+ *   if (message) channel.ack(message);
+ * }, { client, queueName: "checkout-jobs" });
  * ```
  *
  * @module
@@ -63,13 +66,13 @@ type MessageShape = {
 type LogBrewAmqplibPublishOptions<Result = boolean> =
   Omit<QueueOperationWithLogBrewSpanOptions<Result>, "operation" | "operationKind" | "queueName" | "system" | "traceparent"> & {
     client: LogBrewClient;
-    destinationName?: string;
+    destinationName?: string | undefined;
   };
 
 type LogBrewAmqplibConsumeOptions<Result = unknown> =
   Omit<QueueOperationWithLogBrewSpanOptions<Result>, "operation" | "operationKind" | "queueName" | "system" | "traceparent"> & {
     client: LogBrewClient;
-    queueName?: string;
+    queueName?: string | undefined;
   };
 
 declare function amqplibPublishWithLogBrewSpan<Result = boolean>(
@@ -91,7 +94,7 @@ declare function amqplibSendToQueueWithLogBrewSpan<Result = boolean>(
 
 declare function withLogBrewAmqplibConsumer<
   Result = unknown,
-  Message extends MessageShape = LogBrewAmqplibMessageLike
+  Message extends MessageShape = MessageShape
 >(
   onMessage: (message: Message | null) => Result | Promise<Result>,
   options: LogBrewAmqplibConsumeOptions<Result>

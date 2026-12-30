@@ -9,18 +9,18 @@ type Metadata = Record<string, MetadataValue>;
 /** Bounded service, runtime, or framework identity shared by telemetry signals. */
 type TelemetryNamedVersion = {
   name: string;
-  version?: string;
+  version?: string | undefined;
 };
 
 /** Privacy-bounded resource identity shared by telemetry signals. */
 type TelemetryResource = {
   service?: TelemetryNamedVersion;
-  deployment?: { environment?: string; release?: string };
+  deployment?: { environment?: string | undefined; release?: string | undefined };
   runtime?: TelemetryNamedVersion;
   framework?: TelemetryNamedVersion;
-  operatingSystem?: TelemetryNamedVersion & { build?: string };
-  device?: { family?: string; model?: string; architecture?: string };
-  application?: { name?: string; version?: string; build?: string };
+  operatingSystem?: TelemetryNamedVersion & { build?: string | undefined };
+  device?: { family?: string | undefined; model?: string | undefined; architecture?: string | undefined };
+  application?: { name?: string | undefined; version?: string | undefined; build?: string | undefined };
 };
 
 /** W3C-compatible correlation identity shared by non-span telemetry. */

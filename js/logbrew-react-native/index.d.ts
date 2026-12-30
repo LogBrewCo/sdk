@@ -95,7 +95,7 @@ declare function createDefaultLogBrewReactNativeClient(
 ): LogBrewClient;
 
 declare function purgeLogBrewReactNativePersistentQueue(
-  config: { apiKey?: string; clientKey?: string }
+  config: { apiKey?: string | undefined; clientKey?: string | undefined }
 ): void;
 
 declare const defaultExport: {

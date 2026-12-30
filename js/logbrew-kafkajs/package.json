@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/kafkajs",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "LogBrew KafkaJS integration for Apache Kafka producer and consumer tracing, metrics, and error tracking.",
   "type": "module",
   "main": "./index.cjs",

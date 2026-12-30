@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/nestjs",
-  "version": "0.1.20",
+  "version": "0.1.21",
   "description": "LogBrew NestJS integration for error tracking, exception filters, request tracing, W3C traceparent, and correlated logs.",
   "type": "module",
   "main": "./index.cjs",

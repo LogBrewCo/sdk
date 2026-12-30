@@ -29,8 +29,8 @@ import type {
 import type { LogBrewNodeContext, LogBrewTraceContext, NodeFetchTransportConfig } from "@logbrew/node";
 
 type CreateLogBrewExpressClientConfig = {
-  serverApiKey?: string;
-  apiKey?: string;
+  serverApiKey?: string | undefined;
+  apiKey?: string | undefined;
   captureRuntimeContext?: boolean;
   context?: TelemetryContext;
   sdkName?: string;

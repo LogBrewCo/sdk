@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/sdk",
-  "version": "0.1.61",
+  "version": "0.1.62",
   "description": "LogBrew JavaScript and TypeScript SDK for error tracking, logs, distributed tracing, metrics, product analytics, and OpenTelemetry (OTLP).",
   "type": "module",
   "main": "./index.cjs",
@@ -12,6 +12,14 @@
   "exports": {
     ".": {
       "react-native": {
+        "types": "./react-native.d.ts",
+        "default": "./react-native.js"
+      },
+      "workerd": {
+        "types": "./react-native.d.ts",
+        "default": "./react-native.js"
+      },
+      "worker": {
         "types": "./react-native.d.ts",
         "default": "./react-native.js"
       },
