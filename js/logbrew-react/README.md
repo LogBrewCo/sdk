@@ -130,8 +130,6 @@ import { useLogBrewBrowserInstrumentation } from "@logbrew/react/browser";
 
 const client = createLogBrewReactClient({
   clientKey: "LOGBREW_CLIENT_KEY",
-  sdkName: "logbrew-react",
-  sdkVersion: "0.1.15",
   context: {
     schemaVersion: 1,
     resource: {

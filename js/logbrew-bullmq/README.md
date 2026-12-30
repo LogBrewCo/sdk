@@ -12,8 +12,8 @@ Use this package when your Node.js service already uses BullMQ and you want prod
 ## Install
 
 ```bash
-npm install @logbrew/sdk @logbrew/node @logbrew/bullmq bullmq
-pnpm add @logbrew/sdk @logbrew/node @logbrew/bullmq bullmq
+npm install @logbrew/sdk @logbrew/node @logbrew/bullmq bullmq ioredis
+pnpm add @logbrew/sdk @logbrew/node @logbrew/bullmq bullmq ioredis
 ```
 
 Configure LogBrew with a project-scoped server ingest key for SDK ingest.
@@ -32,12 +32,10 @@ import {
   withLogBrewBullMqProcessor
 } from "@logbrew/bullmq";
 
-const logbrewServerApiKey = process.env.LOGBREW_SERVER_API_KEY;
+const logbrewServerApiKey = process.env.LOGBREW_SERVER_API_KEY?.trim();
 const client = logbrewServerApiKey
   ? createLogBrewNodeClient({
       serverApiKey: logbrewServerApiKey,
-      sdkName: "logbrew-node",
-      sdkVersion: "0.1.41",
       context: {
         schemaVersion: 1,
         resource: {
@@ -47,7 +45,7 @@ const client = logbrewServerApiKey
     })
   : null;
 
-const redisConnection = createAppRedisConnection();
+const redisConnection = { host: "127.0.0.1", port: 6379 };
 const queue = new Queue("orders", { connection: redisConnection });
 
 if (client) {
@@ -64,7 +62,8 @@ const handleOrderJob = async (job) => {
 
 new Worker(
   "orders",
-  client ? withLogBrewBullMqProcessor(handleOrderJob, { client }) : handleOrderJob
+  client ? withLogBrewBullMqProcessor(handleOrderJob, { client }) : handleOrderJob,
+  { connection: redisConnection }
 );
 ```
 

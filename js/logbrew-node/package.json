@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/node",
-  "version": "0.1.41",
+  "version": "0.1.42",
   "description": "LogBrew Node.js SDK for error tracking, HTTP request tracing, Pino and Winston logging, metrics, and durable delivery.",
   "type": "module",
   "main": "./index.cjs",

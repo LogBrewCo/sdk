@@ -79,19 +79,20 @@ control characters are ignored.
 import { createServer } from "node:http";
 import { createNodeFetchTransport, withLogBrewHttpHandler } from "@logbrew/node";
 
-const transport = createNodeFetchTransport();
+const serverApiKey = process.env.LOGBREW_SERVER_API_KEY?.trim();
 
-const server = createServer(withLogBrewHttpHandler((req, res, logbrew) => {
-  logbrew.client.log({
-    message: `${req.method} ${req.url}`,
+function handleRequest(req, res, logbrew) {
+  logbrew?.client.log({
+    message: "HTTP request received",
     level: "info",
     logger: "node"
   });
   res.end("ok");
-}, {
-  serverApiKey: "LOGBREW_SERVER_API_KEY",
-  transport
-}));
+}
+
+const server = createServer(serverApiKey
+  ? withLogBrewHttpHandler(handleRequest, { serverApiKey, transport: createNodeFetchTransport() })
+  : handleRequest);
 
 server.listen(3000);
 ```
@@ -104,7 +105,7 @@ Without `transport`, the wrapper sends through the client's own transport: the d
 
 Errors with a 4xx `status` or `statusCode`, such as a thrown 404 for an unknown item or a 400 from input validation, are not issues: they describe the request, not a failure in your app. The fallback response uses that 4xx status instead of `500`, `onError` still receives the error, and the request span keeps the 4xx status. Set `captureClientErrors: true` to report them as issues too.
 
-Use `serverApiKey` directly for local server examples, or set `LOGBREW_SERVER_API_KEY` in your server environment and omit it. `apiKey` and `LOGBREW_API_KEY` are still accepted for compatibility with the lower-level JavaScript SDK. Automatic request and error metadata records the path without query text by default.
+The HTTP example serves requests without telemetry when `LOGBREW_SERVER_API_KEY` is missing or blank. Set it before you run the other examples. `apiKey` and `LOGBREW_API_KEY` are still accepted for compatibility with the lower-level JavaScript SDK. Automatic request and error metadata records the path without query text by default.
 
 Automatic event IDs keep a readable operation prefix and use a fresh random suffix for each capture, so repeated identical operations remain distinct. Once captured, an event keeps that same ID across delivery retries. Explicit `id` and `idFactory` values are preserved exactly.
 
@@ -114,10 +115,8 @@ Every wrapped request has a trace. A valid inbound W3C `traceparent` is continue
 const server = createServer(withLogBrewHttpHandler((req, res) => {
   res.end("ok");
 }, {
-  serverApiKey: "LOGBREW_SERVER_API_KEY",
   spanIdFactory: () => "b7ad6b7169203331",
-  traceIdFactory: () => "4bf92f3577b34da6a3ce929d0e0e4736",
-  transport
+  traceIdFactory: () => "4bf92f3577b34da6a3ce929d0e0e4736"
 }));
 ```
 
@@ -141,9 +140,6 @@ const server = createServer(withLogBrewHttpHandler((req, res, logbrew) => {
   });
 
   res.end("ok");
-}, {
-  serverApiKey: "LOGBREW_SERVER_API_KEY",
-  transport
 }));
 ```
 
@@ -172,8 +168,6 @@ import {
 } from "@logbrew/node";
 
 const client = createLogBrewNodeClient({
-  sdkName: "logbrew-node",
-  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: {
@@ -241,8 +235,6 @@ Request spans and error titles are named by a route template, not by the raw pat
 ```js
 const handler = withLogBrewHttpHandler(app, {
   routeTemplateFactory: (req) => (req.url?.startsWith("/checkout/") ? "/checkout/:cartId" : ""),
-  sdkName: "logbrew-node",
-  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: {
@@ -295,8 +287,6 @@ import {
 } from "@logbrew/node";
 
 const client = createLogBrewNodeClient({
-  sdkName: "logbrew-node",
-  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: {
@@ -342,8 +332,6 @@ import {
 } from "@logbrew/node";
 
 const client = createLogBrewNodeClient({
-  sdkName: "logbrew-node",
-  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: {
@@ -435,7 +423,6 @@ import {
 
 const queueParent = process.env.LOGBREW_QUEUE_PARENT;
 const client = createLogBrewNodeClient({
-  serverApiKey: "LOGBREW_SERVER_API_KEY",
   persistentQueuePath: queueParent
 });
 
@@ -661,8 +648,6 @@ import { createLogBrewNodeClient, instrumentLogBrewPgClient } from "@logbrew/nod
 import pg from "pg";
 
 const client = createLogBrewNodeClient({
-  sdkName: "logbrew-node",
-  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: { service: { name: "checkout-api", version: "1.4.0" } }
@@ -695,8 +680,6 @@ Use `instrumentLogBrewMongoCollection()` when your app already uses the MongoDB 
 import { createLogBrewNodeClient, instrumentLogBrewMongoCollection } from "@logbrew/node";
 
 const client = createLogBrewNodeClient({
-  sdkName: "logbrew-node",
-  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: { service: { name: "checkout-api", version: "1.4.0" } }
@@ -727,8 +710,6 @@ import { createLogBrewNodeClient, instrumentLogBrewMongooseModel } from "@logbre
 import mongoose from "mongoose";
 
 const client = createLogBrewNodeClient({
-  sdkName: "logbrew-node",
-  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: { service: { name: "checkout-api", version: "1.4.0" } }
@@ -761,8 +742,6 @@ import { createLogBrewNodeClient, instrumentLogBrewRedisClient } from "@logbrew/
 import { createClient } from "redis";
 
 const client = createLogBrewNodeClient({
-  sdkName: "logbrew-node",
-  sdkVersion: "0.1.41",
   context: {
     schemaVersion: 1,
     resource: { service: { name: "checkout-api", version: "1.4.0" } }
