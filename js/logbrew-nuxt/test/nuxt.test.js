@@ -262,3 +262,36 @@ void test("server plugin stays off without a server key", () => {
   serverPlugin(nitroApp);
   assert.equal(nitroApp.h3App.handler, untouched);
 });
+
+void test("client and server plugins start when serviceName is set without environment or release", async (testContext) => {
+  const collector = await startCollector();
+  const browserWindow = installBrowserWindow();
+  const { fail } = startClient({ clientKey: CLIENT_KEY, endpoint: collector.endpoint, serviceName: "checkout-web" });
+  browserWindow.history.pushState({}, "", "/checkout");
+  fail(new Error("service only"));
+  await waitFor(() => received(collector, "issue").length === ONE);
+  const [issue] = received(collector, "issue");
+  assert.equal(readPath(issue, ["attributes", "context", "resource", "service", "name"]), "checkout-web");
+  assert.equal(readPath(issue, ["attributes", "context", "resource", "deployment"]), undefined);
+
+  state.runtimeConfig = {
+    app: { buildAssetsDir: "/_nuxt/" },
+    logbrew: { serverApiKey: SERVER_KEY },
+    public: { logbrew: { endpoint: collector.endpoint, serviceName: "checkout-web" } }
+  };
+  /** @type {NitroApp} */
+  const nitroApp = { h3App: { handler: async (event) => route(nitroApp, event) } };
+  serverPlugin(nitroApp);
+  const server = await serve((req, res) => {
+    void respond(nitroApp, req, res);
+  });
+  testContext.after(() => {
+    server.close();
+    collector.close();
+  });
+  assert.equal(await statusOf(`${server.origin}/api/cart`), OK);
+  await waitFor(() => received(collector, "span").some((span) => readPath(span, ["attributes", "name"]) === "GET /api/cart"));
+  const serverSpan = received(collector, "span").find((span) => readPath(span, ["attributes", "name"]) === "GET /api/cart");
+  assert.equal(readPath(serverSpan, ["attributes", "context", "resource", "service", "name"]), "checkout-web");
+  assert.equal(readPath(serverSpan, ["attributes", "context", "resource", "deployment"]), undefined);
+});

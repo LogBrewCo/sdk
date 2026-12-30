@@ -29,7 +29,7 @@ const logbrew = installLogBrewBrowser({
   clientKey: "LOGBREW_BROWSER_KEY"
 });
 
-logbrew.client.log("evt_log_001", new Date().toISOString(), {
+logbrew.client.log({
   message: "browser app started",
   level: "info",
   logger: "browser"

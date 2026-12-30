@@ -3,7 +3,7 @@
  * @import { LogBrewNuxtPublicConfig } from "@logbrew/nuxt"
  */
 
-const SDK = { sdkName: "logbrew-nuxt", sdkVersion: "0.1.4" };
+const SDK = { sdkName: "logbrew-nuxt", sdkVersion: "0.1.5" };
 
 /**
  * @param {Readonly<LogBrewNuxtPublicConfig>} config
@@ -13,11 +13,15 @@ function telemetryContext({ environment = "", release = "", serviceName = "" }) 
   if (environment === "" && release === "" && serviceName === "") {
     return {};
   }
+  const deployment = {
+    ...(environment === "" ? {} : { environment }),
+    ...(release === "" ? {} : { release })
+  };
   return {
     context: {
       resource: {
         ...(serviceName === "" ? {} : { service: { name: serviceName } }),
-        deployment: { ...(environment === "" ? {} : { environment }), ...(release === "" ? {} : { release }) }
+        ...(Object.keys(deployment).length === 0 ? {} : { deployment })
       },
       schemaVersion: 1
     }

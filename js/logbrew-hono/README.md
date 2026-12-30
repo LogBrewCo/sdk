@@ -15,6 +15,8 @@ Hono v5 middleware helpers for the public LogBrew JavaScript SDK. This package a
 npm install @logbrew/sdk @logbrew/node @logbrew/hono hono
 ```
 
+`@logbrew/hono` requires Node.js 18+ (or an edge runtime with Node.js compatibility enabled, such as Cloudflare Workers with `nodejs_compat`) because it delegates tracing context and HTTP delivery to `@logbrew/node`.
+
 Set `LOGBREW_SERVER_API_KEY` to a project-scoped server ingest key (or `LOGBREW_SERVICE_NAME` to override the service name from `package.json`).
 
 ## Request middleware

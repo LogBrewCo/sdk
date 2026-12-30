@@ -132,3 +132,8 @@ function noTransport() {
     }
   };
 }
+
+export default {
+  createLogBrewReactBrowserContext,
+  useLogBrewBrowserInstrumentation
+};

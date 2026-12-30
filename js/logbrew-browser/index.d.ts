@@ -8,7 +8,7 @@
  *
  * const logbrew = installLogBrewBrowser({ clientKey: "LOGBREW_BROWSER_KEY" });
  *
- * logbrew.client.log("evt_log_001", new Date().toISOString(), {
+ * logbrew.client.log({
  *   message: "browser app started",
  *   level: "info",
  *   logger: "browser"
@@ -18,7 +18,7 @@
  * @module
  */
 
-import { isAutomatedBrowser } from "@logbrew/sdk";
+import { RecordingTransport, isAutomatedBrowser } from "@logbrew/sdk";
 import type { ActionAttributes, IssueAttributes, LogBrewClient, SpanAttributes, Transport, TransportResponse } from "@logbrew/sdk";
 import type {
   BeaconTransport,
@@ -179,6 +179,8 @@ declare const defaultExport: {
   createBrowserResourceTimingEvent: typeof createBrowserResourceTimingEvent;
   createBrowserWebVitalEvent: typeof createBrowserWebVitalEvent;
   createBrowserXhrSpanEvent: typeof createBrowserXhrSpanEvent;
+  createAutomaticBrowserEventId: typeof createAutomaticBrowserEventId;
+  createBeaconTransport: typeof createBeaconTransport;
   createFetchTransport: typeof createFetchTransport;
   createLogBrewBrowserFetch: typeof createLogBrewBrowserFetch;
   createLogBrewBrowserClient: typeof createLogBrewBrowserClient;
@@ -205,6 +207,7 @@ export type { BrowserAnonymousSubject, BrowserAnonymousSubjectOption, BrowserEve
 export type { BrowserActionInput, BrowserFetchInput, BrowserFetchPathTemplate, BrowserFetchTemplateContext, BrowserInteractionTimingInput, BrowserInteractionTimingPathTemplate, BrowserInteractionTimingTemplateContext, BrowserIssueSuppressedResult, BrowserIssueSuppressionMatcher, BrowserIssueSuppressionRule, BrowserIssueSuppressionSummary, BrowserMetadataKind, BrowserNavigationPathTemplate, BrowserNavigationTimingInput, BrowserNavigationTimingTemplateContext, BrowserNetworkInput, BrowserResourcePathTemplate, BrowserResourceTimingInput, BrowserResourceTimingTemplateContext, BrowserWebVitalInput, BrowserWebVitalPathTemplate, BrowserWebVitalTemplateContext, BrowserXhrInput, BrowserXhrPathTemplate, BrowserXhrTemplateContext, LogBrewBrowserEvent } from "./types-signals.js";
 export type { BeaconTransport, BeaconTransportConfig, BeaconTransportResponse, BrowserPersistedReplay, BrowserPersistedReplayOptions, BrowserPersistenceLockManager, BrowserPersistentStorage, BrowserPersistError, BrowserTraceContext, BrowserTraceContextConfig, BrowserTraceContextInput, BrowserTraceContextSource, BrowserTraceparentConfig, CreateLogBrewBrowserClientConfig, FetchTransportConfig, PersistentBrowserTransport, PersistentBrowserTransportConfig, TraceparentFetchConfig, TracePropagationTarget } from "./types-transport.js";
 export {
+  RecordingTransport,
   captureBrowserAction,
   captureBrowserError,
   captureBrowserFetchSpan,

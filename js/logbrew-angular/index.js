@@ -27,7 +27,7 @@ import { findBrowserWindow, startBrowserCapture } from "./browser-capture.js";
  */
 
 const DEFAULT_SDK_NAME = "logbrew-angular";
-const DEFAULT_SDK_VERSION = "0.1.11";
+const DEFAULT_SDK_VERSION = "0.1.12";
 const DEFAULT_MAX_RETRIES = 2;
 
 /** @type {InjectionToken<LogBrewAngularContext>} */
@@ -64,8 +64,8 @@ function isFunction(value) {
  * @param {unknown} error
  * @returns {string}
  */
-function errorMessage(error) {
-  return error instanceof Error ? error.message : String(error);
+function errorTypeName(error) {
+  return error instanceof Error && error.name !== "" ? error.name : typeof error;
 }
 
 /**
@@ -164,7 +164,7 @@ function defaultViewEventId(name, path) {
  * @returns {string}
  */
 function defaultErrorEventId(error, context) {
-  return createAutomaticBrowserEventId("evt_angular_error", `${context.component ?? ""}_${context.route ?? ""}_${errorMessage(error)}`);
+  return createAutomaticBrowserEventId("evt_angular_error", `${context.component ?? ""}_${context.route ?? ""}_${errorTypeName(error)}`);
 }
 
 /**

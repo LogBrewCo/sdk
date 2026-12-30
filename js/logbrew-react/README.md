@@ -14,23 +14,17 @@ React helpers for the public LogBrew JavaScript SDK.
 ## Install
 
 ```bash
-npm install @logbrew/sdk @logbrew/react react
-pnpm add @logbrew/sdk @logbrew/react react
-```
-
-The package ships plain ESM and CommonJS entrypoints, `.d.ts` and `.d.cts` declarations, a `LogBrewProvider`, `LogBrewErrorBoundary`, `useLogBrew`, `useLogBrewActions`, `useLogBrewAction`, `useLogBrewNetwork`, `useLogBrewReactRouterNavigation`, `createLogBrewReactRouterNavigationObserver`, `createReactRouterRouteTemplate`, `createLogBrewReactClient`, `createLogBrewReactRootOptions` for React 19 root errors, handled React error helpers, and explicit W3C trace propagation helpers for frontend-to-backend fetch calls. It keeps `@logbrew/sdk` and `react` as peer dependencies so app owners control their React/runtime versions.
-
-If a React browser app also wants Web Vitals or interaction timing spans, install the browser package and import the optional subpath:
-
-```bash
 npm install @logbrew/sdk @logbrew/browser @logbrew/react react
 pnpm add @logbrew/sdk @logbrew/browser @logbrew/react react
 ```
+
+The package ships plain ESM and CommonJS entrypoints, `.d.ts` and `.d.cts` declarations, a `LogBrewProvider`, `LogBrewErrorBoundary`, `useLogBrew`, `useLogBrewActions`, `useLogBrewAction`, `useLogBrewNetwork`, `useLogBrewReactRouterNavigation`, `createLogBrewReactRouterNavigationObserver`, `createReactRouterRouteTemplate`, `createLogBrewReactClient`, `createLogBrewReactRootOptions` for React 19 root errors, handled React error helpers, and explicit W3C trace propagation helpers for frontend-to-backend fetch calls. It keeps `@logbrew/sdk` and `react` as peer dependencies so app owners control their React/runtime versions. Pair `createLogBrewReactClient()` with `installLogBrewBrowser({ client })` from `@logbrew/browser` to deliver queued events over HTTP and capture page views, breadcrumbs, and exit flushes.
 
 ## Example
 
 ```js
 import React from "react";
+import { installLogBrewBrowser } from "@logbrew/browser";
 import {
   LogBrewProvider,
   createLogBrewReactClient,
@@ -42,6 +36,8 @@ const client = createLogBrewReactClient({
   clientKey: "LOGBREW_CLIENT_KEY",
   sdkName: "logbrew-react"
 });
+
+export const browser = installLogBrewBrowser({ client });
 
 function CheckoutButton() {
   const captureAction = useLogBrewAction({
@@ -82,9 +78,9 @@ export function App() {
 }
 ```
 
-For browser React apps, prefer a browser-scoped public key through `clientKey`. `apiKey` is still accepted for compatibility with lower-level SDK examples. Call `flush` or `shutdown` on the underlying client to send queued events through a transport, and use `previewJson()` when you want a stable local JSON preview before sending anything.
+For browser React apps, prefer a browser-scoped public key through `clientKey`. `apiKey` is still accepted for compatibility with lower-level SDK examples. Attach `installLogBrewBrowser({ client })` from `@logbrew/browser` (or pass `transport: createFetchTransport()` directly to `createLogBrewReactClient()`) so queued events deliver over HTTP; without a transport or `installLogBrewBrowser({ client })`, events stay queued in memory until you pass a transport to `flush(transport)` or `shutdown(transport)`. Use `previewJson()` when you want a stable local JSON preview before sending anything.
 
-`createLogBrewReactClient()` also passes through the core SDK queue controls: `maxQueueSize`, `eventFilter`, `onEventDropped`, and `maxRetries`. Use them to keep heavy UI bursts bounded and observable without interrupting React rendering.
+`createLogBrewReactClient()` also passes through the core SDK queue and delivery controls: `maxQueueSize`, `eventFilter`, `onEventDropped`, `maxRetries`, `transport`, `automaticDelivery`, `deliveryIntervalMs`, and `deliveryQueueThreshold`. Use them to keep heavy UI bursts bounded and observable without interrupting React rendering.
 
 ## Sessions And Trace Context
 
@@ -128,13 +124,14 @@ Use `useLogBrewBrowserInstrumentation()` from `@logbrew/react/browser` when a Re
 
 ```js
 import React from "react";
+import { installLogBrewBrowser } from "@logbrew/browser";
 import { LogBrewProvider, createLogBrewReactClient } from "@logbrew/react";
 import { useLogBrewBrowserInstrumentation } from "@logbrew/react/browser";
 
 const client = createLogBrewReactClient({
   clientKey: "LOGBREW_CLIENT_KEY",
   sdkName: "logbrew-react",
-  sdkVersion: "0.1.13",
+  sdkVersion: "0.1.14",
   context: {
     schemaVersion: 1,
     resource: {
@@ -142,6 +139,8 @@ const client = createLogBrewReactClient({
     }
   }
 });
+
+export const browser = installLogBrewBrowser({ client });
 
 function BrowserTimingObserver({ webVitals }) {
   useLogBrewBrowserInstrumentation({
@@ -242,6 +241,7 @@ Wrap risky subtrees with `LogBrewErrorBoundary` when you want React render error
 
 ```js
 import React from "react";
+import { installLogBrewBrowser } from "@logbrew/browser";
 import {
   LogBrewErrorBoundary,
   LogBrewProvider,
@@ -251,6 +251,8 @@ import {
 const client = createLogBrewReactClient({
   clientKey: "LOGBREW_CLIENT_KEY"
 });
+
+export const browser = installLogBrewBrowser({ client });
 
 export function App() {
   return React.createElement(

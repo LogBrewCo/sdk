@@ -143,7 +143,7 @@ import { LogBrewClient, RecordingTransport } from "@logbrew/sdk";
 const client = LogBrewClient.create({
   apiKey: "LOGBREW_API_KEY",
   sdkName: "logbrew-js",
-  sdkVersion: "0.1.62",
+  sdkVersion: "0.1.63",
   context: {
     schemaVersion: 1,
     resource: {

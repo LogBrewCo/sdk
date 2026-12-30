@@ -232,7 +232,7 @@ export const runtime = "nodejs";
 
 export const POST = withLogBrewRouteHandler(
   async (_request, _context, { client }) => {
-    client.log("evt_log_001", new Date().toISOString(), {
+    client.log({
       message: "worker started",
       level: "info",
       logger: "job-runner"
@@ -242,7 +242,6 @@ export const POST = withLogBrewRouteHandler(
   },
   {
     serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
-    spanIdFactory: () => "b7ad6b7169203331",
     onCaptureError(error) {
       console.error("LogBrew route capture failed", error);
     }

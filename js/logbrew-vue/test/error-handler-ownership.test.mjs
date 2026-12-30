@@ -1,5 +1,5 @@
 import { LogBrewClient, RecordingTransport } from "@logbrew/sdk";
-import { captureVueError, createLogBrewVuePlugin } from "@logbrew/vue";
+import { captureVueError, createLogBrewVuePlugin, createVueErrorEvent } from "@logbrew/vue";
 import { setImmediate as nextTurn, setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
 import commonjsAdapter from "./commonjs.cjs";
@@ -12,6 +12,7 @@ import test from "node:test";
  * @typedef {{
  *   readonly captureVueError: typeof captureVueError,
  *   readonly createLogBrewVuePlugin: typeof createLogBrewVuePlugin,
+ *   readonly createVueErrorEvent: typeof createVueErrorEvent,
  *   readonly format: string
  * }} Adapter
  * @typedef {(error: unknown, instance: ComponentPublicInstance | null, info: string) => unknown} Handler
@@ -33,10 +34,11 @@ const TWO = 2;
 
 /** @type {readonly Adapter[]} */
 const adapters = [
-  { captureVueError, createLogBrewVuePlugin, format: "esm" },
+  { captureVueError, createLogBrewVuePlugin, createVueErrorEvent, format: "esm" },
   {
     captureVueError: commonjsAdapter.captureVueError,
     createLogBrewVuePlugin: commonjsAdapter.createLogBrewVuePlugin,
+    createVueErrorEvent: commonjsAdapter.createVueErrorEvent,
     format: "cjs"
   }
 ];
@@ -375,5 +377,12 @@ for (const adapter of adapters) {
     } finally {
       await state.client.shutdown(state.transport);
     }
+  });
+
+  void test(`Vue default error event ID omits the raw error message in ${format}`, () => {
+    const event = adapter.createVueErrorEvent(new TypeError("private checkout reference 9981"), null, "render");
+    assert.equal(event.id.includes("private"), false);
+    assert.equal(event.id.includes("9981"), false);
+    assert.match(event.id, /^evt_vue_error_render_typeerror_[0-9a-f]{32}$/u);
   });
 }

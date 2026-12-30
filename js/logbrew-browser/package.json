@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/browser",
-  "version": "0.1.35",
+  "version": "0.1.36",
   "description": "LogBrew Browser SDK for frontend error tracking, real user monitoring (RUM), Web Vitals, page views, actions, and fetch tracing.",
   "type": "module",
   "main": "./index.cjs",

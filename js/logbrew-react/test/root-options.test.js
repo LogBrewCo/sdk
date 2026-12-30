@@ -175,3 +175,30 @@ test("the browser hook's fetch option sends request timings as spans and metrics
   `, "mjs", effectReact);
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
+
+test("createLogBrewReactClient forwards transport and @logbrew/react/browser exports a default object", () => {
+  const result = runConsumer(`
+    import assert from "node:assert/strict";
+    import { RecordingTransport } from "@logbrew/sdk";
+    import { captureReactAction, createLogBrewReactClient } from "@logbrew/react";
+    import reactBrowser, {
+      createLogBrewReactBrowserContext,
+      useLogBrewBrowserInstrumentation
+    } from "@logbrew/react/browser";
+
+    assert.equal(reactBrowser.createLogBrewReactBrowserContext, createLogBrewReactBrowserContext);
+    assert.equal(reactBrowser.useLogBrewBrowserInstrumentation, useLogBrewBrowserInstrumentation);
+
+    const transport = RecordingTransport.alwaysAccept();
+    const client = createLogBrewReactClient({
+      automaticDelivery: false,
+      clientKey: "LOGBREW_CLIENT_KEY",
+      session: false,
+      transport
+    });
+    captureReactAction(client, { name: "checkout.submit" });
+    await client.shutdown();
+    assert.equal(transport.sentBodies.length, 1);
+  `, "mjs");
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});

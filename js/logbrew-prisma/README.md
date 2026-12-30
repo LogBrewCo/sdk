@@ -27,32 +27,39 @@ import { instrumentLogBrewPrismaClient } from "@logbrew/prisma";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaClient } from "./generated/prisma/client";
 
-const logbrew = createLogBrewNodeClient({
-  serverApiKey: process.env.LOGBREW_SERVER_API_KEY,
-  sdkName: "logbrew-node",
-  sdkVersion: "0.1.40",
-  context: {
-    schemaVersion: 1,
-    resource: {
-      service: { name: "checkout-api" }
-    }
-  }
-});
-
-const prisma = new PrismaClient({
+const basePrisma = new PrismaClient({
   adapter: new PrismaBetterSqlite3({ url: "file:./dev.db" }),
   log: ["info", "warn", "error"].map((level) => ({ emit: "event", level }))
 });
-const prismaTracing = instrumentLogBrewPrismaClient(prisma, {
-  client: logbrew,
-  databaseName: "app",
-  metadata: {
-    release: "checkout-api@1.0.0",
-    service: "checkout-api"
-  }
-});
 
-await prismaTracing.client.order.findMany();
+const logbrewServerApiKey = process.env.LOGBREW_SERVER_API_KEY;
+const logbrew = logbrewServerApiKey
+  ? createLogBrewNodeClient({
+      serverApiKey: logbrewServerApiKey,
+      sdkName: "logbrew-node",
+      sdkVersion: "0.1.40",
+      context: {
+        schemaVersion: 1,
+        resource: {
+          service: { name: "checkout-api" }
+        }
+      }
+    })
+  : null;
+
+const prismaTracing = logbrew
+  ? instrumentLogBrewPrismaClient(basePrisma, {
+      client: logbrew,
+      databaseName: "app",
+      metadata: {
+        release: "checkout-api@1.0.0",
+        service: "checkout-api"
+      }
+    })
+  : null;
+const prisma = prismaTracing?.client ?? basePrisma;
+
+await prisma.order.findMany();
 ```
 
 Import `PrismaClient` from the `output` path of your `prisma-client` generator, or from `@prisma/client` if you use the `prisma-client-js` generator.

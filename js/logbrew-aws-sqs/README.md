@@ -21,7 +21,7 @@ npm install @aws-sdk/client-sns @aws-sdk/client-eventbridge
 pnpm add @aws-sdk/client-sns @aws-sdk/client-eventbridge
 ```
 
-Use a project-scoped server ingest key, for example `LOGBREW_SERVER_API_KEY`.
+Use a project-scoped server ingest key in `LOGBREW_SERVER_API_KEY` (required when calling `createLogBrewNodeClient()`; guard client creation if local runs omit the key).
 Do not use dashboard login or session values as SDK ingest configuration.
 
 ```js

@@ -30,6 +30,8 @@ import type {
 
 export type CreateLogBrewReactClientConfig = {
   apiKey?: string | undefined;
+  /** Enable interval and queue-threshold delivery. Defaults to true when `transport` is supplied. */
+  automaticDelivery?: boolean | undefined;
   /**
    * Tags every event with the landing URL's utm_source, utm_medium, utm_campaign, and googsrc
    * parameters and the referring site's host name, kept for the browser tab session. Defaults to
@@ -38,6 +40,8 @@ export type CreateLogBrewReactClientConfig = {
   captureAttribution?: boolean | undefined;
   clientKey?: string | undefined;
   context?: TelemetryContext | undefined;
+  deliveryIntervalMs?: number | undefined;
+  deliveryQueueThreshold?: number | undefined;
   sdkName?: string | undefined;
   sdkVersion?: string | undefined;
   maxRetries?: number | undefined;
@@ -49,6 +53,8 @@ export type CreateLogBrewReactClientConfig = {
    * It ends after 30 minutes without events or 4 hours after it starts. `false` sends no session ID. A `session` in `context` replaces it.
    */
   session?: boolean | undefined;
+  /** Client-owned transport used by automatic delivery and by flush/shutdown when no argument is supplied. */
+  transport?: Transport | undefined;
 };
 
 export type TracePropagationTarget = string | RegExp | ((url: string) => boolean);

@@ -2,12 +2,16 @@ import { ErrorHandler, Injector } from "@angular/core";
 import { LogBrewClient, RecordingTransport } from "@logbrew/sdk";
 import assert from "node:assert/strict";
 import commonjsAdapter from "./commonjs.cjs";
-import { provideLogBrew } from "@logbrew/angular";
+import { createAngularErrorEvent, provideLogBrew } from "@logbrew/angular";
 import { setTimeout as sleep } from "node:timers/promises";
 import test from "node:test";
 
 /**
- * @typedef {{ readonly format: string, readonly provideLogBrew: typeof provideLogBrew }} Adapter
+ * @typedef {{
+ *   readonly createAngularErrorEvent: typeof createAngularErrorEvent,
+ *   readonly format: string,
+ *   readonly provideLogBrew: typeof provideLogBrew
+ * }} Adapter
  * @typedef {{ failed: number, flushed: number, sequence: number }} Counts
  * @typedef {{
  *   readonly client: LogBrewClient,
@@ -26,8 +30,12 @@ const TWO = 2;
 
 /** @type {readonly Adapter[]} */
 const adapters = [
-  { format: "esm", provideLogBrew },
-  { format: "cjs", provideLogBrew: commonjsAdapter.provideLogBrew }
+  { createAngularErrorEvent, format: "esm", provideLogBrew },
+  {
+    createAngularErrorEvent: commonjsAdapter.createAngularErrorEvent,
+    format: "cjs",
+    provideLogBrew: commonjsAdapter.provideLogBrew
+  }
 ];
 
 /**
@@ -131,5 +139,15 @@ for (const adapter of adapters) {
     } finally {
       await client.shutdown(transport);
     }
+  });
+
+  void test(`Angular default error event ID omits the raw error message in ${adapter.format}`, () => {
+    const event = adapter.createAngularErrorEvent(new TypeError("private checkout reference 9981"), {
+      component: "Checkout",
+      route: "/checkout"
+    });
+    assert.equal(event.id.includes("private"), false);
+    assert.equal(event.id.includes("9981"), false);
+    assert.match(event.id, /^evt_angular_error_checkout_checkout_typeerror_[0-9a-f]{32}$/u);
   });
 }

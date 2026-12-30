@@ -19,16 +19,20 @@ const navigationTraces = new WeakMap();
 
 export function createLogBrewReactClient({
   apiKey,
+  automaticDelivery,
   captureAttribution = true,
   clientKey,
   context,
+  deliveryIntervalMs,
+  deliveryQueueThreshold,
   eventFilter,
   sdkName = "logbrew-react",
-  sdkVersion = "0.1.13",
+  sdkVersion = "0.1.14",
   maxQueueSize,
   maxRetries = 2,
   onEventDropped,
-  session = true
+  session = true,
+  transport
 }) {
   const authKey = clientKey ?? apiKey;
   if (!authKey) {
@@ -40,13 +44,17 @@ export function createLogBrewReactClient({
     : createLogBrewSession({ storage: defaultSessionStorage() });
   const client = LogBrewClient.create({
     apiKey: authKey,
+    automaticDelivery,
     context: captureAttribution === false ? context : addBrowserAttributionContext(context, globalThis.window),
+    deliveryIntervalMs,
+    deliveryQueueThreshold,
     eventFilter,
     maxQueueSize,
     maxRetries,
     onEventDropped,
     sdkName,
     sdkVersion,
+    transport,
     [CONTEXT_PROVIDER]: () => reactEventContext(navigationTraces.get(client), appSession)
   });
   return client;
