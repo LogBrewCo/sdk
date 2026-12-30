@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "logbrew-sdk"
-version = "0.1.38"
+version = "0.1.39"
 description = "LogBrew Python SDK for error tracking, structured logging, distributed tracing, metrics, product analytics, and OpenTelemetry."
 readme = "README.md"
 license = "MIT"
