@@ -1,6 +1,6 @@
 {
   "name": "@logbrew/bullmq",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "LogBrew BullMQ integration for Redis job queue tracing, FlowProducer spans, worker logs, and failure error tracking.",
   "type": "module",
   "main": "./index.cjs",

@@ -54,7 +54,7 @@ const logbrew = createLogBrewNodeClient({
     schemaVersion: 1
   },
   sdkName: "logbrew-node",
-  sdkVersion: "0.1.40"
+  sdkVersion: "0.1.41"
 });
 
 const sqs = new SQSClient({ region: "us-east-1" });
