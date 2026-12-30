@@ -19,6 +19,7 @@ to version 0.1.39 or newer. Homebrew 6 and later need the formula trusted
 before the tap refresh and upgrade:
 
 ```bash
+brew tap LogBrewCo/tap
 brew trust --formula LogBrewCo/tap/logbrew
 brew update && brew upgrade LogBrewCo/tap/logbrew
 logbrew version --json
