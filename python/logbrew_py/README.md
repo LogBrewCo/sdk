@@ -24,7 +24,7 @@ than rebuilding request hooks around the core client:
 
 | Framework | Install | Setup |
 | --- | --- | --- |
-| Flask | `python3 -m pip install "logbrew-flask>=0.1.5,<0.2"` | [`init_logbrew(app)` and hosted trace guide](https://docs.logbrew.co/guides/flask) |
+| Flask | `python3 -m pip install logbrew-flask` | [`init_logbrew(app)` and hosted trace guide](https://docs.logbrew.co/guides/flask) |
 | FastAPI | `python3 -m pip install logbrew-fastapi` | [FastAPI package guide](https://github.com/LogBrewCo/sdk/tree/main/python/logbrew_fastapi) |
 | Django | `python3 -m pip install logbrew-django` | [Django package guide](https://github.com/LogBrewCo/sdk/tree/main/python/logbrew_django) |
 
@@ -133,6 +133,8 @@ Give issues, logs, spans, actions, metrics, releases, and environments the same 
 Every client also reads three LogBrew variables: `LOGBREW_SERVICE_NAME` becomes `resource.service.name`, `LOGBREW_ENVIRONMENT` becomes `resource.deployment.environment`, and `LOGBREW_RELEASE` becomes `resource.deployment.release`. Explicit `context` fields win one by one. Blank values, values over 256 characters, and values with control characters are ignored.
 
 ```python
+from datetime import datetime, timezone
+
 from logbrew_sdk import LogBrewClient, TelemetryContext
 
 shared_context: TelemetryContext = {
@@ -157,7 +159,7 @@ client = LogBrewClient.create(
 
 client.action(
     "evt_checkout_started",
-    "2026-08-03T12:00:00Z",
+    datetime.now(timezone.utc).isoformat(),
     {
         "name": "checkout.started",
         "status": "success",
@@ -198,6 +200,8 @@ For span events, the span's required top-level `traceId`, `spanId`, and optional
 Use `create_issue_attributes_from_exception()` to attach structured exception identity and privacy-bounded traceback frames. The frame projection never sends traceback text, source code, local variables, or absolute paths:
 
 ```python
+from datetime import datetime, timezone
+
 from logbrew_sdk import IssueDiagnosticEvidence, create_issue_attributes_from_exception
 
 evidence: IssueDiagnosticEvidence = {
@@ -213,9 +217,10 @@ evidence: IssueDiagnosticEvidence = {
 try:
     submit_checkout()
 except CheckoutError as error:
+    now = datetime.now(timezone.utc).isoformat()
     client.issue(
         "evt_checkout_failed",
-        "2026-07-17T12:00:00Z",
+        now,
         create_issue_attributes_from_exception(
             error,
             title="Checkout failed",
@@ -224,7 +229,7 @@ except CheckoutError as error:
             evidence=evidence,
             breadcrumbs=[
                 {
-                    "timestamp": "2026-07-17T11:59:58Z",
+                    "timestamp": now,
                     "category": "checkout.payment",
                     "level": "info",
                     "message": "Payment submission started",
@@ -317,6 +322,8 @@ Queue size and drop counts do not reflect usage or billing. Run `logbrew usage` 
 Pass an app-owned transport when you want the client to deliver retained events automatically. Automatic delivery starts lazily after the first accepted event, sends at 50 queued events or 1 second after the first queued event by default, so a single event is readable in about a second while bursts still share one request, and uses the same bounded queue and exact-prefix acknowledgement as explicit flushes:
 
 ```python
+from datetime import datetime, timezone
+
 from logbrew_sdk import HttpTransport, LogBrewClient
 
 client = LogBrewClient.create(
@@ -326,7 +333,7 @@ client = LogBrewClient.create(
 
 client.log(
     "evt_worker_ready",
-    "2026-07-20T08:00:00Z",
+    datetime.now(timezone.utc).isoformat(),
     {"message": "worker ready", "level": "info", "logger": "checkout-api"},
 )
 
@@ -346,6 +353,7 @@ Only one daemon scheduler and one flush can be active for a client. Retryable ne
 For a new Python service, capture a small set of signals that explain what changed, where the service ran, what the user or job attempted, which outbound dependency mattered, how long it took, and how the request links to a distributed trace:
 
 ```python
+from datetime import datetime, timezone
 import logging
 
 from logbrew_sdk import (
@@ -366,12 +374,12 @@ client = LogBrewClient.create(
 )
 client.release(
     "evt_release_checkout_api",
-    "2026-06-15T08:00:00Z",
+    datetime.now(timezone.utc).isoformat(),
     {"version": "1.4.0", "commit": "abc123def456"},
 )
 client.environment(
     "evt_environment_checkout_api",
-    "2026-06-15T08:00:01Z",
+    datetime.now(timezone.utc).isoformat(),
     {"name": "production", "region": "us-east-1"},
 )
 
@@ -382,7 +390,7 @@ logger.info("checkout request accepted", extra={"routeTemplate": route_template,
 
 client.action(
     "evt_action_checkout_started",
-    "2026-06-15T08:00:03Z",
+    datetime.now(timezone.utc).isoformat(),
     create_product_action_attributes(
         {
             "name": "checkout started",
@@ -397,7 +405,7 @@ client.action(
 )
 client.action(
     "evt_network_payment_authorized",
-    "2026-06-15T08:00:04Z",
+    datetime.now(timezone.utc).isoformat(),
     create_network_milestone_attributes(
         {
             "routeTemplate": "/payments/:payment_id",
@@ -411,7 +419,7 @@ client.action(
 )
 client.metric(
     "evt_metric_checkout_duration",
-    "2026-06-15T08:00:05Z",
+    datetime.now(timezone.utc).isoformat(),
     {
         "name": "checkout.duration",
         "kind": "histogram",
@@ -423,7 +431,7 @@ client.metric(
 )
 client.span(
     "evt_span_checkout_request",
-    "2026-06-15T08:00:06Z",
+    datetime.now(timezone.utc).isoformat(),
     span_attributes_from_traceparent(
         traceparent,
         name="POST /checkout/:cart_id",
@@ -460,7 +468,7 @@ draft = create_support_ticket_draft(
     runtime="python 3.13",
     framework="fastapi",
     sdk_package="logbrew-sdk",
-    sdk_version="0.1.39",
+    sdk_version="0.1.40",
     release="checkout-api@1.4.0",
     trace_id="4bf92f3577b34da6a3ce929d0e0e4736",
     diagnostics={
@@ -565,11 +573,12 @@ if trace is not None:
 If your app already owns an OpenTelemetry `TracerProvider`, register a LogBrew processor to convert ended `ReadableSpan` objects into queued LogBrew spans:
 
 ```python
-from logbrew_sdk import LogBrewClient, create_logbrew_open_telemetry_span_processor
+from logbrew_sdk import HttpTransport, LogBrewClient, create_logbrew_open_telemetry_span_processor
 from opentelemetry.sdk.trace import TracerProvider
 
 client = LogBrewClient.create(
     api_key="LOGBREW_API_KEY",
+    transport=HttpTransport(),
 )
 provider = TracerProvider()
 provider.add_span_processor(
@@ -580,17 +589,21 @@ provider.add_span_processor(
         metadata={"service": "checkout"},
     )
 )
+# At process exit:
+provider.shutdown()
+client.shutdown()
 ```
 
 If a framework accepts only an OpenTelemetry `SpanExporter`, use the exporter-compatible helper with your app-owned OTel processor:
 
 ```python
-from logbrew_sdk import LogBrewClient, create_logbrew_open_telemetry_span_exporter
+from logbrew_sdk import HttpTransport, LogBrewClient, create_logbrew_open_telemetry_span_exporter
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
 client = LogBrewClient.create(
     api_key="LOGBREW_API_KEY",
+    transport=HttpTransport(),
 )
 exporter = create_logbrew_open_telemetry_span_exporter(
     client=client,
@@ -600,6 +613,9 @@ exporter = create_logbrew_open_telemetry_span_exporter(
 )
 provider = TracerProvider()
 provider.add_span_processor(BatchSpanProcessor(exporter))
+# At process exit:
+provider.shutdown()
+client.shutdown()
 ```
 
 The processor and exporter follow normal sampled-span behavior by default and can emit one synthetic `opentelemetry.trace:<root-name>` summary span on `force_flush()` or `shutdown()`. Detail spans copy a small safe allowlist such as service, environment, route, method, status code, span kind, instrumentation scope, dropped-count metadata, database, RPC, and messaging system names, type-only exception events, and up to eight span links. They keep both the current keys (`db.system.name`, `rpc.system.name`, `messaging.system.name`) and the older keys (`db.system`, `rpc.system`, `messaging.system`). Trace summaries include bounded exception event counts and type names so failed OTel traces stay searchable without sending exception messages or stacks. Link summaries retain only normalized trace ID, span ID, sampled state, and explicitly allowlisted primitive link metadata such as `messaging.operation.name`; sensitive keys such as message IDs, full URLs, headers, query strings, payloads, cookies, private auth values, DB statements, exception messages, and stacks stay blocked. Additional OTel attributes require explicit allowlists. These helpers do not add an OTel dependency to default LogBrew installs, own your provider/exporter pipeline, serialize baggage or tracestate, patch clients, or capture request/response bodies.
@@ -611,6 +627,7 @@ Span payloads may include up to eight privacy-bounded event summaries through `e
 Use `urlopen_with_logbrew_span()` when you want one dependency-free outbound HTTP client span around an app-owned `urllib.request` call:
 
 ```python
+from datetime import datetime, timezone
 from urllib.request import Request
 
 from logbrew_sdk import LogBrewClient, urlopen_with_logbrew_span
@@ -623,7 +640,7 @@ response = urlopen_with_logbrew_span(
     Request("https://api.example.com/payments/123?coupon=summer", method="GET"),
     client=client,
     event_id="evt_payment_lookup",
-    timestamp="2026-06-19T08:00:00Z",
+    timestamp=datetime.now(timezone.utc).isoformat(),
     route_template="/payments/:payment_id",
     metadata={"service": "checkout-api"},
 )
@@ -634,6 +651,7 @@ The helper clones the caller request, writes exactly one normalized W3C `tracepa
 For apps that use `requests`, use `requests_request_with_logbrew_span()` with your own `requests.Session` or request callable. LogBrew does not add `requests` as a dependency and does not monkeypatch the library:
 
 ```python
+from datetime import datetime, timezone
 import requests
 
 from logbrew_sdk import LogBrewClient, requests_request_with_logbrew_span
@@ -648,7 +666,7 @@ response = requests_request_with_logbrew_span(
     "https://api.example.com/payments/123?coupon=summer",
     client=client,
     event_id="evt_payment_submit",
-    timestamp="2026-06-19T08:00:03Z",
+    timestamp=datetime.now(timezone.utc).isoformat(),
     session=session,
     timeout=3.5,
     headers={"x-caller": "checkout-api"},
@@ -691,6 +709,7 @@ The session helper returns a `LogBrewRequestsSessionInstrumentation` handle. It 
 For apps that use `httpx`, use `httpx_request_with_logbrew_span()` for sync calls or `async_httpx_request_with_logbrew_span()` for async calls. LogBrew does not add `httpx` as a dependency and does not patch `httpx.Client`, `httpx.AsyncClient`, or transports:
 
 ```python
+from datetime import datetime, timezone
 import httpx
 
 from logbrew_sdk import (
@@ -709,7 +728,7 @@ with httpx.Client() as session:
         "https://api.example.com/payments/123?coupon=summer",
         client=client,
         event_id="evt_payment_submit",
-        timestamp="2026-06-19T09:00:00Z",
+        timestamp=datetime.now(timezone.utc).isoformat(),
         session=session,
         timeout=3.5,
         headers={"x-caller": "checkout-api"},
@@ -724,7 +743,7 @@ async def submit_payment(async_session: httpx.AsyncClient) -> httpx.Response:
         "https://api.example.com/payments/123?coupon=summer",
         client=client,
         event_id="evt_payment_submit_async",
-        timestamp="2026-06-19T09:00:01Z",
+        timestamp=datetime.now(timezone.utc).isoformat(),
         session=async_session,
         timeout=3.5,
         route_template="/payments/:payment_id",
@@ -801,6 +820,8 @@ For Requests, HTTPX, and aiohttp, `uninstall()` restores the original method onl
 Use `database_operation_with_logbrew_span()` for sync database calls and `async_database_operation_with_logbrew_span()` for async calls when you want one app-owned DB span without installing or patching a database driver:
 
 ```python
+from datetime import datetime, timezone
+
 from logbrew_sdk import LogBrewClient, database_operation_with_logbrew_span
 
 client = LogBrewClient.create(
@@ -811,7 +832,7 @@ result = database_operation_with_logbrew_span(
     "SELECT checkout_order",
     client=client,
     event_id="evt_checkout_db_query",
-    timestamp="2026-06-19T10:30:00Z",
+    timestamp=datetime.now(timezone.utc).isoformat(),
     operation=lambda: session.execute("SELECT * FROM checkout_order WHERE id = ?", [cart_id]),
     system="postgresql",
     db_name="checkout",
@@ -892,6 +913,8 @@ The helper imports SQLAlchemy only when you opt in, attaches listeners only to t
 Use `cache_operation_with_logbrew_span()` for sync cache calls and `async_cache_operation_with_logbrew_span()` for async calls when you want one app-owned cache span without installing or patching Redis, memcached, Django cache, or Flask cache clients:
 
 ```python
+from datetime import datetime, timezone
+
 from logbrew_sdk import LogBrewClient, cache_operation_with_logbrew_span
 
 client = LogBrewClient.create(
@@ -902,7 +925,7 @@ profile = cache_operation_with_logbrew_span(
     "GET profile",
     client=client,
     event_id="evt_checkout_profile_cache_get",
-    timestamp="2026-06-19T11:15:00Z",
+    timestamp=datetime.now(timezone.utc).isoformat(),
     operation=lambda: redis_client.get(profile_cache_key),
     system="redis",
     cache_name="profiles",
@@ -1037,6 +1060,8 @@ The helper does not add `redis` as a LogBrew dependency and does not patch Redis
 Use `queue_operation_with_logbrew_span()` for sync queue calls and `async_queue_operation_with_logbrew_span()` for async calls when you want one app-owned publish/process span without installing or patching Celery, RQ, Dramatiq, or broker clients:
 
 ```python
+from datetime import datetime, timezone
+
 from logbrew_sdk import LogBrewClient, queue_operation_with_logbrew_span
 
 client = LogBrewClient.create(
@@ -1047,7 +1072,7 @@ queued = queue_operation_with_logbrew_span(
     "publish checkout.email",
     client=client,
     event_id="evt_checkout_email_publish",
-    timestamp="2026-06-19T13:00:00Z",
+    timestamp=datetime.now(timezone.utc).isoformat(),
     operation=lambda: celery_task.apply_async(args=[order_id]),
     system="celery",
     operation_kind="publish",
@@ -1074,10 +1099,11 @@ pip install "logbrew-sdk[rq]"
 Instrument each producer queue instance before enqueueing jobs:
 
 ```python
-from logbrew_sdk import LogBrewClient, instrument_rq_queue_with_logbrew_spans
+from logbrew_sdk import HttpTransport, LogBrewClient, instrument_rq_queue_with_logbrew_spans
 
 producer = LogBrewClient.create(
     api_key="LOGBREW_API_KEY",
+    transport=HttpTransport(),
 )
 queue_instrumentation = instrument_rq_queue_with_logbrew_spans(
     queue,
@@ -1085,6 +1111,7 @@ queue_instrumentation = instrument_rq_queue_with_logbrew_spans(
     metadata={"service": "checkout-api"},
 )
 queue.enqueue(checkout_email_task, order_id)
+producer.shutdown()
 ```
 
 Instrument each worker instance before `work()`. The factory must create a fresh client and transport inside the job process; never return a producer or parent-process client.
@@ -1119,6 +1146,8 @@ This creates one `queue.publish` span and one linked `queue.process` span per at
 For caller-owned or unsupported worker flows, use `rq_operation_with_logbrew_span()` to derive safe `func_name` and `origin` metadata without installing RQ or patching classes globally:
 
 ```python
+from datetime import datetime, timezone
+
 from logbrew_sdk import LogBrewClient, rq_operation_with_logbrew_span
 
 client = LogBrewClient.create(
@@ -1129,7 +1158,7 @@ job = queue.create_job(checkout_email_task, args=[order_id])
 queued = rq_operation_with_logbrew_span(
     client=client,
     event_id="evt_checkout_email_rq_publish",
-    timestamp="2026-06-19T14:00:00Z",
+    timestamp=datetime.now(timezone.utc).isoformat(),
     job=job,
     operation=lambda: queue.enqueue_job(job),
     operation_kind="publish",
@@ -1151,12 +1180,17 @@ pip install "logbrew-sdk[dramatiq]"
 import dramatiq
 from dramatiq.brokers.redis import RedisBroker
 
-from logbrew_sdk import LogBrewClient, instrument_dramatiq_broker_with_logbrew_spans
+from logbrew_sdk import (
+    HttpTransport,
+    LogBrewClient,
+    instrument_dramatiq_broker_with_logbrew_spans,
+)
 
 broker = RedisBroker()
 dramatiq.set_broker(broker)
 client = LogBrewClient.create(
     api_key="LOGBREW_API_KEY",
+    transport=HttpTransport(),
 )
 instrumentation = instrument_dramatiq_broker_with_logbrew_spans(
     broker,
@@ -1164,6 +1198,7 @@ instrumentation = instrument_dramatiq_broker_with_logbrew_spans(
     logger_names=["checkout.jobs"],
     metadata={"service": "checkout-worker"},
 )
+# Call client.shutdown() at graceful process shutdown to drain pending events.
 ```
 
 Call the helper in producer and worker processes with the client owned by that process. Each initial enqueue creates one `queue.publish` span. Each worker attempt creates one `queue.process` span; delayed retries continue from the preceding attempt without adding a second publish span. Logs from the explicitly selected application loggers inherit the worker span. A terminal unhandled failure creates one linked issue with the exception type and bounded structured frames. Explicit `dramatiq.Retry` and exceptions declared through the actor's `throws` option remain span-only.
@@ -1316,6 +1351,8 @@ Use the explicit helper below instead when you need per-call opt-in control, eag
 For Celery tasks, use `celery_operation_with_logbrew_span()` when you want safe task and queue metadata without registering Celery signals or patching `apply_async`. To connect producer and worker spans, create an explicit W3C carrier with `create_celery_trace_headers()` and pass it to your own `apply_async(...)` call:
 
 ```python
+from datetime import datetime, timezone
+
 from logbrew_sdk import (
     LogBrewClient,
     celery_operation_with_logbrew_span,
@@ -1329,7 +1366,7 @@ client = LogBrewClient.create(
 queued = celery_operation_with_logbrew_span(
     client=client,
     event_id="evt_checkout_receipt_celery_publish",
-    timestamp="2026-06-19T15:00:00Z",
+    timestamp=datetime.now(timezone.utc).isoformat(),
     task=send_receipt_task,
     operation=lambda: send_receipt_task.apply_async(
         args=[order_id],

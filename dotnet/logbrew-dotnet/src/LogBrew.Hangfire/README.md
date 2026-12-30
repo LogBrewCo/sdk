@@ -24,9 +24,15 @@ using LogBrew.Hangfire;
 // A null apiKey reads LOGBREW_SERVER_API_KEY.
 var client = LogBrewClient.CreateAutomatic(
     null,
-    "checkout-worker",
-    "1.0.0",
-    new HttpTransport());
+    "logbrew-dotnet",
+    "0.1.17",
+    new HttpTransport(),
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-worker", "1.0.0").Build())
+            .Build(),
+    });
 
 GlobalConfiguration.Configuration.UseLogBrewHangfire(client);
 ```

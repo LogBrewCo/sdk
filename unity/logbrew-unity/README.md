@@ -283,7 +283,7 @@ using (LogBrewTrace.Activate(trace))
 
     var coroutineTracker = new UnityCoroutineTracker(
         client,
-        idFactory: () => "evt_coroutine_001",
+        idFactory: () => $"evt_coroutine_{Guid.NewGuid():N}",
         timestampFactory: () => DateTimeOffset.UtcNow.ToString("O"),
         realtimeMilliseconds: () => Time.realtimeSinceStartupAsDouble * 1000);
     var tracedCoroutine = coroutineTracker.Trace("checkout.upload", UploadCheckoutCoroutine());

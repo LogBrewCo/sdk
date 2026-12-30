@@ -263,7 +263,7 @@ requestContext := &logbrew.TelemetryContext{
   Subject: &logbrew.TelemetrySubjectContext{ID: "user_42", Kind: "user"},
   Tags:    map[string]string{"operation": "checkout"},
 }
-must(client.Log("evt_checkout", "2026-08-03T08:15:30Z", logbrew.LogAttributes{
+must(client.Log("evt_checkout", time.Now().UTC().Format(time.RFC3339Nano), logbrew.LogAttributes{
   Message: "checkout started",
   Level:   "info",
   Context: requestContext,
@@ -294,7 +294,8 @@ value:
 
 ```go
 inApp := true
-must(client.Issue("evt_checkout_failure", "2026-08-02T08:15:31Z", logbrew.IssueAttributes{
+now := time.Now().UTC().Format(time.RFC3339Nano)
+must(client.Issue("evt_checkout_failure", now, logbrew.IssueAttributes{
   Title:   "Checkout failed",
   Level:   "error",
   Message: "Inventory did not accept the reservation",
@@ -314,7 +315,7 @@ must(client.Issue("evt_checkout_failure", "2026-08-02T08:15:31Z", logbrew.IssueA
     InApp:    &inApp,
   }},
   Breadcrumbs: []logbrew.IssueBreadcrumb{{
-    Timestamp: "2026-08-02T08:15:30Z",
+    Timestamp: now,
     Type:      "http",
     Category:  "inventory.request",
     Level:     "warning",
@@ -464,10 +465,10 @@ draft, err := logbrew.CreateSupportTicketDraft(logbrew.SupportTicketDraftInput{
   Description: "Flush returned usage_limit_exceeded",
   ProjectID:   "proj_123",
   Environment: "production",
-  Runtime:     "go1.25",
+  Runtime:     "go1.26",
   Framework:   "net/http",
   SDKPackage:  "github.com/LogBrewCo/sdk/go/logbrew",
-  SDKVersion:  "0.1.0",
+  SDKVersion:  "0.2.7",
   Release:     "checkout@1.2.3",
   TraceID:     "4bf92f3577b34da6a3ce929d0e0e4736",
   EventID:     "evt_checkout_flush",
@@ -592,7 +593,7 @@ LogBrew analytics reads them as the `tag.utm_source` and `tag.referrer_domain` p
 If your Go app already installs OpenTelemetry, add the optional bridge module instead of changing the base SDK install:
 
 ```bash
-go get github.com/LogBrewCo/sdk/go/logbrew/otel
+go get github.com/LogBrewCo/sdk/go/logbrew/otel@latest
 ```
 
 ```go

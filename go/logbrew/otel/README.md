@@ -20,7 +20,7 @@ go get github.com/LogBrewCo/sdk/go/logbrew/otel@latest
 The base module stays separate:
 
 ```bash
-go get github.com/LogBrewCo/sdk/go/logbrew
+go get github.com/LogBrewCo/sdk/go/logbrew@latest
 ```
 
 ## Span Exporter
@@ -37,9 +37,12 @@ import (
 )
 
 func main() {
-  client, err := logbrew.NewClient(logbrew.Config{
-    APIKey: "LOGBREW_API_KEY",
-  })
+  // An empty APIKey reads LOGBREW_SERVER_API_KEY from the environment.
+  client, err := logbrew.NewClient(logbrew.Config{})
+  if err != nil {
+    panic(err)
+  }
+  transport, err := logbrew.NewHTTPTransport(logbrew.HTTPTransportConfig{})
   if err != nil {
     panic(err)
   }
@@ -53,7 +56,13 @@ func main() {
   }
 
   provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(sdktrace.NewSimpleSpanProcessor(exporter)))
-  defer provider.Shutdown(context.Background())
+  // Record spans with provider.Tracer("checkout-api"), then flush on shutdown:
+  if err := provider.Shutdown(context.Background()); err != nil {
+    panic(err)
+  }
+  if _, err := client.Shutdown(transport); err != nil {
+    panic(err)
+  }
 }
 ```
 

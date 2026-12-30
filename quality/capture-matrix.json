@@ -1096,7 +1096,7 @@
       },
       "method": "LogBrewAndroid client with the documented service, deployment, and subject context, setVisitSource with the campaign link that opened the app, a W3C trace and session restored by LogBrewCoroutines on Dispatchers.IO, HttpURLConnection request spans against a local API, Android log capture, a breadcrumb, a metric, and an issue from captureThrowable for the failed call; the core has no framework hooks, so its documented API is the capture path",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin",
-      "inputs": "901dedb74f78f511112ed3ac28ef04c3c681f15d96362818130d6fd3c7866605"
+      "inputs": "38ce44d60eaad5b399b514b566fe3dff626a81ff39a078a9580b9bff18aa62f4"
     },
     "kotlin/logbrew-kotlin-okhttp": {
       "share": 100.0,
@@ -1127,7 +1127,7 @@
       },
       "method": "OkHttp 4 client with LogBrewOkHttpInterceptor, phase timings, and LogBrewOkHttpCallFactory under a W3C trace and session, on a LogBrewAndroid client with the documented service, deployment, and subject context; one call that succeeds against a local API and one that fails to connect, so the interceptor sends a span, a breadcrumb, and a duration metric for each call and an issue for the failed one; Android log capture from the core for each",
       "probe": "tools/capture-matrix/probes/kotlin/logbrew-kotlin-okhttp",
-      "inputs": "881663a1c1608a299c319403fa4b5d141cbc1f818e752bd6f38fc8c44542874c"
+      "inputs": "a313a108f8c822761b49ddfe568a7f2b762eaa35fa36790f5d07216f31b2c8a7"
     },
     "objc/logbrew-objc": {
       "share": 100.0,
@@ -1344,7 +1344,7 @@
       },
       "method": "Flask 3 app with init_logbrew, an HttpTransport, capture_request_metrics, LogBrewLoggingHandler on app.logger, and set_logbrew_user in a before_request hook; one request that succeeds and one that raises, through Werkzeug's test client",
       "probe": "tools/capture-matrix/probes/python/logbrew_flask",
-      "inputs": "4c7026b829b4f05f341758f97f82b30d8fbd4ff6dd712cd96926b80de1ee8cc2"
+      "inputs": "82b52df3773a0bd9825d553324094ef6931a955b250c2e0fea754ed40c11d6aa"
     },
     "python/logbrew_py": {
       "share": 100.0,

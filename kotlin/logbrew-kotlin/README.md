@@ -50,7 +50,7 @@ import java.time.Instant
 val client = LogBrewClient.create(
     apiKey = "LOGBREW_API_KEY",
     sdkName = "logbrew-kotlin",
-    sdkVersion = "0.2.7",
+    sdkVersion = "0.2.8",
     context = TelemetryContext(
         resource = TelemetryResource(
             service = TelemetryNamedVersion("my-kotlin-app", "1.0.0"),
@@ -145,7 +145,7 @@ Use `TelemetryContext` to give issues, logs, spans, metrics, actions, releases, 
 val client = LogBrewClient.create(
     apiKey = "LOGBREW_API_KEY",
     sdkName = "logbrew-kotlin",
-    sdkVersion = "0.2.7",
+    sdkVersion = "0.2.8",
     context = TelemetryContext(
         resource = TelemetryResource(
             service = TelemetryNamedVersion("checkout", "2.4.0"),
@@ -159,7 +159,7 @@ val session = TelemetryContext(session = TelemetrySessionContext("opaque-session
 LogBrewTelemetry.withContext(session) {
     client.log(
         "evt_log_001",
-        "2026-08-06T12:00:00Z",
+        Instant.now().toString(),
         LogAttributes.create("checkout failed", "error"),
     )
 }
@@ -204,7 +204,7 @@ Create issue evidence directly from a caught exception and record the steps that
 ```kotlin
 client.addBreadcrumb(
     IssueBreadcrumb(
-        timestamp = "2026-08-06T12:00:00Z",
+        timestamp = Instant.now().toString(),
         category = "navigation",
         type = "screen",
         level = IssueBreadcrumbLevel.INFO,
@@ -215,7 +215,7 @@ client.addBreadcrumb(
 
 client.issue(
     id = "evt_issue_001",
-    timestamp = "2026-08-06T12:00:01Z",
+    timestamp = Instant.now().toString(),
     attributes = IssueAttributes.fromThrowable(
         throwable = caught,
         mechanismType = "kotlin.exception",
@@ -397,7 +397,7 @@ If you use OkHttp or another request client, keep using `startRequestSpan(...)`,
 Use `LogBrewOperationTracing` when your app owns the database, cache, or queue call and wants one child span around the work without adding JDBC, Redis, Kafka, or Android framework dependencies to LogBrew:
 
 ```kotlin
-val orderId = LogBrewOperationTracing.databaseOperation(
+val order = LogBrewOperationTracing.databaseOperation(
     client = client,
     operationName = "select checkout",
     config = DatabaseOperation(

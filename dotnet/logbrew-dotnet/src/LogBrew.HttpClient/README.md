@@ -20,14 +20,25 @@ using LogBrew;
 using LogBrew.HttpClient;
 using Microsoft.Extensions.DependencyInjection;
 
-var telemetry = LogBrewClient.Create(
-    "LOGBREW_API_KEY",
-    "checkout-service",
-    "1.0.0");
+// A null apiKey reads LOGBREW_SERVER_API_KEY from the environment.
+var telemetry = LogBrewClient.CreateAutomatic(
+    null,
+    "logbrew-dotnet",
+    "0.1.17",
+    new HttpTransport(),
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-service", "1.0.0").Build())
+            .Build(),
+    });
 
 services
     .AddHttpClient("catalog")
     .AddLogBrewCorrelation(telemetry);
+
+// Drain pending events during graceful shutdown:
+// telemetry.Shutdown();
 ```
 
 The extension changes only the named or typed builder on which it is called. Repeating it for the same builder name is idempotent and the first registration wins. Unselected clients remain unchanged, and no process-wide diagnostics listener or handler filter is installed.

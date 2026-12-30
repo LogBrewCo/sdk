@@ -211,7 +211,7 @@ TelemetryContext requestContext = TelemetryContext.builder()
 
 client.log(
     "evt_checkout",
-    "2026-08-03T08:15:30Z",
+    Instant.now().toString(),
     LogAttributes.create("checkout started", "info").context(requestContext)
 );
 ```
@@ -372,7 +372,6 @@ The context-copy helpers return `Optional.empty()` when no valid OpenTelemetry s
 When your app already owns an OpenTelemetry SDK provider and wants ended OTel spans queued into LogBrew, register the app-owned exporter or simple processor:
 
 ```java
-import co.logbrew.sdk.LogBrewOpenTelemetry;
 import co.logbrew.sdk.LogBrewOpenTelemetrySdk;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 
@@ -511,7 +510,7 @@ import org.springframework.context.annotation.Bean;
 @Bean
 LogBrewClient logBrewClient() {
     return LogBrewClient.createAutomatic(
-        "LOGBREW_INGEST_KEY",
+        null, // reads LOGBREW_SERVER_API_KEY
         "logbrew-java",
         "0.1.19",
         HttpTransport.builder().build(),
@@ -800,6 +799,7 @@ The interceptor continues one incoming W3C `traceparent`, keeps the child trace 
 Spring Boot apps can opt in to automatic app-owned Spring Kafka bean post-processing by exposing a `LogBrewClient` bean and setting `logbrew.kafka.enabled=true`. `LogBrewSpringBootKafkaAutoConfiguration` then adds LogBrew's producer post-processor to Spring Kafka producer factories and composes the record interceptor into listener container factories. It reuses the app-owned Spring Kafka beans, keeps producer and consumer tracing independently disableable with `logbrew.kafka.producer.enabled=false` or `logbrew.kafka.consumer.enabled=false`, and leaves Kafka tracing off when the explicit `logbrew.kafka.enabled=true` opt-in is absent. On Spring Kafka 3.x, a listener container factory that already has a record interceptor keeps that interceptor unchanged. To trace those listeners, pass your interceptor to `ConsumerConfig.delegate(...)` and set the LogBrew interceptor on the factory, as the example above shows.
 
 ```java
+import co.logbrew.sdk.HttpTransport;
 import co.logbrew.sdk.LogBrewClient;
 import co.logbrew.sdk.LogBrewClientOptions;
 import co.logbrew.sdk.TelemetryContext;
@@ -811,10 +811,11 @@ import org.springframework.context.annotation.Configuration;
 class LogBrewConfig {
     @Bean
     LogBrewClient logbrewClient() {
-        return LogBrewClient.create(
-            null,
+        return LogBrewClient.createAutomatic(
+            null, // reads LOGBREW_SERVER_API_KEY
             "logbrew-java",
             "0.1.19",
+            HttpTransport.builder().build(),
             LogBrewClientOptions.builder()
                 .context(TelemetryContext.builder()
                     .resource(TelemetryResource.builder().service("checkout-api", "1.0.0").build())
@@ -1233,7 +1234,7 @@ class LogBrewConfiguration {
     @Bean
     LogBrewClient logBrewClient() {
         return LogBrewClient.createAutomatic(
-            "LOGBREW_INGEST_KEY",
+            null, // reads LOGBREW_SERVER_API_KEY
             "logbrew-java",
             "0.1.19",
             HttpTransport.builder().build(),

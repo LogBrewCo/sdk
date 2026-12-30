@@ -34,6 +34,7 @@ The package depends on `co.logbrew:logbrew-kotlin:0.2.7` and OkHttp `5.5.1` (`co
 ## Usage
 
 ```kotlin
+import co.logbrew.sdk.HttpTransport
 import co.logbrew.sdk.LogBrewClient
 import co.logbrew.sdk.LogBrewTrace
 import co.logbrew.sdk.TelemetryApplication
@@ -47,10 +48,11 @@ import co.logbrew.sdk.okhttp.LogBrewOkHttpRouteTemplates
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
+// A null apiKey reads LOGBREW_SERVER_API_KEY from the environment.
 val client = LogBrewClient.create(
-    apiKey = "LOGBREW_API_KEY",
+    apiKey = null,
     sdkName = "logbrew-kotlin",
-    sdkVersion = "0.2.7",
+    sdkVersion = "0.2.8",
     context = TelemetryContext(
         resource = TelemetryResource(
             application = TelemetryApplication(name = "checkout-android", version = "1.0.0"),
@@ -78,6 +80,8 @@ LogBrewTrace.use(LogBrewTrace.continueOrCreate(incomingTraceparent)).use {
 
     response.close()
 }
+
+client.shutdown(HttpTransport())
 ```
 
 `LogBrewOkHttpInterceptor` clones the immutable request, writes exactly one normalized `traceparent` header, runs `chain.proceed(...)` under the request child trace, captures response status or exception type without its potentially private description, records duration, and rethrows the original OkHttp failure.

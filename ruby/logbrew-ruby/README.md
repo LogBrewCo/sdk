@@ -466,6 +466,8 @@ The helper accepts W3C-shaped values, rejects forbidden or all-zero IDs, normali
 Use `LogBrew::RackMiddleware` and `LogBrew::Trace.current` when request logs, handled errors, product actions, metrics, and the request span should share one W3C trace:
 
 ```ruby
+logger = LogBrew::Logger.new(client: client, logger_name: "checkout")
+
 app = lambda do |_env|
   trace = LogBrew::Trace.current
   logger.info("checkout started")
@@ -483,7 +485,12 @@ app = lambda do |_env|
   [202, {}, ["ok"]]
 end
 
-rack = LogBrew::RackMiddleware.new(app, client: client)
+rack = LogBrew::RackMiddleware.new(
+  app,
+  client: client,
+  transport: LogBrew::HttpTransport.new,
+  flush_on_response: true
+)
 ```
 
 The middleware reads only W3C `traceparent`, creates a request-local span ID, exposes `LogBrew::Trace.current` while your app runs, and uses that same span ID on the emitted request span. `LogBrew::Logger`, direct `client.log`, `client.issue`, `client.action`, `client.metric`, and `LogBrew::RailsErrorSubscriber` add active `traceId`, `spanId`, `parentSpanId`, `traceFlags`, and `traceSampled` metadata when a request trace is active. Malformed propagation falls back to a local root trace without raising into the app. Raw propagation values, request bodies, arbitrary headers, cookies, and query strings are not captured.
@@ -556,14 +563,14 @@ human or coding agent can understand without parsing a flattened metadata map:
 ```ruby
 breadcrumbs = [
   LogBrew::IssueDiagnostics.breadcrumb(
-    timestamp: "2026-08-02T10:14:58.125Z",
+    timestamp: Time.now.utc.iso8601,
     category: "checkout.navigation",
     type: "navigation",
     message: "User reached payment review",
     data: { step: "payment" }
   ),
   LogBrew::IssueDiagnostics.breadcrumb(
-    timestamp: "2026-08-02T10:14:59Z",
+    timestamp: Time.now.utc.iso8601,
     category: "checkout.request",
     level: "warn",
     data: { method: "POST", statusCode: 503 }

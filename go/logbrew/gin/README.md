@@ -30,6 +30,7 @@ package main
 import (
   "context"
   "errors"
+  "fmt"
   "net/http"
   "os"
   "os/signal"
@@ -68,7 +69,8 @@ func main() {
   router := gin.New()
   router.Use(gin.Recovery(), middleware)
   router.GET("/checkout/:cart_id", func(c *gin.Context) {
-    must(client.Log("evt_checkout_received", "2026-08-01T10:00:00Z",
+    now := time.Now().UTC()
+    must(client.Log(fmt.Sprintf("evt_checkout_received_%d", now.UnixNano()), now.Format(time.RFC3339Nano),
       logbrew.LogAttributesWithTrace(c.Request.Context(), logbrew.LogAttributes{
         Message: "checkout request received",
         Level:   "info",

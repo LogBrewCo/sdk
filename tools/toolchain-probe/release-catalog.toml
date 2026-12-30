@@ -6,7 +6,7 @@ rust = "0.2.9"
 rubygems = "0.1.24"
 packagist = "0.1.29"
 unity = "0.2.3"
-maven = "0.2.7"
+maven = "0.2.8"
 java_maven = "0.1.19"
 
 # [directory, npm package]
@@ -151,7 +151,7 @@ dependencies = [
 [[pypi]]
 dir = "python/logbrew_django"
 name = "logbrew-django"
-version = "0.1.20"
+version = "0.1.21"
 package = "logbrew_django"
 examples = true
 description = "Django integration"
@@ -174,7 +174,7 @@ optional_dependencies = { celery = ["logbrew-sdk[celery]>=0.1.31,<0.2.0"] }
 [[pypi]]
 dir = "python/logbrew_flask"
 name = "logbrew-flask"
-version = "0.1.15"
+version = "0.1.16"
 package = "logbrew_flask"
 examples = true
 description = "Flask integration"
@@ -185,7 +185,7 @@ dependencies = ["Flask", "logbrew-sdk>=0.1.31,<0.2.0"]
 [[pypi]]
 dir = "python/logbrew_py"
 name = "logbrew-sdk"
-version = "0.1.39"
+version = "0.1.40"
 package = "logbrew_sdk"
 examples = true
 description = "LogBrew Python SDK"

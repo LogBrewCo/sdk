@@ -7,6 +7,8 @@ Opt-in Entity Framework Core command tracing for LogBrew .NET apps.
 - Package: [NuGet (LogBrew.EntityFrameworkCore)](https://www.nuget.org/packages/LogBrew.EntityFrameworkCore)
 - AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
+Requires .NET 10 (`net10.0`).
+
 ```bash
 dotnet add package LogBrew.EntityFrameworkCore
 ```
@@ -16,7 +18,18 @@ using LogBrew;
 using LogBrew.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
-var client = LogBrewClient.Create("LOGBREW_API_KEY", "checkout-service", "1.0.0");
+// A null apiKey reads LOGBREW_SERVER_API_KEY from the environment.
+var client = LogBrewClient.CreateAutomatic(
+    null,
+    "logbrew-dotnet",
+    "0.1.17",
+    new HttpTransport(),
+    new LogBrewClientOptions
+    {
+        Context = TelemetryContext.Create()
+            .WithResource(TelemetryResource.Create().WithService("checkout-service", "1.0.0").Build())
+            .Build(),
+    });
 
 optionsBuilder
     .UseSqlServer(connectionString)
@@ -26,6 +39,9 @@ optionsBuilder
             .WithSystem("sqlserver")
             .WithDatabaseName("checkout")
             .WithOperationNamePrefix("orders"));
+
+// Drain pending events during graceful shutdown:
+// client.Shutdown();
 ```
 
 `AddLogBrewCommandTelemetry(...)` installs `LogBrewEntityFrameworkCoreCommandInterceptor`. The interceptor captures one sanitized span per EF Core command and keeps the active LogBrew trace correlated while the command executes. It records command method, EF command source, command type, duration, row count for non-query commands, provider failure or cancellation type, release/environment correlation from the parent client payload, and primitive caller metadata.

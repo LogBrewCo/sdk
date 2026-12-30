@@ -11,7 +11,7 @@ Public .NET SDK for building, validating, previewing, and flushing LogBrew event
 - Package: [NuGet (LogBrew)](https://www.nuget.org/packages/LogBrew)
 - AI coding agents & MCP: [logbrew.co/en/mcp-server](https://logbrew.co/en/mcp-server) | [Agent skills](https://www.skills.sh/logbrewco/observability) | [Docs home](https://docs.logbrew.co/introduction)
 
-The library targets `netstandard2.0` and .NET 8, uses `System.Net.Http` for built-in HTTP delivery, and depends on `Microsoft.Extensions.Logging` for the standard .NET logging provider surface. Existing manual and memory-only APIs remain available on both targets; encrypted restart delivery is available only to .NET 8 applications.
+The core `LogBrew` and `LogBrew.HttpClient` packages target `netstandard2.0` and .NET 8, `LogBrew.Hangfire`, `LogBrew.OpenTelemetry`, and `LogBrew.StackExchangeRedis` target `netstandard2.0`, and `LogBrew.AspNetCore` and `LogBrew.EntityFrameworkCore` require .NET 10 (`net10.0`). `LogBrew` uses `System.Net.Http` for built-in HTTP delivery and depends on `Microsoft.Extensions.Logging` for the standard .NET logging provider surface. Existing manual and memory-only APIs remain available on both targets; encrypted restart delivery is available only to .NET 8+ applications.
 
 ## Install
 
@@ -44,6 +44,7 @@ var serviceContext = TelemetryContext.Create()
     .Build();
 
 var client = LogBrewClient.Create(
+    // Pass null to read LOGBREW_SERVER_API_KEY from the environment instead of a literal key.
     apiKey: "LOGBREW_API_KEY",
     sdkName: "logbrew-dotnet",
     sdkVersion: "0.1.17",
@@ -126,7 +127,7 @@ using (LogBrewTelemetry.ActivateContext(requestContext))
 {
     client.Log(
         "evt_checkout",
-        "2026-08-03T08:15:30Z",
+        DateTimeOffset.UtcNow.ToString("O"),
         LogAttributes.Create("checkout started", "info"));
 }
 ```
@@ -167,16 +168,17 @@ try
 }
 catch (InvalidOperationException error)
 {
+    var now = DateTimeOffset.UtcNow.ToString("O");
     client.Issue(
         "evt_issue_checkout",
-        "2026-08-02T08:15:31Z",
+        now,
         IssueAttributes.FromException(
                 error,
                 "Checkout failed",
                 "dotnet.exception_handler",
                 true)
             .WithBreadcrumb(
-                IssueBreadcrumb.Create("2026-08-02T08:15:30Z", "checkout.retry")
+                IssueBreadcrumb.Create(now, "checkout.retry")
                     .WithType("http")
                     .WithLevel("warning")
                     .WithData(new Dictionary<string, object?>
@@ -1002,7 +1004,7 @@ var draft = SupportTicketDraft.Create(
         .WithRuntime(".NET 10")
         .WithFramework("ASP.NET Core")
         .WithSdkPackage("LogBrew")
-        .WithSdkVersion("0.1.0")
+        .WithSdkVersion("0.1.17")
         .WithRelease("checkout@1.2.3")
         .WithTraceId("4BF92F3577B34DA6A3CE929D0E0E4736")
         .WithEventId("evt_checkout_flush")
