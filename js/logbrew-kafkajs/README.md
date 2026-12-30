@@ -23,12 +23,10 @@ import {
 import { createLogBrewNodeClient } from "@logbrew/node";
 import { Kafka } from "kafkajs";
 
-const logbrewServerApiKey = process.env.LOGBREW_SERVER_API_KEY;
+const logbrewServerApiKey = process.env.LOGBREW_SERVER_API_KEY?.trim();
 const client = logbrewServerApiKey
   ? createLogBrewNodeClient({
       serverApiKey: logbrewServerApiKey,
-      sdkName: "logbrew-node",
-      sdkVersion: "0.1.40",
       context: {
         schemaVersion: 1,
         resource: {

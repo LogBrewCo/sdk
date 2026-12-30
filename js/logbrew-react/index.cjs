@@ -26,7 +26,7 @@ function createLogBrewReactClient({
   deliveryQueueThreshold,
   eventFilter,
   sdkName = "logbrew-react",
-  sdkVersion = "0.1.15",
+  sdkVersion = "0.1.16",
   maxQueueSize,
   maxRetries = 2,
   onEventDropped,
@@ -723,10 +723,6 @@ function mergeEventInput(defaults, input) {
   };
 }
 
-function errorTypeName(error) {
-  return error instanceof Error && typeof error.name === "string" && error.name.trim() !== "" ? error.name : typeof error;
-}
-
 function errorMessage(error) {
   if (error instanceof Error && typeof error.message === "string" && error.message.trim() !== "") {
     return error.message;
@@ -747,8 +743,8 @@ function uniqueEventId(prefix, semanticValue) {
   return `${prefix}_${semantic}_${suffix}`;
 }
 
-function defaultErrorEventId({ error }) {
-  return uniqueEventId("evt_react_error", errorTypeName(error));
+function defaultErrorEventId() {
+  return uniqueEventId("evt_react", "error");
 }
 
 function defaultActionEventId({ name }) {

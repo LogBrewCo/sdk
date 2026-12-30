@@ -19,29 +19,31 @@ import { amqplibSendToQueueWithLogBrewSpan, withLogBrewAmqplibConsumer } from "@
 import { createLogBrewNodeClient } from "@logbrew/node";
 import amqp from "amqplib";
 
-const client = createLogBrewNodeClient({
-  serverApiKey: process.env["LOGBREW_SERVER_API_KEY"] ?? "LOGBREW_SERVER_API_KEY",
-  context: {
-    resource: {
-      service: { name: "checkout-worker" },
-      deployment: { environment: "production", release: "checkout-worker@1.0.0" }
-    },
-    schemaVersion: 1
-  },
-  sdkName: "logbrew-node",
-  sdkVersion: "0.1.40"
-});
+const serverApiKey = process.env.LOGBREW_SERVER_API_KEY?.trim();
+const client = serverApiKey
+  ? createLogBrewNodeClient({
+      serverApiKey,
+      context: {
+        schemaVersion: 1,
+        resource: {
+          service: { name: "checkout-worker" },
+          deployment: { environment: "production", release: "checkout-worker@1.0.0" }
+        }
+      }
+    })
+  : null;
 
 const connection = await amqp.connect(process.env["AMQP_URL"] ?? "amqp://localhost");
 const channel = await connection.createChannel();
 
-await amqplibSendToQueueWithLogBrewSpan(
-  channel,
-  "checkout.created",
-  Buffer.from(JSON.stringify({ event: "checkout.created" })),
-  { contentType: "application/json" },
-  { client }
-);
+const queue = "checkout.created";
+const body = Buffer.from(JSON.stringify({ event: queue }));
+const options = { contentType: "application/json" };
+if (client) {
+  await amqplibSendToQueueWithLogBrewSpan(channel, queue, body, options, { client });
+} else {
+  channel.sendToQueue(queue, body, options);
+}
 
 function acknowledgeCheckout(message) {
   if (message !== null) {
@@ -49,14 +51,18 @@ function acknowledgeCheckout(message) {
   }
 }
 
-const consumeCheckout = withLogBrewAmqplibConsumer(acknowledgeCheckout, { client, queueName: "checkout.created" });
+const consumeCheckout = client
+  ? withLogBrewAmqplibConsumer(acknowledgeCheckout, { client, queueName: queue })
+  : acknowledgeCheckout;
 
-await channel.consume("checkout.created", (message) => {
-  consumeCheckout(message).catch(() => {
+await channel.consume(queue, async (message) => {
+  try {
+    await consumeCheckout(message);
+  } catch {
     if (message !== null) {
       channel.nack(message);
     }
-  });
+  }
 });
 ```
 
@@ -65,14 +71,11 @@ For exchange publishing, wrap `publish`:
 ```js
 import { amqplibPublishWithLogBrewSpan } from "@logbrew/amqplib";
 
-await amqplibPublishWithLogBrewSpan(
-  channel,
-  "checkout.exchange",
-  "created",
-  Buffer.from(JSON.stringify({ event: "checkout.created" })),
-  { contentType: "application/json" },
-  { client }
-);
+if (client) {
+  await amqplibPublishWithLogBrewSpan(channel, "checkout.exchange", "created", body, options, { client });
+} else {
+  channel.publish("checkout.exchange", "created", body, options);
+}
 ```
 
 ## Behavior
